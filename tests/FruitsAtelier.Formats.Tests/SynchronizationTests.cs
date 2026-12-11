@@ -921,20 +921,47 @@ internal static class SynchronizationTests
             Check(status.State == WorkspaceSyncState.Changed && status.Candidate!.Path == moved,
                 "Discovery cannot reject changed objects before reading later online IDs");
         }));
-        yield return ("Sync: reference discovery retains empty maps and cancellation", () => Run(f =>
+        yield return ("Sync: reference discovery retains empty maps with online identity and cancellation", () => Run(f =>
         {
-            string text = Fixture().Split("[HitObjects]")[0] + "[HitObjects]\n";
+            string text = (Fixture().Split("[HitObjects]")[0] + "[HitObjects]\n")
+                .Replace("BeatmapID:0", "BeatmapID:12").Replace("BeatmapSetID:-1", "BeatmapSetID:34");
             File.WriteAllText(f.Source, text);
+            f.Diff.Document = OsuBeatmapReader.ReadFile(f.Source);
             f.Session.Manifest.Difficulties[0].Sync = WorkspaceSynchronization.Capture(f.Source, f.Diff.Document, f.Session.Directory, text);
             File.Delete(f.Source);
             string other = Path.Combine(f.Songs, "other"); Directory.CreateDirectory(other);
             string moved = Path.Combine(other, "empty.osu"); File.WriteAllText(moved, text);
             Check(f.Scan().Difficulties.Single().Candidate!.Path == moved, "Empty maps remain discoverable");
+            WorkspaceProject.Save(f.Session, f.Session.Project);
+            Check(WorkspaceAssociations.FindProject(f.Workspace, moved) == f.Session.Directory, "Online identity recovers an empty project's association");
             using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
             try { WorkspaceSynchronization.Scan(f.Session, f.Songs, cancellation: cancellation.Token); }
             catch (OperationCanceledException) { return; }
             throw new Exception("Cancelled reference discovery must stop");
         }));
+        yield return ("Sync: empty difficulty discovery never associates unrelated missing sources", () =>
+        {
+            foreach (bool sameFolder in new[] { false, true })
+            foreach (bool matchingMetadata in new[] { false, true })
+            Run(f =>
+            {
+                string text = Fixture().Split("[HitObjects]")[0] + "[HitObjects]\n// no objects\n";
+                File.WriteAllText(f.Source, text);
+                f.Diff.Document = OsuBeatmapReader.ReadFile(f.Source);
+                f.Session.Manifest.Difficulties[0].Sync = WorkspaceSynchronization.Capture(f.Source, f.Diff.Document, f.Session.Directory, text);
+                WorkspaceProject.Save(f.Session, f.Session.Project);
+                string directory = sameFolder ? f.Set : Path.Combine(f.Songs, "unrelated"); Directory.CreateDirectory(directory);
+                string unrelated = Path.Combine(directory, "empty.osu");
+                File.WriteAllText(unrelated, matchingMetadata ? text : text.Replace("Title:Title", "Title:Other").Replace("Version:Rain", "Version:Empty"));
+                Check(WorkspaceAssociations.FindProject(f.Workspace, f.Source) == f.Session.Directory, "An exact empty association remains valid");
+                File.Delete(f.Source);
+                Check(WorkspaceAssociations.FindProject(f.Workspace, unrelated) is null, "An empty signature cannot identify a project, even with identical metadata");
+                var scan = f.Scan(); var status = scan.Difficulties.Single();
+                Check(status.State == WorkspaceSyncState.Missing && status.Candidate is null && status.Candidates.Count == 0,
+                    "Missing empty sources stay missing rather than binding or becoming ambiguous with unrelated empty files");
+                Check(scan.Additions.Any(a => a.Path == unrelated) == sameFolder, "Only actual new difficulties in the associated folder are additions");
+            });
+        });
         yield return ("Sync: missing difficulty search skips unrelated oversized and invalid maps", () => Run(f =>
         {
             File.Delete(f.Source);

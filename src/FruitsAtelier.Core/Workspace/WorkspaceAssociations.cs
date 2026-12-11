@@ -15,7 +15,8 @@ public static class WorkspaceAssociations
             var manifest = WorkspaceProject.ReadManifest(group.Key);
             if (group.Any(c => WorkspaceSynchronization.Paths.Equals(c.Target, path))) return group.Key;
             if (manifest.Difficulties.Any(d => d.Sync is { } baseline && !File.Exists(WorkspaceSynchronization.Target(d))
-                && (WorkspaceSynchronization.ObjectSignature(baseline.Text) == WorkspaceSynchronization.ObjectSignature(candidate.Text)
+                && (WorkspaceSynchronization.ObjectLines(baseline.Text).Length > 0
+                    && WorkspaceSynchronization.ObjectSignature(baseline.Text) == WorkspaceSynchronization.ObjectSignature(candidate.Text)
                     || WorkspaceSynchronization.OnlineIdentity(baseline.Text) is { } identity && identity == WorkspaceSynchronization.OnlineIdentity(candidate.Text)))) return group.Key;
         }
         return null;

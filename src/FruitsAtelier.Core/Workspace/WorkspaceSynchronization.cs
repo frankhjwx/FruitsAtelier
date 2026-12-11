@@ -167,8 +167,9 @@ public static partial class WorkspaceSynchronization
         foreach (var entry in activeEntries.Where(e => e.Sync is not null))
         {
             var objects = ObjectLines(entry.Sync!.Text);
+            if (objects.Length == 0) continue;
             signatures.Add(Digest(string.Join("\n", objects)));
-            firstObjects.Add(objects.FirstOrDefault() ?? "");
+            firstObjects.Add(objects[0]);
         }
         var onlineIds = activeEntries.Where(e => e.Sync is not null).Select(e => OnlineIdentity(e.Sync!.Text)).OfType<string>().ToHashSet();
         bool missingAssociation = activeEntries.Select(Target).OfType<string>().Any(path => !File.Exists(path));
@@ -242,9 +243,13 @@ public static partial class WorkspaceSynchronization
             var candidates = new List<WorkspaceSyncCandidate>();
             if (exact is null && entry.Sync is { } baseline)
             {
-                string objects = ObjectSignature(baseline.Text);
-                byObjects ??= files.Values.GroupBy(f => ObjectSignature(f.Text)).ToDictionary(g => g.Key, g => g.ToList());
-                if (byObjects.TryGetValue(objects, out var matches)) candidates.AddRange(matches.Where(f => !occupied.Contains(f.Path)));
+                // Empty object lists contain no identity evidence for recovering a missing path.
+                if (ObjectLines(baseline.Text).Length > 0)
+                {
+                    string objects = ObjectSignature(baseline.Text);
+                    byObjects ??= files.Values.GroupBy(f => ObjectSignature(f.Text)).ToDictionary(g => g.Key, g => g.ToList());
+                    if (byObjects.TryGetValue(objects, out var matches)) candidates.AddRange(matches.Where(f => !occupied.Contains(f.Path)));
+                }
                 if (candidates.Count == 0)
                 {
                     var original = OsuBeatmapReader.Read(baseline.Text, baseline.Path);
@@ -320,8 +325,7 @@ public static partial class WorkspaceSynchronization
             if (firstObjects.Contains(ObjectLines("[HitObjects]\n" + line)[0])) return true;
             if (onlineIds.Count == 0) return false;
         }
-        return !foundObject && firstObjects.Contains("")
-            || long.TryParse(id, out long mapId) && mapId > 0 && long.TryParse(set, out long setId) && setId > 0
+        return long.TryParse(id, out long mapId) && mapId > 0 && long.TryParse(set, out long setId) && setId > 0
                 && onlineIds.Contains(setId + "/" + mapId);
     }
 

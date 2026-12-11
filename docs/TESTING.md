@@ -1,5 +1,13 @@
 # Building and Testing
 
+## Empty difficulty identity
+
+`Formats.Tests --reference-discovery-check` covers empty difficulties at known
+paths, unrelated empty files with matching or different metadata, missing sources,
+same-folder additions and online-ID recovery. `App.Tests --library-opening-check`
+opens and reopens an unrelated empty difficulty after an older empty source has
+disappeared, verifying the selected difficulty and project identity.
+
 ## Metadata and playback preferences
 
 `App.Tests --romanised-metadata-check` verifies new-project creation with ASCII

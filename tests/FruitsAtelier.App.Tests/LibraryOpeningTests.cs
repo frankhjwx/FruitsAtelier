@@ -100,6 +100,26 @@ internal static class LibraryOpeningTests
             Check(retired.Wait(TimeSpan.FromSeconds(10)), "retired worker finishes");
             view.Render(canvas, 980, 620);
             Check(!view.LibraryOpening && view.WorkspaceSession is null && completed == 1, "project replacement retires a pending open");
+
+            string emptyRoot = Path.Combine(root, "empty-identity");
+            string emptySongs = Path.Combine(emptyRoot, "Songs"), emptyWorkspace = Path.Combine(emptyRoot, "Workspace");
+            string oldFolder = Path.Combine(emptySongs, "old"), newFolder = Path.Combine(emptySongs, "new");
+            Directory.CreateDirectory(oldFolder); Directory.CreateDirectory(newFolder);
+            string oldPath = Path.Combine(oldFolder, "old.osu"), newPath = Path.Combine(newFolder, "new.osu");
+            string emptyText = string.Format(sourceText, "Original empty").Split("[HitObjects]")[0] + "[HitObjects]\n";
+            File.WriteAllText(oldPath, emptyText);
+            var oldSession = WorkspaceProject.Create(emptyWorkspace, BeatmapProject.FromDocuments([OsuBeatmapReader.ReadFile(oldPath)]), emptySongs);
+            File.Delete(oldPath);
+            File.WriteAllText(newPath, emptyText.Replace("Title:Source", "Title:Unrelated").Replace("Version:Original empty", "Version:New empty"));
+            view = CreateView();
+            view.InitializeLibrary(false, new LibrarySettings { Workspace = emptyWorkspace, Songs = emptySongs,
+                ImportSliderConversion = ImportSliderConversionMode.KeepLegacy });
+            view.BeginLibraryOpen(LibraryDatabase.ReadMetadata(newPath)!, selectDifficulty: true); Pump(view, canvas);
+            Check(view.WorkspaceSession is not null && view.WorkspaceSession.Directory != oldSession.Directory
+                && view.CurrentDifficultyName == "New empty" && SongSetup.Get(view.Document, "Metadata", "Title") == "Unrelated",
+                "Opening an unrelated empty difficulty must not resume a project whose empty source disappeared");
+            view.BeginLibraryOpen(LibraryDatabase.ReadMetadata(newPath)!, selectDifficulty: true); Pump(view, canvas);
+            Check(view.CurrentDifficultyName == "New empty", "Reopening the empty difficulty retains its exact association");
         }
         finally
         {
