@@ -73,7 +73,8 @@ all four fields are filled and **Create** is confirmed; Cancel retains the previ
 project. Unsaved edits use the normal Save, Discard or Cancel prompt before setup.
 Title and artist each have separate original and romanised fields, using the same
 controls as Song Setup. Romanised fields are editable when the original contains
-non-ASCII characters. ASCII originals supply both spellings; leaving an editable
+non-ASCII characters. Replacing an ASCII original with Unicode text preserves the
+earlier ASCII spelling in the romanised field. ASCII originals supply both spellings; leaving an editable
 romanised field blank also uses the original. Both spellings are retained in the
 saved project and optional Songs export.
 Audio is copied to a dedicated directory under `workspace/Resources`, so moving the

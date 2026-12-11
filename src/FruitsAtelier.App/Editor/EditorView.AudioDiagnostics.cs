@@ -42,6 +42,7 @@ public sealed partial class EditorView
     private Task<string>? audioReportTask;
     private string audioReportStatus = "";
     private float audioSettingsContentHeight = 760;
+    internal Rect VarispeedSettingsBounds { get; private set; }
 
     private void DrawAudioSettings(ICanvas c)
     {
@@ -56,6 +57,10 @@ public sealed partial class EditorView
             ToggleSkinSounds, LibrarySettings.UseSkinSounds);
         c.Line(SettingsContentX, y + 44, SettingsContentX + SettingsContentWidth, y + 44, Grid);
         y += 64;
+        VarispeedSettingsBounds = new(SettingsContentX, y, SettingsContentWidth, SettingsControlHeight);
+        ToggleSwitch(c, VarispeedSettingsBounds,
+            L.Get("settings.varispeed"), draftVarispeed, () => draftVarispeed = !draftVarispeed);
+        y = SettingsParagraph(c, L.Get("settings.varispeedHint"), y + 40) + 16;
         c.Text(L.Get("audioDiagnostic.title"), SettingsContentX, y, SettingsSectionSize, Foreground, SettingsContentWidth, true);
         y += 32;
         if (SupportsAudioDiagnostics)

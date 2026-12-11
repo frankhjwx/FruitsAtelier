@@ -44,7 +44,7 @@ internal static class PlaybackSpeedTests
     {
         foreach (int sampleRate in new[] { 44100, 48000 })
         foreach (int channels in new[] { 1, 2 })
-        foreach (double speed in (adjustPitch ? new[] { .75, 1.5 } : new[] { .1, .25, .2501, .5, .75, 1.5 }))
+        foreach (double speed in new[] { .1, .25, .2501, .5, .75, 1.5 })
         {
             var source = new Tone(sampleRate, channels);
             var tempo = new TempoSampleProvider(source, speed, adjustPitch: adjustPitch);

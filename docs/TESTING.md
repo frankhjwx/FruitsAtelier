@@ -1,5 +1,23 @@
 # Building and Testing
 
+## Metadata and playback preferences
+
+`App.Tests --romanised-metadata-check` verifies new-project creation with ASCII
+title/artist followed by Unicode originals, including clearing the original first,
+saved metadata, cancellation and Song Setup history.
+`App.Tests --playback-preferences-check` covers Varispeed default, draft cancellation,
+Apply and persistence, unchanged-speed pitch updates, DT/HT and testplay exits
+resetting editor playback to 100%. `Audio.Tests --mod-speed-check` checks preserved
+and shifted pitch plus duration at editor speeds including 10% and 25%.
+`App.Tests --aimod-check` covers debounced automatic updates after committed edits,
+undo/redo, deferral during gestures and retired workers after document replacement,
+alongside manual refresh, navigation and resource checks.
+
+`FruitsAtelier.App --render-check --playback-preferences-render-check` checks the
+Audio control through native pointer input at two sizes and 96/144/192 DPI in
+English and Chinese. Captures go under `artifacts/tests/playback-preferences/native`.
+Run `--aimod-render-check` for the shared report input and rendering boundaries.
+
 ## Media panel
 
 `App.Tests --media-panel-check` covers root-only media discovery, opt-in subfolder

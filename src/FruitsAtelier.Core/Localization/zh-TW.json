@@ -1,4 +1,7 @@
 {
+  "settings.varispeed": "Varispeed（音高隨播放速度變化）",
+  "settings.varispeedHint": "適用於編輯器和試玩中的音樂。關閉時保持音高，DT/HT 仍會變調。打擊音效保持原音高。",
+  "aimod.refreshPending": "正在更新編輯後的檢查結果…",
   "library.exitPrompt": "確定要結束 Fruits Atelier 嗎？",
   "distance.selectionGap": "物件間隔：{0:0.###} ms",
   "testplay.showFruitStack": "試玩水果堆疊",

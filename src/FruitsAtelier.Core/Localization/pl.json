@@ -1,4 +1,7 @@
 {
+  "settings.varispeed": "Varispeed (wysokość dźwięku zależna od prędkości)",
+  "settings.varispeedHint": "Dotyczy muzyki w edytorze i podczas testowania. Po wyłączeniu zachowuje wysokość dźwięku; DT/HT nadal ją zmieniają. Hitsoundy zachowują oryginalną wysokość.",
+  "aimod.refreshPending": "Aktualizowanie po zmianach…",
   "library.exitPrompt": "Czy na pewno chcesz zamknąć Fruits Atelier?",
   "distance.selectionGap": "Odstęp między obiektami: {0:0.###} ms",
   "testplay.showFruitStack": "Stos owoców w grze testowej",

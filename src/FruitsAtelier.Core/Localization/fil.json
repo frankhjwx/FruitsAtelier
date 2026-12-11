@@ -1,4 +1,7 @@
 {
+  "settings.varispeed": "Varispeed (baguhin ang pitch kasabay ng bilis)",
+  "settings.varispeedHint": "Para sa musika sa editor at testplay. Kapag naka-off, hindi nagbabago ang pitch; binabago pa rin ito ng DT/HT. Hindi nagbabago ang pitch ng hitsounds.",
+  "aimod.refreshPending": "Ina-update pagkatapos ng mga pagbabago…",
   "library.exitPrompt": "Sigurado ka bang gusto mong lumabas sa Fruits Atelier?",
   "distance.selectionGap": "Pagitan ng mga object: {0:0.###} ms",
   "testplay.showFruitStack": "Salansan ng prutas sa testplay",

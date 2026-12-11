@@ -347,7 +347,7 @@ public sealed partial class EditorView
         if (ctrl && key == 86) { RequestPasteSongSetup?.Invoke(); return; }
         string value = songValues[songField];
         if (InputKey("song:" + songField, ref value, key, ctrl, shift, 4096))
-        { songValues[songField] = value; songError = ""; }
+        { SetSongTextValue(value); songError = ""; }
     }
 
     public void PasteSongSetupText(string text, int session)
@@ -356,8 +356,16 @@ public sealed partial class EditorView
             || songField.Length == 0 || !SongFieldEnabled(songField)) return;
         text = new string(text.Where(c => !char.IsControl(c)).ToArray());
         string value = InsertInput("song:" + songField, songValues[songField], text, 4096);
-        songValues[songField] = value; songError = "";
+        SetSongTextValue(value); songError = "";
         if (songField == "Hex" && value.TrimStart('#').Length == 6) CommitSongHex();
         CommitLiveDockEdits();
+    }
+
+    private void SetSongTextValue(string value)
+    {
+        songValues[songField] = value;
+        // Retain the last ASCII spelling through clearing/replacing the original with Unicode text.
+        if (songField is "TitleUnicode" or "ArtistUnicode" && !string.IsNullOrWhiteSpace(value) && !NeedsRomanisation(value))
+            songValues[songField[..^7]] = value;
     }
 }

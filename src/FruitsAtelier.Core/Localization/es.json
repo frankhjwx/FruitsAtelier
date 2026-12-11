@@ -1,4 +1,7 @@
 {
+  "settings.varispeed": "Varispeed (cambiar el tono con la velocidad)",
+  "settings.varispeedHint": "Se aplica a la música del editor y del modo de prueba. Desactivado conserva el tono; DT/HT siguen cambiándolo. Los sonidos de golpe conservan su tono original.",
+  "aimod.refreshPending": "Actualizando tras los cambios…",
   "library.exitPrompt": "¿Seguro que quieres salir de Fruits Atelier?",
   "distance.selectionGap": "Intervalo entre objetos: {0:0.###} ms",
   "testplay.showFruitStack": "Pila de frutas en prueba",

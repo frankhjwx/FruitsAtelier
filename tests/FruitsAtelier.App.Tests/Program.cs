@@ -3,6 +3,8 @@ using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 try
 {
+if (args.Contains("--playback-preferences-check")) { PlaybackPreferenceTests.Run(); TestplayStartupDelayTests.IndependentSpeed(); TestplayModTests.Run(); return 0; }
+if (args.Contains("--romanised-metadata-check")) { AudioProjectTests.Run(); SongSetupTests.Run(); return 0; }
 if (args.Contains("--library-exit-check")) { LibraryExitTests.ExitConfirmation(); LibraryNavigationTests.Run(); Console.WriteLine("PASS Library exit confirmation and navigation"); return 0; }
 if (args.Contains("--media-panel-check")) { MediaPanelTests.Run(); return 0; }
 if (args.Contains("--media-panel-performance")) { MediaPanelTests.Performance(); return 0; }
@@ -465,6 +467,7 @@ var tests = new (string Name, Action Run)[]
     ("Performance diagnostics aggregate slow intervals without changing editor content", PerformanceMetricsTests.Run),
     ("Release audio diagnostic settings persist, scroll and export without blocking", AudioDiagnosticSettingsTests.Run),
     ("Settings audio and skin controls share preferences with original entry points", SettingsPreferencesTests.Run),
+    ("Varispeed settings and testplay exit speed", PlaybackPreferenceTests.Run),
     ("First-run setup persists preferences, isolates auditions and supports debug replay", FirstRunSetupTests.Run),
     ("Acknowledgements require explicit persisted consent before startup", AcknowledgementsTests.Run),
     ("Shortcut routing isolates Timing object nudges and preserves navigation", ShortcutRoutingTests.TimingPage),

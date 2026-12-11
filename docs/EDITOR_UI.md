@@ -855,8 +855,10 @@ mouse wheel to scroll the report continuously.
 
 AiMod opens directly as a side panel. Drag its tab to either dock or reorder it
 with other tabs. Dock placement persists with the workspace layout. Ctrl+Shift+A
-focuses and refreshes the panel. Editing makes the report a stale snapshot; its
-footer asks for a refresh. A restored AiMod panel automatically checks once the
+focuses and refreshes the panel. The visible panel automatically refreshes one
+second after committed edits, undo or redo settle. Active gestures defer checking;
+automatic analysis runs in the background and obsolete results are discarded.
+A restored AiMod panel automatically checks once the
 map is loaded. Switching difficulties replaces the report with a check of the
 new difficulty; painting and resizing do not rerun analysis.
 
@@ -1183,7 +1185,9 @@ General edits artist, title, creator, source and tags for the current difficulty
 All text fields except Tags place their label beside the input. Tags retains a
 wrapped area below its label in the dock. Non-ASCII artist/title text enables a
 separate romanised field; ASCII text supplies both forms; the romanised value
-appears as unframed, read-only text until a separate spelling is needed.
+appears as unframed, read-only text until a separate spelling is needed. Entering
+an ASCII spelling first and then replacing the original with Unicode text retains
+the earlier spelling in the romanised field, including when clearing the original first.
 
 **Sync General Metadata and Colors to all difficulties in this set**, at the
 bottom of General, copies artist, romanised artist, title, romanised title,
@@ -1322,9 +1326,9 @@ The top-bar **Settings** button is available in both Library and Editor. Setting
 
 **Settings > Testplay > Testplay speed** sets an independent starting speed from
 10% to 150% in 5% steps (default 100%). Apply saves it across launches. F5 uses this
-speed for music and gameplay; returning to the editor restores its previous speed.
+speed for music and gameplay; returning to the editor resets playback speed to 100%.
 Autoplay speed shortcuts affect the current testplay session, including retries,
-without changing either the saved testplay preference or the editor speed.
+without changing the saved testplay preference.
 
 Beatmap backgrounds fill the Catch preview and testplay viewport
 without changing their aspect ratio. **Settings > Testplay > Background dim** and
@@ -1486,7 +1490,7 @@ A single click on empty canvas space clears selection without changing playback 
 
 The timestamp block sits left of Play, Pause, Stop and Testplay on the same transport row, followed by the overview timeline. Click the current timestamp to open Jump to time with its value selected. Copy/Paste buttons and Ctrl+C/Ctrl+V (Cmd on macOS) use the system clipboard; Ctrl+A selects the full input. Enter or Jump seeks without beat snapping, and Escape cancels. Inputs accept `mm:ss:ms`, milliseconds, or an osu! timestamp reference such as `03:03:311 (2,3) -`. Invalid input keeps the dialog open; times beyond the track clamp to its end. The dialog blocks background editing and does not change beatmap content.
 
-The bottom status bar places a static **Playback speed** label and six always-visible buttons immediately left of **Volume**. The buttons select **10%, 25%, 50%, 75%, 100%, and 150%** playback speed with one click; the current preset is highlighted. Only song tempo changes, with pitch preserved. Hitsounds keep their original pitch and real-time duration, with trigger times mapped to the music clock. Changing speed preserves the map position and play/pause state. This setting does not edit or export beatmap timing.
+The bottom status bar places a static **Playback speed** label and six always-visible buttons immediately left of **Volume**. The buttons select **10%, 25%, 50%, 75%, 100%, and 150%** playback speed with one click; the current preset is highlighted. Music preserves pitch by default. **Settings → Audio → Varispeed** makes music pitch follow playback speed in the editor and testplay; the preference is saved with Apply. DT/HT continue to change pitch independently of this switch. Hitsounds keep their original pitch and real-time duration, with trigger times mapped to the music clock. Changing speed preserves the map position and play/pause state. This setting does not edit or export beatmap timing.
 
 In the editor, the status-bar **Volume** button or **View → Volume** opens three vertical bars, ordered Master, Music and Effect from left to right, from 0% to 100%. Alt+Left/Right selects a channel; Alt+Up/Down opens the controls and changes the selected channel by five percentage points. The shortcuts also show the controls during testplay and take precedence over catcher movement. The controls fade in over 120 ms, wait 800 ms after interaction, then fade out over 150 ms. Hovering, dragging or holding an adjustment key keeps them visible; Esc dismisses them in the editor. Changes apply immediately and persist after mouse release or a keyboard adjustment. Master multiplies both channels; Music and Effect independently control music and preview/testplay samples. Opening the controls preserves active drawing drafts. Muting does not pause playback or change the beatmap.
 

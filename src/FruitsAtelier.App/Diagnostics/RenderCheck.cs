@@ -1111,6 +1111,11 @@ internal static class RenderCheck
             AppLog.Write("On-open timing alignment native rendering and input checks passed.");
             return;
         }
+        if (Environment.GetCommandLineArgs().Contains("--playback-preferences-render-check"))
+        {
+            PlaybackPreferencesRenderCheck.Run(canvas);
+            return;
+        }
         if (Environment.GetCommandLineArgs().Contains("--aimod-render-check"))
         {
             foreach (int dpi in new[] { 96, 144, 192 })
