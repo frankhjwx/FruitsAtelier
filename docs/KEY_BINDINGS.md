@@ -100,7 +100,7 @@ Compose shortcut remain accessible through their existing menus and controls.
 | F3 | Open the Timing page. |
 | F4 | Open Song Setup. |
 | F5 | Start testplay at the playhead with the configured lead-in. |
-| Ctrl+Shift+A | Open AiMod for the current difficulty. |
+| Ctrl+Shift+A | Open or refresh AiMod for the current difficulty. |
 | F6 | Open Timing and Control Points. |
 | F12 | Copy the current editor window content to the system clipboard as an image, including visible dialogs or testplay. Paste it into a chat or image editor. |
 | Esc | Dismiss the current field, popup, menu or gesture first. From idle Compose, request return to Library; from Timing, return to Compose. Unsaved changes can prompt. In the Library main view, open the exit confirmation; Enter or Esc cancels it. |

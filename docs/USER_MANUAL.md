@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.4.12
+User Manual | Version 1.5.0
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.4.12. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.5.0. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -367,13 +367,13 @@ In Compose with Beat Snap enabled, pausing aligns to the nearest current Snap gr
 
 Choose **10%, 25%, 50%, 75%, 100% or 150%** in the transport. For finer adjustments, use **Ctrl+Up / Down** to change speed by 25 percentage points, or **Ctrl+Shift+Up / Down** for 5 points. The range is 10%–150%.
 
-Changing speed preserves the current map position and play/pause state. The song changes tempo while retaining its pitch. Hitsounds retain their original pitch and real-time duration, with their triggers following the music clock.
+Changing speed preserves the current map position and play/pause state. Music keeps its pitch by default. To make pitch follow playback speed in the editor and Testplay, turn on **Settings → Audio → Varispeed** and select **Apply**. DT and HT change pitch even when Varispeed is off. Hitsounds retain their original pitch and real-time duration, with their triggers following the music clock.
 
 Choose **100%** to return to normal speed. Slowing playback does not alter the categories shown by Movement Analysis.
 
 ### Testplay starting speed
 
-**Settings → Testplay → Testplay speed** sets an independent starting speed from 10% to 150%, in 5-point steps. Apply the setting, seek to the desired section and press **F5**. Returning to the editor restores its previous playback speed.
+**Settings → Testplay → Testplay speed** sets an independent starting speed from 10% to 150%, in 5-point steps. Apply the setting, seek to the desired section and press **F5**. Returning to the editor resets playback speed to 100%.
 
 Speed changes made inside Testplay apply to that session and retries. They do not overwrite the saved starting-speed preference. See Testplay.
 
@@ -586,7 +586,7 @@ Unlock droplet selection when necessary, then click an event twice to select the
 
 ### Clear internal controls
 
-Select sliders and use the Inspector/action-list **Clear internal anchors** action. **Ctrl+Shift+A** opens AiMod. FA replaces their paths with straight endpoint-to-endpoint segments. This removes internal anchors and handles while retaining endpoint positions and times, repeats and object metadata. Selected Legacy Sliders convert to FSliders as part of the operation.
+Select sliders and use the Inspector/action-list **Clear internal anchors** action. FA replaces their paths with straight endpoint-to-endpoint segments. This removes internal anchors and handles while retaining endpoint positions and times, repeats and object metadata. Selected Legacy Sliders convert to FSliders as part of the operation.
 
 For all FSliders in the active difficulty, use **Edit → Clear all internal slider nodes**. Convert Legacy Sliders first if they should be included in this batch. Either operation supports Undo; Lock Notes blocks it.
 
@@ -877,7 +877,7 @@ Open **Layout → Song Setup** or press **F4** to select its dock. General, Diff
 
 Artist, title, creator, source and tags are shared across the project's difficulties. Difficulty Name applies only to the active difficulty.
 
-Non-ASCII artist/title text allows a separate romanised spelling. ASCII text supplies both forms. Changing General's romanised display preference in Settings changes how metadata is shown, not the stored map text.
+Non-ASCII artist/title text allows a separate romanised spelling. ASCII text supplies both forms. Enter the romanised spelling first, then replace the original with Unicode text to keep both spellings. Changing General's romanised display preference in Settings changes how metadata is shown, not the stored map text.
 
 ### Difficulty
 
@@ -1053,7 +1053,7 @@ Open it through **Layout → Preview**, or use the existing edge control. Choose
 
 ### Start a test
 
-Seek to the section and press **F5**. Testplay uses the selected preview mod. **Settings → Testplay → Testplay speed** sets its independent starting speed from 10% to 150%; returning restores the editor's previous speed.
+Seek to the section and press **F5**. Testplay uses the selected preview mod. **Settings → Testplay → Testplay speed** sets its independent starting speed from 10% to 150%; returning resets editor playback to 100%.
 
 **Testplay lead-in** provides 0–5 seconds of preparation, one second by default. At the song's beginning, FA also provides opening preparation. Space activates Skip while a long intro offers it.
 
@@ -1090,7 +1090,7 @@ Video and storyboard playback follows the song transport in editing, Preview and
 
 ### Run the check
 
-Press Ctrl+Shift+A or open the AiMod dock. Inspect Compose, Design, Timing, Meta and Mapset findings. Checks use exported Catch objects and leave map content and undo history unchanged. Refresh after edits; changing difficulty checks its current data. A successful collaboration sync refreshes an open report.
+Press Ctrl+Shift+A or open the AiMod dock. Inspect Compose, Design, Timing, Meta and Mapset findings. Checks use exported Catch objects and leave map content and undo history unchanged. The visible panel checks again one second after you finish editing, undo or redo. Select **Refresh** to check immediately. Switching difficulties checks the new difficulty. A successful collaboration sync refreshes an open report.
 
 ### Read and navigate
 
@@ -1321,7 +1321,7 @@ Compose shortcut remain accessible through their existing menus and controls.
 | F3 | Open the Timing page. |
 | F4 | Open Song Setup. |
 | F5 | Start testplay at the playhead with the configured lead-in. |
-| Ctrl+Shift+A | Open AiMod for the current difficulty. |
+| Ctrl+Shift+A | Open or refresh AiMod for the current difficulty. |
 | F6 | Open Timing and Control Points. |
 | F12 | Copy the current editor window content to the system clipboard as an image, including visible dialogs or testplay. Paste it into a chat or image editor. |
 | Esc | Dismiss the current field, popup, menu or gesture first. From idle Compose, request return to Library; from Timing, return to Compose. Unsaved changes can prompt. In the Library main view, open the exit confirmation; Enter or Esc cancels it. |
