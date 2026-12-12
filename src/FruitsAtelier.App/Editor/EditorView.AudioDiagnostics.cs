@@ -55,12 +55,13 @@ public sealed partial class EditorView
         SettingsButton(c, new(SettingsContentX, y, SettingsContentWidth, SettingsControlHeight),
             L.Get(LibrarySettings.UseSkinSounds ? "settings.skinSoundsOn" : "settings.skinSoundsOff"),
             ToggleSkinSounds, LibrarySettings.UseSkinSounds);
+        y += 44;
+        VarispeedSettingsBounds = new(SettingsContentX, y, SettingsContentWidth, SettingsControlHeight);
+        SettingsButton(c, VarispeedSettingsBounds,
+            L.Get(draftVarispeed ? "settings.varispeedOn" : "settings.varispeedOff"),
+            () => draftVarispeed = !draftVarispeed, draftVarispeed);
         c.Line(SettingsContentX, y + 44, SettingsContentX + SettingsContentWidth, y + 44, Grid);
         y += 64;
-        VarispeedSettingsBounds = new(SettingsContentX, y, SettingsContentWidth, SettingsControlHeight);
-        ToggleSwitch(c, VarispeedSettingsBounds,
-            L.Get("settings.varispeed"), draftVarispeed, () => draftVarispeed = !draftVarispeed);
-        y = SettingsParagraph(c, L.Get("settings.varispeedHint"), y + 40) + 16;
         c.Text(L.Get("audioDiagnostic.title"), SettingsContentX, y, SettingsSectionSize, Foreground, SettingsContentWidth, true);
         y += 32;
         if (SupportsAudioDiagnostics)

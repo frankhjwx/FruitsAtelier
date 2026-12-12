@@ -1,5 +1,6 @@
 {
-  "settings.varispeed": "Varispeed (ubah nada mengikuti kecepatan)",
+  "settings.varispeedOn": "Varispeed (ubah nada mengikuti kecepatan): Aktif",
+  "settings.varispeedOff": "Varispeed (ubah nada mengikuti kecepatan): Mati",
   "settings.varispeedHint": "Berlaku untuk musik di editor dan testplay. Saat nonaktif, nada tetap; DT/HT tetap mengubahnya. Nada hitsound tetap seperti aslinya.",
   "aimod.refreshPending": "Memperbarui setelah perubahan…",
   "library.exitPrompt": "Yakin ingin keluar dari Fruits Atelier?",

@@ -1,5 +1,6 @@
 {
-  "settings.varispeed": "Varispeed（再生速度に合わせて音程を変更）",
+  "settings.varispeedOn": "Varispeed（再生速度に合わせて音程を変更）：オン",
+  "settings.varispeedOff": "Varispeed（再生速度に合わせて音程を変更）：オフ",
   "settings.varispeedHint": "エディターとテストプレイの音楽に適用します。オフでは音程を維持しますが、DT/HT は引き続き音程を変更します。ヒットサウンドの音程は変わりません。",
   "aimod.refreshPending": "編集後の結果を更新中…",
   "library.exitPrompt": "Fruits Atelier を終了しますか？",

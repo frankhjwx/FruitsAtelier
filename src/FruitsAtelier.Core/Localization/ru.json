@@ -1,5 +1,6 @@
 {
-  "settings.varispeed": "Varispeed (высота тона зависит от скорости)",
+  "settings.varispeedOn": "Varispeed (высота тона зависит от скорости): Вкл.",
+  "settings.varispeedOff": "Varispeed (высота тона зависит от скорости): Выкл.",
   "settings.varispeedHint": "Применяется к музыке в редакторе и тестовой игре. При отключении высота тона сохраняется; DT/HT по-прежнему её меняют. Звуки ударов сохраняют исходную высоту тона.",
   "aimod.refreshPending": "Обновление после изменений…",
   "library.exitPrompt": "Вы уверены, что хотите выйти из Fruits Atelier?",

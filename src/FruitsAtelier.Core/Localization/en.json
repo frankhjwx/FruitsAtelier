@@ -1,5 +1,6 @@
 {
-  "settings.varispeed": "Varispeed (change pitch with playback speed)",
+  "settings.varispeedOn": "Varispeed (change pitch with playback speed): On",
+  "settings.varispeedOff": "Varispeed (change pitch with playback speed): Off",
   "settings.varispeedHint": "Applies to music in the editor and testplay. Off preserves pitch; DT/HT still change pitch. Hitsounds keep their original pitch.",
   "aimod.refreshPending": "Updating after edits…",
   "library.exitPrompt": "Are you sure you want to exit Fruits Atelier?",

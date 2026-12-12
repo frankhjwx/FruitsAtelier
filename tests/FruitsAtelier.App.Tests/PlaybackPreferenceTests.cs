@@ -22,15 +22,22 @@ internal static class PlaybackPreferenceTests
                 var pitchRequests = new List<bool>();
                 ui.View.RequestPlaybackSpeed = _ => pitchRequests.Add(ui.View.PlaybackAdjustPitch);
                 Check(!ui.View.PlaybackAdjustPitch, "Varispeed defaults off");
-                OpenAudio(); ui.ClickText(L.Get("settings.varispeed"));
+                OpenAudio();
+                var row = ui.View.VarispeedSettingsBounds;
+                bool HintVisible() => ui.Canvas.Texts.Any(t => t.Value.Length > 8 && L.Get("settings.varispeedHint").StartsWith(t.Value, StringComparison.Ordinal));
+                ui.View.PointerMove(row.Right - 8, row.Y + 10, false, false); ui.Paint();
+                Check(HintVisible(), "Hovering the far side of the Varispeed row reveals pitch details");
+                ui.View.PointerMove(row.X, row.Y - 8, false, false); ui.Paint();
+                Check(!HintVisible(), "Pitch details disappear outside the row");
+                ui.ClickText(L.Get("settings.varispeedOff"));
                 Check(!ui.View.PlaybackAdjustPitch, "Varispeed remains a draft until Apply");
                 ui.Key(27); OpenAudio(); ui.View.ApplySettings(path);
                 Check(!ui.View.LibrarySettings.Varispeed, "Cancel discards varispeed draft");
-                ui.ClickText(L.Get("settings.varispeed")); ui.View.ApplySettings(path);
+                ui.ClickText(L.Get("settings.varispeedOff")); ui.View.ApplySettings(path);
                 Check(LibrarySettings.Load(path).Varispeed && ui.View.PlaybackAdjustPitch
                     && ui.View.PlaybackSpeed == .25 && pitchRequests.SequenceEqual([true]),
                     "Apply persists varispeed and updates pitch at unchanged speed");
-                ui.ClickText(L.Get("settings.varispeed")); ui.View.ApplySettings(path);
+                ui.ClickText(L.Get("settings.varispeedOn")); ui.View.ApplySettings(path);
                 Check(!LibrarySettings.Load(path).Varispeed && !ui.View.PlaybackAdjustPitch
                     && pitchRequests.SequenceEqual([true, false]), "Disabling varispeed restores tempo mode");
                 ui.Key(27);

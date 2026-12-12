@@ -1,5 +1,6 @@
 {
-  "settings.varispeed": "Varispeed (cambiar el tono con la velocidad)",
+  "settings.varispeedOn": "Varispeed (cambiar el tono con la velocidad): activado",
+  "settings.varispeedOff": "Varispeed (cambiar el tono con la velocidad): Desactivado",
   "settings.varispeedHint": "Se aplica a la música del editor y del modo de prueba. Desactivado conserva el tono; DT/HT siguen cambiándolo. Los sonidos de golpe conservan su tono original.",
   "aimod.refreshPending": "Actualizando tras los cambios…",
   "library.exitPrompt": "¿Seguro que quieres salir de Fruits Atelier?",

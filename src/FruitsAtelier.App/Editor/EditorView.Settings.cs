@@ -387,6 +387,9 @@ public sealed partial class EditorView
             active: canApply, enabled: canApply);
         if (settingsColourIndex >= 0) DrawSettingsColourPicker(c);
         if (settingsCategory == SettingsCategory.Workspace) DrawStorageTooltip(c);
+        if (settingsCategory == SettingsCategory.Audio && workspaceScrollBounds.Contains(mouseX, mouseY)
+            && VarispeedSettingsBounds.Contains(mouseX, mouseY))
+            DrawPaletteTooltip(c, L.Get("settings.varispeedHint"), VarispeedSettingsBounds, left: false, above: true, centered: true);
     }
 
     private static string HitLightingKey(CatchHitLightingMode mode) => mode switch
