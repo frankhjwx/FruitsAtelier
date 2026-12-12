@@ -1,4 +1,8 @@
 {
+  "settings.varispeedOn": "Varispeed (toonhoogte volgt afspeelsnelheid): Aan",
+  "settings.varispeedOff": "Varispeed (toonhoogte volgt afspeelsnelheid): Uit",
+  "settings.varispeedHint": "Geldt voor muziek in de editor en testplay. Uit behoudt de toonhoogte; DT/HT blijven deze veranderen. Hitsounds behouden hun oorspronkelijke toonhoogte.",
+  "aimod.refreshPending": "Bijwerken na wijzigingen…",
   "library.exitPrompt": "Weet je zeker dat je Fruits Atelier wilt afsluiten?",
   "distance.selectionGap": "Tijd tussen objecten: {0:0.###} ms",
   "testplay.showFruitStack": "Fruitstapel tijdens testspel",

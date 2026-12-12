@@ -30,7 +30,6 @@ public sealed partial class EditorView
     private readonly Dictionary<Guid, double> testplayApproachRates = [];
     public double TestplayApproachRate => testplayApproachRates.GetValueOrDefault(difficulties[activeDifficulty].Id, PreviewApproachRate);
     private double testplayReturnPosition;
-    private double testplayReturnSpeed;
     private bool testplayWithAudio;
     private double transportSampleAt, transportSamplePosition, transportSampleLeadMs;
     public bool IsTestplaying => testplay is not null;
@@ -87,7 +86,6 @@ public sealed partial class EditorView
         PrepareTestplayMenuSounds();
         testplayWithAudio = AudioReady;
         ResetHitsounds();
-        testplayReturnSpeed = PlaybackSpeed;
         bool restartAudio = AudioReady && AudioPlaying
             && (testplayStart < testplayReturnPosition || PlaybackSpeed != ConfiguredTestplaySpeed);
         if (restartAudio)
@@ -180,7 +178,7 @@ public sealed partial class EditorView
             if (RequestPausePlayback is not null) RequestPausePlayback();
             else if (AudioPlaying) RequestTogglePlayback?.Invoke();
         }
-        SetPlaybackSpeed(testplayReturnSpeed);
+        SetPlaybackSpeed(1);
         SeekTo(returnTime);
         StatusMessage = L.Get("testplay.returned");
     }

@@ -34,8 +34,9 @@ internal static class SliderImportDetectionTests
             Check(SliderImportEditing.LooksCompensated(map), "A matching majority above 80% was excluded.");
             for (int i = 0; i < 100; i++) map.Fruits.Add(new() { TimeMs = 5000 + i * 100, X = 30, Y = 20 + i });
             Check(SliderImportEditing.LooksCompensated(map), "Standalone fruit layout changed the slider percentage.");
-            map.ImportedSliders.Add(Slider(type, [0, 10], 10));
-            Check(!SliderImportEditing.LooksCompensated(map), "The denominator omitted sliders without droplets.");
+            for (int i = 0; i < 100; i++) map.ImportedSliders.Add(Slider(type, [0, 10], 10));
+            Check(SliderImportEditing.CompensatedSliderRatio(map) == 5d / 6,
+                "Head/tail-only sliders diluted compensated evidence.");
 
             void AddMatch()
             {
@@ -45,15 +46,27 @@ internal static class SliderImportDetectionTests
         }
         Check(!SliderImportEditing.LooksCompensated(Map()), "An empty map qualified.");
         Check(SliderImportEditing.CompensatedSliderRatio(Map()) == 0, "Empty maps have no compensated evidence.");
+        var fruitOnly = Map();
+        fruitOnly.ImportedSliders.Add(Slider('L', [0, 10], 10));
+        fruitOnly.ImportedSliders.Add(Slider('B', [0, 0], 0));
+        Check(SliderImportEditing.CompensatedSliderRatio(fruitOnly) == 0, "Maps without droplets qualified.");
         foreach (int matching in new[] { 16, 18, 19, 20 })
         {
             var boundary = Map();
             for (int i = 0; i < 20; i++) boundary.ImportedSliders.Add(Slider('L', i < matching ? [0, 16, 40] : [0, 40], 40));
             Check(SliderImportEditing.CompensatedSliderRatio(boundary) == matching / 20d, "Exact slider-match ratio at the 80%, 90%, 95% and 100% boundaries.");
+            for (int i = 0; i < 80; i++) boundary.ImportedSliders.Add(Slider('B', [0, 10], 10));
+            Check(SliderImportEditing.CompensatedSliderRatio(boundary) == matching / 20d,
+                "Fruit-only sliders changed the source confirmation threshold.");
         }
         var curve = Slider('L', [0, 16, 40], 40);
         curve.PathType = 'B';
         Check(!Detect(curve), "Bezier control points were mistaken for straight-segment anchors.");
+        var mixed = Map();
+        mixed.ImportedSliders.Add(Slider('L', [0, 16, 40], 40));
+        mixed.ImportedSliders.Add(curve);
+        Check(SliderImportEditing.CompensatedSliderRatio(mixed) == .5,
+            "Curved sliders with droplets must count as nonmatching evidence.");
 
         // A 1000ms slider has its regular droplet at distance 100; all tiny anchors
         // remain when removing that one point, so large droplets must also be checked.

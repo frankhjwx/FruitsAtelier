@@ -106,8 +106,11 @@ repair. Required resources are still validated before export.
 Existing paths are checked by content, not only modification time and size. When a
 path disappears, the last synchronized object sequence locates rename candidates.
 Discovery filters unrelated files by their normalized first object or online IDs
-before comparing complete object sequences. Empty maps and metadata stored after
-the object section remain supported.
+before comparing complete object sequences. Empty maps retain known-path
+associations, but an empty object sequence cannot identify a moved file. Missing
+empty maps require matching positive beatmap and set IDs for automatic discovery;
+otherwise they remain missing until explicitly associated. Matching metadata alone
+does not establish identity. Metadata stored after the object section remains supported.
 Positive beatmap and set IDs provide additional candidates when objects changed.
 Multiple candidates require explicit association. Identical copies at different
 live paths remain separate files. An unavailable root or an unreadable live file

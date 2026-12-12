@@ -121,6 +121,8 @@ internal static class AudioProjectTests
             retry.View.LibrarySettings.OsuRoot = Path.Combine(root, "unavailable-osu");
             retry.View.BeginAudioProject(source); retry.Paint();
             Set(retry, "TitleUnicode", "Retry"); Set(retry, "ArtistUnicode", "Artist"); Set(retry, "Creator", "Mapper"); Set(retry, "Version", "Easy");
+            Set(retry, "TitleUnicode", ""); Set(retry, "TitleUnicode", "日本語タイトル");
+            Set(retry, "ArtistUnicode", "日本語アーティスト");
             retry.Key(13);
             Wait(retry);
             Check(retry.View.SongSetupVisible && retry.View.WorkspaceSession is null && NoProject(retry.View.LibrarySettings.Workspace), "Unavailable Songs keeps the draft without a partial project");
@@ -128,7 +130,10 @@ internal static class AudioProjectTests
             Check(retry.View.WorkspaceSession is not null, "Failed creation can retry locally with the same fields");
             var retryMap = WorkspaceProject.Open(retry.View.WorkspaceSession!.Directory).Project.Difficulties.Single().Document;
             Check(SongSetup.Get(retryMap, "Metadata", "Title") == "Retry" && SongSetup.Get(retryMap, "Metadata", "Artist") == "Artist",
-                "ASCII original metadata supplies the disabled romanised fields");
+                "Replacing ASCII originals with Unicode retains both romanised spellings");
+            Check(SongSetup.Get(retryMap, "Metadata", "TitleUnicode") == "日本語タイトル"
+                && SongSetup.Get(retryMap, "Metadata", "ArtistUnicode") == "日本語アーティスト",
+                "Unicode originals and earlier romanised spellings persist independently");
             string copiedAudio = retry.View.Document.AudioPath!;
             File.Delete(source);
             Check(File.Exists(copiedAudio), "Removing the source MP3 does not break the project");

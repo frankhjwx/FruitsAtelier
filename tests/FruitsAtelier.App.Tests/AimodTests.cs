@@ -81,6 +81,7 @@ internal static class AimodTests
     }
     public static void Run()
     {
+        AutoRefresh();
         StaleNavigation();
         string previous = L.Language;
         try
@@ -122,6 +123,58 @@ internal static class AimodTests
             }
         }
         finally { L.SetLanguage(previous); }
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        private long ticks;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => ticks;
+        public void Advance(int milliseconds) => ticks += milliseconds;
+    }
+
+    private static void AutoRefresh()
+    {
+        var clock = new Clock();
+        var ui = new Ui(false, clock);
+        var map = new MapDocument { IsDemo = false, DurationMs = 10000 };
+        map.Fruits.AddRange([new() { TimeMs = 1000, X = 100 }, new() { TimeMs = 1005, X = 200 }]);
+        ui.LoadDocument(map); ui.View.ShowAimod(); ui.Paint();
+        var history = (EditorHistory)typeof(EditorView).GetProperty("history", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(ui.View)!;
+        var taskField = typeof(EditorView).GetField("aimodRefreshTask", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Check(ui.View.AimodErrors.Count == 1, "Initial overlap is reported");
+        history.Begin("Move note"); history.Document.Fruits[1].TimeMs = 2000;
+        clock.Advance(2000); ui.Paint();
+        Check(taskField.GetValue(ui.View) is null && ui.View.AimodErrors.Count == 1, "Uncommitted dragging does not submit automatic analysis");
+        history.Commit(); ui.Paint(); clock.Advance(999); ui.Paint();
+        Check(taskField.GetValue(ui.View) is null && ui.View.AimodErrors.Count == 1, "Committed changes debounce for one second");
+        clock.Advance(1); Settle();
+        Check(ui.View.AimodErrors.Count == 0 && !ui.View.AimodIssues.Any(i => i.Code == "overlap"), "Fixed warnings disappear without manual refresh");
+        var report = ui.View.AimodIssues;
+        clock.Advance(5000); ui.Paint();
+        Check(ReferenceEquals(report, ui.View.AimodIssues), "Idle repaint does not reanalyze");
+        history.Undo(); ui.Paint(); clock.Advance(1000); Settle();
+        Check(ui.View.AimodErrors.Count == 1, "Undo restores the overlap report");
+        history.Redo(); ui.Paint(); clock.Advance(1000); ui.Paint();
+        Check(taskField.GetValue(ui.View) is Task, "Redo submits automatic analysis");
+        history.Undo(); ui.Paint(); Settle();
+        Check(ui.View.AimodErrors.Count == 1, "A newer edit prevents the previous worker from publishing");
+        clock.Advance(1000); Settle();
+        Check(ui.View.AimodErrors.Count == 1, "Replacement analysis uses the newest revision");
+        history.Redo(); ui.Paint(); clock.Advance(1000); ui.Paint();
+        ui.LoadDocument(new MapDocument { IsDemo = false });
+        Thread.Sleep(30); ui.Paint();
+        Check(ui.View.AimodErrors.Count == 0 && !ui.View.AimodIssues.Any(i => i.Code == "overlap"), "Retired worker cannot publish into a replacement difficulty");
+        ui.View.NewProject();
+
+        void Settle()
+        {
+            ui.Paint();
+            var timeout = System.Diagnostics.Stopwatch.StartNew();
+            while (taskField.GetValue(ui.View) is Task && timeout.Elapsed < TimeSpan.FromSeconds(10))
+            { Thread.Sleep(1); ui.Paint(); }
+            Check(taskField.GetValue(ui.View) is null, "Automatic analysis completed");
+        }
     }
 
     private static void DisabledMediaDiagnostics()

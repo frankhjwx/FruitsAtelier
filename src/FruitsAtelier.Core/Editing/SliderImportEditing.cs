@@ -13,20 +13,28 @@ public static class SliderImportEditing
     {
         if (document.ImportedSliders.Count == 0) return 0;
         var timing = new TimingMap.Lookup(document);
-        int matching = document.ImportedSliders.Count(slider => HasDropletAnchors(document, slider, timing));
-        return matching / (double)document.ImportedSliders.Count;
+        int matching = 0, eligible = 0;
+        foreach (var slider in document.ImportedSliders)
+        {
+            if (HasDropletAnchors(document, slider, timing) is not { } matches) continue;
+            eligible++;
+            if (matches) matching++;
+        }
+        return eligible == 0 ? 0 : matching / (double)eligible;
     }
 
-    private static bool HasDropletAnchors(MapDocument document, ImportedSlider slider, TimingMap.Lookup timing)
+    private static bool? HasDropletAnchors(MapDocument document, ImportedSlider slider, TimingMap.Lookup timing)
     {
-        if (slider.ControlPoints.Count < 2 || !HasLinearSegments(slider)) return false;
         double length = slider.GetGeometry().Distance;
-        if (length <= 0) return false;
+        if (length <= 0) return null;
         double velocity = ImportedSliderConverter.VelocityAt(document, slider, timing);
         double tickDistance = LegacyCatchRules.TickDistance(document, velocity, timing.At(slider.TimeMs).BeatLengthMs,
             ImportedSliderConverter.SliderVelocityAt(document, slider, timing));
         var events = LegacyCatchRules.CreateNested(slider.TimeMs, length / velocity,
             velocity, tickDistance, length, slider.SpanCount, quantizeStart: true, legacyImported: true);
+        // Head/tail-only sliders provide no evidence about droplet compensation.
+        if (!events.Any(item => item.Kind != CatchObjectKind.Fruit)) return null;
+        if (slider.ControlPoints.Count < 2 || !HasLinearSegments(slider)) return false;
         var anchors = new List<double> { 0 };
         double distance = 0;
         for (int i = 1; i < slider.ControlPoints.Count; i++)

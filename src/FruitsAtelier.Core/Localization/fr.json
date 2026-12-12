@@ -1,4 +1,8 @@
 {
+  "settings.varispeedOn": "Varispeed (hauteur liée à la vitesse de lecture) : activé",
+  "settings.varispeedOff": "Varispeed (hauteur liée à la vitesse de lecture) : Désactivé",
+  "settings.varispeedHint": "S’applique à la musique dans l’éditeur et en test. Désactivé, conserve la hauteur ; DT/HT la modifient toujours. Les hitsounds conservent leur hauteur d’origine.",
+  "aimod.refreshPending": "Mise à jour après les modifications…",
   "library.exitPrompt": "Voulez-vous vraiment quitter Fruits Atelier ?",
   "distance.selectionGap": "Intervalle entre objets : {0:0.###} ms",
   "testplay.showFruitStack": "Pile de fruits en test",

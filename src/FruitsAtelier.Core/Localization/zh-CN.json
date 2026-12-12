@@ -1,4 +1,8 @@
 {
+  "settings.varispeedOn": "Varispeed（音高随播放速度变化）：开",
+  "settings.varispeedOff": "Varispeed（音高随播放速度变化）：关",
+  "settings.varispeedHint": "适用于编辑器和试玩中的音乐。关闭时保持音高，DT/HT 仍会变调。打击音效保持原音高。",
+  "aimod.refreshPending": "正在更新编辑后的检查结果…",
   "library.exitPrompt": "确定要退出 Fruits Atelier 吗？",
   "distance.selectionGap": "对象间隔：{0:0.###} ms",
   "testplay.showFruitStack": "试打水果堆叠",

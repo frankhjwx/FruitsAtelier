@@ -44,7 +44,7 @@ internal static class TestplayModTests
         ui.View.StartTestplay(); ui.Paint();
         Check(ui.View.IsTestplaying && ui.View.PlaybackSpeed == .75 && ui.View.TestplayApproachRate == 10, "Gameplay applies mod speed and difficulty.");
         ui.View.StopTestplay();
-        Check(ui.View.PlaybackSpeed == .5 && !ui.View.IsDirty && ui.View.Document.ContentEquals(map), "Exit restores editor speed without content edits.");
+        Check(ui.View.PlaybackSpeed == 1 && !ui.View.IsDirty && ui.View.Document.ContentEquals(map), "Exit resets editor speed without content edits.");
         string path = Path.GetFullPath("artifacts/tests/testplay-mods.json");
         ui.View.LibrarySettings.Save(path);
         var loaded = LibrarySettings.Load(path);

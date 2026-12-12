@@ -20,6 +20,7 @@ public sealed partial class EditorView
     };
     private SettingsCategory settingsCategory;
     private bool draftAudioDiagnostics, draftAudioDiagnosticFrames;
+    private bool draftVarispeed;
     private string draftAudioDiagnosticProfile = "event-10";
     private bool draftRomanisedMetadata;
     private string draftMapperUsernames = "";
@@ -128,6 +129,7 @@ public sealed partial class EditorView
     {
         ResetShortcutDraft();
         draftAudioDiagnostics = LibrarySettings.AudioDiagnostics;
+        draftVarispeed = LibrarySettings.Varispeed;
         draftAudioDiagnosticFrames = LibrarySettings.AudioDiagnosticFrames;
         draftAudioDiagnosticProfile = LibrarySettings.AudioDiagnosticProfile;
         draftWorkspace = LibrarySettings.Workspace;
@@ -178,6 +180,7 @@ public sealed partial class EditorView
         draftSettingsColours[5] != LibrarySettings.CanvasCentreLineColour ||
         draftCanvasGridOpacity != LibrarySettings.CanvasGridOpacity ||
         draftMovementLabelTimeThresholdMs != LibrarySettings.MovementLabelTimeThresholdMs ||
+        draftVarispeed != LibrarySettings.Varispeed ||
         draftAudioDiagnostics != LibrarySettings.AudioDiagnostics ||
         draftAudioDiagnosticFrames != LibrarySettings.AudioDiagnosticFrames ||
         draftAudioDiagnosticProfile != LibrarySettings.AudioDiagnosticProfile ||
@@ -384,6 +387,9 @@ public sealed partial class EditorView
             active: canApply, enabled: canApply);
         if (settingsColourIndex >= 0) DrawSettingsColourPicker(c);
         if (settingsCategory == SettingsCategory.Workspace) DrawStorageTooltip(c);
+        if (settingsCategory == SettingsCategory.Audio && workspaceScrollBounds.Contains(mouseX, mouseY)
+            && VarispeedSettingsBounds.Contains(mouseX, mouseY))
+            DrawPaletteTooltip(c, L.Get("settings.varispeedHint"), VarispeedSettingsBounds, left: false, above: true, centered: true);
     }
 
     private static string HitLightingKey(CatchHitLightingMode mode) => mode switch
@@ -514,6 +520,7 @@ public sealed partial class EditorView
             settings.MasterVolume = LibrarySettings.MasterVolume; settings.SongVolume = LibrarySettings.SongVolume; settings.HitsoundVolume = LibrarySettings.HitsoundVolume;
             settings.UseSkinSounds = LibrarySettings.UseSkinSounds;
             settings.AudioDiagnostics = draftAudioDiagnostics;
+            settings.Varispeed = draftVarispeed;
             settings.AudioDiagnosticFrames = draftAudioDiagnosticFrames;
             settings.AudioDiagnosticProfile = draftAudioDiagnosticProfile;
             settings.PlaybackLineFromBottom = LibrarySettings.PlaybackLineFromBottom;
@@ -552,6 +559,7 @@ public sealed partial class EditorView
             if (lazerEditingChanged) CancelInteraction();
             bool mediaChanged = settings.EnableVideoStoryboard != LibrarySettings.EnableVideoStoryboard;
             SaveLibraryMemory(); LibrarySettings = settings;
+            SetPlaybackSpeed(PlaybackSpeed);
             if (mediaChanged) ApplyMediaPreference();
             if (workspaceChanged) ConfigurePatternGallery(Path.Combine(settings.Workspace, "Patterns"));
             if (lazerEditingChanged) ResetLazerPresentation();

@@ -1,4 +1,8 @@
 {
+  "settings.varispeedOn": "Varispeed (เปลี่ยนระดับเสียงตามความเร็ว): เปิด",
+  "settings.varispeedOff": "Varispeed (เปลี่ยนระดับเสียงตามความเร็ว): ปิด",
+  "settings.varispeedHint": "ใช้กับเพลงในตัวแก้ไขและการทดสอบเล่น เมื่อปิดจะคงระดับเสียงเดิม แต่ DT/HT ยังคงเปลี่ยนระดับเสียง เสียงตีจะคงระดับเสียงเดิม",
+  "aimod.refreshPending": "กำลังอัปเดตหลังการแก้ไข…",
   "library.exitPrompt": "คุณแน่ใจหรือไม่ว่าต้องการออกจาก Fruits Atelier?",
   "distance.selectionGap": "ช่วงห่างวัตถุ: {0:0.###} ms",
   "testplay.showFruitStack": "กองผลไม้ในการทดสอบเล่น",

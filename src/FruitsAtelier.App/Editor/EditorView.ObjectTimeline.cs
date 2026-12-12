@@ -259,7 +259,7 @@ public sealed partial class EditorView
     }
 
     private bool playbackPitchAdjusted;
-    public bool PlaybackAdjustPitch => (LibrarySettings.TestplayMods & (CatchMods.DoubleTime | CatchMods.HalfTime)) != 0;
+    public bool PlaybackAdjustPitch => LibrarySettings.Varispeed || (LibrarySettings.TestplayMods & (CatchMods.DoubleTime | CatchMods.HalfTime)) != 0;
     public void SetPlaybackSpeed(double speed)
     {
         if (!double.IsFinite(speed) || speed < .1 || speed > 1.5 || speed == PlaybackSpeed && playbackPitchAdjusted == PlaybackAdjustPitch) return;

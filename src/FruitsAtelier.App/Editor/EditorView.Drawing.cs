@@ -91,6 +91,7 @@ public sealed partial class EditorView
         PumpPatternGallery();
         PumpDiscussions();
         PumpMapsetVerifier();
+        PumpAimod();
         PumpLegacyDropletRefresh();
         if (ConversionNeedsRedraw) PumpDeferredConversion();
         CompleteSliderMultiplierValidation();

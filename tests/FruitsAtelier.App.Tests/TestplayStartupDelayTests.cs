@@ -19,8 +19,8 @@ internal static class TestplayStartupDelayTests
         ui.Key('R', ctrl: true); ui.View.KeyUp('R');
         Check(ui.View.PlaybackSpeed == 1.25, "Retry lost the current testplay speed.");
         ui.View.StopTestplay();
-        Check(ui.View.PlaybackSpeed == .5 && requests[^1] == .5 && ui.View.LibrarySettings.TestplaySpeed == 1,
-            "Testplay speed changes leaked into editor speed or saved settings.");
+        Check(ui.View.PlaybackSpeed == 1 && requests[^1] == 1 && ui.View.LibrarySettings.TestplaySpeed == 1,
+            "Testplay exit must reset editor speed without changing saved testplay speed.");
         ui.View.OpenSettings(); ui.Paint();
         ui.ClickText(FruitsAtelier.Localization.Strings.Get("settings.testplay"));
         var bounds = ui.View.TestplaySpeedBounds;
@@ -33,7 +33,7 @@ internal static class TestplayStartupDelayTests
         ui.Key(27); ui.View.StartTestplay();
         Check(ui.View.IsTestplaying && ui.View.PlaybackSpeed == .75, "Configured testplay speed was not applied.");
         ui.View.StopTestplay(true);
-        Check(ui.View.PlaybackSpeed == .5 && ui.View.Document.ContentEquals(map), "Exit failed to restore editor speed and content.");
+        Check(ui.View.PlaybackSpeed == 1 && ui.View.Document.ContentEquals(map), "Exit failed to reset editor speed and preserve content.");
         var audioCalls = new List<string>();
         ui.View.UpdateTransport(2000, 20000, true, true, false, null, null);
         ui.View.RequestPausePlayback = () => audioCalls.Add("pause");
@@ -44,8 +44,8 @@ internal static class TestplayStartupDelayTests
         Check(audioCalls.SequenceEqual(new[] { "pause", "speed", "seek", "play" }),
             "Playing audio must restart at the independent speed before testplay resumes.");
         ui.View.StopTestplay();
-        Check(ui.View.PlaybackSpeed == .5 && audioCalls.TakeLast(3).SequenceEqual(new[] { "pause", "speed", "seek" }),
-            "Audio exit failed to restore editor speed before seeking.");
+        Check(ui.View.PlaybackSpeed == 1 && audioCalls.TakeLast(3).SequenceEqual(new[] { "pause", "speed", "seek" }),
+            "Audio exit failed to reset editor speed before seeking.");
         Check(new LibrarySettings().TestplaySpeed == 1
             && new LibrarySettings { TestplaySpeed = double.NaN }.TestplaySpeed == 1
             && new LibrarySettings { TestplaySpeed = 0 }.TestplaySpeed == .1

@@ -2,10 +2,14 @@
 
 AiMod inspects the current difficulty's exported Catch representation. Generated
 objects are mapped back to their editable parents for navigation. A report is a
-snapshot: Refresh updates it, and checking or navigating never creates an edit.
+snapshot that automatically updates one second after committed edits settle while
+the panel is visible. Undo and redo also schedule an update. Automatic conversion
+and analysis run on detached snapshots in a worker; active editing gestures defer
+submission, and newer edits or difficulty replacement invalidate pending results.
+Refresh updates it immediately, and checking or navigating never creates an edit.
 Clicking a timestamp or pressing Enter on a selected finding seeks to its reported
 time and selects its objects that still exist. Findings retained after object deletion
-remain navigable until Refresh updates the report.
+remain navigable until the next report replaces them.
 
 ## Checks
 

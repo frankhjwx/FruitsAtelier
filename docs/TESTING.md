@@ -1,5 +1,31 @@
 # Building and Testing
 
+## Empty difficulty identity
+
+`Formats.Tests --reference-discovery-check` covers empty difficulties at known
+paths, unrelated empty files with matching or different metadata, missing sources,
+same-folder additions and online-ID recovery. `App.Tests --library-opening-check`
+opens and reopens an unrelated empty difficulty after an older empty source has
+disappeared, verifying the selected difficulty and project identity.
+
+## Metadata and playback preferences
+
+`App.Tests --romanised-metadata-check` verifies new-project creation with ASCII
+title/artist followed by Unicode originals, including clearing the original first,
+saved metadata, cancellation and Song Setup history.
+`App.Tests --playback-preferences-check` covers Varispeed default, draft cancellation,
+Apply and persistence, unchanged-speed pitch updates, DT/HT and testplay exits
+resetting editor playback to 100%. `Audio.Tests --mod-speed-check` checks preserved
+and shifted pitch plus duration at editor speeds including 10% and 25%.
+`App.Tests --aimod-check` covers debounced automatic updates after committed edits,
+undo/redo, deferral during gestures and retired workers after document replacement,
+alongside manual refresh, navigation and resource checks.
+
+`FruitsAtelier.App --render-check --playback-preferences-render-check` checks the
+Audio control through native pointer input at two sizes and 96/144/192 DPI in
+English and Chinese. Captures go under `artifacts/tests/playback-preferences/native`.
+Run `--aimod-render-check` for the shared report input and rendering boundaries.
+
 ## Media panel
 
 `App.Tests --media-panel-check` covers root-only media discovery, opt-in subfolder
@@ -679,7 +705,8 @@ defaults, cancelled drafts, remembered Keep/Convert choices and the 95% automati
 FA decision threshold. Uncertain suspected maps still require a source choice.
 
 `Formats.Tests --slider-import-policy-check` checks ordinary import modes, confirmed
-compensation, one to three traversals, repeated refreshes, conversion, mode toggles,
+compensation, source detection with head/tail-only sliders excluded from its denominator,
+curved nonmatching evidence, one to three traversals, repeated refreshes, conversion, mode toggles,
 project persistence and undo against exported playback. `App.Tests --slider-batch-check`
 checks localized source confirmation, Global import defaults, Ctrl+D, conversion,
 cancellation, original Catch path display and existing-workspace isolation.

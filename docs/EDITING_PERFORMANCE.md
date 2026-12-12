@@ -424,6 +424,11 @@ committed changes for one second and clones documents once at check submission.
 Export, media copying and upstream checks run off the UI thread. Pending delays
 request a frame only when due and visible; retired workers cannot publish.
 
+AiMod uses the same revision and one-second debounce boundary for automatic
+updates. It snapshots only when visible and no edit transaction is active, then
+exports and checks resources on a worker. Newer revisions retire stale results;
+painting and input do not perform automatic analysis. Explicit Refresh remains immediate.
+
 Timing SV presentation retains sorted references to the editor's committed export
 read-back in visible mode and authoring timing in hidden mode. Conversion publication
 or a display-mode switch rebuilds the array and pure-SV classification; painting,

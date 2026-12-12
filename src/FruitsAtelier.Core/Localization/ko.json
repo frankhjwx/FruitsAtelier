@@ -1,4 +1,8 @@
 {
+  "settings.varispeedOn": "Varispeed (재생 속도에 따라 음높이 변경): 켜짐",
+  "settings.varispeedOff": "Varispeed (재생 속도에 따라 음높이 변경): 끄기",
+  "settings.varispeedHint": "편집기와 테스트 플레이의 음악에 적용됩니다. 끄면 음높이를 유지하지만 DT/HT는 계속 음높이를 변경합니다. 히트사운드는 원래 음높이를 유지합니다.",
+  "aimod.refreshPending": "편집 후 결과 업데이트 중…",
   "library.exitPrompt": "Fruits Atelier를 종료하시겠습니까?",
   "distance.selectionGap": "오브젝트 간격: {0:0.###} ms",
   "testplay.showFruitStack": "테스트플레이 과일 더미",
