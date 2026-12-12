@@ -75,10 +75,19 @@ internal static class MapImportSettingsTests
                 }
             }
             foreach (var (matching,total,prompt) in new[] { (19,20,false),(18,20,true),(0,1,false) })
+            foreach (int fruitOnlyCount in new[] { 0, 80 })
             {
                 var ui = new Ui(false); ui.View.LibrarySettings.ConfirmCompensatedImports=false;
                 ui.View.LibrarySettings.ImportSliderConversion=ImportSliderConversionMode.KeepLegacy;
-                ui.View.NewProject(); ui.View.AddDifficulty(Candidate(matching,total)); Wait(ui);
+                var candidate = Candidate(matching,total);
+                for (int i = 0; i < fruitOnlyCount; i++)
+                {
+                    var slider = new ImportedSlider { X=100, Y=64, TimeMs=1000+(total+i)*1000, PixelLength=10, PathType='L' };
+                    slider.ControlPoints.AddRange([new(100,64),new(100,74)]);
+                    candidate.ImportedSliders.Add(slider);
+                }
+                candidate.DurationMs += fruitOnlyCount * 1000;
+                ui.View.NewProject(); ui.View.AddDifficulty(candidate); Wait(ui);
                 Check(ui.View.SliderImportSourcePromptVisible == prompt, "95% auto-accepts, 90% forces a choice, ordinary imports skip the source question");
                 if (prompt) { ui.View.AnswerSliderImportSource(false); Wait(ui); }
                 Check(!ui.View.SliderImportPromptVisible && ui.View.Document.SliderImportState == (matching == 19 ? SliderImportState.Compensated : SliderImportState.Native),
