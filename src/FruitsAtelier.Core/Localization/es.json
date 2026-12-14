@@ -1992,6 +1992,8 @@
   "settings.theme.slate": "Pizarra",
   "settings.theme.christmas": "Navidad",
   "library.papayaHint": "¡Feliz Navidad! Aquí puedes volver al tema {0}.",
+  "settings.theme.chineseNewYear": "Año Nuevo chino",
+  "library.papayaNewYearHint": "¡Feliz Año Nuevo chino! Aquí puedes volver al tema {0}.",
   "recovery.title": "Recuperación del editor",
   "recovery.help": "El renderizado se ha detenido. El proyecto permanece en memoria. Guarda una copia de recuperación antes de reintentar.",
   "recovery.save": "Guardar copia de recuperación",

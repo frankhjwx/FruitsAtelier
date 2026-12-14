@@ -12,11 +12,14 @@ internal interface ILibraryMusicPlayer : IDisposable
 
 internal sealed class LibraryMusic(Func<ILibraryMusicPlayer> create, Action<string> log) : IDisposable
 {
-    internal static readonly Hitsound Track = new(CatchObjectKind.Fruit,
-        Path.Combine(AppContext.BaseDirectory, "assets", "audio", "jingle-bells.ogg"), .65f, "jingle-bells");
+    internal static readonly Hitsound Christmas = Track("jingle-bells");
+    internal static readonly Hitsound ChineseNewYear = Track("happy-chinese-new-year");
+    private static Hitsound Track(string name) => new(CatchObjectKind.Fruit,
+        Path.Combine(AppContext.BaseDirectory, "assets", "audio", name + ".ogg"), .65f, name);
     private ILibraryMusicPlayer? player;
     private Task? loading;
-    private bool active, minimized;
+    private Hitsound? active;
+    private bool minimized;
     private float volume;
     public float Volume
     {
@@ -30,25 +33,29 @@ internal sealed class LibraryMusic(Func<ILibraryMusicPlayer> create, Action<stri
         if (loading is null) player?.SetLoopPaused(value);
     }
 
-    public void Update(bool requested)
+    public void Update(Hitsound? requested)
     {
-        if (requested && minimized) return;
-        if (requested == active && loading is not { IsCompleted: true }) return;
+        if (!ReferenceEquals(requested, active))
+        {
+            Release();
+            active = null;
+        }
+        else if (loading is not { IsCompleted: true }) return;
+        if (requested is null || minimized) return;
         active = requested;
-        if (!active) { Release(); return; }
         try
         {
             if (player is null)
             {
                 player = create();
                 player.Volume = volume;
-                loading = player.PrepareLoopAsync(Track);
+                loading = player.PrepareLoopAsync(requested);
             }
             // Only the current Library session may start playback after the worker finishes.
             if (loading is not { IsCompleted: true } ready) return;
             loading = null;
             ready.GetAwaiter().GetResult();
-            player.SetMenuLoop(Track);
+            player.SetMenuLoop(requested);
         }
         catch (Exception error)
         {

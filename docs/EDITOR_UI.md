@@ -111,8 +111,9 @@ immediately. **Apply** saves the choice for subsequent launches. Closing Setting
 applying restores the saved theme. Graphite is the default for existing settings.
 
 A temporary palette keeps the saved theme available in the same selector.
-Applying a permanent theme dismisses the temporary palette for the rest of the
-local calendar day. The editor restores the saved theme when the event ends.
+Applying a permanent theme dismisses the temporary palette for the rest of
+that event, including after a restart. The selector can restore it during the
+event. Later events start with their own temporary palette.
 Library music follows the master and song volume controls. Minimizing the window
 pauses the music. Restoring it resumes the same track at the paused position.
 Leaving the Library or switching to a permanent theme stops the music.

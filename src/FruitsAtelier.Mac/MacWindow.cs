@@ -210,7 +210,7 @@ internal sealed partial class MacWindow : Window
         {
             try
             {
-                if (!smokeCheck) libraryMusic.Update(View.LibraryMusicActive);
+                if (!smokeCheck) libraryMusic.Update(View.LibraryMusicTrack);
                 if (View.ErrorVisible)
                 {
                     if (!errorUiPrepared)

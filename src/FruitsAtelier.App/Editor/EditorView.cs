@@ -9,7 +9,7 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private EditorThemePalette Theme => (librarySettingsOpen ? draftEditorTheme : CurrentEditorTheme) is { } id
-        ? EditorThemePalette.For(id) : EditorThemePalette.Christmas;
+        ? EditorThemePalette.For(id) : SeasonalPalette;
     private uint Background => Theme.Background;
     private uint Panel => Theme.Panel;
     private uint Surface => Theme.Surface;
@@ -21,8 +21,10 @@ public sealed partial class EditorView
     private uint Purple => Theme.Purple;
     private uint Error => Theme.Error;
     private uint HoverSurface => MixThemeColour(Surface, Foreground, .08f);
-    private uint SelectedSurface => ReferenceEquals(Theme, EditorThemePalette.Christmas) ? 0x502731 : MixThemeColour(Surface, Accent, .18f);
-    private uint SelectedHoverSurface => ReferenceEquals(Theme, EditorThemePalette.Christmas) ? 0x642F35 : MixThemeColour(Surface, Accent, .28f);
+    private uint SelectedSurface => ReferenceEquals(Theme, EditorThemePalette.Christmas) ? 0x502731
+        : ReferenceEquals(Theme, EditorThemePalette.ChineseNewYear) ? 0x822631 : MixThemeColour(Surface, Accent, .18f);
+    private uint SelectedHoverSurface => ReferenceEquals(Theme, EditorThemePalette.Christmas) ? 0x642F35
+        : ReferenceEquals(Theme, EditorThemePalette.ChineseNewYear) ? 0x982F36 : MixThemeColour(Surface, Accent, .28f);
     private uint AccentForeground => ((Accent >> 16 & 255) * 299 + (Accent >> 8 & 255) * 587 + (Accent & 255) * 114) > 145000 ? 0x171A20u : 0xFFFFFFu;
     private static uint MixThemeColour(uint from, uint to, float amount)
     {

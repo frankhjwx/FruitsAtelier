@@ -35,7 +35,7 @@ public sealed partial class EditorView
 
     public void Render(ICanvas c, float width, float height)
     {
-        if (christmasDay.HasValue) RefreshSeasonalTheme();
+        if (seasonalEvent.HasValue) RefreshSeasonalTheme();
         // Full-screen pages can return before laying out docks; never reuse their previous native viewport.
         browserRenderedViewport = browserToolbar = default;
         discussionMarkerHits.Clear(); discussionQuoteBounds.Clear(); discussionQuoteActions.Clear(); discussionQuoteViews.Clear();
@@ -140,7 +140,7 @@ public sealed partial class EditorView
             try { DrawLibrary(c); }
             finally { mouseX = libraryPointer.X; mouseY = libraryPointer.Y; }
             if (librarySettingsOpen) { DrawSettings(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawDiscardConfirmation(c); }
-            else { DrawUpdateNotice(c); DrawChristmasLibrary(c); DrawLibraryCollectionDialog(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawSongSetup(c); DrawDiscardConfirmation(c); }
+            else { DrawUpdateNotice(c); DrawSeasonalLibrary(c); DrawLibraryCollectionDialog(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawSongSetup(c); DrawDiscardConfirmation(c); }
             return;
         }
         LayoutDockPanels();

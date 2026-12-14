@@ -1,3 +1,4 @@
+using FruitsAtelier.App.Audio;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
 
@@ -60,9 +61,9 @@ internal static class EditorThemeTests
         finally { L.SetLanguage(language); }
     }
 
-    private sealed class Clock : TimeProvider
+    private sealed class Clock(int offset = 8) : TimeProvider
     {
-        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone("UTC+8", TimeSpan.FromHours(8), "Local", "Local");
+        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone("Local", TimeSpan.FromHours(offset), "Local", "Local");
         public DateTimeOffset Utc = new(2026, 12, 23, 16, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => Utc;
         public override long GetTimestamp() => Utc.Ticks;
@@ -75,10 +76,13 @@ internal static class EditorThemeTests
         string path = Path.Combine(root, "seasonal.json");
         new LibrarySettings { Workspace = Path.Combine(root, "workspace"), EditorTheme = EditorThemeId.Midnight }.Save(path);
         var ui = Start();
-        const string texture = "papaya.png";
+        string texture = "papaya.png";
         bool Visible() => ui.Canvas.Images.Any(i => Path.GetFileName(i.Path) == texture);
         bool Snow() => ui.Canvas.Circles.Any(d => d.Color == 0xE7FFFF);
         bool Festive() => ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.Christmas.Background);
+        bool NewYear() => ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.ChineseNewYear.Background);
+        bool Lanterns() => ui.Canvas.Images.Any(i => Path.GetFileName(i.Path) == "lantern.png");
+        bool Confetti() => ui.Canvas.Lines.Any(l => l.Color == 0xFFCF62);
         FruitsAtelier.App.Rendering.Rect Pet() => ui.Canvas.Images.Last(i => Path.GetFileName(i.Path) == texture).Bounds;
         void Advance(int ms) { clock.Utc = clock.Utc.AddMilliseconds(ms); ui.Paint(); }
         void CheckSnowCoverage()
@@ -116,10 +120,32 @@ internal static class EditorThemeTests
             ui.View.PointerUp(x, y, 0); ui.Paint();
             Check(!ui.View.WantsCapture, "Release clears capture.");
         }
+        void CheckPeek(bool left)
+        {
+            float x = left ? 2 : ui.Width - 2;
+            float Reach() => left ? Pet().Right : ui.Width - Pet().X;
+            Drag(x, 290);
+            ui.View.PointerLeave(); ui.Paint(); Advance(250);
+            float tucked = Reach();
+            Check(tucked is > 53 and < 70, "Papaya rests partly behind the edge.");
+            ui.View.PointerMove(x, 255, false, false); ui.Paint(); Advance(50);
+            Check(Reach() > tucked && Reach() < 78, "Papaya eases out under the pointer.");
+            Advance(120);
+            float peak = Reach();
+            Check(peak is > 78 and < 81, "The head bounces out with both feet hidden behind the edge.");
+            Advance(200);
+            Check(ui.View.PapayaHovered && Reach() > tucked + 9 && Reach() < peak, "Papaya settles with the original edge still hovered.");
+            if (left) ui.View.PointerLeave();
+            else ui.View.PointerMove(480, 290, false, false);
+            ui.Paint(); Advance(100);
+            Check(Reach() > tucked && Reach() < 78, "Papaya eases back when the pointer moves away.");
+            Advance(150);
+            Check(!ui.View.PapayaHovered && Math.Abs(Reach() - tucked) < 5, "Papaya returns to the edge.");
+        }
         void OpenChoices()
         {
             ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.appearance");
-            Check(ui.View.LibraryMusicActive == (ui.View.LibraryVisible && Festive()), "Library volume and theme settings keep the current music.");
+            Check((ui.View.LibraryMusicTrack is not null) == (ui.View.LibraryVisible && (Festive() || NewYear())), "Library volume and theme settings keep the current music.");
             var r = ui.View.EditorThemeSelectorBounds;
             ui.Click(r.X + 10, r.Y + 10);
         }
@@ -135,14 +161,14 @@ internal static class EditorThemeTests
             return window;
         }
 
-        Check(Festive() && Visible() && Snow() && ui.View.LibraryMusicActive, "Local midnight on the 24th activates the Library theme and music.");
+        Check(Festive() && Visible() && Snow() && ui.View.LibraryMusicTrack == LibraryMusic.Christmas, "Local midnight on the 24th activates the Library theme and music.");
         CheckWalk(1);
         ui.Click(Pet().X + 53, ui.Height - 46);
         Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("library.papayaHint", L.Get("settings.theme.midnight"))),
             "Clicking names the user's regular theme.");
-        Drag(2, 290); Check(Pet().X < 0 && Pet().Right > 0, "Peeks from the left.");
+        CheckPeek(true);
         Drag(490, 2); Check(Pet().Y < 0 && Pet().Bottom > 0 && !ui.View.LibraryTextFocused, "Peeks from the top without focusing search.");
-        Drag(978, 370); Check(Pet().Right > 980 && Pet().X < 980, "Peeks from the right.");
+        CheckPeek(false);
         Drag(500, 210); float start = Pet().Y; Advance(80);
         Check(Pet().Y > start && Pet().Bottom < 620, "An interior release falls gradually.");
         for (int i = 0; i < 20; i++) Advance(50);
@@ -151,28 +177,83 @@ internal static class EditorThemeTests
         Drag(972, 619); Advance(500); Advance(900);
         CheckWalk(-1);
         OpenChoices(); ui.ClickText(L.Get("settings.theme.midnight"));
-        Check(!Festive() && !Visible() && !ui.View.LibraryMusicActive, "The regular palette preview stops the Library music.");
-        ui.Key(27); Check(Festive() && Visible() && ui.View.LibraryMusicActive, "Cancel restores the seasonal preview and music.");
+        Check(!Festive() && !Visible() && ui.View.LibraryMusicTrack is null, "The regular palette preview stops the Library music.");
+        ui.Key(27); Check(Festive() && Visible() && ui.View.LibraryMusicTrack == LibraryMusic.Christmas, "Cancel restores the seasonal preview and music.");
         OpenChoices(); ui.ClickText(L.Get("settings.theme.midnight")); ui.View.ApplySettings(path); ui.Key(27);
         Check(!Visible() && !Snow() && !Festive(), "Apply removes all Library effects.");
         ui = Start();
-        Check(!Festive() && !Visible() && !ui.View.LibraryMusicActive, "A same-day restart honours the saved choice.");
+        Check(!Festive() && !Visible() && ui.View.LibraryMusicTrack is null, "A same-day restart honours the saved choice.");
+        clock.Utc = clock.Utc.AddDays(1); ui.Paint();
+        Check(!Festive() && !Visible() && !Snow() && ui.View.LibraryMusicTrack is null, "Midnight keeps the chosen theme on the 25th.");
+        ui = Start();
+        Check(!Festive() && !Visible() && ui.View.LibraryMusicTrack is null, "A restart on the 25th honours the choice made on the 24th.");
+        clock.Utc = clock.Utc.AddYears(1).AddDays(-1);
+        ui = Start();
+        Check(Festive() && Visible() && ui.View.LibraryMusicTrack == LibraryMusic.Christmas, "Next year's event starts normally.");
         clock.Utc = clock.Utc.AddDays(1);
         ui = Start();
-        Check(Festive() && Visible() && ui.View.LibraryMusicActive, "The 25th has its own first launch.");
+        Check(Festive() && Visible() && ui.View.LibraryMusicTrack == LibraryMusic.Christmas, "The 25th is included without a dismissal.");
         ui.View.CloseLibrary(); ui.PaintUntilReady();
-        Check(!ui.View.LibraryVisible && Festive() && !Visible() && !Snow() && !ui.View.LibraryMusicActive, "The editor only changes colours.");
+        Check(!ui.View.LibraryVisible && Festive() && !Visible() && !Snow() && ui.View.LibraryMusicTrack is null, "The editor only changes colours.");
         ui.View.StartTestplay(); ui.Paint();
-        Check(ui.View.IsTestplaying && Festive() && !Visible() && !Snow() && !ui.View.LibraryMusicActive, "Testplay only changes colours.");
+        Check(ui.View.IsTestplaying && Festive() && !Visible() && !Snow() && ui.View.LibraryMusicTrack is null, "Testplay only changes colours.");
         ui.View.StopTestplay();
         ui = Start();
         CheckSnowCoverage();
         clock.Utc = clock.Utc.AddDays(1); ui.Paint();
-        Check(!Festive() && !ui.View.LibraryMusicActive && ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Midnight).Background),
+        Check(!Festive() && ui.View.LibraryMusicTrack is null && ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Midnight).Background),
             "An open window restores the regular palette on the 26th.");
         OpenChoices();
         Check(!ui.Canvas.Texts.Any(t => t.Value.Contains(L.Get("settings.theme.christmas"))), "The seasonal choice is hidden outside the event.");
         ui.Key(27); ui.Key(27);
+
+        foreach (int offset in new[] { -12, 14 })
+        {
+            var eve = new DateTimeOffset(2027, 2, 4, 16, 0, 0, TimeSpan.Zero);
+            clock = new Clock(offset) { Utc = eve.AddTicks(-1) };
+            ui = Start();
+            Check(!NewYear() && ui.View.LibraryMusicTrack is null, "Before midnight in China the regular theme is active.");
+            clock.Utc = eve;
+            ui = Start();
+            Check(NewYear() && Lanterns() && Confetti() && !Snow() && !Visible() && ui.View.LibraryMusicTrack == LibraryMusic.ChineseNewYear,
+                "New Year's Eve starts at UTC+8 midnight in every time zone.");
+            var pet = ui.Canvas.Images.Last(i => Path.GetFileName(i.Path) == "papaya-lunar.png").Bounds;
+            ui.Click(pet.X + 53, ui.Height - 46);
+            Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("library.papayaNewYearHint", L.Get("settings.theme.midnight"))),
+                "The New Year greeting identifies the saved theme.");
+            clock.Utc = eve.AddDays(2).AddTicks(-1); ui.Paint();
+            Check(NewYear() && Lanterns(), "The full first lunar day is included.");
+            clock.Utc = eve.AddDays(2); ui.Paint();
+            Check(!NewYear() && !Lanterns() && !Confetti() && ui.View.LibraryMusicTrack is null, "Day two ends the event at midnight in China.");
+        }
+
+        clock = new Clock(-12) { Utc = new(2025, 1, 27, 16, 0, 0, TimeSpan.Zero) };
+        ui = Start();
+        OpenChoices();
+        Check(ui.Canvas.Texts.Any(t => t.Value.Contains(L.Get("settings.theme.chineseNewYear"))), "The January event appears in Appearance.");
+        ui.ClickText(L.Get("settings.theme.midnight")); ui.View.ApplySettings(path); ui.Key(27);
+        Check(LibrarySettings.Load(path).SeasonalThemeDismissedOn == new DateOnly(2025, 1, 28), "Dismissal follows the event calendar.");
+        ui = Start();
+        Check(!NewYear() && !Lanterns() && ui.View.LibraryMusicTrack is null, "Restart respects the UTC+8 dismissal.");
+        clock.Utc = clock.Utc.AddDays(1); ui.Paint();
+        Check(!NewYear() && !Lanterns() && ui.View.LibraryMusicTrack is null, "The previous evening's choice survives midnight in China.");
+        ui = Start();
+        Check(!NewYear() && !Confetti() && ui.View.LibraryMusicTrack is null, "The previous evening's choice survives restart on lunar day one.");
+        clock.Utc = new(2025, 12, 25, 0, 0, 0, TimeSpan.Zero);
+        ui = Start();
+        Check(Festive() && Visible(), "A New Year dismissal leaves Christmas available.");
+        clock.Utc = new(2026, 2, 15, 16, 0, 0, TimeSpan.Zero);
+        ui = Start();
+        Check(NewYear() && Lanterns() && ui.View.LibraryMusicTrack == LibraryMusic.ChineseNewYear, "The next New Year's Eve starts normally.");
+        texture = "papaya-lunar.png";
+        CheckPeek(true);
+        CheckPeek(false);
+        ui.View.CloseLibrary(); ui.PaintUntilReady();
+        Check(NewYear() && !Lanterns() && !Confetti() && ui.View.LibraryMusicTrack is null, "Only New Year colours remain in the editor.");
+        ui.View.StartTestplay(); ui.Paint();
+        Check(ui.View.IsTestplaying && NewYear() && !Lanterns() && !Confetti() && ui.View.LibraryMusicTrack is null,
+            "Only New Year colours remain in testplay.");
+        ui.View.StopTestplay();
     }
 
     private static double Contrast(uint a, uint b)

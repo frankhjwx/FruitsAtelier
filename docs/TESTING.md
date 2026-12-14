@@ -215,12 +215,14 @@ DPI scales, with captures under `artifacts/tests/bookmark-panel/native`.
 `App.Tests --editor-theme-check` verifies all seven themes in English and Chinese,
 live preview and cancellation, settings persistence, compatibility with older or
 unknown theme IDs, per-editor isolation, text contrast and unchanged map content
-and osu! skin selection. A controlled local clock covers daily theme overrides,
-same-day restarts and expiry. Library input checks cover edge placement, falling,
-foot contact in both directions and isolation from editing and testplay.
+and osu! skin selection. Controlled clocks cover event-wide dismissal,
+restarts, midnight boundaries and annual recurrence on both the device
+calendar and a fixed UTC+8 calendar. Library checks cover particle distribution,
+edge placement, side hover and retraction, falling, foot contact in both
+directions and isolation from editing and testplay.
 The suite also runs the multilingual settings layout checks.
 
-`Audio.Tests --hitsound-check` verifies the packaged Library loop, sample-accurate
+`Audio.Tests --hitsound-check` verifies both packaged Library loops, sample-accurate
 repetition, live volume and output disposal using an in-memory audio device.
 It also checks silence while minimized and sample-accurate resume on restore.
 `Mac.Tests --offline-audio-check` verifies pause and resume in the native mixer.

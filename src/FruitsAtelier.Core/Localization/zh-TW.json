@@ -1992,6 +1992,8 @@
   "settings.theme.slate": "岩灰",
   "settings.theme.christmas": "聖誕節",
   "library.papayaHint": "聖誕快樂！想換回「{0}」的話，去這裡就好啦。",
+  "settings.theme.chineseNewYear": "春節",
+  "library.papayaNewYearHint": "新春快樂！想換回「{0}」的話，到這裡就好囉。",
   "recovery.title": "編輯器復原",
   "recovery.help": "繪製已停止。專案仍保留在記憶體中。請先儲存復原副本，再重試。",
   "recovery.save": "儲存復原副本",
