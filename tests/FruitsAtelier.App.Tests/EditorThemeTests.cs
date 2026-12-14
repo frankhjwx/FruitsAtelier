@@ -81,6 +81,20 @@ internal static class EditorThemeTests
         bool Festive() => ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.Christmas.Background);
         FruitsAtelier.App.Rendering.Rect Pet() => ui.Canvas.Images.Last(i => Path.GetFileName(i.Path) == texture).Bounds;
         void Advance(int ms) { clock.Utc = clock.Utc.AddMilliseconds(ms); ui.Paint(); }
+        void CheckSnowCoverage()
+        {
+            var start = clock.Utc;
+            foreach (var (width, height, seconds) in new[] { (980, 620, 362.5), (1440, 900, 520), (1920, 1080, 792) })
+            {
+                clock.Utc = start.AddSeconds(seconds);
+                ui.Resize(width, height);
+                var regions = ui.Canvas.Circles.Where(c => c.Color == 0xE7FFFF && c.X >= 0 && c.X < width && c.Y >= 0 && c.Y < height)
+                    .Select(c => ((int)(c.X * 4 / width), (int)(c.Y * 3 / height))).Distinct().Count();
+                Check(regions >= 10, $"Snow covers the Library at {width}x{height} after {seconds}s.");
+            }
+            clock.Utc = start;
+            ui.Resize(980, 620);
+        }
         void CheckWalk(int direction)
         {
             var feet = ui.Canvas.Images.Where(i => Path.GetFileName(i.Path) == texture).Take(2).ToArray();
@@ -152,6 +166,7 @@ internal static class EditorThemeTests
         Check(ui.View.IsTestplaying && Festive() && !Visible() && !Snow() && !ui.View.LibraryMusicActive, "Testplay only changes colours.");
         ui.View.StopTestplay();
         ui = Start();
+        CheckSnowCoverage();
         clock.Utc = clock.Utc.AddDays(1); ui.Paint();
         Check(!Festive() && !ui.View.LibraryMusicActive && ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Midnight).Background),
             "An open window restores the regular palette on the 26th.");

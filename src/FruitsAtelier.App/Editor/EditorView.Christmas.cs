@@ -47,18 +47,38 @@ public sealed partial class EditorView
         }
     }
 
+    private readonly record struct Snowflake(float X, float Y, float Speed, float Phase);
+    private Snowflake[]? snowflakes;
+
+    private static Snowflake[] CreateSnowflakes()
+    {
+        var random = new Random(1225);
+        var flakes = new Snowflake[160];
+        // Each layer fills a jittered grid and falls together so it cannot collapse into bands over time.
+        const int columns = 5, rows = 4;
+        for (int i = 0; i < flakes.Length; i++)
+        {
+            int layer = i / (columns * rows);
+            float x = (i % columns + random.NextSingle()) / columns;
+            float y = (i % rows + random.NextSingle()) / rows;
+            flakes[i] = new(x, y, 21 + layer * 17 % 39, random.NextSingle() * MathF.Tau);
+        }
+        return flakes;
+    }
+
     private void DrawSnow(ICanvas c, float time)
     {
-        int count = Math.Clamp((int)(width * height / 14500), 32, 160);
+        snowflakes ??= CreateSnowflakes();
+        int count = Math.Clamp((int)(width * height / 14500), 32, snowflakes.Length);
         for (int i = 0; i < count; i++)
         {
-            float speed = 19 + i * 17 % 39;
-            float x = (i * .618034f % 1) * width + 18 * MathF.Sin(time * .8f + i * 12.7f);
-            float y = ((i * .414214f % 1) * (height + 24) + time * speed) % (height + 24) - 12;
+            var flake = snowflakes[i];
+            float x = flake.X * width + 18 * MathF.Sin(time * .8f + flake.Phase);
+            float y = (flake.Y * (height + 24) + time * flake.Speed) % (height + 24) - 12;
             float opacity = .36f + .18f * MathF.Sin(time * 1.4f + i * 3.7f);
             if (i % 7 != 0)
             {
-                c.Circle(x, y, speed * .034f, 0xE7FFFF, opacity: opacity);
+                c.Circle(x, y, flake.Speed * .034f, 0xE7FFFF, opacity: opacity);
                 continue;
             }
             for (int arm = 0; arm < 3; arm++)
