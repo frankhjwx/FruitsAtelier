@@ -568,7 +568,9 @@ In either point-based mode, press **Enter** or right-click away from existing po
 
 Scroll to **Freehand mode** in **Settings → Mapping Canvas** to adjust stabilization, smoothing and **Hold to simplify**. Draw upward in the practice area, then select **Apply**. These settings apply to freehand strokes across all difficulties.
 
-To follow a pattern, hover over **Distance Snap** in the right toolbar and open **Configure DS…**. Enable **Flow Snap**, choose **Incoming**, **Outgoing** or **Both**, then select **Apply**. Move a new fruit near the gold ring to align it horizontally. With three nearby fruits, the ring follows changes in horizontal speed as the pattern turns. For a guided FSlider, place the head and right-click at the tail. The settings are shared by fruits and FSliders in this difficulty.
+To follow a pattern, hover over **Distance Snap** in the right toolbar and open **Configure DS…**. Enable **Flow Snap** below **Collinear snap**, choose **Incoming**, **Outgoing** or **Both**, then select **Apply**. Move a new fruit near the gold ring to align it horizontally. With three nearby fruits, the ring follows changes in horizontal speed as the pattern turns. For a guided FSlider, place the head and right-click at the tail. The settings are shared by fruits and FSliders in this difficulty.
+
+For a straight FSlider, **Ctrl+right-click** the tail after placing the head. In **Freehand mode**, hold **Ctrl** when you release the mouse button. Release **Ctrl** to resume Flow Snap.
 
 ### Edit control points and handles
 

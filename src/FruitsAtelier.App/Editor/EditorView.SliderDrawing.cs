@@ -84,14 +84,29 @@ public sealed partial class EditorView
         MoveStroke(mouseX, mouseY, false);
     }
 
-    private void MoveStroke(float x, float y, bool release)
+    private void SetDrawingControlKey(bool pressed)
+    {
+        if (placementCtrl == pressed) return;
+        placementCtrl = pressed;
+        if (draftTrack == Guid.Empty || !DrawingOptions.FlowSnap) return;
+        // Legacy and Freehand store their preview on the draft even when the pointer stays still.
+        if (DrawingStroke && SelectedTrack is { Nodes.Count: >= 2 } track) FitStroke(track);
+        else if (LegacyMode && legacyPreviewValid && legacyPreviewVertices is { } vertices && SelectedTrack is { } legacy)
+            ApplyLegacyPreview(legacy, vertices, false);
+    }
+
+    private void MoveStroke(float x, float y, bool release, bool modifierChanged = false)
     {
         if (SelectedTrack is not { Nodes.Count: > 0 } track) return;
         var raw = Transform.ToMap(x, y);
         var screen = strokeZoomPointer ?? Screen(strokePoints[^1]);
         double threshold = LibrarySettings.Freehand.Stabilization * .065;
         bool moved = Math.Abs(screen.X - x) + Math.Abs(screen.Y - y) > Math.Max(.1, threshold);
-        if (!moved && (!release || strokeZoomPointer.HasValue)) return;
+        if (!moved && (!release || strokeZoomPointer.HasValue))
+        {
+            if (modifierChanged && DrawingOptions.FlowSnap && track.Nodes.Count >= 2) FitStroke(track);
+            return;
+        }
         strokeZoomPointer = null;
         if (moved) { strokeLastMove = TestplayRealtime; strokeSimplified = false; }
         // Backtracking redraws the end of a stroke, never two X positions at the same time.
@@ -110,6 +125,18 @@ public sealed partial class EditorView
         track.Nodes[^1].TimeMs = end.TimeMs;
         track.Nodes[^1].X = end.X;
         strokeSimplified = LibrarySettings.Freehand.Hold && TestplayRealtime - strokeLastMove >= 300;
+        FitStroke(track);
+    }
+
+    private void FitStroke(CurveTrack track)
+    {
+        if (placementCtrl && DrawingOptions.FlowSnap)
+        {
+            track.Nodes.RemoveRange(1, track.Nodes.Count - 2);
+            track.Nodes[0].OutgoingKind = CurveKind.Linear;
+            track.Nodes[0].HandleOut = track.Nodes[1].HandleIn = default;
+            return;
+        }
         ApplyDrawingAssist(track, SliderDrawing.Stroke(strokePoints, LibrarySettings.Freehand, strokeSimplified));
     }
 
@@ -118,7 +145,7 @@ public sealed partial class EditorView
         if (!WaitingForStrokeHold || TestplayRealtime - strokeLastMove < 300) return;
         strokeSimplified = true;
         if (SelectedTrack is { Nodes.Count: >= 2 } track)
-            ApplyDrawingAssist(track, SliderDrawing.Stroke(strokePoints, LibrarySettings.Freehand, true));
+            FitStroke(track);
     }
 
     private void DrawDrawingGuides(ICanvas c)
@@ -127,7 +154,7 @@ public sealed partial class EditorView
         var curve = placementDraftTrack ?? draft;
         if (curve.Nodes.Count < 2) return;
         if (DrawingStroke && !showTargets) DrawStrokePath(c, curve, 0);
-        if (!DrawingOptions.FlowSnap) return;
+        if (!DrawingOptions.FlowSnap || placementCtrl) return;
         var head = Point(curve.Nodes[0]); var tail = Point(curve.Nodes[^1]);
         var slopes = SliderDrawing.Slopes(head, tail, drawingReferences, DrawingOptions.Direction, drawingCurves);
         if (slopes.In is double enter) Guide(head, enter, 1);

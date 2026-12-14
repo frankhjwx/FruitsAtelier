@@ -2,6 +2,7 @@
   "pencil.free": "Mode gambar bebas",
   "pencil.hint": "Gambar ke atas. Berhenti sebelum melepas untuk menyederhanakan.",
   "pencil.flow": "Ikuti arah",
+  "pencil.flowTip": "Tahan Ctrl saat menempatkan ujung FSlider untuk menggambar garis lurus. Lepaskan Ctrl untuk kembali mengikuti arah.",
   "pencil.steady": "Stabilisasi",
   "pencil.smooth": "Penghalusan",
   "pencil.hold": "Tahan untuk merapikan",

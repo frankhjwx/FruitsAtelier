@@ -195,6 +195,8 @@ public sealed partial class EditorView
         if (draftTrack != Guid.Empty)
         {
             if (button != 2 || !plot.Contains(x, y)) return false;
+            if (!LegacyMode && ctrl && DrawingOptions.FlowSnap && SelectedTrack is { Nodes.Count: 1 } pen
+                && !Near(Point(pen.Nodes[0]), x, y, 8)) return false;
             if (LegacyMode && !UpdateLegacyPreview(x, y)) return true;
             FinishCurve();
             return true;

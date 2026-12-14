@@ -2,6 +2,7 @@
   "pencil.free": "フリーハンドモード",
   "pencil.hint": "上にドラッグして描画。離す前に止めると曲線を整えます。",
   "pencil.flow": "流れにスナップ",
+  "pencil.flowTip": "FSlider の終点を置くときに Ctrl を押し続けると直線になります。Ctrl を離すと流れにスナップします。",
   "pencil.steady": "手ブレ補正",
   "pencil.smooth": "滑らかさ",
   "pencil.hold": "長押しで整形",

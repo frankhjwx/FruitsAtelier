@@ -136,10 +136,16 @@ public sealed partial class EditorView
         int start = candidate.Count - 2;
         while (start > 0 && candidate[start].Type is null) start--;
         candidate[start] = candidate[start] with { Type = straight ? SliderCurveType.Linear : SliderControlEditing.AutomaticType(candidate.Count - start) };
+        return ApplyLegacyPreview(track, candidate, straight);
+    }
+
+    private bool ApplyLegacyPreview(CurveTrack track, List<SliderVertex> candidate, bool straight)
+    {
         try
         {
             SliderControlEditing.Apply(track, candidate, allowArcFallback: true);
-            if (!straight && DrawingOptions.FlowSnap
+            bool straightTail = candidate.Count == 2 && legacyDraft is { Count: 2 } && legacyDraft[1].Type == SliderCurveType.Linear;
+            if (!straight && !placementCtrl && !straightTail && DrawingOptions.FlowSnap
                 && candidate.Count <= 3 && (candidate.Count == 2 || candidate[1].Type == null))
                 ApplyDrawingAssist(track, candidate.Count == 2 ? null : CurvePreset.Sample(track).Offsets);
             Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(track));

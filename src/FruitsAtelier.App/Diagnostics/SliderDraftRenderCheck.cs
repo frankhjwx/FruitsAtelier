@@ -52,7 +52,9 @@ internal static class SliderDraftRenderCheck
             {
                 L.SetLanguage(language);
                 var editor = new EditorView(false);
-                editor.LoadDocument(new MapDocument { DurationMs = 10000 });
+                var map = new MapDocument { DurationMs = 10000 };
+                map.DistanceSnapRatios.AddRange([1.6, 2]);
+                editor.LoadDocument(map);
                 Paint();
                 var tool = editor.ToolButtonBounds[2];
                 editor.PointerMove(tool.X + 10, tool.Y + 10, false, false);
@@ -94,7 +96,8 @@ internal static class SliderDraftRenderCheck
                     throw new InvalidOperationException($"Freehand release failed at {width}×{height}. {editor.PerformanceContext}");
                 editor.OpenDistanceSnapDialog(); Paint();
                 var flowToggle = editor.FlowSnapToggleBounds;
-                Click(flowToggle.X + 10, flowToggle.Y + 12); Paint("distance");
+                Click(flowToggle.X + 10, flowToggle.Y + 12);
+                editor.PointerMove(0, 0, false, false); Paint("distance");
                 editor.KeyDown(27, false, false); editor.KeyUp(27);
 
                 var turn = new MapDocument { DurationMs = 5000 };

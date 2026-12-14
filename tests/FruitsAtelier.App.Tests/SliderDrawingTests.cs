@@ -20,6 +20,13 @@ internal static class SliderDrawingTests
         DrawingSettings();
         CircleFlow();
         foreach (var mode in Enum.GetValues<SliderEditingMode>()) GuidedPlacement(mode);
+        foreach (bool lazer in new[] { false, true })
+        {
+            StraightPlacement(SliderEditingMode.OsuLegacy, lazer);
+            StraightPlacement(SliderEditingMode.PenTool, lazer);
+            StraightPlacement(null, lazer);
+        }
+        FlowLayout();
     }
 
     private static void ProfileAndFlow()
@@ -171,6 +178,87 @@ internal static class SliderDrawingTests
         var track = ui.View.Document.Tracks.Single();
         Near(250, CurveMath.PositionAtTime(track, 1500));
         Near(.2, track.Nodes[0].HandleOut.X / track.Nodes[0].HandleOut.TimeMs);
+    }
+
+    private static void StraightPlacement(SliderEditingMode? mode, bool lazer)
+    {
+        var map = new MapDocument { DurationMs = 8000 };
+        map.Fruits.Add(new Fruit { TimeMs = 500, X = 100 });
+        var ui = new Ui();
+        ui.View.LibrarySettings.LazerEditing = lazer;
+        ui.LoadDocument(map);
+        var view = ui.View;
+        if (mode is { } pointMode) view.SetSliderEditingMode(pointMode);
+        else view.SetFreehandPlacement();
+        view.SetDrawingOptions(new() { FlowSnap = true });
+        ui.Key('B');
+        if (mode is null)
+        {
+            ui.DownMap(1000, 200); ui.MoveMap(1250, 238); ui.MoveMap(1500, 250); ui.MoveMap(1750, 238);
+        }
+        else ui.ClickMap(1000, 200);
+        ui.MoveMap(2000, 200);
+        double Midpoint()
+        {
+            var current = view.Document.Tracks.Single();
+            return CurveMath.PositionAtTime(current, (current.Nodes[0].TimeMs + current.Nodes[^1].TimeMs) / 2);
+        }
+        if (mode != SliderEditingMode.PenTool)
+        {
+            var preview = view.Document.Tracks.Single();
+            double curved = Midpoint();
+            double straight = (preview.Nodes[0].X + preview.Nodes[^1].X) / 2;
+            Check(curved - straight > 45, "Missing curved preview.");
+            ui.Key(17, ctrl: true);
+            Near(straight, Midpoint());
+            view.KeyUp(17); ui.Paint();
+            Near(curved, Midpoint());
+        }
+        ui.Key(17, ctrl: true);
+        var tail = ui.ScreenAt(2000, 200);
+        if (mode is null) ui.UpMap(2000, 200);
+        else
+        {
+            view.PointerDown(tail.X, tail.Y, 2, false, true);
+            view.PointerUp(tail.X, tail.Y, 2);
+        }
+        view.KeyUp(17); DraftConversionTests.Wait(ui);
+        var track = view.Document.Tracks.Single();
+        Check(track.Nodes.Count == 2 && CurveMath.SegmentKind(track, 0) == CurveKind.Linear,
+            $"Ctrl failed to keep a straight segment in {mode?.ToString() ?? "Freehand"}, lazer={lazer}.");
+        Near((track.Nodes[0].X + track.Nodes[1].X) / 2, Midpoint());
+        Check(view.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!.FlowSnap, "Ctrl disabled Flow Snap.");
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        Check(view.Document.Tracks.Count == 0 && view.Document.Fruits.Count == 1, "Straight placement split the undo step.");
+        if (mode is not null)
+        {
+            ui.Key('B'); ui.ClickMap(1000, 200); ui.ClickMap(2000, 200, ctrl: true);
+            view.KeyUp(17); ui.MoveMap(2000, 200); ui.Key(13); DraftConversionTests.Wait(ui);
+            Check(CurveMath.SegmentKind(view.Document.Tracks.Single(), 0) == CurveKind.Linear,
+                "Releasing Ctrl before Enter changed the placed straight segment.");
+        }
+    }
+
+    private static void FlowLayout()
+    {
+        foreach (var (width, height) in new[] { (1440, 900), (980, 620), (760, 580) })
+        foreach (bool speed in new[] { false, true })
+        {
+            var ui = new Ui(false);
+            var map = new MapDocument { DurationMs = 8000 };
+            double[] presets = [.01, .11, .21, .31, 1.23, 1.99, 2.22, 2.99];
+            map.DistanceSnapRatios.AddRange(presets);
+            ui.View.LibrarySettings.LazerEditing = ui.View.LibrarySettings.LazerSpeedDistanceSnap = speed;
+            ui.View.LibrarySettings.LazerDistanceCustomSpeeds = presets;
+            ui.LoadDocument(map); ui.Resize(width, height); ui.View.OpenDistanceSnapDialog(); ui.Paint();
+            var flow = ui.View.FlowSnapToggleBounds;
+            var collinear = ui.Canvas.Texts.Single(t => t.Value == L.Get("ds.collinear"));
+            Check(flow.Y > collinear.Y + 16 && flow.Bottom <= ui.View.DistanceSnapDialogBounds.Bottom
+                && flow.X == collinear.X, $"Flow Snap row misplaced at {width}×{height}, speed={speed}.");
+            ui.ClickText(L.Get("pencil.flow")); ui.ClickText(L.Get("pencil.out")); ui.ClickText(L.Get("library.apply"));
+            Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing is
+                { FlowSnap: true, Direction: FlowDirection.Outgoing }, "Flow Snap row is not clickable.");
+        }
     }
 
     private static void CircleFlow()

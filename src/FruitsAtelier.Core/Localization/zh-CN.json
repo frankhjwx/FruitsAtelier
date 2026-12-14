@@ -2,6 +2,7 @@
   "pencil.free": "手绘模式",
   "pencil.hint": "向上拖动画出滑条，松手前停顿可规整曲线。",
   "pencil.flow": "流向吸附",
+  "pencil.flowTip": "放置 FSlider 终点时按住 Ctrl 画直线，松开 Ctrl 恢复流向吸附。",
   "pencil.steady": "防抖",
   "pencil.smooth": "平滑",
   "pencil.hold": "停笔规整",

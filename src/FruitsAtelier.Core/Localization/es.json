@@ -2,6 +2,7 @@
   "pencil.free": "Modo a mano alzada",
   "pencil.hint": "Dibuja hacia arriba. Haz una pausa antes de soltar para simplificar.",
   "pencil.flow": "Ajustar flujo",
+  "pencil.flowTip": "Mantén Ctrl al colocar el final de un FSlider para trazar una recta. Suelta Ctrl para volver a ajustar el flujo.",
   "pencil.steady": "Estabilización",
   "pencil.smooth": "Suavizado",
   "pencil.hold": "Mantener para simplificar",

@@ -2,6 +2,7 @@
   "pencil.free": "Vrije tekenmodus",
   "pencil.hint": "Teken omhoog. Pauzeer voor het loslaten om te vereenvoudigen.",
   "pencil.flow": "Volg richting",
+  "pencil.flowTip": "Houd Ctrl ingedrukt bij het plaatsen van het eindpunt van een FSlider om een rechte lijn te tekenen. Laat Ctrl los om de richting weer te volgen.",
   "pencil.steady": "Stabilisatie",
   "pencil.smooth": "Vloeiendheid",
   "pencil.hold": "Vasthouden om te vereenvoudigen",

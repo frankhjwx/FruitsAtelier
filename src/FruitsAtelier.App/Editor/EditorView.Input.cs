@@ -575,6 +575,7 @@ public sealed partial class EditorView
         if (SongSetupVisible || SongDockEditing && songDrag >= 0) { mouseX = x; mouseY = y; MoveSongSetup(x, y, shift); return; }
         if (dsSliderDrag >= 0) { UpdateDistanceSnapSlider(x, shift); return; }
         if (distanceDragging) { UpdateDistanceSlider(x, shift); return; }
+        bool modifierChanged = placementCtrl != ctrl;
         placementCtrl = ctrl;
         if (volumeDrag >= 0) { UpdateVolumeDrag(x); return; }
         mouseX = x; mouseY = y;
@@ -593,7 +594,7 @@ public sealed partial class EditorView
         if (librarySettingsOpen || ExportVisible || languageMenuOpen) return;
         if (LibraryVisible) { MoveLibraryPointer(y); return; }
         if (tabPointer) { MoveTabPointer(x); return; }
-        if (DrawingStroke) { MoveStroke(x, y, false); return; }
+        if (DrawingStroke) { MoveStroke(x, y, false, modifierChanged); return; }
         if (OsuPointerMove(x, y, shift)) return;
         if (drag == DragKind.TimelinePanelResize) { MoveTimelinePanelResize(y); return; }
         if (drag == DragKind.PreviewResize)
@@ -2236,6 +2237,8 @@ public sealed partial class EditorView
     }
     public void KeyDown(int virtualKey, bool ctrl, bool shift)
     {
+        if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
+            SetDrawingControlKey(true);
         if (DrawingStroke && virtualKey != 27)
         {
             if (!ctrl && !shift && !altHeld && virtualKey is 189 or 187)

@@ -442,6 +442,7 @@ public sealed partial class EditorView
                 {
                     vertices.RemoveAt(index);
                     if (vertices.Count == 0) { CancelInteraction(); return; }
+                    legacyPreviewVertices = null;
                     vertices[0] = vertices[0] with { Type = vertices[0].Type ?? SliderCurveType.Bezier };
                     if (vertices.Count > 1) { SliderControlEditing.Apply(track, vertices, allowArcFallback: true); legacyPreviewValid = true; }
                     else { track.Nodes.Clear(); track.Nodes.Add(new Anchor { Id = vertices[0].Id, TimeMs = vertices[0].Point.TimeMs, X = vertices[0].Point.X }); legacyPreviewValid = false; }
@@ -466,7 +467,7 @@ public sealed partial class EditorView
                 }
                 var point = MapAt(x, y, true);
                 if (point.TimeMs >= track.Nodes[^1].TimeMs + CurveMath.MinimumAnchorSpacingMs)
-                { AddCurveAnchor(x, y); drag = DragKind.None; }
+                { AddCurveAnchor(x, y, placementCtrl); drag = DragKind.None; }
             }
             FinishCurve();
             return;

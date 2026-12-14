@@ -140,19 +140,21 @@ public sealed partial class EditorView
 
     private void DrawFlowSnapConfiguration(ICanvas c, Rect row)
     {
-        FlowSnapToggleBounds = new(row.X, row.Y, 156, row.Height);
-        c.Text(L.Get("pencil.flow"), row.X, row.Y + 7, 12, Foreground, 102, true);
-        var toggle = new Rect(row.X + 104, row.Y + 2, 46, 24);
+        float labelWidth = Math.Clamp(row.Width - 500, 90, 136);
+        var toggle = new Rect(row.X + labelWidth, row.Y + 2, 46, 24);
+        FlowSnapToggleBounds = new(row.X, row.Y, labelWidth + 46, row.Height);
+        c.Text(L.Get("pencil.flow"), row.X, row.Y + 7, 12, Foreground, labelWidth - 4, true);
         c.Fill(toggle, dsDrawing.FlowSnap ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
         c.Circle(toggle.X + (dsDrawing.FlowSnap ? 34 : 12), toggle.Y + 12, 9, 0xF0F3F6);
         hits.Add(new(FlowSnapToggleBounds, () => dsDrawing = dsDrawing with { FlowSnap = !dsDrawing.FlowSnap }, true));
 
-        float buttonWidth = (row.Width - 356) / 3;
+        float start = toggle.Right + 10;
+        float buttonWidth = (row.Right - 200 - start) / 3;
         void Direction(int index, string key, FlowDirection direction)
         {
             string label = L.Get(key);
             float size = Math.Clamp(12 * (buttonWidth - 14) / Math.Max(1, c.MeasureText(label, 12, true)), 10, 12);
-            Button(c, new(row.X + 156 + index * buttonWidth, row.Y, buttonWidth - 4, row.Height), label,
+            Button(c, new(start + index * buttonWidth, row.Y, buttonWidth - 4, row.Height), label,
                 () => dsDrawing = dsDrawing with { Direction = direction },
                 dsDrawing.FlowSnap && dsDrawing.Direction == direction, dsDrawing.FlowSnap, size, textPadding: 5);
         }
@@ -176,18 +178,18 @@ public sealed partial class EditorView
         var r = DistanceSnapDialogBounds;
         c.Fill(new(0, 84, width, Math.Max(0, height - 84)), Background, opacity: .65f);
         c.Fill(r, Panel, 8); c.Stroke(r, Grid, radius: 8);
-        float flowWidth = IsOsuCanvas ? 0 : Math.Min(660, r.Width * .69f);
-        c.Text(L.Get("ds.title"), r.X + 20, r.Y + 18, 16, Foreground, r.Width - flowWidth - 42, true);
-        if (!IsOsuCanvas) DrawFlowSnapConfiguration(c, new(r.Right - flowWidth - 16, r.Y + 13, flowWidth, 29));
+        bool compact = !IsOsuCanvas && r.Height < 620;
+        c.Text(L.Get("ds.title"), r.X + 20, r.Y + (compact ? 11 : 18), 16, Foreground, r.Width - 40, true);
         float split = r.X + r.Width * .62f;
         c.Line(split, r.Y + 56, split, r.Bottom - 64, Grid);
-        DrawDistanceBase(c, new(r.X + 20, r.Y + 64, split - r.X - 40, 190));
-        c.Line(r.X + 20, r.Y + 258, split - 16, r.Y + 258, Grid);
-        var left = new Rect(r.X, r.Y + 294, split - r.X - 84, r.Height - 308);
+        DrawDistanceBase(c, new(r.X + 20, r.Y + (compact ? 46 : 64), split - r.X - 40, 190), compact);
+        float divider = r.Y + (compact ? 228 : 258);
+        c.Line(r.X + 20, divider, split - 16, divider, Grid);
+        var left = new Rect(r.X, divider + 36, split - r.X - 84, r.Bottom - divider - 50);
         float dsTabWidth = c.MeasureText(L.Get("ds.dsPresets"), 12, true) + 20;
         float speedTabWidth = c.MeasureText(L.Get("ds.speedPresets"), 12, true) + 20;
-        DistanceSnapDsModeBounds = new(r.X + 20, r.Y + 265, dsTabWidth, 24);
-        DistanceSnapSpeedModeBounds = new(DistanceSnapDsModeBounds.Right + 8, r.Y + 265, speedTabWidth, 24);
+        DistanceSnapDsModeBounds = new(r.X + 20, divider + 7, dsTabWidth, 24);
+        DistanceSnapSpeedModeBounds = new(DistanceSnapDsModeBounds.Right + 8, divider + 7, speedTabWidth, 24);
         Button(c, DistanceSnapDsModeBounds, L.Get("ds.dsPresets"),
             () => SetDistanceSnapPresetMode(false), active: !dsSpeedMode);
         Button(c, DistanceSnapSpeedModeBounds, L.Get("ds.speedPresets"),
@@ -197,20 +199,24 @@ public sealed partial class EditorView
                 ? Enumerable.Range(1, 30).Select(index => index / 10d).First(speed => !dsDraft.Contains(speed)) : 0),
             enabled: dsDraft.Count < DistanceSnapPresetLimit);
         if (dsSpeedMode) c.Text(L.Get("ds.speedUnit"), split - 82, left.Y + 98, 10, Muted, 72);
-        c.Text(L.Get("ds.presets", dsDraft.Count, DistanceSnapPresetLimit), r.X + 20, r.Y + 448, 12, Foreground);
-        float textX = r.X + 20, textY = r.Y + 480;
+        float textX = r.X + 20, textY = compact ? Math.Min(left.Y + 180, r.Bottom - 124) : left.Y + 186;
+        c.Text(L.Get("ds.presets", dsDraft.Count, DistanceSnapPresetLimit), textX, Math.Max(left.Y + 140, textY - 32), 12, Foreground);
+        float badgeHeight = compact ? 24 : 32;
+        bool narrowBadges = !IsOsuCanvas && dsDraft.Count * (dsSpeedMode ? 56 : 70) > split - r.X - 36;
+        float badgeFont = narrowBadges ? 11 : 14;
+        float padding = narrowBadges ? 4 : dsSpeedMode ? 8 : 12;
         foreach (var entry in dsDraft.Select((value, index) => (value, index)).OrderBy(entry => entry.value))
         {
             string label = DistanceSnapPresetText(entry.value);
-            float labelWidth = c.MeasureText(label, 14) + (dsSpeedMode ? 16 : 24);
-            if (textX + labelWidth > split - 16) { textX = r.X + 20; textY += 40; }
+            float labelWidth = c.MeasureText(label, badgeFont) + 2 * padding;
+            if (textX + labelWidth > split - 16) { textX = r.X + 20; textY += badgeHeight + 6; }
             uint color = DistanceSnapColor(entry.value);
-            var badge = new Rect(textX, textY, labelWidth, 32);
+            var badge = new Rect(textX, textY, labelWidth, badgeHeight);
             if (!DistanceSnapPresetFixed(entry.index)) dsBadges.Add((badge, entry.index));
             c.Fill(badge, Surface, 4);
             c.Stroke(badge, color, entry.index == dsSliderDrag ? 2 : 1, 4);
-            c.Text(label, textX + (dsSpeedMode ? 8 : 12), textY + 7, 14, Foreground, bold: DistanceSnapPresetFixed(entry.index));
-            textX += labelWidth + (dsSpeedMode ? 6 : 8);
+            c.Text(label, textX + padding, textY + (badgeHeight - badgeFont) / 2 - 2, badgeFont, Foreground, bold: DistanceSnapPresetFixed(entry.index));
+            textX += labelWidth + (narrowBadges ? 4 : dsSpeedMode ? 6 : 8);
         }
         c.Text(L.Get("ui.snap"), split + 22, r.Y + 69, 11, Muted, 40);
         DistanceSnapSubdivisionBounds = new(split + 62, r.Y + 60, r.Right - split - 246, 29);
@@ -231,7 +237,8 @@ public sealed partial class EditorView
         DistanceSnapPreviewBounds = new(split + 16, r.Y + 108, r.Right - split - 32, r.Height - 286);
         DrawDistanceSnapPreview(c);
         DrawObjectSnapConfiguration(c, new(split + 16, r.Bottom - 168, r.Right - split - 32, 104));
-        float collinearY = dsDraft.Count == 0 ? r.Y + 480 : textY + 44;
+        float collinearY = dsDraft.Count == 0 ? textY : textY + badgeHeight + (compact ? 8 : 12);
+        if (!IsOsuCanvas) collinearY = Math.Max(collinearY, r.Bottom - 114);
         c.Line(r.X + 20, collinearY, split - 16, collinearY, Grid);
         float toggleWidth = split - r.X - 36;
         if (dsSpeedMode) toggleWidth = (toggleWidth - 12) / 2;
@@ -250,13 +257,22 @@ public sealed partial class EditorView
             c.Circle(guidesSwitch.X + (dsShowGuides ? 34 : 12), guidesSwitch.Y + 12, 9, 0xF0F3F6);
             hits.Add(new(guidesRow, () => dsShowGuides = !dsShowGuides, true));
         }
+        if (!IsOsuCanvas)
+        {
+            float flowY = Math.Max(r.Bottom - 62, collinearRow.Bottom + 6);
+            DrawFlowSnapConfiguration(c, new(r.X + 20, flowY, Math.Min(772, r.Width - 232), 29));
+        }
         Button(c, new(r.Right - 196, r.Bottom - 44, 80, 30), L.Get("mac.cancel"), CloseDistanceSnapDialog);
         double? editedBase = DistanceBaseValue(dsBaseText);
         bool validBase = !dsBaseEdited || editedBase is not null;
         Button(c, new(r.Right - 108, r.Bottom - 44, 88, 30), L.Get("library.apply"), ApplyDistanceSnap,
             enabled: validBase && !SliderMultiplierValidationBusy);
-        c.Text(dsPendingApply is not null ? L.Get("timing.sliderMultiplierChecking") : dsBaseError,
-            r.X + 20, r.Bottom - 42, 11, dsPendingApply is not null ? Muted : Error, r.Width - 230);
+        if (dsPendingApply is not null || dsBaseError.Length > 0)
+        {
+            float messageX = r.X + 40 + c.MeasureText(L.Get("ds.title"), 16, true);
+            c.Text(dsPendingApply is not null ? L.Get("timing.sliderMultiplierChecking") : dsBaseError,
+                messageX, r.Y + (compact ? 14 : 21), 11, dsPendingApply is not null ? Muted : Error, r.Right - messageX - 16);
+        }
         if (dsPendingApply is not null)
         {
             hits.Clear(); fields.Clear();
@@ -264,6 +280,8 @@ public sealed partial class EditorView
         }
         if (collinearRow.Contains(mouseX, mouseY))
             DrawPaletteTooltip(c, L.Get("ds.collinearTip"), collinearSwitch, left: false, above: false);
+        if (!IsOsuCanvas && FlowSnapToggleBounds.Contains(mouseX, mouseY))
+            DrawPaletteTooltip(c, L.Get("pencil.flowTip"), FlowSnapToggleBounds, left: false, above: true);
         if (DistanceSnapDsModeBounds.Contains(mouseX, mouseY))
             DrawPaletteTooltip(c, L.Get("ds.dsPresetsTip"), DistanceSnapDsModeBounds, left: false, above: true, centered: true);
         else if (DistanceSnapSpeedModeBounds.Contains(mouseX, mouseY))
@@ -422,7 +440,7 @@ public sealed partial class EditorView
         SetDistanceBaseDraft(dsBaseEdited ? value : dsBaseOpeningValue);
     }
 
-    private void DrawDistanceBase(ICanvas c, Rect r)
+    private void DrawDistanceBase(ICanvas c, Rect r, bool compact)
     {
         c.Text(L.Get("ds.baseTitle"), r.X + 4, r.Y + 2, 12, Foreground, r.Width - 8, true);
         DistanceSnapBaseTrackBounds = new(r.X + 4, r.Y + 36, r.Width - 8, 24);
@@ -446,6 +464,7 @@ public sealed partial class EditorView
             dsBaseDragPresets = dsRatioDraft.ToList();
             UpdateDistanceBase(mouseX);
         }, true));
+        if (compact) r = r with { Y = r.Y - 12 };
         DistanceSnapSvUnitBounds = new(r.X + 4, r.Y + 80, 48, 30);
         DistanceSnapDpbUnitBounds = new(r.X + 56, r.Y + 80, 48, 30);
         bool unitEnabled = !dsBaseEdited || DistanceBaseValue(dsBaseText) is not null;
