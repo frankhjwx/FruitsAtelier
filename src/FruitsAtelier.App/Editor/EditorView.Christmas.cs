@@ -7,9 +7,10 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private LibraryPapaya? papaya;
-    private bool ChristmasLibraryVisible => christmasDay.HasValue && CurrentEditorTheme is null && LibraryVisible
-        && !librarySettingsOpen && !StartupDialogVisible && !updatesPage && !resourcePage && !LibraryOpening
-        && !IsTestplaying && !ErrorVisible && !collectionDialogOpen && !SongSetupVisible && !DiscardConfirmationVisible;
+    private bool ChristmasLibraryActive => christmasDay.HasValue && LibraryVisible && ReferenceEquals(Theme, Core.EditorThemePalette.Christmas)
+        && !StartupDialogVisible && !updatesPage && !resourcePage && !LibraryOpening && !IsTestplaying && !ErrorVisible && !SongSetupVisible;
+    internal bool LibraryMusicActive => ChristmasLibraryActive;
+    private bool ChristmasLibraryVisible => ChristmasLibraryActive && !librarySettingsOpen && !collectionDialogOpen && !DiscardConfirmationVisible;
     private bool PapayaHit(float x, float y) => papaya is not null && ChristmasLibraryVisible
         && contextItems.Count == 0 && !languageMenuOpen && papaya.Contains(x, y);
     public bool PapayaHovered => papaya is { Pressed: true } || PapayaHit(mouseX, mouseY);

@@ -362,6 +362,7 @@ internal sealed partial class EditorWindow : IDisposable
             Native.DestroyWindow(hwnd);
             return 0;
         }
+        libraryMusic = new(() => new Audio.HitsoundPlayer(AppLog.Write), AppLog.Write) { Volume = audio.SongVolume };
         ConfigureUpdates();
         CompleteStartupFiles();
         RestoreWindowPreferences();
@@ -541,8 +542,8 @@ internal sealed partial class EditorWindow : IDisposable
             case 0x0113: // WM_TIMER
                 if (painting || failed || nativeRecovery || NativeModalScope.Active) return 0;
                 long pollStart = view.Performance.Start();
-                if (view.ErrorVisible) return 0;
                 PollWindowUpdates();
+                if (view.ErrorVisible) return 0;
                 if (view.CanDropAudio && !view.StartupDialogVisible && FazFileAssociation.Pending.TryDequeue(out var openedFaz))
                 {
                     Native.ShowWindow(window, Native.IsIconic(window) ? 9 : 5);
@@ -715,7 +716,7 @@ internal sealed partial class EditorWindow : IDisposable
         view.StopTestplay();
         audio.Dispose();
         setupAudio?.Dispose();
-        hitsounds.Dispose(); libraryAudition.Dispose();
+        hitsounds.Dispose(); libraryAudition.Dispose(); libraryMusic?.Dispose();
         osuBrowser?.Dispose();
         _ = view.CompleteLibraryCacheWritesAsync();
         view.StopFileMonitoring();

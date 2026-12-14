@@ -105,6 +105,7 @@ internal static class EditorThemeTests
         void OpenChoices()
         {
             ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.appearance");
+            Check(ui.View.LibraryMusicActive == (ui.View.LibraryVisible && Festive()), "Library volume and theme settings keep the current music.");
             var r = ui.View.EditorThemeSelectorBounds;
             ui.Click(r.X + 10, r.Y + 10);
         }
@@ -120,7 +121,7 @@ internal static class EditorThemeTests
             return window;
         }
 
-        Check(Festive() && Visible() && Snow(), "Local midnight on the 24th activates the Library theme.");
+        Check(Festive() && Visible() && Snow() && ui.View.LibraryMusicActive, "Local midnight on the 24th activates the Library theme and music.");
         CheckWalk(1);
         ui.Click(Pet().X + 53, ui.Height - 46);
         Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("library.papayaHint", L.Get("settings.theme.midnight"))),
@@ -136,22 +137,23 @@ internal static class EditorThemeTests
         Drag(972, 619); Advance(500); Advance(900);
         CheckWalk(-1);
         OpenChoices(); ui.ClickText(L.Get("settings.theme.midnight"));
-        Check(!Festive() && !Visible(), "The regular palette previews immediately.");
-        ui.Key(27); Check(Festive() && Visible(), "Cancel restores the seasonal preview.");
+        Check(!Festive() && !Visible() && !ui.View.LibraryMusicActive, "The regular palette preview stops the Library music.");
+        ui.Key(27); Check(Festive() && Visible() && ui.View.LibraryMusicActive, "Cancel restores the seasonal preview and music.");
         OpenChoices(); ui.ClickText(L.Get("settings.theme.midnight")); ui.View.ApplySettings(path); ui.Key(27);
         Check(!Visible() && !Snow() && !Festive(), "Apply removes all Library effects.");
         ui = Start();
-        Check(!Festive() && !Visible(), "A same-day restart honours the saved choice.");
+        Check(!Festive() && !Visible() && !ui.View.LibraryMusicActive, "A same-day restart honours the saved choice.");
         clock.Utc = clock.Utc.AddDays(1);
         ui = Start();
-        Check(Festive() && Visible(), "The 25th has its own first launch.");
+        Check(Festive() && Visible() && ui.View.LibraryMusicActive, "The 25th has its own first launch.");
         ui.View.CloseLibrary(); ui.PaintUntilReady();
-        Check(!ui.View.LibraryVisible && Festive() && !Visible() && !Snow(), "The editor only changes colours.");
+        Check(!ui.View.LibraryVisible && Festive() && !Visible() && !Snow() && !ui.View.LibraryMusicActive, "The editor only changes colours.");
         ui.View.StartTestplay(); ui.Paint();
-        Check(ui.View.IsTestplaying && Festive() && !Visible() && !Snow(), "Testplay only changes colours.");
+        Check(ui.View.IsTestplaying && Festive() && !Visible() && !Snow() && !ui.View.LibraryMusicActive, "Testplay only changes colours.");
         ui.View.StopTestplay();
+        ui = Start();
         clock.Utc = clock.Utc.AddDays(1); ui.Paint();
-        Check(!Festive() && ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Midnight).Background),
+        Check(!Festive() && !ui.View.LibraryMusicActive && ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Midnight).Background),
             "An open window restores the regular palette on the 26th.");
         OpenChoices();
         Check(!ui.Canvas.Texts.Any(t => t.Value.Contains(L.Get("settings.theme.christmas"))), "The seasonal choice is hidden outside the event.");

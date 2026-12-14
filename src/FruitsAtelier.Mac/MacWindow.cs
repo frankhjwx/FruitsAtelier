@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using FruitsAtelier.App.Audio;
 using FruitsAtelier.App.Platform;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
@@ -18,6 +19,7 @@ internal sealed partial class MacWindow : Window
     private readonly MacAudio audio;
     private readonly MacHitsoundPlayer hitsounds;
     private readonly MacHitsoundPlayer libraryAudition;
+    private readonly LibraryMusic libraryMusic = new(() => new MacHitsoundPlayer(), MacPaths.Log);
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private string? projectPath;
     private string? pendingStartupPath;
@@ -33,7 +35,14 @@ internal sealed partial class MacWindow : Window
         recoveryClose = new(editor.ReportUiFailure);
         audio = new(smokeCheck);
         hitsounds = new(smokeCheck); libraryAudition = new(smokeCheck);
-        View.RequestAudioVolume = (song, hit) => { audio.SetVolume(song); setupAudio?.SetVolume(song); hitsounds.SetVolume(hit); libraryAudition.SetVolume(hit); };
+        View.RequestAudioVolume = (song, hit) =>
+        {
+            audio.SetVolume(song);
+            setupAudio?.SetVolume(song);
+            libraryMusic.Volume = song;
+            hitsounds.SetVolume(hit);
+            libraryAudition.SetVolume(hit);
+        };
         View.RequestSetupAudio = ControlSetupAudio;
         View.RequestSetupFinished = () => { ResizeForSetup(false); CompleteStartupFile(); View.RequestFullscreen?.Invoke(View.LibrarySettings.Fullscreen); };
         View.RequestAcknowledgementsAccepted = () =>
@@ -199,6 +208,7 @@ internal sealed partial class MacWindow : Window
         {
             try
             {
+                if (!smokeCheck) libraryMusic.Update(View.LibraryMusicActive && WindowState != WindowState.Minimized);
                 if (View.ErrorVisible)
                 {
                     if (!errorUiPrepared)
@@ -271,7 +281,7 @@ internal sealed partial class MacWindow : Window
             View.StopTestplay();
             audio.Dispose();
             setupAudio?.Dispose();
-            hitsounds.Dispose(); libraryAudition.Dispose();
+            hitsounds.Dispose(); libraryAudition.Dispose(); libraryMusic.Dispose();
             if (osuBrowser is not null) { editorRoot.Children.Remove(osuBrowser); MacOsuBrowser.Close(); }
             View.StopMapsetVerifier(); View.CleanupFazOnExit(); View.SaveLibraryMemory(); View.ReleaseWaveform(); editor.Dispose();
         };

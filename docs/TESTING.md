@@ -220,6 +220,9 @@ same-day restarts and expiry. Library input checks cover edge placement, falling
 foot contact in both directions and isolation from editing and testplay.
 The suite also runs the multilingual settings layout checks.
 
+`Audio.Tests --hitsound-check` verifies the packaged Library loop, sample-accurate
+repetition, live volume and output disposal using an in-memory audio device.
+
 On Windows, `FruitsAtelier.App --render-check --editor-theme-render-check` operates
 the Appearance selector through native pointer input, checks Windows title-bar
 colour application, and captures each theme's settings and full editor window

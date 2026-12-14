@@ -1,11 +1,12 @@
 using System.Runtime.InteropServices;
+using FruitsAtelier.App.Audio;
 using FruitsAtelier.Core;
 using NVorbis;
 
 namespace FruitsAtelier.Mac;
 
 /// <summary>Project PCM bank feeding one persistent native mixer. The UI only queues timestamps.</summary>
-public sealed class MacHitsoundPlayer(bool muted = false) : IDisposable
+public sealed class MacHitsoundPlayer(bool muted = false) : ILibraryMusicPlayer
 {
     private readonly object gate = new();
     private readonly Dictionary<string, nint> samples = new();
@@ -13,6 +14,8 @@ public sealed class MacHitsoundPlayer(bool muted = false) : IDisposable
     private Task preparation = Task.CompletedTask;
     private nint engine;
     private float volume = 1;
+    float ILibraryMusicPlayer.Volume { set => SetVolume(value); }
+    Task ILibraryMusicPlayer.PrepareLoopAsync(Hitsound sound) { Prepare(sound); return Preparation; }
     public void SetVolume(float value)
     {
         lock (gate)

@@ -5,7 +5,7 @@ namespace FruitsAtelier.App.Audio;
 
 /// <summary>A bounded polyphonic mixer for the music output.</summary>
 internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnosticDirectory = null,
-    Func<IWavePlayer>? createAuditionOutput = null) : ISampleProvider, IDisposable
+    Func<IWavePlayer>? createAuditionOutput = null) : ISampleProvider, ILibraryMusicPlayer
 {
     private HitsoundPlayer? auditionMixer;
     private IWavePlayer? auditionOutput;
@@ -52,6 +52,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
         }
     }
     public void Prepare(Hitsound sound) { if (!unavailable) GetSamples(sound); }
+    Task ILibraryMusicPlayer.PrepareLoopAsync(Hitsound sound) => Task.Run(() => Prepare(sound));
     public void Schedule(Hitsound sound, double timeMs)
     {
         if (unavailable || !double.IsFinite(timeMs)) return;

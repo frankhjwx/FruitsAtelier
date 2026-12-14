@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="../../assets/audio/osu/*" Link="assets/audio/osu/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../assets/audio/jingle-bells.ogg" Link="assets/audio/jingle-bells.ogg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="FruitsAtelier.Core.Tests" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.32" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />

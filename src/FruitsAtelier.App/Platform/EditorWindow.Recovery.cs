@@ -32,6 +32,7 @@ internal sealed partial class EditorWindow
 
     private void PollWindowUpdates()
     {
+        libraryMusic?.Update(view.LibraryMusicActive && !Native.IsIconic(hwnd));
         // Recovery must remain drawable even when a native poll repeatedly fails.
         if (view.ErrorVisible) return;
         diagnosticPollFailure?.Invoke();
@@ -50,6 +51,7 @@ internal sealed partial class EditorWindow
             TryRecoveryStep(() => { if (Native.GetCapture() == window) Native.ReleaseCapture(); });
             TryRecoveryStep(() => audio.Pause());
             TryRecoveryStep(() => setupAudio?.Pause());
+            TryRecoveryStep(() => libraryMusic?.Update(false));
             TryRecoveryStep(() => view.StopTestplay());
             view.ShowRenderError(L.Get("window.operationFailed", L.Localized(exception.Message)));
             if (message == 0x000F)
