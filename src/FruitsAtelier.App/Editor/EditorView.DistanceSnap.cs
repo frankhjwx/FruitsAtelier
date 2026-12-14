@@ -156,52 +156,25 @@ public sealed partial class EditorView
         c.Circle(toggle.X + (enabled ? 34 : 12), toggle.Y + 12, 9, 0xF0F3F6);
         hits.Add(new(FlowSnapToggleBounds, () => dsDrawing = dsDrawing with { FlowSnap = !enabled }, true));
 
-        float second = r.X + (r.Width + 12) / 2;
-        var hyper = new Rect(second + 136, toggle.Y, 46, 24);
+        uint color = enabled ? Foreground : Muted;
+        var hyper = new Rect(toggle.X, r.Y + 40, 46, 24);
         bool ignore = dsDrawing.IgnoreHyperJumps;
-        c.Text(L.Get("pencil.ignoreHyper"), second, r.Y + 14, 11, enabled ? Foreground : Muted, 130);
+        c.Text(L.Get("pencil.ignoreHyper"), r.X, r.Y + 45, 11, color, 130);
         c.Fill(hyper, enabled && ignore ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
         c.Circle(hyper.X + (ignore ? 34 : 12), hyper.Y + 12, 9, enabled ? 0xF0F3F6u : Muted);
-        hits.Add(new(new(second, r.Y + 6, 182, 28), () => dsDrawing = dsDrawing with { IgnoreHyperJumps = !ignore }, enabled));
-
-        c.Text(L.Get("pencil.direction"), r.X, r.Y + 45, 11, enabled ? Foreground : Muted, 130);
-        float buttonWidth = Math.Min(116, (r.Right - toggle.X - 8) / 3);
-        void Direction(int index, string key, FlowDirection direction)
-        {
-            string label = L.Get(key);
-            bool active = enabled && dsDrawing.Direction == direction;
-            float padding = Math.Max(4, (buttonWidth - c.MeasureText(label, 12, active)) / 2);
-            Button(c, new(toggle.X + index * (buttonWidth + 4), r.Y + 38, buttonWidth, 26), label,
-                () => dsDrawing = dsDrawing with { Direction = direction }, active, enabled, textPadding: padding, textRightPadding: 4);
-        }
-        Direction(0, "pencil.in", FlowDirection.Incoming);
-        Direction(1, "pencil.out", FlowDirection.Outgoing);
-        Direction(2, "pencil.both", FlowDirection.Both);
-
-        float stepWidth = Math.Min(buttonWidth, second - toggle.X - 8);
-        Stepper(r.X, toggle.X, stepWidth, "pencil.strength", dsDrawing.Strength + "%",
-            dsDrawing.Strength > 0, dsDrawing.Strength < 100,
-            step => dsDrawing = dsDrawing with { Strength = Math.Clamp(dsDrawing.Strength + step * 5, 0, 100) });
+        hits.Add(new(new(r.X, r.Y + 38, 182, 28), () => dsDrawing = dsDrawing with { IgnoreHyperJumps = !ignore }, enabled));
 
         int index = Array.FindIndex(FlowSliderLengths, item => item.Beats >= dsDrawing.SkipSliderBeats);
         var length = FlowSliderLengths[index];
         string beats = length.Beats == 0 ? L.Get("inspector.off")
             : L.Get(length.Beats <= 1 ? "pencil.beat" : "ds.objectBeats", length.Text);
-        float width = Math.Min(116, (r.Right - second) / 2);
-        Stepper(second, Math.Min(second + 136, r.Right - width), width, "pencil.skipSlider", beats,
-            index > 0, index < FlowSliderLengths.Length - 1,
-            step => dsDrawing = dsDrawing with { SkipSliderBeats = FlowSliderLengths[index + step].Beats });
-
-        void Stepper(float x, float start, float w, string key, string value, bool less, bool more, Action<int> adjust)
-        {
-            uint color = enabled ? Foreground : Muted;
-            c.Text(L.Get(key), x, r.Y + 77, 11, color, start - x - 4);
-            float size = w < 90 ? 20 : 24;
-            Button(c, new(start, r.Y + 70, size, 26), "−", () => adjust(-1), enabled: enabled && less, textPadding: 6, textRightPadding: 2);
-            float textWidth = c.MeasureText(value, 11);
-            c.Text(value, start + (w - textWidth) / 2, r.Y + 77, 11, color, w - 2 * size + 2);
-            Button(c, new(start + w - size, r.Y + 70, size, 26), "+", () => adjust(1), enabled: enabled && more, textPadding: 6, textRightPadding: 2);
-        }
+        c.Text(L.Get("pencil.skipSlider"), r.X, r.Y + 77, 11, color, 130);
+        Button(c, new(toggle.X, r.Y + 70, 26, 26), "−",
+            () => dsDrawing = dsDrawing with { SkipSliderBeats = FlowSliderLengths[index - 1].Beats }, enabled: enabled && index > 0);
+        c.Text(beats, toggle.X + (130 - c.MeasureText(beats, 11)) / 2, r.Y + 77, 11, color, 78);
+        Button(c, new(toggle.X + 104, r.Y + 70, 26, 26), "+",
+            () => dsDrawing = dsDrawing with { SkipSliderBeats = FlowSliderLengths[index + 1].Beats },
+            enabled: enabled && index < FlowSliderLengths.Length - 1);
     }
 
     private void DrawDistanceSnapDialog(ICanvas c)

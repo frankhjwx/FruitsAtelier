@@ -334,24 +334,21 @@ internal static class SliderDrawingTests
             var flow = ui.View.FlowSnapToggleBounds;
             var collinear = ui.Canvas.Texts.Single(t => t.Value == L.Get("ds.collinear"));
             var caption = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.flow"));
-            var direction = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.direction"));
-            var strength = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.strength"));
+            var hyper = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.ignoreHyper"));
             var skip = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.skipSlider"));
             var right = ui.View.ObjectSnapToggleBounds;
             Check(caption.Bold && collinear.Bold && flow.X == collinear.X && flow.Y == right.Y
                 && ui.Canvas.Lines.Any(l => l.X1 == flow.X && l.X2 < right.X && l.Y1 > collinear.Y + 12 && l.Y1 < flow.Y)
-                && direction.Y > flow.Bottom && strength.Y > direction.Y + 20 && skip.Y == strength.Y
-                && strength.Y + 12 < ui.View.DistanceSnapDialogBounds.Bottom - 48,
+                && hyper.X == flow.X && skip.X == flow.X && hyper.Y > flow.Bottom && skip.Y > hyper.Y + 20
+                && skip.Y + 12 < ui.View.DistanceSnapDialogBounds.Bottom - 48,
                 $"Flow Snap section misplaced at {width}×{height}, speed={speed}.");
-            ui.ClickText(L.Get("pencil.flow")); ui.ClickText(L.Get("pencil.out"));
+            ui.ClickText(L.Get("pencil.flow"));
             ui.ClickText(L.Get("pencil.ignoreHyper"));
-            var buttons = ui.Canvas.Texts.Where(t => t.Value == "+" && t.X < right.X && Math.Abs(strength.Y - t.Y) < 5)
-                .OrderBy(t => t.X).ToArray();
-            Check(buttons.Length == 2 && buttons[0].X < skip.X && buttons[1].X > skip.X, "Flow Snap steppers overlap.");
-            foreach (var button in buttons) ui.Click(button.X + 3, button.Y + 4);
+            var plus = ui.Canvas.Texts.Single(t => t.Value == "+" && t.X < right.X && Math.Abs(skip.Y - t.Y) < 5);
+            ui.Click(plus.X + 3, plus.Y + 4);
             ui.ClickText(L.Get("library.apply"));
             var saved = ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing;
-            Check(saved is { FlowSnap: true, Direction: FlowDirection.Outgoing, IgnoreHyperJumps: true, Strength: 55 }
+            Check(saved is { FlowSnap: true, IgnoreHyperJumps: true }
                 && saved.SkipSliderBeats == 2d / 3, "Flow Snap controls did not save the selected values.");
         }
     }
@@ -440,14 +437,13 @@ internal static class SliderDrawingTests
         {
             ui.View.OpenDistanceSnapDialog(); ui.Paint();
             ui.ClickText(L.Get("pencil.flow"));
-            ui.ClickText(L.Get("pencil.both"));
             if (apply) ui.ClickText(L.Get("library.apply")); else ui.Key(27);
         }
         Configure(false);
         Check(!ui.View.LibrarySettings.MapEditingPreferences.Values.Any(p => p.SliderDrawing?.FlowSnap == true),
             "Cancelling DS settings saved flow.");
         Configure(true);
-        Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing is { FlowSnap: true, Direction: FlowDirection.Both },
+        Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing is { FlowSnap: true, Direction: FlowDirection.Incoming, Strength: 50 },
             "DS settings did not enable flow.");
         Check(before.ContentEquals(ui.View.Document), "Flow settings changed beatmap content.");
         ui.Key('Y'); ui.Key('F'); ui.MoveMap(1500, 220);
@@ -486,7 +482,13 @@ internal static class SliderDrawingTests
         fastMap.Fruits.Add(new Fruit { TimeMs = 250, X = 160 });
         speed.LoadDocument(fastMap);
         speed.View.LibrarySettings.LazerEditing = speed.View.LibrarySettings.LazerSpeedDistanceSnap = true;
-        speed.View.SetDrawingOptions(new() { FlowSnap = true });
+        var previous = System.Text.Json.JsonSerializer.Deserialize<SliderDrawingOptions>(
+            """{"FlowSnap":true,"Direction":1,"Strength":0,"SkipSliderBeats":0.25,"IgnoreHyperJumps":true}""")!;
+        speed.View.SetDrawingOptions(previous);
+        var saved = speed.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!;
+        Check(saved is { Direction: FlowDirection.Incoming, Strength: 50, IgnoreHyperJumps: true, SkipSliderBeats: .25 },
+            "Existing difficulties must use the fixed flow values and retain the two filters.");
+        Near(24.5, saved.SnapTolerance);
         speed.Key('F'); speed.ClickMap(375, 219);
         Near(210, speed.View.Document.Fruits.Last().X);
     }

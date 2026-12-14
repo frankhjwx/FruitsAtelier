@@ -16,10 +16,12 @@ public sealed record SliderDrawingOptions
     public bool FlowSnap { get; init; }
     public bool IgnoreHyperJumps { get; init; }
     public double SkipSliderBeats { get; init; } = .5;
-    public FlowDirection Direction { get; init; }
     public bool Mirror { get; init; }
     public bool Locked { get; init; }
-    public int Strength { get; init; } = 50;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public FlowDirection Direction => FlowDirection.Incoming;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Strength => 50;
     [System.Text.Json.Serialization.JsonIgnore]
     public double SnapTolerance => 2 + Strength * .45;
     public int Selected { get; init; }
@@ -32,9 +34,8 @@ public sealed record SliderDrawingOptions
         return this with
         {
             Presets = presets, Selected = Math.Clamp(Selected, 0, Math.Max(0, presets.Length - 1)),
-            CurveSnap = false, Direction = Enum.IsDefined(Direction) ? Direction : FlowDirection.Incoming,
-            SkipSliderBeats = double.IsFinite(SkipSliderBeats) ? Math.Clamp(SkipSliderBeats, 0, 4) : .5,
-            Strength = Math.Clamp(Strength, 0, 100)
+            CurveSnap = false,
+            SkipSliderBeats = double.IsFinite(SkipSliderBeats) ? Math.Clamp(SkipSliderBeats, 0, 4) : .5
         };
     }
 }
