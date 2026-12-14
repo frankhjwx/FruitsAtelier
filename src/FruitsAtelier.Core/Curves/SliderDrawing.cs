@@ -164,12 +164,20 @@ public static class SliderDrawing
         int second = index + step, third = second + step;
         if ((uint)second >= (uint)references.Length) return null;
         var a = references[index].Start;
-        var b = step < 0 ? references[second].End : references[second].Start;
+        var neighbour = references[second];
+        var b = step < 0 ? neighbour.End : neighbour.Start;
         double gap = (b.TimeMs - a.TimeMs) * step;
         if (gap <= 0) return null;
         double speed = (b.X - a.X) * step / gap;
-        if ((uint)third >= (uint)references.Length || references[second].Start != references[second].End) return speed;
-        var c = step < 0 ? references[third].End : references[third].Start;
+        // A slider supplies both endpoints of the preceding interval even if there are only two objects.
+        MapPoint c;
+        if (neighbour.Start.TimeMs < neighbour.End.TimeMs)
+            c = step < 0 ? neighbour.Start : neighbour.End;
+        else
+        {
+            if ((uint)third >= (uint)references.Length) return speed;
+            c = step < 0 ? references[third].End : references[third].Start;
+        }
         double priorGap = (c.TimeMs - b.TimeMs) * step;
         if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap)) return speed;
         double prior = (c.X - b.X) * step / priorGap;
@@ -181,7 +189,8 @@ public static class SliderDrawing
         // Ease into a tightening arc without making it turn back early.
         if (forecast * advance < 0)
             forecast += Math.Clamp(advance, -Math.Abs(forecast), Math.Abs(forecast));
-        double bound = 1.5 * Math.Max(Math.Abs(speed), Math.Abs(prior));
+        // With equal spacing a symmetric turn has displacements +d, -d, -3d.
+        double bound = (prior * speed < 0 ? 3 : 1.5) * Math.Max(Math.Abs(speed), Math.Abs(prior));
         return Math.Clamp(forecast, -bound, bound);
     }
 

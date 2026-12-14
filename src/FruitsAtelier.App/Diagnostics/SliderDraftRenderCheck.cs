@@ -100,21 +100,44 @@ internal static class SliderDraftRenderCheck
                 editor.PointerMove(0, 0, false, false); Paint("distance");
                 editor.KeyDown(27, false, false); editor.KeyUp(27);
 
-                var turn = new MapDocument { DurationMs = 5000 };
-                turn.Fruits.Add(new Fruit { TimeMs = 125, X = 370 });
-                turn.Fruits.Add(new Fruit { TimeMs = 250, X = 256 });
-                turn.Fruits.Add(new Fruit { TimeMs = 375, X = 176 });
-                editor.LoadDocument(turn);
-                editor.SetDrawingOptions(new() { FlowSnap = true });
-                editor.KeyDown('F', false, false); editor.KeyUp('F'); Paint();
-                var lane = editor.PlayfieldBounds;
-                float flowY = lane.Bottom - (float)((500 - editor.ViewStartMs) * editor.PixelsPerMs);
-                float flowX = lane.X + lane.Width * 160 / 512;
-                editor.PointerMove(flowX, flowY, false, false); Paint("flow");
-                Click(flowX, flowY);
-                if (editor.Document.Fruits.Count != 4 || Math.Abs(editor.Document.Fruits[^1].X - 147) > .01)
-                    throw new InvalidOperationException("Native fruit placement missed the projected arc.");
+                CheckFlow("flow", 370, 256, 176, 160, 147);
+                CheckFlow("slider-turn", 355, 380, 308, 155, 139, slider: true);
+                CheckFlow("circle-turn", 356, 394, 356, 202, 242);
                 editor.NewProject();
+
+                void CheckFlow(string name, int first, int second, int third, int pointer, int expected, bool slider = false)
+                {
+                    var turn = new MapDocument { DurationMs = 5000, BeatLengthMs = height >= 900 ? 400 : 500 };
+                    double start = turn.BeatLengthMs / 4, step = height >= 900 ? 2 * start : start;
+                    double targetTime = start + 3 * step;
+                    if (slider)
+                    {
+                        var line = new CurveTrack { Kind = CurveKind.Linear };
+                        line.Nodes.Add(new Anchor { TimeMs = start, X = first });
+                        line.Nodes.Add(new Anchor { TimeMs = start + step, X = second });
+                        turn.Tracks.Add(line);
+                    }
+                    else
+                    {
+                        turn.Fruits.Add(new Fruit { TimeMs = start, X = first });
+                        turn.Fruits.Add(new Fruit { TimeMs = start + step, X = second });
+                    }
+                    turn.Fruits.Add(new Fruit { TimeMs = start + 2 * step, X = third });
+                    var project = BeatmapProject.FromDocuments([turn]);
+                    editor.LibrarySettings.MapEditingPreferences[project.Difficulties[0].Id] =
+                        new() { MovementAnalysis = true, SliderDrawing = new() { FlowSnap = true } };
+                    editor.LoadProject(project);
+                    editor.KeyDown('F', false, false); editor.KeyUp('F'); Paint();
+                    var lane = editor.PlayfieldBounds;
+                    float y = lane.Bottom - (float)((targetTime - editor.ViewStartMs) * editor.PixelsPerMs);
+                    float X(int value) => lane.X + lane.Width * value / 512;
+                    editor.PointerMove(X(pointer), y, false, false); Paint(name);
+                    editor.PointerMove(X(expected + 12), y, false, false); Paint();
+                    Click(X(expected + 12), y);
+                    var fruit = editor.Document.Fruits[^1];
+                    if (Math.Abs(fruit.TimeMs - targetTime) > .01 || Math.Abs(fruit.X - expected) > .01)
+                        throw new InvalidOperationException($"Native {name} at {width}×{height} placed ({fruit.TimeMs}, {fruit.X}), expected ({targetTime}, {expected}).");
+                }
 
                 void Click(float px, float py)
                 {

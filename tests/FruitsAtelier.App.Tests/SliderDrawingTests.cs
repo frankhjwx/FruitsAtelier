@@ -19,6 +19,7 @@ internal static class SliderDrawingTests
         StrokeNavigation(true);
         DrawingSettings();
         CircleFlow();
+        TurningFlow();
         foreach (var mode in Enum.GetValues<SliderEditingMode>()) GuidedPlacement(mode);
         foreach (bool lazer in new[] { false, true })
         {
@@ -261,6 +262,42 @@ internal static class SliderDrawingTests
         }
     }
 
+    private static void TurningFlow()
+    {
+        static DistanceSnap.Reference Fruit(int t, int x) => new(Guid.NewGuid(), new(t, x), new(t, x), 0, 0);
+        var slider = new DistanceSnap.Reference(Guid.NewGuid(), new(500, 355), new(750, 380), 0, 0);
+        var circle = Fruit(1000, 308);
+        foreach (var direction in new[] { FlowDirection.Incoming, FlowDirection.Both })
+        {
+            Near(139, SliderDrawing.FlowX(1250, [slider, circle], direction)!.Value);
+            Near(139, SliderDrawing.FlowX(1250, [Fruit(250, 150), slider, circle], direction)!.Value);
+            Near(139, SliderDrawing.FlowX(1250, [Fruit(500, 355), Fruit(750, 380), circle], direction)!.Value);
+        }
+        var reversed = slider with { Start = new(750, 380), End = new(1000, 355) };
+        Near(139, SliderDrawing.FlowX(250, [Fruit(500, 308), reversed], FlowDirection.Outgoing)!.Value);
+        Near(430, SliderDrawing.FlowX(1250, [slider, Fruit(1000, 405)], FlowDirection.Incoming)!.Value);
+        Near(242, SliderDrawing.FlowX(1250, [Fruit(500, 356), Fruit(750, 394), Fruit(1000, 356)], FlowDirection.Incoming)!.Value);
+        Near(270, SliderDrawing.FlowX(1250, [Fruit(500, 156), Fruit(750, 118), Fruit(1000, 156)], FlowDirection.Incoming)!.Value);
+
+        var map = new MapDocument { DurationMs = 8000 };
+        var line = new CurveTrack { Kind = CurveKind.Linear };
+        line.Nodes.Add(new Anchor { TimeMs = 500, X = 355 });
+        line.Nodes.Add(new Anchor { TimeMs = 750, X = 380 });
+        map.Tracks.Add(line);
+        map.Fruits.Add(new Fruit { TimeMs = 1000, X = 308 });
+        var ui = new Ui(); ui.LoadDocument(map);
+        var before = ui.View.Document.DeepClone();
+        ui.View.SetDrawingOptions(new() { FlowSnap = true });
+        ui.Key('F'); ui.MoveMap(1250, 155);
+        var ring = ui.ScreenAt(1250, 139);
+        Check(ui.Canvas.Circles.Any(c => !c.Filled && Math.Abs(c.X - ring.X) < .01 && Math.Abs(c.Y - ring.Y) < .01
+            && Math.Abs(c.Opacity - .95f) < .01), "Flow preview missed the turn from the slider to the fruit.");
+        ui.ClickMap(1250, 155);
+        Near(139, ui.View.Document.Fruits.Last().X);
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        Check(before.ContentEquals(ui.View.Document), "Undo changed the source slider or fruit.");
+    }
+
     private static void CircleFlow()
     {
         static DistanceSnap.Reference Fruit(int t, int x) => new(Guid.NewGuid(), new(t, x), new(t, x), 0, 0);
@@ -285,8 +322,8 @@ internal static class SliderDrawingTests
         Near(147, curved.View.Document.Fruits.Last().X);
         curved.ClickMap(1500, 181);
         Near(169, curved.View.Document.Fruits.Last().X);
-        curved.ClickMap(1750, 223);
-        Near(212.5, curved.View.Document.Fruits.Last().X);
+        curved.ClickMap(1750, 235);
+        Near(242, curved.View.Document.Fruits.Last().X);
         for (int i = 0; i < 3; i++) { curved.Key('Z', ctrl: true); DraftConversionTests.Wait(curved); }
         Check(curved.View.Document.Fruits.Count == 3, "Undo changed the source pattern.");
         var slider = new CurveTrack();
