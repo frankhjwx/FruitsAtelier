@@ -2,6 +2,7 @@ using FruitsAtelier.App.Editor;
 using FruitsAtelier.App.Rendering;
 using FruitsAtelier.App.Platform;
 using FruitsAtelier.Core;
+using L = FruitsAtelier.Localization.Strings;
 
 namespace FruitsAtelier.App.Diagnostics;
 
@@ -44,6 +45,92 @@ internal static class SliderDraftRenderCheck
                 view.PointerUp(px, py, 0); Paint();
             }
         }
-        AppLog.Write($"Slider draft rendering passed: {width}x{height}, both modes, background completion and undo.");
+        string previous = L.Language;
+        try
+        {
+            foreach (string language in new[] { "en", "zh-CN" })
+            {
+                L.SetLanguage(language);
+                var editor = new EditorView(false);
+                editor.LoadDocument(new MapDocument { DurationMs = 10000 });
+                Paint();
+                var tool = editor.ToolButtonBounds[2];
+                editor.PointerMove(tool.X + 10, tool.Y + 10, false, false);
+                Paint("flyout");
+                var menu = editor.DrawingFlyoutBounds;
+                if (menu.Bottom > editor.CanvasPlotBounds.Bottom || menu.Right > width)
+                    throw new InvalidOperationException("Drawing modes extend outside the canvas.");
+                editor.OpenSettings(); Paint();
+                var settings = editor.SettingsBounds;
+                Click(settings.X + 40, settings.Y + 78 + 5 * 48 + 16);
+                editor.Wheel(settings.X + 300, settings.Y + 200, -1200, false); Paint();
+                var preview = editor.DrawingPreviewBounds;
+                if (preview.Width <= 0 || preview.Bottom >= settings.Bottom - 80)
+                    throw new InvalidOperationException("Freehand settings unavailable.");
+                editor.PointerDown(preview.X + 15, preview.Bottom - 20, 0, false, false);
+                for (int i = 1; i <= 24; i++)
+                    editor.PointerMove(preview.X + 15 + (preview.Width - 30) * i / 24,
+                        preview.Bottom - 20 - (preview.Height - 40) * i / 24 - 6 * MathF.Sin(i * .6f), false, false);
+                editor.PointerUp(preview.Right - 15, preview.Y + 20, 0); Paint("settings");
+                editor.KeyDown(27, false, false); editor.KeyUp(27);
+                editor.PointerMove(tool.X + 10, tool.Y + 10, false, false); Paint();
+                Click(menu.X + 40, menu.Y + 83);
+                if (!editor.FreehandPlacement) throw new InvalidOperationException("Freehand mode unavailable.");
+                var field = editor.PlayfieldBounds;
+                float x = field.X + field.Width * .44f, y = field.Bottom - field.Height * .36f;
+                editor.PointerMove(x, y, false, false); Paint();
+                editor.PointerDown(x, y, 0, false, false);
+                for (int i = 1; i <= 32; i++)
+                    editor.PointerMove(x + field.Width * .18f * MathF.Sin(MathF.PI * i / 16), y - field.Height * i / 60, false, false);
+                Paint("stroke");
+                float endY = y - field.Height * 32 / 60;
+                double start = editor.PlayheadMs, zoom = editor.CanvasZoom;
+                editor.Wheel(x, endY, -120, false); Paint();
+                editor.Wheel(x, endY, -120, false, alt: true); Paint();
+                if (editor.PlayheadMs <= start || editor.CanvasZoom >= zoom || !editor.WantsCapture)
+                    throw new InvalidOperationException("Freehand navigation failed.");
+                editor.PointerUp(x, endY, 0); Paint();
+                if (editor.Document.Tracks.Count != 1 || editor.WantsCapture)
+                    throw new InvalidOperationException($"Freehand release failed at {width}×{height}. {editor.PerformanceContext}");
+                editor.OpenDistanceSnapDialog(); Paint();
+                var flowToggle = editor.FlowSnapToggleBounds;
+                Click(flowToggle.X + 10, flowToggle.Y + 12); Paint("distance");
+                editor.KeyDown(27, false, false); editor.KeyUp(27);
+
+                var turn = new MapDocument { DurationMs = 5000 };
+                turn.Fruits.Add(new Fruit { TimeMs = 125, X = 370 });
+                turn.Fruits.Add(new Fruit { TimeMs = 250, X = 256 });
+                turn.Fruits.Add(new Fruit { TimeMs = 375, X = 176 });
+                editor.LoadDocument(turn);
+                editor.SetDrawingOptions(new() { FlowSnap = true });
+                editor.KeyDown('F', false, false); editor.KeyUp('F'); Paint();
+                var lane = editor.PlayfieldBounds;
+                float flowY = lane.Bottom - (float)((500 - editor.ViewStartMs) * editor.PixelsPerMs);
+                float flowX = lane.X + lane.Width * 160 / 512;
+                editor.PointerMove(flowX, flowY, false, false); Paint("flow");
+                Click(flowX, flowY);
+                if (editor.Document.Fruits.Count != 4 || Math.Abs(editor.Document.Fruits[^1].X - 147) > .01)
+                    throw new InvalidOperationException("Native fruit placement missed the projected arc.");
+                editor.NewProject();
+
+                void Click(float px, float py)
+                {
+                    editor.PointerDown(px, py, 0, false, false); editor.PointerUp(px, py, 0); Paint();
+                }
+                void Paint(string? name = null)
+                {
+                    canvas.Begin(); editor.Render(canvas, width, height);
+                    canvas.End(capture: name is null ? null : () =>
+                    {
+                        string folder = Directory.CreateDirectory("artifacts/tests/slider-drawing").FullName;
+                        var frame = canvas.CapturePixels();
+                        MappingCanvasRenderCheck.WriteBitmap(Path.Combine(folder, $"{name}-{language}-{frame.Width}.bmp"),
+                            frame.Width, frame.Height, frame.Pixels);
+                    });
+                }
+            }
+        }
+        finally { L.SetLanguage(previous); }
+        AppLog.Write($"Slider draft rendering passed: {width}x{height}, all placement modes, background completion and undo.");
     }
 }

@@ -261,7 +261,7 @@ public sealed partial class EditorView
         var point = Transform.ToMap(x, y);
         double time = snap ? SnapTiming().Snap(point.TimeMs, divisor) : point.TimeMs;
         point = new(Math.Clamp(time, 0, EditableDurationMs), Math.Clamp(point.X, 0, 512));
-        return SnapDistance(point);
+        return TrySnapFruitFlow(point, point.X, out var aligned) ? aligned : SnapDistance(point);
     }
 
     private bool TryLazerGestureDistanceSnap(MapPoint candidate, out MapPoint snapped,

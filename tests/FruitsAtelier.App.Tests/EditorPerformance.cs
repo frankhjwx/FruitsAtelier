@@ -181,11 +181,20 @@ internal static class EditorPerformance
         Console.WriteLine($"Slider draft: tracks={document.Tracks.Count}, fruits={document.Fruits.Count}, timing={document.TimingPoints.Count}");
         var baseline = CatchStreamConverter.Convert(document);
         Console.WriteLine($"Parents with tiny droplets={baseline.Objects.Where(o => o.Kind == CatchObjectKind.TinyDroplet).Select(o => o.SourceId).Distinct().Count()}; curve controls={document.Tracks.Sum(t => t.Nodes.Count(n => n.OutgoingCurve is not null))}");
-        foreach (var mode in new[] { SliderEditingMode.OsuLegacy, SliderEditingMode.PenTool })
+        foreach (var mode in new SliderEditingMode?[] { SliderEditingMode.OsuLegacy, SliderEditingMode.PenTool, null })
         foreach (bool varyTime in new[] { false, true })
         {
-            var ui = new Ui(); ui.LoadDocument(document); ui.View.SetSliderEditingMode(mode); ui.Key('B');
-            ui.ClickMap(1000, 25);
+            bool freehand = mode is null;
+            if (freehand && !varyTime) continue;
+            var ui = new Ui(); ui.LoadDocument(document);
+            if (mode is { } editingMode) ui.View.SetSliderEditingMode(editingMode);
+            else
+            {
+                ui.View.SetFreehandPlacement();
+                ui.View.SetDrawingOptions(new() { FlowSnap = true });
+            }
+            ui.Key('B');
+            if (freehand) ui.DownMap(1000, 25); else ui.ClickMap(1000, 25);
             if (ui.View.Document.Tracks.Count != document.Tracks.Count + 1) throw new Exception("Slider draft did not start.");
             var dispatch = new List<double>(); var render = new List<double>(); var allocated = new List<long>();
             ui.View.Performance.Enabled = true;
@@ -194,7 +203,8 @@ internal static class EditorPerformance
             var beforeExport = exportField.GetValue(ui.View);
             for (int i = 0; i < 64; i++)
             {
-                var point = ui.ScreenAt(1500 + (varyTime ? i % 8 * 125 : 0), 100 + i % 12 * 20);
+                var point = freehand ? ui.ScreenAt(1020 + i * 20, 25 + 4 * i + 45 * Math.Sin(i * .1))
+                    : ui.ScreenAt(1500 + (varyTime ? i % 8 * 125 : 0), 100 + i % 12 * 20);
                 long bytes = GC.GetAllocatedBytesForCurrentThread();
                 var timer = Stopwatch.StartNew(); ui.View.PointerMove(point.X, point.Y, false, false);
                 double input = timer.Elapsed.TotalMilliseconds;
@@ -204,13 +214,16 @@ internal static class EditorPerformance
                     throw new Exception("Draft pointer movement replaced the committed export.");
             }
             dispatch.Sort(); render.Sort(); allocated.Sort();
-            Console.WriteLine($"{mode}, {(varyTime ? "time and X" : "X only")}: dispatch median={dispatch[30]:F2} ms, p95={dispatch[57]:F2} ms; render median={render[30]:F2} ms, p95={render[57]:F2} ms; allocated={allocated[30] / 1024} KiB/frame");
+            Console.WriteLine($"{mode?.ToString() ?? "Freehand"}, {(varyTime ? "time and X" : "X only")}: dispatch median={dispatch[30]:F2} ms, p95={dispatch[57]:F2} ms; render median={render[30]:F2} ms, p95={render[57]:F2} ms; allocated={allocated[30] / 1024} KiB/frame");
             Console.WriteLine(ui.View.Performance.Drain());
             ui.View.CancelInteraction(); ui.Paint();
             if (!ui.View.Document.ContentEquals(document)) throw new Exception("Cancelled draft changed content.");
-            ui.Key('B'); ui.ClickMap(1000, 25); ui.ClickMap(2375, 320, ctrl: true);
+            ui.Key('B');
+            if (freehand) { ui.DownMap(1000, 25); ui.MoveMap(1500, 220); }
+            else { ui.ClickMap(1000, 25); ui.ClickMap(2375, 320, ctrl: true); }
+            var tail = ui.ScreenAt(2375, 320);
             var finish = Stopwatch.StartNew();
-            ui.View.KeyDown(13, false, false);
+            if (freehand) ui.View.PointerUp(tail.X, tail.Y, 0); else ui.View.KeyDown(13, false, false);
             double finishMs = finish.Elapsed.TotalMilliseconds;
             finish.Restart(); ui.Paint();
             double firstPaintMs = finish.Elapsed.TotalMilliseconds;

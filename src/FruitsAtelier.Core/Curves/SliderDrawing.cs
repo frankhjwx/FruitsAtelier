@@ -1,0 +1,310 @@
+namespace FruitsAtelier.Core;
+
+public enum FlowDirection { Incoming, Outgoing, Both }
+
+public sealed record FreehandOptions
+{
+    public bool Hold { get; init; } = true;
+    public int Stabilization { get; init; } = 40;
+    public int Smoothing { get; init; } = 50;
+}
+
+public sealed record SliderDrawingOptions
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CurveSnap { get; init; }
+    public bool FlowSnap { get; init; }
+    public FlowDirection Direction { get; init; }
+    public bool Mirror { get; init; }
+    public bool Locked { get; init; }
+    public int Strength { get; init; } = 50;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double SnapTolerance => 2 + Strength * .45;
+    public int Selected { get; init; }
+    public CurvePreset[] Presets { get; init; } = CurvePreset.Examples();
+
+    public SliderDrawingOptions Validated()
+    {
+        var presets = (Presets ?? []).Where(p => p is { Duration: > 0, Offsets.Length: SliderDrawing.Count }
+            && double.IsFinite(p.Duration) && p.Offsets.All(double.IsFinite)).Take(8).ToArray();
+        return this with
+        {
+            Presets = presets, Selected = Math.Clamp(Selected, 0, Math.Max(0, presets.Length - 1)),
+            CurveSnap = false, Direction = Enum.IsDefined(Direction) ? Direction : FlowDirection.Incoming,
+            Strength = Math.Clamp(Strength, 0, 100)
+        };
+    }
+}
+
+// Offsets are measured horizontally from the endpoint chord at equal time intervals.
+// A vertical chord (identical head and tail X) has the same representation as any other.
+public sealed record CurvePreset(double Duration, double[] Offsets, bool Proportional = false)
+{
+    public static CurvePreset Sample(CurveTrack track)
+    {
+        var first = track.Nodes[0]; var last = track.Nodes[^1];
+        double duration = last.TimeMs - first.TimeMs;
+        var offsets = new double[SliderDrawing.Count];
+        for (int i = 1; i < offsets.Length - 1; i++)
+        {
+            double t = (double)i / (offsets.Length - 1);
+            offsets[i] = CurveMath.PositionAtTime(track, first.TimeMs + duration * t) - (first.X + (last.X - first.X) * t);
+        }
+        return new(duration, offsets);
+    }
+
+    internal static CurvePreset[] Examples()
+    {
+        static CurvePreset Shape(Func<double, double> f) => new(500,
+            Enumerable.Range(0, SliderDrawing.Count).Select(i => f(i / (SliderDrawing.Count - 1d))).ToArray());
+        return [Shape(t => 128 * t * (1 - t)), Shape(t => 320 * t * (1 - t)), Shape(t => 55 * Math.Sin(2 * Math.PI * t))];
+    }
+}
+
+public static class SliderDrawing
+{
+    public const int Count = 33;
+    private const int Last = Count - 1;
+
+    public static double[] Stroke(IReadOnlyList<MapPoint> points, FreehandOptions options, bool simplify)
+    {
+        var offsets = new double[Count];
+        var start = points[0]; var end = points[^1];
+        if (end.TimeMs <= start.TimeMs) return offsets;
+        int j = 1;
+        for (int i = 1; i < Last; i++)
+        {
+            var chord = MapPoint.Lerp(start, end, (double)i / Last);
+            while (j < points.Count - 1 && points[j].TimeMs < chord.TimeMs) j++;
+            var a = points[j - 1]; var b = points[j];
+            offsets[i] = a.X + (b.X - a.X) * ((chord.TimeMs - a.TimeMs) / (b.TimeMs - a.TimeMs)) - chord.X;
+        }
+        // Filtering in map time makes slow and fast strokes with the same shape comparable.
+        for (int pass = 0; pass < (options.Smoothing + 9) / 10; pass++)
+        {
+            double left = 0;
+            for (int i = 1; i < Last; i++)
+            {
+                double current = offsets[i];
+                offsets[i] = (left + current * 2 + offsets[i + 1]) / 4;
+                left = current;
+            }
+        }
+        if (simplify)
+        {
+            double sum = 0, weight = 0;
+            for (int i = 1; i < Last; i++)
+            {
+                double u = (double)i / Last, basis = 4 * u * (1 - u);
+                sum += offsets[i] * basis;
+                weight += basis * basis;
+            }
+            double height = sum / weight;
+            // A pause should not turn an intentional S bend into a straight line.
+            if (offsets.Min() >= -5 || offsets.Max() <= 5)
+                for (int i = 1; i < Last; i++)
+                {
+                    double u = (double)i / Last;
+                    offsets[i] = Math.Abs(height) < 4 ? 0 : 4 * height * u * (1 - u);
+                }
+        }
+        return offsets;
+    }
+    private static int After(DistanceSnap.Reference[] references, double time)
+    {
+        int lo = 0, hi = references.Length;
+        while (lo < hi)
+        {
+            int mid = (lo + hi) / 2;
+            if (references[mid].Start.TimeMs <= time) lo = mid + 1; else hi = mid;
+        }
+        return lo;
+    }
+
+    private static double? Tangent(DistanceSnap.Reference reference, bool entering, IReadOnlyDictionary<Guid, CurveTrack>? curves)
+    {
+        if (curves == null || !curves.TryGetValue(reference.Id, out var track)) return null;
+        double dt = Math.Min(.1, (track.Nodes[^1].TimeMs - track.Nodes[0].TimeMs) * .001);
+        double t = entering ? CurveMath.EndTimeMs(track) : track.Nodes[0].TimeMs;
+        if (entering) dt = -dt;
+        return (CurveMath.PositionAtTime(track, t + dt) - CurveMath.PositionAtTime(track, t)) / dt;
+    }
+
+    public static double? FlowX(double time, DistanceSnap.Reference[] references, FlowDirection direction,
+        IReadOnlyDictionary<Guid, CurveTrack>? curves = null)
+    {
+        int before = After(references, Math.BitDecrement(time)) - 1, after = After(references, time);
+        var previous = before >= 0 && references[before].End.TimeMs < time ? references[before] : null;
+        var next = after < references.Length ? references[after] : null;
+        bool interpolate = direction == FlowDirection.Both && previous != null && next != null;
+        double? incoming = previous == null || direction == FlowDirection.Outgoing ? null
+            : Tangent(previous, true, curves) ?? Slope(previous.Start, previous.End)
+                ?? FruitTrend(references, before, -1, interpolate ? 0 : time - previous.End.TimeMs);
+        double? outgoing = next == null || direction == FlowDirection.Incoming ? null
+            : Tangent(next, false, curves) ?? Slope(next.Start, next.End)
+                ?? FruitTrend(references, after, 1, interpolate ? 0 : next.Start.TimeMs - time);
+
+        if (interpolate && previous != null && next != null)
+        {
+            // Match known tangents at both ends of the gap, using the chord for a missing tangent.
+            var a = previous.End; var b = next.Start;
+            double dt = b.TimeMs - a.TimeMs, dx = b.X - a.X, u = (time - a.TimeMs) / dt;
+            double left = incoming * dt - dx ?? 0, right = dx - outgoing * dt ?? 0;
+            return a.X + u * dx + u * (1 - u) * ((1 - u) * left + u * right);
+        }
+        if (previous != null && incoming is double enter) return previous.End.X + enter * (time - previous.End.TimeMs);
+        if (next != null && outgoing is double exit) return next.Start.X + exit * (time - next.Start.TimeMs);
+        return null;
+
+        static double? Slope(MapPoint a, MapPoint b) => b.TimeMs > a.TimeMs ? (b.X - a.X) / (b.TimeMs - a.TimeMs) : null;
+    }
+
+    private static double? FruitTrend(DistanceSnap.Reference[] references, int index, int step, double horizon)
+    {
+        int second = index + step, third = second + step;
+        if ((uint)second >= (uint)references.Length) return null;
+        var a = references[index].Start;
+        var b = step < 0 ? references[second].End : references[second].Start;
+        double gap = (b.TimeMs - a.TimeMs) * step;
+        if (gap <= 0) return null;
+        double speed = (b.X - a.X) * step / gap;
+        if ((uint)third >= (uint)references.Length || references[second].Start != references[second].End) return speed;
+        var c = step < 0 ? references[third].End : references[third].Start;
+        double priorGap = (c.TimeMs - b.TimeMs) * step;
+        if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap)) return speed;
+        double prior = (c.X - b.X) * step / priorGap;
+        // Interval speeds describe their midpoints. Estimate the tangent at the fruit,
+        // then carry the change in speed for at most one more interval.
+        double change = (speed - prior) / (gap + priorGap);
+        double advance = change * Math.Min(horizon, gap);
+        double forecast = speed + change * gap + advance;
+        // Ease into a tightening arc without making it turn back early.
+        if (forecast * advance < 0)
+            forecast += Math.Clamp(advance, -Math.Abs(forecast), Math.Abs(forecast));
+        double bound = 1.5 * Math.Max(Math.Abs(speed), Math.Abs(prior));
+        return Math.Clamp(forecast, -bound, bound);
+    }
+
+    public static (double? In, double? Out) Slopes(MapPoint start, MapPoint end,
+        DistanceSnap.Reference[] references, FlowDirection direction, IReadOnlyDictionary<Guid, CurveTrack>? curves = null)
+    {
+        int before = After(references, start.TimeMs) - 1, after = After(references, end.TimeMs);
+        while (before >= 0 && Math.Abs(references[before].Start.TimeMs - start.TimeMs) <= 2
+            && references[before].Start == references[before].End) before--;
+        double? incoming = null, outgoing = null;
+        if (direction != FlowDirection.Outgoing && before >= 0)
+        {
+            var delta = start - references[before].End;
+            if (Math.Abs(delta.TimeMs) < .001 && Math.Abs(delta.X) < .01) incoming = Tangent(references[before], true, curves);
+            else if (delta.TimeMs > 0) incoming = delta.X / delta.TimeMs;
+        }
+        if (direction != FlowDirection.Incoming)
+        {
+            if (after > 0 && Math.Abs(references[after - 1].Start.TimeMs - end.TimeMs) < .001
+                && Math.Abs(references[after - 1].Start.X - end.X) < .01)
+                outgoing = Tangent(references[after - 1], false, curves);
+            if (!outgoing.HasValue && after < references.Length)
+            {
+                var delta = references[after].Start - end;
+                outgoing = delta.X / delta.TimeMs;
+            }
+        }
+        return (incoming, outgoing);
+    }
+
+    public static bool Apply(CurveTrack track, SliderDrawingOptions options, double[]? stroke,
+        (double? In, double? Out) flow, bool preserveUnmatched = false, int smoothing = 50)
+    {
+        var first = track.Nodes[0]; var last = track.Nodes[^1];
+        double dt = last.TimeMs - first.TimeMs, dx = last.X - first.X;
+        if (dt < CurveMath.MinimumAnchorSpacingMs * Last) return false;
+        double[]? chosen = stroke;
+        double best = stroke is null ? double.PositiveInfinity : Math.Pow(options.SnapTolerance, 2);
+        bool locked = options.CurveSnap && options.Locked;
+        if (options.CurveSnap && options.Selected < options.Presets.Length)
+        {
+            var preset = options.Presets[options.Selected];
+            double scale = preset.Proportional ? dt / preset.Duration : 1;
+            if (stroke != null)
+            {
+                // Compare deviations from the chord, so a sloping chord or an S bend still has a meaningful side.
+                double dot = 0, energy = 0;
+                for (int i = 1; i < Last; i++)
+                {
+                    dot += stroke[i] * preset.Offsets[i];
+                    energy += preset.Offsets[i] * preset.Offsets[i];
+                }
+                // Below two map units of projected movement, keep the sampled orientation.
+                if (dot < -2 * Math.Sqrt(energy * (Last - 1))) scale = -scale;
+            }
+            if (options.Mirror) scale = -scale;
+            var candidate = new double[Count];
+            for (int i = 1; i < Last; i++) candidate[i] = preset.Offsets[i] * scale;
+            Consider(candidate);
+        }
+        if (options.FlowSnap && !locked && (flow.In.HasValue || flow.Out.HasValue))
+        {
+            double a = flow.In is double enter ? enter * dt - dx : dx - flow.Out!.Value * dt;
+            double b = flow.Out is double exit ? dx - exit * dt : a;
+            var candidate = new double[Count];
+            for (int i = 1; i < Last; i++)
+            {
+                double u = i / (double)Last;
+                candidate[i] = u * (1 - u) * ((1 - u) * a + u * b);
+            }
+            // Do not extrapolate a very short gap into an off-screen excursion.
+            if (candidate.All(x => Math.Abs(x) <= 512)) Consider(candidate);
+        }
+        if (chosen is null || preserveUnmatched && ReferenceEquals(chosen, stroke)) return false;
+        Fit(track, first, last, chosen, ReferenceEquals(chosen, stroke) ? .6 + smoothing * .05 : .25);
+        return true;
+
+        void Consider(double[] candidate)
+        {
+            double error = 0;
+            for (int i = 1; i < Last; i++)
+            {
+                double difference = candidate[i] - (stroke?[i] ?? 0);
+                error += difference * difference / (Last - 1);
+            }
+            if (error < best || locked && double.IsFinite(error)) { chosen = candidate; best = error; }
+        }
+    }
+
+    private static void Fit(CurveTrack track, Anchor first, Anchor last, double[] offsets, double tolerance)
+    {
+        double dt = last.TimeMs - first.TimeMs, dx = last.X - first.X;
+        double X(int i) => first.X + dx * i / Last + offsets[i];
+        double Slope(int i) => i switch
+        {
+            0 => (-11 * X(0) + 18 * X(1) - 9 * X(2) + 2 * X(3)) / 6,
+            Last => (11 * X(Last) - 18 * X(Last - 1) + 9 * X(Last - 2) - 2 * X(Last - 3)) / 6,
+            _ => (X(i + 1) - X(i - 1)) / 2
+        };
+        track.Nodes.Clear();
+        track.Nodes.Add(first);
+        Append(0, Last);
+
+        void Append(int start, int end)
+        {
+            int span = end - start, split = -1;
+            double a = X(start), b = X(end), left = Slope(start) * span / 3, right = Slope(end) * span / 3;
+            double worst = tolerance;
+            for (int i = start + 1; i < end; i++)
+            {
+                double u = (double)(i - start) / span, v = 1 - u;
+                double estimated = v*v*v*a + 3*v*v*u*(a+left) + 3*v*u*u*(b-right) + u*u*u*b;
+                double error = Math.Abs(X(i) - estimated);
+                if (error > worst) { worst = error; split = i; }
+            }
+            if (split > 0) { Append(start, split); Append(split, end); return; }
+            var head = track.Nodes[^1];
+            var tail = end == Last ? last : new Anchor { X = b, TimeMs = first.TimeMs + dt * end / Last };
+            head.OutgoingCurve = null;
+            head.OutgoingKind = CurveKind.Bezier;
+            head.HandleOut = new(dt * span / Last / 3, left);
+            tail.HandleIn = new(-head.HandleOut.TimeMs, -right);
+            track.Nodes.Add(tail);
+        }
+    }
+}

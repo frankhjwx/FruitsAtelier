@@ -143,8 +143,8 @@ internal static class MappingCanvasRenderCheck
                 Paint("settings");
                 Click(settings.X + 230 + 180, settings.Y + 144);
                 Paint("settings-dim");
-                view.Wheel(settings.X + 300, settings.Y + 200, -1200, false); Paint("grid-settings");
-                float scroll = Math.Max(0, EditorView.MappingCanvasContentHeight - (settings.Height - 208));
+                view.Wheel(settings.X + 300, settings.Y + 200, -480, false); Paint("grid-settings");
+                float scroll = Math.Clamp(EditorView.MappingCanvasContentHeight - (settings.Height - 208), 0, 256);
                 Click(settings.X + 230 + 100, settings.Y + 448 - scroll + 16);
                 Paint("grid-colour");
                 view.KeyDown(27, false, false); Paint();
@@ -269,7 +269,7 @@ internal static class MappingCanvasRenderCheck
         }
     }
 
-    private static void WriteBitmap(string path, int width, int height, byte[] pixels)
+    internal static void WriteBitmap(string path, int width, int height, byte[] pixels)
     {
         using var writer = new BinaryWriter(File.Create(path));
         writer.Write((ushort)0x4D42); writer.Write(54 + pixels.Length); writer.Write(0); writer.Write(54);

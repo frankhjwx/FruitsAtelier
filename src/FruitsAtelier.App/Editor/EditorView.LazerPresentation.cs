@@ -59,11 +59,12 @@ public sealed partial class EditorView
     {
         double time = LazerPresentationTime, start = PresentationViewStart;
         double previousTime = lastLazerPresentationTime, previousStart = lastLazerViewStart;
-        bool advance = lazerPresentationInitialized && IsLazerEditing && NavigationDuringDrag;
+        bool advance = lazerPresentationInitialized && IsLazerEditing;
         lastLazerPresentationTime = time;
         lastLazerViewStart = start;
         lazerPresentationInitialized = true;
-        if (advance)
+        if (advance && DrawingStroke && !AudioPlaying && time != previousTime) ScrollStroke();
+        else if (advance && NavigationDuringDrag)
             ContinueDragAfterNavigation(viewStart - (start - previousStart), playhead - (time - previousTime), shiftHeld, placementCtrl, requireStarted: true);
     }
 

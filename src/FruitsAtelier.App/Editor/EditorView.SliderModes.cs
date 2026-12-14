@@ -18,21 +18,14 @@ public sealed partial class EditorView
     private bool LegacyControlsActive => LegacyMode && showTargets && SliderControlsActive;
     private readonly Dictionary<Guid, (ControlCurve Curve, MapPoint Start, MapPoint End, IReadOnlyList<ControlCurveEditing.Cubic> Cubics)> penPreview = [];
 
-    private void OpenSliderModeMenu(float x, float y)
-    {
-        contextItems.Clear();
-        contextItems.Add(new(L.Get("ui.osuLegacyMode"), () => SetSliderEditingMode(SliderEditingMode.OsuLegacy)));
-        contextItems.Add(new(L.Get("ui.penToolMode"), () => SetSliderEditingMode(SliderEditingMode.PenTool)));
-        contextBounds = new(Math.Min(x, width - 228), y, 220, 76);
-    }
-
     public void SetSliderEditingMode(SliderEditingMode mode)
     {
-        if (!Enum.IsDefined(mode) || mode == SliderMode || drag != DragKind.None) return;
+        if (!Enum.IsDefined(mode) || mode == SliderMode && !FreehandPlacement || drag != DragKind.None) return;
         if (editField >= 0 && !CommitField()) return;
         if (draftTrack != Guid.Empty) FinishCurve();
         if (draftTrack != Guid.Empty) return;
         SliderMode = mode;
+        FreehandPlacement = false;
         legacyDraft = null; legacyDragStart = null;
         if (SelectedTrack is { } track && SliderControlsActive) SelectAnchors(track, []);
         StatusMessage = "";
@@ -146,6 +139,9 @@ public sealed partial class EditorView
         try
         {
             SliderControlEditing.Apply(track, candidate, allowArcFallback: true);
+            if (!straight && DrawingOptions.FlowSnap
+                && candidate.Count <= 3 && (candidate.Count == 2 || candidate[1].Type == null))
+                ApplyDrawingAssist(track, candidate.Count == 2 ? null : CurvePreset.Sample(track).Offsets);
             Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(track));
             legacyPreviewVertices = candidate;
             legacyPreviewValid = true;

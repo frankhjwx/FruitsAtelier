@@ -556,14 +556,19 @@ Conversion constructs an editable catch path; it does not recover the original a
 
 ### Draw a curve
 
-Hover the FSlider tool and select a mode. Both modes create FSliders; **osu legacy mode** names an editing style, not a different output object.
+Hover the FSlider tool and select a drawing mode. All three create editable FSliders.
 
 | Mode | Placement |
 | --- | --- |
 | osu legacy mode | Press 3, click the start, then add control points at later times |
 | pen tool mode | Click anchors; hold and drag while placing one to pull out direction handles |
+| Freehand mode | Hold the left button, draw upward and release. Scroll through time or use Alt+wheel to zoom while drawing. Pause briefly before release to simplify an arc. |
 
-Press **Enter** or right-click away from existing points to finish. **Escape** cancels the draft. Ctrl-click creates a straight segment in pen mode.
+In either point-based mode, press **Enter** or right-click away from existing points to finish. **Escape** cancels the draft. Ctrl-click creates a straight segment in pen mode.
+
+Scroll to **Freehand mode** in **Settings → Mapping Canvas** to adjust stabilization, smoothing and **Hold to simplify**. Draw upward in the practice area, then select **Apply**. These settings apply to freehand strokes across all difficulties.
+
+To follow a pattern, hover over **Distance Snap** in the right toolbar and open **Configure DS…**. Enable **Flow Snap**, choose **Incoming**, **Outgoing** or **Both**, then select **Apply**. Move a new fruit near the gold ring to align it horizontally. With three nearby fruits, the ring follows changes in horizontal speed as the pattern turns. For a guided FSlider, place the head and right-click at the tail. The settings are shared by fruits and FSliders in this difficulty.
 
 ### Edit control points and handles
 

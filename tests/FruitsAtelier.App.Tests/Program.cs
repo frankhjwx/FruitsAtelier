@@ -313,6 +313,7 @@ if (args.Contains("--slider-draft-check"))
     try
     {
         DraftConversionTests.Run(); ToolPaletteTests.NoDuplicateDraftGhost();
+        SliderDrawingTests.Run(); SliderModeInteractionTests.GlobalModeMenu();
         ToolPaletteTests.DraftRemovalAndStraight(); ToolPaletteTests.SliderCombo();
         Console.WriteLine("PASS Slider draft heads, previews, completion, cancellation, undo and export"); return 0;
     }
@@ -421,6 +422,7 @@ var tests = new (string Name, Action Run)[]
     ("Audio projects require metadata, copy audio and optionally link one Songs difficulty", AudioProjectTests.Run),
     ("Timing red insertion and deletion retain saving and slider export", TimingSaveFeedbackTests.Run),
     ("Slider drafts defer full-map conversion and publish only matching validated snapshots", DraftConversionTests.Run),
+    ("Freehand and guided FSlider placement", SliderDrawingTests.Run),
     ("Synchronization category tabs explain object changes and preserve choices", SyncTabsTests.Run),
     ("Simplified synchronization resolves ancillary changes and cancellation restores Library input", SimplifiedSynchronizationTests.Run),
     ("AiMod panel checks objects, scopes focused input, navigates errors and preserves undo", AimodTests.Run),

@@ -33,6 +33,7 @@ public sealed partial class EditorView
         else if (settingsColourDrag != 0) UpdateSettingsColourDrag(x, y);
         else if (backgroundDimDragging) UpdateBackgroundDimDrag(x);
         else if (volumeDrag >= 0) UpdateVolumeDrag(x);
+        else if (drawingControl >= 0) DrawingPointerMove(x, y);
         else if (textSelecting) MoveInputSelection(x);
     }
 
@@ -40,6 +41,7 @@ public sealed partial class EditorView
     {
         if (button != 0) return;
         SettingsPointerMove(x, y);
+        drawingControl = -1;
         workspaceScrollDragging = false; settingsColourDrag = 0; textSelecting = false;
         FinishVolumeDrag(); FinishBackgroundDimDrag();
     }
@@ -58,6 +60,7 @@ public sealed partial class EditorView
                 0, Math.Max(0, L.AvailableLanguages.Count - languageVisibleRows));
             return;
         }
+        if (drawingControl >= 0) return;
         ScrollStorage(x, y, delta);
     }
 

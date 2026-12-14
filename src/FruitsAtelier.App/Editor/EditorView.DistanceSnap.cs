@@ -14,7 +14,9 @@ public sealed partial class EditorView
     internal (bool Enabled, int Size) EditorGridSettings => (gridSnap, gridSize);
     private bool dsShowValues, dsCollinear, dsShowGuides;
     private bool dsObjectSnap;
+    private SliderDrawingOptions dsDrawing = DefaultDrawing;
     private int dsObjectEarlier, dsObjectLater;
+    internal Rect FlowSnapToggleBounds { get; private set; }
     internal Rect ObjectSnapToggleBounds { get; private set; }
     internal Rect ObjectSnapEarlierPlusBounds { get; private set; }
     internal Rect ObjectSnapLaterPlusBounds { get; private set; }
@@ -28,7 +30,8 @@ public sealed partial class EditorView
     private bool dsBaseSv;
     private string dsBaseError = "";
     private sealed record DistanceSnapApply(double Base, double[] Ratios, bool Collinear,
-        bool ObjectSnap, int EarlierBeats, int LaterBeats, bool ShowGuides, bool SpeedMode, double[] Speeds);
+        bool ObjectSnap, int EarlierBeats, int LaterBeats, bool ShowGuides, bool SpeedMode, double[] Speeds,
+        SliderDrawingOptions Drawing);
     private DistanceSnapApply? dsPendingApply;
     private string dsBaseText = "", dsBaseDragText = "", dsBaseOpeningText = "";
     private List<double> dsBaseDragPresets = [];
@@ -84,6 +87,7 @@ public sealed partial class EditorView
         dsSpeedMode = UsesSpeedDistanceSnap;
         dsDraft = dsSpeedMode ? dsSpeedDraft : dsRatioDraft;
         dsCollinear = Document.DistanceSnapCollinear;
+        dsDrawing = DrawingOptions;
         dsShowGuides = LibrarySettings.LazerDistanceGuidesVisible;
         (dsObjectSnap, dsObjectEarlier, dsObjectLater) = ObjectSnapSettings;
         dsBaseDraft = 100 * Document.EffectiveSliderMultiplier;
@@ -134,6 +138,37 @@ public sealed partial class EditorView
         dsSnap = SnapDivisors[index];
     }
 
+    private void DrawFlowSnapConfiguration(ICanvas c, Rect row)
+    {
+        FlowSnapToggleBounds = new(row.X, row.Y, 156, row.Height);
+        c.Text(L.Get("pencil.flow"), row.X, row.Y + 7, 12, Foreground, 102, true);
+        var toggle = new Rect(row.X + 104, row.Y + 2, 46, 24);
+        c.Fill(toggle, dsDrawing.FlowSnap ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
+        c.Circle(toggle.X + (dsDrawing.FlowSnap ? 34 : 12), toggle.Y + 12, 9, 0xF0F3F6);
+        hits.Add(new(FlowSnapToggleBounds, () => dsDrawing = dsDrawing with { FlowSnap = !dsDrawing.FlowSnap }, true));
+
+        float buttonWidth = (row.Width - 356) / 3;
+        void Direction(int index, string key, FlowDirection direction)
+        {
+            string label = L.Get(key);
+            float size = Math.Clamp(12 * (buttonWidth - 14) / Math.Max(1, c.MeasureText(label, 12, true)), 10, 12);
+            Button(c, new(row.X + 156 + index * buttonWidth, row.Y, buttonWidth - 4, row.Height), label,
+                () => dsDrawing = dsDrawing with { Direction = direction },
+                dsDrawing.FlowSnap && dsDrawing.Direction == direction, dsDrawing.FlowSnap, size, textPadding: 5);
+        }
+        Direction(0, "pencil.in", FlowDirection.Incoming);
+        Direction(1, "pencil.out", FlowDirection.Outgoing);
+        Direction(2, "pencil.both", FlowDirection.Both);
+        c.Text(L.Get("pencil.strength"), row.Right - 190, row.Y + 8, 11, dsDrawing.FlowSnap ? Foreground : Muted, 90);
+        Button(c, new(row.Right - 98, row.Y + 1, 26, 26), "−",
+            () => dsDrawing = dsDrawing with { Strength = Math.Max(0, dsDrawing.Strength - 5) },
+            enabled: dsDrawing.FlowSnap && dsDrawing.Strength > 0);
+        c.Text(dsDrawing.Strength + "%", row.Right - 65, row.Y + 8, 11, dsDrawing.FlowSnap ? Foreground : Muted, 39);
+        Button(c, new(row.Right - 26, row.Y + 1, 26, 26), "+",
+            () => dsDrawing = dsDrawing with { Strength = Math.Min(100, dsDrawing.Strength + 5) },
+            enabled: dsDrawing.FlowSnap && dsDrawing.Strength < 100);
+    }
+
     private void DrawDistanceSnapDialog(ICanvas c)
     {
         if (!DistanceSnapDialogVisible) return;
@@ -141,7 +176,9 @@ public sealed partial class EditorView
         var r = DistanceSnapDialogBounds;
         c.Fill(new(0, 84, width, Math.Max(0, height - 84)), Background, opacity: .65f);
         c.Fill(r, Panel, 8); c.Stroke(r, Grid, radius: 8);
-        c.Text(L.Get("ds.title"), r.X + 20, r.Y + 18, 16, Foreground, r.Width - 40, true);
+        float flowWidth = IsOsuCanvas ? 0 : Math.Min(660, r.Width * .69f);
+        c.Text(L.Get("ds.title"), r.X + 20, r.Y + 18, 16, Foreground, r.Width - flowWidth - 42, true);
+        if (!IsOsuCanvas) DrawFlowSnapConfiguration(c, new(r.Right - flowWidth - 16, r.Y + 13, flowWidth, 29));
         float split = r.X + r.Width * .62f;
         c.Line(split, r.Y + 56, split, r.Bottom - 64, Grid);
         DrawDistanceBase(c, new(r.X + 20, r.Y + 64, split - r.X - 40, 190));
@@ -253,7 +290,8 @@ public sealed partial class EditorView
         double[] ratios = dsRatioDraft.SequenceEqual(Document.DistanceSnapRatios)
             ? dsRatioDraft.ToArray() : dsRatioDraft.Order().ToArray();
         var draft = new DistanceSnapApply(dsBaseDraft, ratios, dsCollinear,
-            dsObjectSnap, dsObjectEarlier, dsObjectLater, dsShowGuides, dsSpeedMode, dsSpeedDraft.Skip(2).Where(speed => speed is not (.5 or 1)).Distinct().Order().ToArray());
+            dsObjectSnap, dsObjectEarlier, dsObjectLater, dsShowGuides, dsSpeedMode,
+            dsSpeedDraft.Skip(2).Where(speed => speed is not (.5 or 1)).Distinct().Order().ToArray(), dsDrawing);
         if (dsBaseEdited && DistanceBaseValue(dsBaseText) is null) return;
         if (dsBaseEdited && dsBaseDraft != Document.DistancePerBeat
             && dsBaseDraft / 100 != Document.EffectiveSliderMultiplier)
@@ -293,7 +331,8 @@ public sealed partial class EditorView
         LibrarySettings.ObjectSnapEarlierBeats = draft.EarlierBeats;
         LibrarySettings.ObjectSnapLaterBeats = draft.LaterBeats;
         objectSnapTarget = null;
-        RequestViewPreference?.Invoke();
+        if (draft.Drawing != DrawingOptions) SetDrawingOptions(draft.Drawing);
+        else RequestViewPreference?.Invoke();
     }
 
     private void DrawObjectSnapConfiguration(ICanvas c, Rect r)
@@ -528,6 +567,14 @@ public sealed partial class EditorView
         double beat = Math.Clamp(Math.Floor((r.Bottom - 12 - y) / (r.Height - 24) * 4 * dsSnap + .5), 0, 4 * dsSnap) / dsSnap;
         double px = Math.Clamp((x - r.X - 10) / (r.Width - 20) * 512, 0, 512);
         var point = new MapPoint(beat, px);
+        if (!IsOsuCanvas && dsDrawing.FlowSnap)
+        {
+            var references = dsPreviewFruits.OrderBy(p => p.TimeMs)
+                .Select(p => new DistanceSnap.Reference(Guid.Empty, p, p, 0, 0)).ToArray();
+            if (SliderDrawing.FlowX(beat, references, dsDrawing.Direction) is double target
+                && target is >= 0 and <= 512 && Math.Abs(target - px) <= dsDrawing.SnapTolerance)
+                return point with { X = target };
+        }
         var previous = dsPreviewFruits.Where(f => f.TimeMs < beat).OrderByDescending(f => f.TimeMs).ThenBy(f => Math.Abs(f.X - px)).ToArray();
         // Preview time is measured in beats, so speed presets use milliseconds per beat as their reference velocity.
         DistanceSnap.Reference? reference = previous.Length == 0 ? null : new(Guid.Empty, previous[0], previous[0], DistanceSnapPreviewVelocity, 0);

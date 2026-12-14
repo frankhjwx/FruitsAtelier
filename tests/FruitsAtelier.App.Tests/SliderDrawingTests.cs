@@ -1,0 +1,313 @@
+using FruitsAtelier.App.Editor;
+using FruitsAtelier.Core;
+using L = FruitsAtelier.Localization.Strings;
+
+internal static class SliderDrawingTests
+{
+    private sealed class Clock : TimeProvider
+    {
+        public long Now;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Now;
+    }
+
+    public static void Run()
+    {
+        ProfileAndFlow();
+        StrokeAndHistory();
+        StrokeNavigation(false);
+        StrokeNavigation(true);
+        DrawingSettings();
+        CircleFlow();
+        foreach (var mode in Enum.GetValues<SliderEditingMode>()) GuidedPlacement(mode);
+    }
+
+    private static void ProfileAndFlow()
+    {
+        CurveTrack Line(double duration)
+        {
+            var t = new CurveTrack();
+            t.Nodes.Add(new Anchor { X = 100 });
+            t.Nodes.Add(new Anchor { X = 200, TimeMs = duration });
+            return t;
+        }
+        var source = Line(500);
+        source.Nodes[^1].X = 100;
+        var fixedWidth = new SliderDrawingOptions { CurveSnap = true, Locked = true, FlowSnap = true };
+        SliderDrawing.Apply(source, fixedWidth, null, (.5, -.3));
+        var preset = CurvePreset.Sample(source);
+        foreach (bool scale in new[] { false, true })
+        foreach (bool mirror in new[] { false, true })
+        {
+            var t = Line(1000);
+            var opts = fixedWidth with { Mirror = mirror, Presets = [preset with { Proportional = scale }] };
+            SliderDrawing.Apply(t, opts, null, (.1, .3));
+            Near(150 + (mirror ? -1 : 1) * (scale ? 64 : 32), CurveMath.PositionAtTime(t, 500));
+            Check(t.Nodes.Count == 2, "A single smooth arc gained unnecessary anchors.");
+        }
+        foreach (int side in new[] { -1, 1 })
+        {
+            var t = Line(1000);
+            var hint = preset.Offsets.Select(x => x * .25 * side).ToArray();
+            SliderDrawing.Apply(t, fixedWidth, hint, (.3, .5));
+            Near(150 + 32 * side, CurveMath.PositionAtTime(t, 500));
+        }
+        var wave = new SliderDrawingOptions { CurveSnap = true, Locked = true, Selected = 2 };
+        var mirrored = Line(500);
+        SliderDrawing.Apply(mirrored, wave, wave.Presets[2].Offsets.Select(x => -x).ToArray(), default);
+        for (int i = 0; i < SliderDrawing.Count; i++)
+        {
+            double u = (double)i / (SliderDrawing.Count - 1);
+            double expected = 100 + 100 * u - wave.Presets[2].Offsets[i];
+            Check(Math.Abs(CurveMath.PositionAtTime(mirrored, 500 * u) - expected) <= .25,
+                "The locked S bend deviated from the reflected profile beyond the fitting tolerance.");
+        }
+        var both = Line(500);
+        SliderDrawing.Apply(both, new() { FlowSnap = true }, null, (.33, -.2));
+        Near(.33, both.Nodes[0].HandleOut.X / both.Nodes[0].HandleOut.TimeMs);
+        Near(-.2, both.Nodes[^1].HandleIn.X / both.Nodes[^1].HandleIn.TimeMs);
+        var adjoining = new DistanceSnap.Reference(both.Id, new(0, 100), new(500, 200), 1, 0);
+        var contact = SliderDrawing.Slopes(new(500, 200), new(1000, 100), [adjoining],
+            FlowDirection.Incoming, new Dictionary<Guid, CurveTrack> { [both.Id] = both });
+        Near(-.2, contact.In ?? 0);
+        both.SpanCount = 2;
+        contact = SliderDrawing.Slopes(new(1000, 100), new(1500, 100), [adjoining with { End = new(1000, 100) }],
+            FlowDirection.Incoming, new Dictionary<Guid, CurveTrack> { [both.Id] = both });
+        Near(-.33, contact.In ?? 0);
+        var noisy = Enumerable.Range(0, 33).Select(i => new MapPoint(i * 25, 256 + 60 * Math.Sin(i * Math.PI / 16)
+            + (i % 2 == 0 ? 0 : 6))).ToArray();
+        var smooth = SliderDrawing.Stroke(noisy, new(), true);
+        Check(smooth[8] > 45 && smooth[24] < -45 && Math.Abs(smooth[9] - smooth[8]) < 3,
+            "Smoothing lost a reversal or retained high-frequency noise.");
+    }
+
+    private static void StrokeAndHistory()
+    {
+        var clock = new Clock();
+        var ui = new Ui(timeProvider: clock);
+        ui.LoadDocument(new MapDocument { DurationMs = 8000 });
+        var before = ui.View.Document.DeepClone();
+        Hover(ui); ui.ClickText(L.Get("pencil.free"));
+        Check(ui.View.FreehandPlacement && ui.View.ActiveTool == "Slider", "Freehand did not activate.");
+        ui.ClickMap(1000, 200);
+        Check(before.ContentEquals(ui.View.Document), "A click committed an empty stroke.");
+        ui.DownMap(1000, 200); ui.MoveMap(1500, 260); ui.MoveMap(1400, 250);
+        ui.Key(27);
+        Check(before.ContentEquals(ui.View.Document) && !ui.View.WantsCapture, "Escape left a stroke active.");
+        ui.DownMap(1000, 200);
+        for (int i = 1; i <= 20; i++) ui.MoveMap(1000 + i * 50, 200 + 60 * Math.Sin(i * Math.PI / 20));
+        Check(ui.View.Conversion.Objects.Any(o => o.TimeMs > 1000), "The draft has no generated events.");
+        clock.Now += 350; ui.Paint();
+        ui.UpMap(2000, 200);
+        DraftConversionTests.Wait(ui);
+        var track = ui.View.Document.Tracks.Single();
+        Near(1000, track.Nodes[0].TimeMs); Near(2000, track.Nodes[^1].TimeMs);
+        Check(track.Nodes.Count == 2 && CurveMath.PositionAtTime(track, 1500) > 240, "Hold did not produce one smooth arc.");
+        Check(OsuBeatmapWriter.Serialize(ui.View.Document, ui.View.CompensateTinyDroplets).ObjectSequenceMatches,
+            "Freehand output did not round trip.");
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        Check(before.ContentEquals(ui.View.Document), "Freehand was not one undo step.");
+        ui.Key('Y', ctrl: true); DraftConversionTests.Wait(ui);
+        Check(ui.View.Document.Tracks.Single().Id == track.Id, "Redo lost the stroke.");
+    }
+
+    private static void StrokeNavigation(bool lazer)
+    {
+        var clock = new Clock();
+        var ui = new Ui(timeProvider: clock);
+        var view = ui.View;
+        ui.LoadDocument(new MapDocument { DurationMs = 8000 });
+        view.LibrarySettings.LazerEditing = lazer;
+        view.SetFreehandPlacement(); ui.Key('B');
+        var before = view.Document.DeepClone();
+        ui.DownMap(250, 200); ui.MoveMap(500, 330);
+        var p = ui.ScreenAt(500, 330);
+        var track = view.Document.Tracks.Single();
+        void Wheel(float delta, bool shift = false, bool alt = false)
+        {
+            view.Wheel(p.X, p.Y, delta, false, shift, alt);
+            clock.Now += 150; ui.Paint();
+            clock.Now += 150; ui.Paint();
+        }
+        double start = view.PlayheadMs;
+        Wheel(-120);
+        double step = view.PlayheadMs - start;
+        Check(step > 0 && view.WantsCapture, "Wheel did not seek during Freehand.");
+        Near(250, track.Nodes[0].TimeMs); Near(500 + step, track.Nodes[^1].TimeMs);
+        Wheel(-120, shift: true);
+        Near(500 + 5 * step, track.Nodes[^1].TimeMs);
+        Wheel(120);
+        Near(500 + 4 * step, track.Nodes[^1].TimeMs);
+        var drawn = view.Document.DeepClone();
+        double scale = view.PixelsPerMs;
+        Wheel(-120, alt: true);
+        Check(view.PixelsPerMs < scale && drawn.ContentEquals(view.Document), "Zoom changed the stroke.");
+        view.PointerMove(p.X, p.Y, false, false);
+        view.PointerUp(p.X, p.Y, 0); DraftConversionTests.Wait(ui);
+        Check(!view.WantsCapture && drawn.ContentEquals(view.Document), "Release resampled a stationary pointer after zoom.");
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        Check(before.ContentEquals(view.Document), "Navigation split the Freehand undo step.");
+        ui.DownMap(750, 200); ui.MoveMap(875, 330);
+        scale = view.PixelsPerMs;
+        ui.Key(189); clock.Now += 250; ui.Paint();
+        Check(view.PixelsPerMs < scale, "The canvas speed shortcut was blocked.");
+        ui.MoveMap(1000, 160);
+        Near(1000, view.Document.Tracks.Single().Nodes[^1].TimeMs);
+        ui.Key(27);
+        Check(before.ContentEquals(view.Document), "Escape left a navigated stroke behind.");
+    }
+
+    private static void GuidedPlacement(SliderEditingMode mode)
+    {
+        var map = new MapDocument { DurationMs = 8000 };
+        map.Fruits.Add(new Fruit { TimeMs = 500, X = 100 });
+        var ui = new Ui(); ui.LoadDocument(map); ui.View.SetSliderEditingMode(mode);
+        ui.View.SetDrawingOptions(new() { FlowSnap = true });
+        ui.Key('B'); ui.ClickMap(1000, 200);
+        var end = ui.ScreenAt(2000, 200);
+        ui.MoveMap(2000, 200);
+        ui.View.PointerDown(end.X, end.Y, 2, false, false);
+        ui.View.PointerUp(end.X, end.Y, 2); DraftConversionTests.Wait(ui);
+        var track = ui.View.Document.Tracks.Single();
+        Near(250, CurveMath.PositionAtTime(track, 1500));
+        Near(.2, track.Nodes[0].HandleOut.X / track.Nodes[0].HandleOut.TimeMs);
+    }
+
+    private static void CircleFlow()
+    {
+        static DistanceSnap.Reference Fruit(int t, int x) => new(Guid.NewGuid(), new(t, x), new(t, x), 0, 0);
+        DistanceSnap.Reference[] refs = [Fruit(500, 110), Fruit(1000, 160), Fruit(2000, 300), Fruit(2500, 340)];
+        Near(210, SliderDrawing.FlowX(1500, refs, FlowDirection.Incoming)!.Value);
+        Near(260, SliderDrawing.FlowX(1500, refs, FlowDirection.Outgoing)!.Value);
+        Near(232.5, SliderDrawing.FlowX(1500, refs, FlowDirection.Both)!.Value);
+        Check(SliderDrawing.FlowX(500, refs, FlowDirection.Incoming) == null, "Flow used a same-time circle.");
+        DistanceSnap.Reference[] turn = [Fruit(500, 370), Fruit(750, 256), Fruit(1000, 176)];
+        Near(147, SliderDrawing.FlowX(1250, turn, FlowDirection.Incoming)!.Value);
+        Near(147, SliderDrawing.FlowX(1250, turn, FlowDirection.Both)!.Value);
+        Near(360, SliderDrawing.FlowX(1500, [Fruit(500, 100), Fruit(1000, 260), Fruit(1250, 320)], FlowDirection.Incoming)!.Value);
+        Near(147, SliderDrawing.FlowX(250, [Fruit(500, 176), Fruit(750, 256), Fruit(1000, 370)], FlowDirection.Outgoing)!.Value);
+        Near(300, SliderDrawing.FlowX(1500, [Fruit(500, 100), Fruit(750, 150), Fruit(1250, 250)], FlowDirection.Incoming)!.Value);
+        Near(200, SliderDrawing.FlowX(1500, [Fruit(500, 30), Fruit(1000, 180), Fruit(1000, 130), Fruit(1250, 165)], FlowDirection.Incoming)!.Value);
+        var curved = new Ui();
+        var arcMap = new MapDocument { DurationMs = 8000 };
+        foreach (var point in turn) arcMap.Fruits.Add(new Fruit { TimeMs = point.Start.TimeMs, X = point.Start.X });
+        curved.LoadDocument(arcMap);
+        curved.View.SetDrawingOptions(new() { FlowSnap = true });
+        curved.Key('F'); curved.MoveMap(1250, 160); curved.ClickMap(1250, 160);
+        Near(147, curved.View.Document.Fruits.Last().X);
+        curved.ClickMap(1500, 181);
+        Near(169, curved.View.Document.Fruits.Last().X);
+        curved.ClickMap(1750, 223);
+        Near(212.5, curved.View.Document.Fruits.Last().X);
+        for (int i = 0; i < 3; i++) { curved.Key('Z', ctrl: true); DraftConversionTests.Wait(curved); }
+        Check(curved.View.Document.Fruits.Count == 3, "Undo changed the source pattern.");
+        var slider = new CurveTrack();
+        slider.Nodes.Add(new Anchor { TimeMs = 500, X = 100 });
+        slider.Nodes.Add(new Anchor { TimeMs = 1000, X = 200 });
+        SliderDrawing.Apply(slider, new() { FlowSnap = true }, null, (.3, .1));
+        var source = new DistanceSnap.Reference(slider.Id, new(500, 100), new(1000, 200), 0, 0);
+        var curves = new Dictionary<Guid, CurveTrack> { [slider.Id] = slider };
+        Near(225, SliderDrawing.FlowX(1250, [source], FlowDirection.Incoming, curves)!.Value);
+        slider.SpanCount = 2;
+        Near(25, SliderDrawing.FlowX(1750, [source with { End = new(1500, 100) }], FlowDirection.Incoming, curves)!.Value);
+
+        var ui = new Ui();
+        var map = new MapDocument { DurationMs = 8000 };
+        map.Fruits.Add(new Fruit { TimeMs = 500, X = 110 });
+        map.Fruits.Add(new Fruit { TimeMs = 1000, X = 160 });
+        ui.LoadDocument(map);
+        var before = ui.View.Document.DeepClone();
+        void Configure(bool apply)
+        {
+            ui.View.OpenDistanceSnapDialog(); ui.Paint();
+            ui.ClickText(L.Get("pencil.flow"));
+            ui.ClickText(L.Get("pencil.both"));
+            if (apply) ui.ClickText(L.Get("library.apply")); else ui.Key(27);
+        }
+        Configure(false);
+        Check(!ui.View.LibrarySettings.MapEditingPreferences.Values.Any(p => p.SliderDrawing?.FlowSnap == true),
+            "Cancelling DS settings saved flow.");
+        Configure(true);
+        Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing is { FlowSnap: true, Direction: FlowDirection.Both },
+            "DS settings did not enable flow.");
+        Check(before.ContentEquals(ui.View.Document), "Flow settings changed beatmap content.");
+        ui.Key('Y'); ui.Key('F'); ui.MoveMap(1500, 220);
+        Check(ui.View.DistanceSnapEnabled, "DS was not enabled for the flow precedence check.");
+        var target = ui.ScreenAt(1500, 210);
+        Check(ui.Canvas.Circles.Any(c => !c.Filled && Math.Abs(c.X - target.X) < .01 && Math.Abs(c.Y - target.Y) < .01
+            && Math.Abs(c.Opacity - .95f) < .01), "Flow preview did not mark the projected fruit position.");
+        ui.ClickMap(1500, 220);
+        Near(210, ui.View.Document.Fruits.Last().X);
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        Check(before.ContentEquals(ui.View.Document), "Undo did not remove only the placed circle.");
+        ui.ClickMap(1500, 350);
+        Near(160, ui.View.Document.Fruits.Last().X);
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        ui.Key('Y');
+        ui.View.LibrarySettings.ObjectSnap = true;
+        ui.MoveMap(1250, 163);
+        Check(ui.View.ObjectSnapTargetPoint?.X == 160, "Object alignment lost priority over flow.");
+        ui.ClickMap(1250, 163);
+        Near(160, ui.View.Document.Fruits.Last().X);
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        ui.View.LibrarySettings.ObjectSnap = false;
+        ui.ClickMap(1500, 350);
+        Near(350, ui.View.Document.Fruits.Last().X);
+        var speed = new Ui();
+        var fastMap = new MapDocument { DurationMs = 3000 };
+        fastMap.Fruits.Add(new Fruit { TimeMs = 125, X = 110 });
+        fastMap.Fruits.Add(new Fruit { TimeMs = 250, X = 160 });
+        speed.LoadDocument(fastMap);
+        speed.View.LibrarySettings.LazerEditing = speed.View.LibrarySettings.LazerSpeedDistanceSnap = true;
+        speed.View.SetDrawingOptions(new() { FlowSnap = true });
+        speed.Key('F'); speed.ClickMap(375, 219);
+        Near(210, speed.View.Document.Fruits.Last().X);
+    }
+
+    private static void DrawingSettings()
+    {
+        var ui = new Ui();
+        ui.LoadDocument(new MapDocument { DurationMs = 8000 });
+        var before = ui.View.Document.DeepClone();
+        ui.View.SetDrawingOptions(new() { CurveSnap = true, Locked = true, FlowSnap = true });
+        Check(!ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!.CurveSnap, "Curve Snap is enabled.");
+        void Open()
+        {
+            ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.mappingCanvas");
+            var settings = ui.View.SettingsBounds;
+            ui.View.Wheel(settings.X + 300, settings.Y + 200, -1200, false); ui.Paint();
+        }
+        ui.Resize(760, 580); Open();
+        var r = ui.View.DrawingPreviewBounds;
+        Check(r.Y > ui.View.SettingsBounds.Y + 116 && r.Bottom < ui.View.SettingsBounds.Bottom - 80, "Practice area outside settings.");
+        ui.View.PointerDown(r.X + 20, r.Bottom - 30, 0, false, false);
+        Check(ui.View.WantsCapture, "Practice area did not take pointer capture.");
+        ui.View.PointerMove(r.Right - 40, r.Y + 75, false, false);
+        ui.View.PointerUp(r.Right - 25, r.Y + 25, 0);
+        ui.Paint(); ui.ClickText(L.Get("pencil.hold")); ui.Key(27);
+        Check(ui.View.LibrarySettings.Freehand.Hold, "Closing settings saved draft settings.");
+        Check(before.ContentEquals(ui.View.Document), "The preview changed the map.");
+        Open();
+        ui.ClickText(L.Get("pencil.hold"));
+        string path = Path.GetFullPath("artifacts/tests/slider-drawing/freehand-settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        ui.View.ApplySettings(path); ui.Key(27);
+        Check(!LibrarySettings.Load(path).Freehand.Hold && !ui.View.LibrarySettings.Freehand.Hold,
+            "Freehand preferences were not retained.");
+        ui.View.AddDifficulty(); ui.Paint();
+        Check(!ui.View.LibrarySettings.Freehand.Hold, "Freehand settings did not follow a difficulty change.");
+        ui.View.SetDrawingOptions(new() { FlowSnap = false });
+        Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Count(p => p.SliderDrawing?.FlowSnap == true) == 1,
+            "Changing difficulty leaked flow preferences.");
+    }
+
+    private static void Hover(Ui ui)
+    {
+        var b = ui.View.ToolButtonBounds[2];
+        ui.View.PointerMove(b.X + 8, b.Y + 8, false, false); ui.Paint();
+    }
+
+    private static void Near(double expected, double actual)
+        => Check(Math.Abs(expected - actual) < .01, $"Expected {expected}, got {actual}.");
+    private static void Check(bool ok, string message) { if (!ok) throw new InvalidOperationException(message); }
+}

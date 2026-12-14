@@ -159,7 +159,8 @@ public sealed partial class EditorView
     private double sliderHoldStart;
     private bool sliderHoldConsumed;
     private ConvertedCatchObject? noteHoldTarget;
-    public bool SliderHoldNeedsRedraw => sliderHoldId != Guid.Empty || noteHoldTarget is not null;
+    private bool HasSliderHold => sliderHoldId != Guid.Empty || noteHoldTarget is not null;
+    public bool SliderHoldNeedsRedraw => WaitingForStrokeHold || WaitingForTrialHold || HasSliderHold;
     private void BeginSliderHold(float x, float y, bool modified)
     {
         sliderHoldId = Guid.Empty;
@@ -239,7 +240,7 @@ public sealed partial class EditorView
 
     private void DrawSliderHold(ICanvas c)
     {
-        if (!SliderHoldNeedsRedraw) return;
+        if (!HasSliderHold) return;
         if (dragMoved || draftTrack != Guid.Empty || draftBanana != Guid.Empty)
         { sliderHoldId = Guid.Empty; noteHoldTarget = null; return; }
         double elapsed = TestplayRealtime - sliderHoldStart;

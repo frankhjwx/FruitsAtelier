@@ -22,6 +22,7 @@ public sealed partial class EditorView
         deferredTestplay = false;
         EnsureConversion();
         draftBaseConversion = conversion;
+        CaptureDrawingReferences();
         draftBaseObjects = playableObjects;
         draftBaseExport = playableExport;
         draftPreviewSnapshot = null;
@@ -87,6 +88,9 @@ public sealed partial class EditorView
 
     private void EndDraftConversion(bool cancelled)
     {
+        strokePoints.Clear();
+        drawingReferences = [];
+        drawingCurves = null;
         if (draftBaseConversion is null) return;
         if (cancelled)
         {

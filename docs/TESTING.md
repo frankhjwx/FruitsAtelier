@@ -1432,12 +1432,11 @@ the selected-object drag path directly and excludes native input dispatch and GP
 
 `App.Tests --slider-draft-check` covers draft preview DS and movement indicators,
 including Legacy endpoints preceded by fruits or droplets, repeated pointer updates,
-invalid-position recovery, single endpoint rendering and cancellation. Windows
-`FruitsAtelier.App --render-check --slider-draft-render-check` checks both modes' preview readouts
-through the native renderer at two window sizes and three DPI settings.
+invalid-position recovery, single endpoint rendering and cancellation. It also exercises Freehand fitting, hold, wheel navigation and zoom in both editing styles, rollback, flow directions, turning patterns, fruit placement priority, per-difficulty Flow Snap and shared Freehand preferences.
+`FruitsAtelier.App --render-check --slider-draft-render-check` checks point-based preview readouts, Freehand navigation, the drawing flyout, the Mapping Canvas practice area, shared DS configuration and fruit placement along an arc at two window sizes and three DPI settings. English and Chinese captures go to `artifacts/tests/slider-drawing`.
 
 The App test executable accepts `--slider-draft-performance <path.catchdiff>` for
-new FSlider previews in Legacy and Pen modes. Use an isolated copy of the project.
+new FSlider previews in Legacy, Pen and assisted Freehand modes. Use an isolated copy of the project.
 It measures pointer dispatch, rendering and allocations for horizontal movement
 and changing endpoint times, checks cancellation, and prints a digest of all
 validated export text and NM/HR events for comparisons between builds.

@@ -9,7 +9,11 @@ public sealed partial class EditorView
     private void RestoreMapEditingPreferences()
     {
         foreach (var difficulty in difficulties)
+        {
             difficulty.EditingPreferences = LibrarySettings.MapEditingPreferences.GetValueOrDefault(difficulty.Id) ?? new();
+            if (difficulty.EditingPreferences.SliderDrawing is { } options)
+                difficulty.EditingPreferences.SliderDrawing = options.Validated();
+        }
         RestoreSnapPreferences();
         RestoreMapPanel();
     }

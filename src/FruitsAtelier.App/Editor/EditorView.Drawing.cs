@@ -154,6 +154,7 @@ public sealed partial class EditorView
         ClampCanvasPan();
         pixelsPerMs = CanvasPixelsPerMs;
         ClampView();
+        UpdateStrokeHold();
         AdvanceLazerPresentationGesture();
         EnsureConversion();
         PrepareDiscussionRegions();
@@ -199,6 +200,7 @@ public sealed partial class EditorView
                 DrawMovementOverlay(c);
                 DrawKiaiBadge(c);
                 DrawCanvasBackgroundDim(c);
+                DrawToolFlyouts(c);
             }
             DrawTransport(c);
             if (!TimingPageVisible && !OverviewTimelineCollapsed) DrawDiscussionOverview(c);
@@ -523,6 +525,7 @@ public sealed partial class EditorView
                 uint color = track.Kind == CurveKind.Bezier ? Purple : Accent;
                 bool selected = IsObjectSelected(track.Id);
                 float opacity = selected ? 1 : 0.5f;
+                if (DrawingStroke && track.Id == draftTrack) continue;
                 if (selected && LegacyMode && controlsActive)
                 {
                     DrawLegacyControls(c, track);
@@ -557,6 +560,7 @@ public sealed partial class EditorView
         DrawSelectionTransform(c, background: false);
         DrawSelectedDistanceTick(c);
         DrawPlacementGhost(c);
+        DrawDrawingGuides(c);
         if (drag == DragKind.Objects && !objectDragTimeline && objectDragSnapPoint is { } snapPoint)
             DrawObjectSnapGuide(c, snapPoint);
         float headY = Screen(new(LazerPresentationTime, 0)).Y;

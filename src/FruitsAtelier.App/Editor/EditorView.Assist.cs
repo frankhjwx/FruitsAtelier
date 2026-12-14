@@ -12,6 +12,10 @@ public sealed partial class EditorView
     private (Guid Id, int Edge)? soundEdge;
     private CatchConversionResult? distanceConversion;
     private DistanceSnap.Reference[] distanceReferences = [];
+    private Dictionary<Guid, CurveTrack>? distanceCurves;
+    private Dictionary<Guid, CurveTrack> DistanceCurves => distanceCurves ??=
+        Document.Tracks.Where(t => t.Nodes.Count >= 2).ToDictionary(t => t.Id);
+    private MapPoint? fruitFlowTarget;
     private readonly List<Rect> assistButtons = [];
     private Rect assistPalette;
     private float assistScroll, assistScrollLimit;
@@ -38,6 +42,7 @@ public sealed partial class EditorView
     {
         EnsureConversion();
         if (ReferenceEquals(distanceConversion, conversion)) return;
+        distanceCurves = null;
         distanceReferences = DistanceSnap.References(Document, conversion!);
         distanceConversion = conversion;
     }
@@ -72,11 +77,27 @@ public sealed partial class EditorView
         return !distanceOutside;
     }
 
+    private bool TrySnapFruitFlow(MapPoint point, double rawX, out MapPoint result)
+    {
+        result = point;
+        if (tool != Tool.Fruit || !DrawingOptions.FlowSnap || IsOsuCanvas || draftTrack != Guid.Empty) return false;
+        EnsureDistanceReferences();
+        double? target = SliderDrawing.FlowX(point.TimeMs, distanceReferences, DrawingOptions.Direction, DistanceCurves);
+        if (target is not (>= 0 and <= 512)) return false;
+        fruitFlowTarget = point with { X = target.Value };
+        if (Math.Abs(target.Value - rawX) > DrawingOptions.SnapTolerance) return false;
+        distanceOutside = false;
+        result = fruitFlowTarget.Value;
+        return true;
+    }
+
     private MapPoint PlacementPoint(float x, float y)
     {
+        fruitFlowTarget = null;
         if (UsesSpeedDistanceSnap) return LazerPlacementPoint(x, y);
         var point = MapAt(x, y, true);
-        if (TrySnapToObject(point, Transform.ToMap(x, y).X, out var aligned)) return aligned;
+        double rawX = Transform.ToMap(x, y).X;
+        if (TrySnapToObject(point, rawX, out var aligned) || TrySnapFruitFlow(point, rawX, out aligned)) return aligned;
         point = SnapDistance(point);
         return point with { X = Math.Clamp(SnapX(point.X), 0, 512) };
     }

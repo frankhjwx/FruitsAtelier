@@ -147,6 +147,9 @@ public sealed partial class EditorView
         draftLazerEditing = LibrarySettings.LazerEditing;
         draftCatchHitLighting = LibrarySettings.CatchHitLighting;
         draftReverseCanvasScroll = LibrarySettings.ReverseCanvasScroll;
+        draftFreehand = LibrarySettings.Freehand;
+        drawingControl = -1;
+        trialPoints.Clear();
         draftLowLatencyDisplay = LibrarySettings.LowLatencyDisplay;
         draftUiScalePercent = LibrarySettings.UiScalePercent;
         draftEditorTheme = LibrarySettings.EditorTheme;
@@ -202,6 +205,7 @@ public sealed partial class EditorView
         draftLazerEditing != LibrarySettings.LazerEditing ||
         draftCatchHitLighting != LibrarySettings.CatchHitLighting ||
         draftReverseCanvasScroll != LibrarySettings.ReverseCanvasScroll ||
+        draftFreehand != LibrarySettings.Freehand ||
         draftSettingsColours[0] != LibrarySettings.StandIndicatorColour ||
         draftSettingsColours[1] != LibrarySettings.WalkIndicatorColour ||
         draftSettingsColours[2] != LibrarySettings.DashIndicatorColour ||
@@ -218,6 +222,8 @@ public sealed partial class EditorView
         FinishBackgroundDimDrag();
         FinishVolumeDrag();
         workspaceScrollDragging = false;
+        drawingControl = -1;
+        trialPoints.Clear();
         librarySettingsOpen = false;
         CancelShortcutCapture(); shortcutResetMode = false; shortcutPhysicalKeys.Clear();
         settingsColourIndex = -1;
@@ -515,6 +521,7 @@ public sealed partial class EditorView
             settings.RotationClockwise = LibrarySettings.RotationClockwise;
             settings.CatchHitLighting = draftCatchHitLighting;
             settings.ReverseCanvasScroll = draftReverseCanvasScroll;
+            settings.Freehand = draftFreehand;
             settings.StandIndicatorColour = draftSettingsColours[0]; settings.WalkIndicatorColour = draftSettingsColours[1];
             settings.DashIndicatorColour = draftSettingsColours[2]; settings.HyperDashIndicatorColour = draftSettingsColours[3];
             settings.MasterVolume = LibrarySettings.MasterVolume; settings.SongVolume = LibrarySettings.SongVolume; settings.HitsoundVolume = LibrarySettings.HitsoundVolume;
