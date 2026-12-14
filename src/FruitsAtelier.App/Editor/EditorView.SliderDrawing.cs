@@ -8,7 +8,7 @@ public sealed partial class EditorView
     // Freehand only changes placement. Its completed curves expose ordinary Pen controls.
     internal bool FreehandPlacement { get; private set; }
     private static readonly SliderDrawingOptions DefaultDrawing = new();
-    private SliderDrawingOptions DrawingOptions => EditingPreferences.SliderDrawing ?? DefaultDrawing;
+    private SliderDrawingOptions DrawingOptions => LibrarySettings.SliderDrawing;
     private bool FlowSnapActive => !altHeld && DrawingOptions.FlowSnap;
     private bool StraightPointPlacement => placementCtrl || altHeld && draftTrack != Guid.Empty && DrawingOptions.FlowSnap;
     private DistanceSnap.Reference[] drawingReferences = [];
@@ -24,8 +24,8 @@ public sealed partial class EditorView
 
     internal void SetDrawingOptions(SliderDrawingOptions options)
     {
-        EditingPreferences.SliderDrawing = options.Validated();
-        SaveMapEditingPreferences();
+        LibrarySettings.SliderDrawing = options;
+        RequestViewPreference?.Invoke();
     }
 
     internal void SetFreehandPlacement()

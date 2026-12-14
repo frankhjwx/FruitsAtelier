@@ -14,7 +14,7 @@ public sealed record SliderDrawingOptions
     [System.Text.Json.Serialization.JsonIgnore]
     public bool CurveSnap { get; init; }
     public bool FlowSnap { get; init; }
-    public bool IgnoreHyperJumps { get; init; }
+    public bool IgnoreHyperJumps { get; init; } = true;
     public double SkipSliderBeats { get; init; } = .5;
     public bool Mirror { get; init; }
     public bool Locked { get; init; }

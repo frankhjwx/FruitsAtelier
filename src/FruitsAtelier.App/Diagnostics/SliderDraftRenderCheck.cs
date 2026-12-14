@@ -100,6 +100,7 @@ internal static class SliderDraftRenderCheck
                 editor.PointerMove(0, 0, false, false); Paint("distance");
                 editor.KeyDown(27, false, false); editor.KeyUp(27);
 
+                editor.LibrarySettings.SliderDrawing = new() { FlowSnap = true };
                 CheckFlow("flow", 370, 256, 176, 160, 147);
                 CheckFlow("slider-turn", 355, 380, 308, 155, 139, slider: true);
                 CheckFlow("circle-turn", 356, 394, 356, 202, 242);
@@ -124,8 +125,7 @@ internal static class SliderDraftRenderCheck
                     }
                     turn.Fruits.Add(new Fruit { TimeMs = start + 2 * step, X = third });
                     var project = BeatmapProject.FromDocuments([turn]);
-                    editor.LibrarySettings.MapEditingPreferences[project.Difficulties[0].Id] =
-                        new() { MovementAnalysis = true, SliderDrawing = new() { FlowSnap = true } };
+                    editor.LibrarySettings.MapEditingPreferences[project.Difficulties[0].Id] = new() { MovementAnalysis = true };
                     editor.LoadProject(project);
                     editor.KeyDown('F', false, false); editor.KeyUp('F'); Paint();
                     var lane = editor.PlayfieldBounds;

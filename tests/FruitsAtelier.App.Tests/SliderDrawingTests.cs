@@ -245,7 +245,7 @@ internal static class SliderDrawingTests
         Check(track.Nodes.Count == 2 && CurveMath.SegmentKind(track, 0) == CurveKind.Linear,
             $"{(alt ? "Alt" : "Ctrl")} failed to keep a straight segment in {mode?.ToString() ?? "Freehand"}, lazer={lazer}.");
         Near((track.Nodes[0].X + track.Nodes[1].X) / 2, Midpoint());
-        Check(view.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!.FlowSnap, "Modifier disabled Flow Snap.");
+        Check(view.LibrarySettings.SliderDrawing.FlowSnap, "Modifier disabled Flow Snap.");
         ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
         Check(view.Document.Tracks.Count == 0 && view.Document.Fruits.Count == 1, "Straight placement split the undo step.");
         if (mode is not null)
@@ -259,8 +259,8 @@ internal static class SliderDrawingTests
 
     private static void FlowLimits()
     {
-        var options = new SliderDrawingOptions { FlowSnap = true };
-        var filtered = options with { IgnoreHyperJumps = true };
+        var filtered = new SliderDrawingOptions { FlowSnap = true };
+        var options = filtered with { IgnoreHyperJumps = false };
         var context = HyperDashCalculator.CreateContext(5);
         static DistanceSnap.Reference Fruit(int t, int x) => new(Guid.NewGuid(), new(t, x), new(t, x), 0, 0);
         var incoming = SliderDrawing.Slopes(new(1000, 200), new(1500, 200),
@@ -342,14 +342,19 @@ internal static class SliderDrawingTests
                 && hyper.X == flow.X && skip.X == flow.X && hyper.Y > flow.Bottom && skip.Y > hyper.Y + 20
                 && skip.Y + 12 < ui.View.DistanceSnapDialogBounds.Bottom - 48,
                 $"Flow Snap section misplaced at {width}×{height}, speed={speed}.");
+            int mapPreferences = ui.View.LibrarySettings.MapEditingPreferences.Count;
+            Check(ui.View.LibrarySettings.SliderDrawing is { FlowSnap: false, IgnoreHyperJumps: true, SkipSliderBeats: .5 },
+                "Unexpected Flow Snap defaults.");
             ui.ClickText(L.Get("pencil.flow"));
             ui.ClickText(L.Get("pencil.ignoreHyper"));
             var plus = ui.Canvas.Texts.Single(t => t.Value == "+" && t.X < right.X && Math.Abs(skip.Y - t.Y) < 5);
             ui.Click(plus.X + 3, plus.Y + 4);
             ui.ClickText(L.Get("library.apply"));
-            var saved = ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing;
-            Check(saved is { FlowSnap: true, IgnoreHyperJumps: true }
+            var saved = ui.View.LibrarySettings.SliderDrawing;
+            Check(saved is { FlowSnap: true, IgnoreHyperJumps: false }
                 && saved.SkipSliderBeats == 2d / 3, "Flow Snap controls did not save the selected values.");
+            Check(ui.View.LibrarySettings.MapEditingPreferences.Count == mapPreferences,
+                "Applying Flow Snap wrote a difficulty preference.");
         }
     }
 
@@ -440,10 +445,10 @@ internal static class SliderDrawingTests
             if (apply) ui.ClickText(L.Get("library.apply")); else ui.Key(27);
         }
         Configure(false);
-        Check(!ui.View.LibrarySettings.MapEditingPreferences.Values.Any(p => p.SliderDrawing?.FlowSnap == true),
+        Check(!ui.View.LibrarySettings.SliderDrawing.FlowSnap,
             "Cancelling DS settings saved flow.");
         Configure(true);
-        Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing is { FlowSnap: true, Direction: FlowDirection.Incoming, Strength: 50 },
+        Check(ui.View.LibrarySettings.SliderDrawing is { FlowSnap: true, Direction: FlowDirection.Incoming, Strength: 50 },
             "DS settings did not enable flow.");
         Check(before.ContentEquals(ui.View.Document), "Flow settings changed beatmap content.");
         ui.Key('Y'); ui.Key('F'); ui.MoveMap(1500, 220);
@@ -485,9 +490,9 @@ internal static class SliderDrawingTests
         var previous = System.Text.Json.JsonSerializer.Deserialize<SliderDrawingOptions>(
             """{"FlowSnap":true,"Direction":1,"Strength":0,"SkipSliderBeats":0.25,"IgnoreHyperJumps":true}""")!;
         speed.View.SetDrawingOptions(previous);
-        var saved = speed.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!;
+        var saved = speed.View.LibrarySettings.SliderDrawing;
         Check(saved is { Direction: FlowDirection.Incoming, Strength: 50, IgnoreHyperJumps: true, SkipSliderBeats: .25 },
-            "Existing difficulties must use the fixed flow values and retain the two filters.");
+            "Flow Snap must use the fixed flow values and retain the two filters.");
         Near(24.5, saved.SnapTolerance);
         speed.Key('F'); speed.ClickMap(375, 219);
         Near(210, speed.View.Document.Fruits.Last().X);
@@ -498,8 +503,9 @@ internal static class SliderDrawingTests
         var ui = new Ui();
         ui.LoadDocument(new MapDocument { DurationMs = 8000 });
         var before = ui.View.Document.DeepClone();
-        ui.View.SetDrawingOptions(new() { CurveSnap = true, Locked = true, FlowSnap = true });
-        Check(!ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!.CurveSnap, "Curve Snap is enabled.");
+        ui.View.SetDrawingOptions(new() { CurveSnap = true, Locked = true, FlowSnap = true,
+            IgnoreHyperJumps = false, SkipSliderBeats = .25 });
+        Check(!ui.View.LibrarySettings.SliderDrawing.CurveSnap, "Curve Snap is enabled.");
         void Open()
         {
             ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.mappingCanvas");
@@ -521,13 +527,23 @@ internal static class SliderDrawingTests
         string path = Path.GetFullPath("artifacts/tests/slider-drawing/freehand-settings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         ui.View.ApplySettings(path); ui.Key(27);
-        Check(!LibrarySettings.Load(path).Freehand.Hold && !ui.View.LibrarySettings.Freehand.Hold,
+        var reloaded = LibrarySettings.Load(path);
+        Check(!reloaded.Freehand.Hold && !ui.View.LibrarySettings.Freehand.Hold,
             "Freehand preferences were not retained.");
+        Check(reloaded.SliderDrawing is { FlowSnap: true, IgnoreHyperJumps: false, SkipSliderBeats: .25 },
+            "Reloading preferences reset the global Flow Snap filters.");
         ui.View.AddDifficulty(); ui.Paint();
         Check(!ui.View.LibrarySettings.Freehand.Hold, "Freehand settings did not follow a difficulty change.");
-        ui.View.SetDrawingOptions(new() { FlowSnap = false });
-        Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Count(p => p.SliderDrawing?.FlowSnap == true) == 1,
-            "Changing difficulty leaked flow preferences.");
+        ui.View.RequestViewPreference = () => ui.View.LibrarySettings.Save(path);
+        ui.View.OpenDistanceSnapDialog(); ui.Paint();
+        ui.ClickText(L.Get("pencil.ignoreHyper")); ui.ClickText(L.Get("library.apply"));
+        Check(LibrarySettings.Load(path).SliderDrawing is { FlowSnap: true, IgnoreHyperJumps: true, SkipSliderBeats: .25 },
+            "A second difficulty did not update the shared Flow Snap settings.");
+        ui.LoadDocument(new MapDocument { DurationMs = 5000 });
+        ui.View.OpenDistanceSnapDialog(); ui.Paint();
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("pencil.beat", "1/4")), "Another project lost the slider cutoff.");
+        ui.ClickText(L.Get("pencil.flow")); ui.Key(27);
+        Check(ui.View.LibrarySettings.SliderDrawing.FlowSnap, "Cancelling a new project's edits changed global Flow Snap.");
     }
 
     private static void Hover(Ui ui)

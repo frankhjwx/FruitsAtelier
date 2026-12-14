@@ -568,9 +568,9 @@ In either point-based mode, press **Enter** or right-click away from existing po
 
 Scroll to **Freehand mode** in **Settings → Mapping Canvas** to adjust stabilization, smoothing and **Hold to simplify**. Draw upward in the practice area, then select **Apply**. These settings apply to freehand strokes across all difficulties.
 
-To follow a pattern, hover over **Distance Snap** in the right toolbar and open **Configure DS…**. Enable **Flow Snap** below **Collinear snap** and select **Apply**. Flow Snap follows the incoming movement at 50% strength. Move a new fruit near the gold ring to align it horizontally. The ring follows turns across three fruits or a slider followed by a fruit. For a guided FSlider, place the head and right-click at the tail. The settings are shared by fruits and FSliders in this difficulty.
+To follow a pattern, hover over **Distance Snap** in the right toolbar and open **Configure DS…**. Enable **Flow Snap** below **Collinear snap** and select **Apply**. Flow Snap follows the incoming movement at 50% strength. Move a new fruit near the gold ring to align it horizontally. The ring follows turns across three fruits or a slider followed by a fruit. For a guided FSlider, place the head and right-click at the tail. The Flow Snap switch and both filters apply across all maps and difficulties.
 
-Enable **Ignore hyper jumps** to keep hyper jumps from bending your slider or attracting a new fruit. **Skip sliders ≤** keeps sliders of **1/2 beat or less** straight by default when you place just the head and tail. Use **−** or **+** to change the cutoff, or lower it to **Off**. You can still shape short sliders by hand.
+**Ignore hyper jumps** is on by default so hyper jumps do not bend your slider or attract a new fruit. **Skip sliders ≤** keeps sliders of **1/2 beat or less** straight by default when you place just the head and tail. Use **−** or **+** to change the cutoff, or lower it to **Off**. You can still shape short sliders by hand.
 
 Hold **Alt** to pause Flow Snap. You can place a straight tail or keep your own Freehand stroke. Release **Alt** to resume snapping. For a straight FSlider, **Ctrl+right-click** the tail after placing the head. In **Freehand mode**, hold **Ctrl** when you release the mouse button. Release **Ctrl** to resume Flow Snap.
 
