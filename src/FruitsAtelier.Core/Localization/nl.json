@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "Bos",
   "settings.theme.rose": "Roos",
   "settings.theme.slate": "Leisteen",
+  "settings.theme.christmas": "Kerstmis",
+  "library.papayaHint": "Fijne kerst! Hier kun je terug naar het thema {0}.",
   "recovery.title": "Editor herstellen",
   "recovery.help": "De weergave is gestopt. Je project blijft in het geheugen. Sla een herstelkopie op voordat je het opnieuw probeert.",
   "recovery.save": "Herstelkopie opslaan",

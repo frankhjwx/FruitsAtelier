@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "Hutan",
   "settings.theme.rose": "Mawar",
   "settings.theme.slate": "Batu sabak",
+  "settings.theme.christmas": "Natal",
+  "library.papayaHint": "Selamat Natal! Kamu bisa kembali ke tema {0} di sini.",
   "recovery.title": "Pemulihan editor",
   "recovery.help": "Rendering dihentikan. Proyek tetap tersimpan di memori. Simpan salinan pemulihan sebelum mencoba lagi.",
   "recovery.save": "Simpan salinan pemulihan",

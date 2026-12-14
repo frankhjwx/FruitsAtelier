@@ -126,6 +126,8 @@ public sealed class LibrarySettings
         set => osuSliderDefaultSv = double.IsFinite(value) ? Math.Clamp(value, .1, 10) : 1;
     }
     public bool LowLatencyDisplay { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? SeasonalThemeDismissedOn { get; set; }
     private EditorThemeId editorTheme;
     public EditorThemeId EditorTheme
     {

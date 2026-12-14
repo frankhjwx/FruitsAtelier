@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "ป่า",
   "settings.theme.rose": "กุหลาบ",
   "settings.theme.slate": "หินชนวน",
+  "settings.theme.christmas": "คริสต์มาส",
+  "library.papayaHint": "สุขสันต์วันคริสต์มาส! เปลี่ยนกลับไปใช้ธีม {0} ได้ที่นี่",
   "recovery.title": "การกู้คืนตัวแก้ไข",
   "recovery.help": "หยุดการเรนเดอร์แล้ว โปรเจกต์ยังอยู่ในหน่วยความจำ บันทึกสำเนากู้คืนก่อนลองอีกครั้ง",
   "recovery.save": "บันทึกสำเนากู้คืน",

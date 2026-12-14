@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "Gubat",
   "settings.theme.rose": "Rosas",
   "settings.theme.slate": "Slate",
+  "settings.theme.christmas": "Pasko",
+  "library.papayaHint": "Maligayang Pasko! Dito ka makakabalik sa temang {0}.",
   "recovery.title": "Pagbawi ng editor",
   "recovery.help": "Huminto ang pag-render. Nananatili sa memory ang proyekto. Mag-save ng kopya para sa pagbawi bago subukang muli.",
   "recovery.save": "I-save ang kopya para sa pagbawi",

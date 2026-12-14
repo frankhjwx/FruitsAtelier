@@ -32,7 +32,11 @@ public sealed partial class EditorView
     public bool SupportsDisplayMode { get; set; }
     private bool draftLowLatencyDisplay;
     private int draftUiScalePercent;
-    private EditorThemeId draftEditorTheme;
+    private DateOnly? christmasDay;
+    // The seasonal choice leaves the regular theme ID intact for automatic restoration.
+    private EditorThemeId? CurrentEditorTheme => christmasDay is { } day && LibrarySettings.SeasonalThemeDismissedOn != day
+        ? null : LibrarySettings.EditorTheme;
+    private EditorThemeId? draftEditorTheme;
     public float UiScaleFactor => StartupDialogVisible ? 1 : LibrarySettings.UiScalePercent / (float)FruitsAtelier.Core.LibrarySettings.DefaultUiScalePercent;
     public bool SupportsFullscreen { get; set; }
     public Action<bool>? RequestFullscreen { get; set; }
@@ -152,7 +156,7 @@ public sealed partial class EditorView
         trialPoints.Clear();
         draftLowLatencyDisplay = LibrarySettings.LowLatencyDisplay;
         draftUiScalePercent = LibrarySettings.UiScalePercent;
-        draftEditorTheme = LibrarySettings.EditorTheme;
+        draftEditorTheme = CurrentEditorTheme;
         draftFullscreen = LibrarySettings.Fullscreen;
         draftSettingsColours[0] = LibrarySettings.StandIndicatorColour;
         draftSettingsColours[1] = LibrarySettings.WalkIndicatorColour;
@@ -197,7 +201,7 @@ public sealed partial class EditorView
             draftDerandomizeNewProjects != LibrarySettings.DerandomizeNewProjects) ||
         draftLowLatencyDisplay != LibrarySettings.LowLatencyDisplay ||
         draftUiScalePercent != LibrarySettings.UiScalePercent ||
-        draftEditorTheme != LibrarySettings.EditorTheme ||
+        draftEditorTheme != CurrentEditorTheme ||
         draftSettingsColours[6] != LibrarySettings.SelectionHighlightColour ||
         draftFullscreen != LibrarySettings.Fullscreen ||
         draftExperimentalSnapDivisions != LibrarySettings.ExperimentalSnapDivisions ||
@@ -432,7 +436,20 @@ public sealed partial class EditorView
     internal Rect EditorThemeSelectorBounds => new(SettingsContentX + Math.Min(180, SettingsContentWidth * .4f),
         SettingsTop + 128, SettingsContentWidth - Math.Min(180, SettingsContentWidth * .4f), SettingsControlHeight);
 
-    private static string EditorThemeKey(EditorThemeId theme) => "settings.theme." + theme.ToString().ToLowerInvariant();
+    private void RefreshSeasonalTheme()
+    {
+        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+        DateOnly? available = today is { Month: 12, Day: 24 or 25 } ? today : null;
+        if (available == christmasDay) return;
+        bool previewing = draftEditorTheme != CurrentEditorTheme;
+        christmasDay = available;
+        if (!previewing || draftEditorTheme is null) draftEditorTheme = CurrentEditorTheme;
+        if (librarySettingsOpen && settingsCategory == SettingsCategory.Appearance) contextItems.Clear();
+        papaya = null;
+    }
+
+    private static string EditorThemeKey(EditorThemeId? theme) => theme is { } id
+        ? "settings.theme." + id.ToString().ToLowerInvariant() : "settings.theme.christmas";
 
     private void DrawEditorThemeSelector(ICanvas c)
     {
@@ -443,9 +460,10 @@ public sealed partial class EditorView
         {
             languageMenuOpen = false; menu = -1; contextItems.Clear();
             libraryField = bindingCapture = -1;
-            foreach (var theme in Enum.GetValues<EditorThemeId>())
-                contextItems.Add(new((draftEditorTheme == theme ? "✓ " : "") + L.Get(EditorThemeKey(theme)),
-                    () => draftEditorTheme = theme));
+            void AddTheme(EditorThemeId? theme) => contextItems.Add(new(
+                (draftEditorTheme == theme ? "✓ " : "") + L.Get(EditorThemeKey(theme)), () => draftEditorTheme = theme));
+            foreach (var theme in Enum.GetValues<EditorThemeId>()) AddTheme(theme);
+            if (christmasDay.HasValue) AddTheme(null);
             float menuHeight = 12 + contextItems.Count * 32;
             contextBounds = new(bounds.X, Math.Clamp(bounds.Bottom + 4, 0, Math.Max(0, height - menuHeight)), bounds.Width, menuHeight);
         });
@@ -507,7 +525,8 @@ public sealed partial class EditorView
             settings.DefaultDropletSeed = LibrarySettings.DefaultDropletSeed;
             settings.LowLatencyDisplay = draftLowLatencyDisplay;
             settings.UiScalePercent = draftUiScalePercent;
-            settings.EditorTheme = draftEditorTheme;
+            if (draftEditorTheme is { } theme) settings.EditorTheme = theme;
+            if (christmasDay.HasValue) settings.SeasonalThemeDismissedOn = draftEditorTheme.HasValue ? christmasDay : null;
             settings.SelectionHighlightColour = draftSettingsColours[6];
             settings.Fullscreen = draftFullscreen;
             settings.ExperimentalSnapDivisions = draftExperimentalSnapDivisions;

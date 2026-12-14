@@ -16,6 +16,7 @@ internal static class EditorThemeTests
         Check(Enum.GetValues<EditorThemeId>().Length == 7, "Seven editor themes are available.");
         try
         {
+            CheckSeasonalTheme(root);
             foreach (string locale in new[] { "en", "zh-CN" })
             foreach (var theme in Enum.GetValues<EditorThemeId>())
             {
@@ -57,6 +58,104 @@ internal static class EditorThemeTests
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone("UTC+8", TimeSpan.FromHours(8), "Local", "Local");
+        public DateTimeOffset Utc = new(2026, 12, 23, 16, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Utc;
+        public override long GetTimestamp() => Utc.Ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    }
+
+    private static void CheckSeasonalTheme(string root)
+    {
+        var clock = new Clock();
+        string path = Path.Combine(root, "seasonal.json");
+        new LibrarySettings { Workspace = Path.Combine(root, "workspace"), EditorTheme = EditorThemeId.Midnight }.Save(path);
+        var ui = Start();
+        const string texture = "papaya.png";
+        bool Visible() => ui.Canvas.Images.Any(i => Path.GetFileName(i.Path) == texture);
+        bool Snow() => ui.Canvas.Circles.Any(d => d.Color == 0xE7FFFF);
+        bool Festive() => ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.Christmas.Background);
+        FruitsAtelier.App.Rendering.Rect Pet() => ui.Canvas.Images.Last(i => Path.GetFileName(i.Path) == texture).Bounds;
+        void Advance(int ms) { clock.Utc = clock.Utc.AddMilliseconds(ms); ui.Paint(); }
+        void CheckWalk(int direction)
+        {
+            var feet = ui.Canvas.Images.Where(i => Path.GetFileName(i.Path) == texture).Take(2).ToArray();
+            float startX = Pet().X;
+            Advance(80);
+            var moved = ui.Canvas.Images.Where(i => Path.GetFileName(i.Path) == texture).Take(2).ToArray();
+            Check(direction * (Pet().X - startX) > 0, "Papaya walks in the expected direction.");
+            Check(Math.Abs(moved[0].Bounds.X - feet[0].Bounds.X) < .01f && moved[0].Bounds.Y == feet[0].Bounds.Y,
+                "The supporting foot stays planted as the body advances.");
+            Check(direction * (moved[1].Bounds.X - feet[1].Bounds.X) > 0 && moved[1].Bounds.Y < feet[1].Bounds.Y,
+                "The raised foot swings in the direction of travel.");
+        }
+        void Drag(float x, float y)
+        {
+            var p = Pet();
+            ui.View.PointerDown(Math.Clamp(p.X + p.Width / 2, 1, ui.Width - 1), Math.Clamp(p.Y + p.Height / 2, 1, ui.Height - 1), 0, false, false);
+            Check(ui.View.WantsCapture, "The pet captures a drag.");
+            ui.View.PointerMove(x, y, false, false);
+            ui.View.PointerUp(x, y, 0); ui.Paint();
+            Check(!ui.View.WantsCapture, "Release clears capture.");
+        }
+        void OpenChoices()
+        {
+            ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.appearance");
+            var r = ui.View.EditorThemeSelectorBounds;
+            ui.Click(r.X + 10, r.Y + 10);
+        }
+        Ui Start()
+        {
+            var window = new Ui(false, clock);
+            window.View.InitializeLibrary(true, LibrarySettings.Load(path));
+            window.Resize(980, 620);
+            for (int i = 0; i < 400 && window.View.LibraryLoading; i++) { Thread.Sleep(10); window.Paint(); }
+            Check(!window.View.LibraryLoading, "The seasonal Library fixture finished loading.");
+            window.View.StopFileMonitoring();
+            window.View.CompleteLibraryCacheWrites();
+            return window;
+        }
+
+        Check(Festive() && Visible() && Snow(), "Local midnight on the 24th activates the Library theme.");
+        CheckWalk(1);
+        ui.Click(Pet().X + 53, ui.Height - 46);
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("library.papayaHint", L.Get("settings.theme.midnight"))),
+            "Clicking names the user's regular theme.");
+        Drag(2, 290); Check(Pet().X < 0 && Pet().Right > 0, "Peeks from the left.");
+        Drag(490, 2); Check(Pet().Y < 0 && Pet().Bottom > 0 && !ui.View.LibraryTextFocused, "Peeks from the top without focusing search.");
+        Drag(978, 370); Check(Pet().Right > 980 && Pet().X < 980, "Peeks from the right.");
+        Drag(500, 210); float start = Pet().Y; Advance(80);
+        Check(Pet().Y > start && Pet().Bottom < 620, "An interior release falls gradually.");
+        for (int i = 0; i < 20; i++) Advance(50);
+        Check(Math.Abs(Pet().Bottom - 620) < 5, "The pet lands on the floor.");
+        Drag(270, 618); Check(Math.Abs(Pet().Bottom - 620) < 5, "The bottom edge accepts direct drops.");
+        Drag(972, 619); Advance(500); Advance(900);
+        CheckWalk(-1);
+        OpenChoices(); ui.ClickText(L.Get("settings.theme.midnight"));
+        Check(!Festive() && !Visible(), "The regular palette previews immediately.");
+        ui.Key(27); Check(Festive() && Visible(), "Cancel restores the seasonal preview.");
+        OpenChoices(); ui.ClickText(L.Get("settings.theme.midnight")); ui.View.ApplySettings(path); ui.Key(27);
+        Check(!Visible() && !Snow() && !Festive(), "Apply removes all Library effects.");
+        ui = Start();
+        Check(!Festive() && !Visible(), "A same-day restart honours the saved choice.");
+        clock.Utc = clock.Utc.AddDays(1);
+        ui = Start();
+        Check(Festive() && Visible(), "The 25th has its own first launch.");
+        ui.View.CloseLibrary(); ui.PaintUntilReady();
+        Check(!ui.View.LibraryVisible && Festive() && !Visible() && !Snow(), "The editor only changes colours.");
+        ui.View.StartTestplay(); ui.Paint();
+        Check(ui.View.IsTestplaying && Festive() && !Visible() && !Snow(), "Testplay only changes colours.");
+        ui.View.StopTestplay();
+        clock.Utc = clock.Utc.AddDays(1); ui.Paint();
+        Check(!Festive() && ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Midnight).Background),
+            "An open window restores the regular palette on the 26th.");
+        OpenChoices();
+        Check(!ui.Canvas.Texts.Any(t => t.Value.Contains(L.Get("settings.theme.christmas"))), "The seasonal choice is hidden outside the event.");
+        ui.Key(27); ui.Key(27);
     }
 
     private static double Contrast(uint a, uint b)

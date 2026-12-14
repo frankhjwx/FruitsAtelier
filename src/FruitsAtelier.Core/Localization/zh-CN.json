@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "森林",
   "settings.theme.rose": "玫瑰",
   "settings.theme.slate": "岩灰",
+  "settings.theme.christmas": "圣诞节",
+  "library.papayaHint": "圣诞快乐！想换回「{0}」的话，去这里就好啦。",
   "recovery.title": "编辑器恢复",
   "recovery.help": "绘制已停止。项目仍保留在内存中。请先保存恢复副本，再重试。",
   "recovery.save": "保存恢复副本",

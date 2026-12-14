@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "Forest",
   "settings.theme.rose": "Rose",
   "settings.theme.slate": "Slate",
+  "settings.theme.christmas": "Christmas",
+  "library.papayaHint": "Merry Christmas! You can switch back to {0} here.",
   "recovery.title": "Editor recovery",
   "recovery.help": "Rendering stopped. Your project remains in memory. Save a recovery copy before retrying.",
   "recovery.save": "Save recovery copy",

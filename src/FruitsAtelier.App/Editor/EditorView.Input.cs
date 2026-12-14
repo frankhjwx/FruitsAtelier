@@ -592,7 +592,12 @@ public sealed partial class EditorView
         if (ErrorVisible || DiscardConfirmationVisible) return;
         if (SliderDialogVisible) return;
         if (librarySettingsOpen || ExportVisible || languageMenuOpen) return;
-        if (LibraryVisible) { MoveLibraryPointer(y); return; }
+        if (LibraryVisible)
+        {
+            if (papaya is { Pressed: true }) papaya.Move(x, y);
+            else MoveLibraryPointer(y);
+            return;
+        }
         if (tabPointer) { MoveTabPointer(x); return; }
         if (DrawingStroke) { MoveStroke(x, y, false, modifierChanged); return; }
         if (OsuPointerMove(x, y, shift)) return;
@@ -787,7 +792,12 @@ public sealed partial class EditorView
         if (TimeJumpVisible || BananaEditVisible || StreamDialogVisible || MergeDialogVisible || VolumeDialogVisible || DistanceSnapDialogVisible) return;
         if (ErrorVisible || DiscardConfirmationVisible) return;
         if (SliderDialogVisible) return;
-        if (LibraryVisible) { if (button == 0) EndLibraryPointer(x, y); return; }
+        if (LibraryVisible)
+        {
+            if (button == 0 && papaya is { Pressed: true }) papaya.Release(x, y, width, height);
+            else if (button == 0) EndLibraryPointer(x, y);
+            return;
+        }
         if (librarySettingsOpen || ExportVisible) return;
         if (DrawingStroke && button == 0)
         {
@@ -945,6 +955,7 @@ public sealed partial class EditorView
         if (TimeJumpVisible) { if (TimeJumpInputBounds.Contains(x, y)) SelectInput("time", timeJumpText); return; }
         if (ErrorVisible || DiscardConfirmationVisible) return;
         if (SliderDialogVisible) return;
+        if (PapayaHit(x, y)) return;
         if ((librarySettingsOpen || ExportVisible || LibraryVisible) && SelectLibraryInputAt(x, y)) return;
         if (librarySettingsOpen || ExportVisible) return;
         if (LibraryVisible) { if (!libraryPointerMoved && contextItems.Count == 0 && !languageMenuOpen) OpenLibraryCard(x, y); return; }
@@ -1934,6 +1945,7 @@ public sealed partial class EditorView
         bindingCapture = -1;
         SetModifiers(false, false);
         FinishTabPointer(cancel: true);
+        papaya?.Cancel();
         if (libraryPointerActive) { libraryPointerActive = false; libraryPressedMap = null; RememberLibraryPosition(); }
         if (drag == DragKind.Marquee) { CancelBox(); contextItems.Clear(); return; }
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.LegacyControl or DragKind.TimelineTail)

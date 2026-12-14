@@ -179,6 +179,12 @@ public sealed partial class EditorView
         }
         if (collectionDialogOpen) return CollectionPointerDown(x, y, button);
         if (librarySettingsOpen || resourcePage) return false;
+        if (PapayaHit(x, y))
+        {
+            libraryClickedCard = null;
+            if (button == 0) papaya!.Press(x, y);
+            return true;
+        }
         if (button == 0 && libraryMapperSetupBounds.Contains(x, y))
         { OpenSettings(); return true; }
         if (button == 0 && libraryWebButtons.FirstOrDefault(b => b.Bounds.Contains(x, y)) is var web && web.Url is not null)

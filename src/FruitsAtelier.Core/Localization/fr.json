@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "Forêt",
   "settings.theme.rose": "Rose",
   "settings.theme.slate": "Ardoise",
+  "settings.theme.christmas": "Noël",
+  "library.papayaHint": "Joyeux Noël ! Tu peux revenir au thème {0} ici.",
   "recovery.title": "Récupération de l’éditeur",
   "recovery.help": "Le rendu est arrêté. Votre projet reste en mémoire. Enregistrez une copie de récupération avant de réessayer.",
   "recovery.save": "Enregistrer une copie de récupération",

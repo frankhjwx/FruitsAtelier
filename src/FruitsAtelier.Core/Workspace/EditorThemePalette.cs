@@ -5,6 +5,9 @@ public enum EditorThemeId { Graphite, Studio, Pearl, Midnight, Forest, Rose, Sla
 public sealed record EditorThemePalette(uint Background, uint Panel, uint Surface, uint Foreground,
     uint Muted, uint Grid, uint Accent, uint Gold, uint Purple, uint Error)
 {
+    public static EditorThemePalette Christmas { get; } = new(
+        0x101E20, 0x173032, 0x234140, 0xFFF6E7, 0xAECDC4, 0x395956, 0xFF8B8B, 0xFFCE72, 0x84E4BE, 0xFF987A);
+
     private static readonly EditorThemePalette[] Palettes =
     [
         new(0x171A20, 0x20252E, 0x282F3A, 0xE7EBF2, 0x9AA8BC, 0x343C49, 0x59D3C3, 0xF2C66D, 0xAB9DF2, 0xFF7F8D),

@@ -1990,6 +1990,8 @@
   "settings.theme.forest": "フォレスト",
   "settings.theme.rose": "ローズ",
   "settings.theme.slate": "スレート",
+  "settings.theme.christmas": "クリスマス",
+  "library.papayaHint": "メリークリスマス！「{0}」に戻すならここだよ。",
   "recovery.title": "エディターの復旧",
   "recovery.help": "描画を停止しました。プロジェクトはメモリに保持されています。再試行の前に復旧用コピーを保存してください。",
   "recovery.save": "復旧用コピーを保存",
