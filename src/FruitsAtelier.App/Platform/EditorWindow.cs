@@ -557,7 +557,9 @@ internal sealed partial class EditorWindow : IDisposable
                     || view.LazerPresentationNeedsRedraw || view.CanvasBackgroundDimNeedsRedraw || view.BookmarkToolbarNeedsRedraw || view.VolumePopoverNeedsRedraw || view.WaveformNeedsRedraw || view.PatternGalleryNeedsRedraw || view.DiscussionNeedsRedraw || view.MapsetVerifierNeedsRedraw || view.ConversionNeedsRedraw || view.SynchronizationNeedsRedraw
                     || view.MediaNeedsRedraw || canvas?.MediaNeedsRedraw == true || canvas?.SliderRasterNeedsRedraw == true) && !Native.IsIconic(window)) Invalidate();
                 return 0;
-            case 0x0005: RefreshUiScale(window); Invalidate(); return 0; // WM_SIZE
+            case 0x0005: // WM_SIZE
+                libraryMusic?.SetMinimized(wParam == 1); // SIZE_MINIMIZED
+                RefreshUiScale(window); Invalidate(); return 0;
             case 0x02E4: // WM_GETDPISCALEDSIZE
                 var pendingSize = Marshal.PtrToStructure<Native.Point>(lParam);
                 uint style = (uint)Native.GetWindowLongPtr(window, -16);

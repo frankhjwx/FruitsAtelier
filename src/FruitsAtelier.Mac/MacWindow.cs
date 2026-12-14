@@ -70,7 +70,9 @@ internal sealed partial class MacWindow : Window
         };
         PropertyChanged += (_, change) => editor.RunUi(() =>
         {
-            if (!fullscreenInitialized || change.Property != WindowStateProperty || WindowState == WindowState.Minimized) return;
+            if (change.Property != WindowStateProperty) return;
+            libraryMusic.SetMinimized(WindowState == WindowState.Minimized);
+            if (!fullscreenInitialized || WindowState == WindowState.Minimized) return;
             lastWindowState = WindowState;
             var previous = change.GetOldValue<WindowState>();
             if (WindowState == WindowState.FullScreen && previous is WindowState.Normal or WindowState.Maximized)
@@ -208,7 +210,7 @@ internal sealed partial class MacWindow : Window
         {
             try
             {
-                if (!smokeCheck) libraryMusic.Update(View.LibraryMusicActive && WindowState != WindowState.Minimized);
+                if (!smokeCheck) libraryMusic.Update(View.LibraryMusicActive);
                 if (View.ErrorVisible)
                 {
                     if (!errorUiPrepared)

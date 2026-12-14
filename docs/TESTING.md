@@ -222,6 +222,8 @@ The suite also runs the multilingual settings layout checks.
 
 `Audio.Tests --hitsound-check` verifies the packaged Library loop, sample-accurate
 repetition, live volume and output disposal using an in-memory audio device.
+It also checks silence while minimized and sample-accurate resume on restore.
+`Mac.Tests --offline-audio-check` verifies pause and resume in the native mixer.
 
 On Windows, `FruitsAtelier.App --render-check --editor-theme-render-check` operates
 the Appearance selector through native pointer input, checks Windows title-bar

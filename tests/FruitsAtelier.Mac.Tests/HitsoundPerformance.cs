@@ -112,6 +112,16 @@ static class HitsoundPerformance
             if (mixed.Any(x => x != 0)) throw new Exception("Future PCM played early");
             Stop(mixer); Render(mixer, 4, (uint)mixed.Length, mixed);
             if (mixed.Any(x => x != 0)) throw new Exception("Canceled PCM remained audible");
+            Loop(mixer, sample, 1);
+            Render(mixer, 5, 1024, mixed);
+            Render(mixer, 5 + 1024d / 44100, 1024, reference);
+            Stop(mixer); Loop(mixer, sample, 1);
+            Render(mixer, 6, 1024, mixed);
+            PauseLoop(mixer, 1); Render(mixer, 7, (uint)mixed.Length, mixed);
+            if (mixed.Any(x => x != 0)) throw new Exception("Paused loop emitted PCM");
+            PauseLoop(mixer, 0); Render(mixer, 20, 1024, mixed);
+            if (!mixed.Take(1024).Any(x => x != 0) || !mixed.AsSpan(0, 1024).SequenceEqual(reference.AsSpan(0, 1024)))
+                throw new Exception("The native loop did not resume at its paused sample");
         }
         finally { Close(mixer); SampleClose(sample); }
     }
@@ -123,6 +133,8 @@ static class HitsoundPerformance
     [DllImport("FruitsAtelierAudio", EntryPoint="fa_hitsounds_schedule")] static extern int Queue(nint handle, nint sample, double start, float volume);
     [DllImport("FruitsAtelierAudio", EntryPoint="fa_hitsounds_play")] static extern int Play(nint handle, nint sample, float volume);
     [DllImport("FruitsAtelierAudio", EntryPoint="fa_hitsounds_stop")] static extern void Stop(nint handle);
+    [DllImport("FruitsAtelierAudio", EntryPoint="fa_hitsounds_loop")] static extern void Loop(nint handle, nint sample, float volume);
+    [DllImport("FruitsAtelierAudio", EntryPoint="fa_hitsounds_pause_loop")] static extern void PauseLoop(nint handle, int paused);
     [DllImport("FruitsAtelierAudio", EntryPoint="fa_hitsounds_volume")] static extern void Volume(nint handle, float volume);
     [DllImport("FruitsAtelierAudio", EntryPoint="fa_hitsounds_render_test")] static extern void Render(nint handle, double time, uint frames, [Out] float[] output);
 }

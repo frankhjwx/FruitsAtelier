@@ -16,6 +16,10 @@ public sealed class MacHitsoundPlayer(bool muted = false) : ILibraryMusicPlayer
     private float volume = 1;
     float ILibraryMusicPlayer.Volume { set => SetVolume(value); }
     Task ILibraryMusicPlayer.PrepareLoopAsync(Hitsound sound) { Prepare(sound); return Preparation; }
+    void ILibraryMusicPlayer.SetLoopPaused(bool paused)
+    {
+        lock (gate) if (!disposed && engine != 0) PauseLoopNative(engine, paused ? 1 : 0);
+    }
     public void SetVolume(float value)
     {
         lock (gate)
@@ -228,6 +232,7 @@ public sealed class MacHitsoundPlayer(bool muted = false) : ILibraryMusicPlayer
     [DllImport(Library, EntryPoint="fa_hitsounds_play")] private static extern int PlayNative(nint engine, nint sample, float volume);
     [DllImport(Library, EntryPoint="fa_hitsounds_stop")] private static extern void StopNative(nint engine);
     [DllImport(Library, EntryPoint="fa_hitsounds_loop")] private static extern void LoopNative(nint engine, nint sample, float volume);
+    [DllImport(Library, EntryPoint="fa_hitsounds_pause_loop")] private static extern void PauseLoopNative(nint engine, int paused);
     [DllImport(Library, EntryPoint="fa_hitsounds_position")] private static extern double Position(nint engine);
     [DllImport(Library, EntryPoint="fa_hitsounds_active")] private static extern uint Active(nint engine);
     [DllImport(Library, EntryPoint="fa_audio_host_time")] private static extern double HostTime();

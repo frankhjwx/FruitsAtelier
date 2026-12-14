@@ -7,6 +7,7 @@ internal interface ILibraryMusicPlayer : IDisposable
     float Volume { set; }
     Task PrepareLoopAsync(Hitsound sound);
     void SetMenuLoop(Hitsound? sound);
+    void SetLoopPaused(bool paused);
 }
 
 internal sealed class LibraryMusic(Func<ILibraryMusicPlayer> create, Action<string> log) : IDisposable
@@ -15,15 +16,23 @@ internal sealed class LibraryMusic(Func<ILibraryMusicPlayer> create, Action<stri
         Path.Combine(AppContext.BaseDirectory, "assets", "audio", "jingle-bells.ogg"), .65f, "jingle-bells");
     private ILibraryMusicPlayer? player;
     private Task? loading;
-    private bool active;
+    private bool active, minimized;
     private float volume;
     public float Volume
     {
         set { volume = value; if (player is not null) player.Volume = value; }
     }
 
+    public void SetMinimized(bool value)
+    {
+        if (minimized == value) return;
+        minimized = value;
+        if (loading is null) player?.SetLoopPaused(value);
+    }
+
     public void Update(bool requested)
     {
+        if (requested && minimized) return;
         if (requested == active && loading is not { IsCompleted: true }) return;
         active = requested;
         if (!active) { Release(); return; }

@@ -132,23 +132,33 @@ static class HitsoundMixerTests
         using var track = new NVorbis.VorbisReader(LibraryMusic.Track.FilePath!);
         if (track.Channels != 1 || track.SampleRate != HitsoundSamples.SampleRate || track.TotalSamples != 2_016_000)
             throw new Exception("Expected the complete 32-bar Library loop at 168 BPM.");
+        music.SetMinimized(true);
+        music.Update(true);
+        if (output.Source is not null) throw new Exception("A minimized Library must not start music.");
+        music.SetMinimized(false);
         if (!SpinWait.SpinUntil(() => { music.Update(true); return output.PlaybackState == PlaybackState.Playing; }, 5000))
             throw new Exception("Library music never started.");
         byte[] cycle = new byte[track.TotalSamples * sizeof(float)], head = new byte[HitsoundSamples.SampleRate * sizeof(float)];
         int split = head.Length;
         output.Source!.Read(cycle, 0, split);
+        music.SetMinimized(true);
+        music.Update(true);
+        output.Source.Read(head, 0, head.Length);
+        if (head.Any(b => b != 0) || output.Disposed) throw new Exception("Minimizing must pause the Library loop in place.");
+        music.SetMinimized(false);
         music.Update(true);
         output.Source.Read(cycle, split, cycle.Length - split);
         output.Source.Read(head, 0, head.Length);
         const int afterFade = 8820 * sizeof(float);
         if (!head.Any(b => b != 0) || !head.AsSpan(afterFade).SequenceEqual(cycle.AsSpan(afterFade, head.Length - afterFade)))
-            throw new Exception("The Library melody must repeat at the exact sample boundary without restarting on each poll.");
+            throw new Exception("Restoring the Library must resume at the paused sample and preserve the loop boundary.");
         music.Volume = 0;
         output.Source.Read(head, 0, head.Length);
         if (head.Any(b => b != 0)) throw new Exception("Library music ignored song volume.");
+        music.SetMinimized(true);
         music.Update(false);
         if (!output.Disposed) throw new Exception("Leaving the Library must release its playback device.");
-        Console.WriteLine("PASS Library music decode, loop boundary, volume and shutdown");
+        Console.WriteLine("PASS Library music decode, minimize, resume, loop boundary, volume and shutdown");
     }
 
     private static void AuditionWithoutMusic()

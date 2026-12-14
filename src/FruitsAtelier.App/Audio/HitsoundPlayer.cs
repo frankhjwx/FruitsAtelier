@@ -11,6 +11,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
     private IWavePlayer? auditionOutput;
     private float[]? loopSamples;
     private int loopPosition;
+    private bool loopPaused;
     private float loopGain, loopTargetGain;
     private readonly AudioDiagnosticLog diagnostics = new(diagnosticDirectory);
     private readonly object gate = new();
@@ -53,6 +54,10 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
     }
     public void Prepare(Hitsound sound) { if (!unavailable) GetSamples(sound); }
     Task ILibraryMusicPlayer.PrepareLoopAsync(Hitsound sound) => Task.Run(() => Prepare(sound));
+    void ILibraryMusicPlayer.SetLoopPaused(bool paused)
+    {
+        if (auditionMixer is not null) lock (auditionMixer.gate) auditionMixer.loopPaused = paused;
+    }
     public void Schedule(Hitsound sound, double timeMs)
     {
         if (unavailable || !double.IsFinite(timeMs)) return;
@@ -277,7 +282,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
         for (int i = offset; i < offset + count; i++) buffer[i] = 0;
         lock (gate)
         {
-            if (loopSamples is { Length: > 0 } loop)
+            if (!loopPaused && loopSamples is { Length: > 0 } loop)
                 for (int i = 0; i < count; i++)
                 {
                     loopGain += Math.Clamp(loopTargetGain - loopGain, -1f / 8820, 1f / 8820);

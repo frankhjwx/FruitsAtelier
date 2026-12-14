@@ -113,8 +113,9 @@ applying restores the saved theme. Graphite is the default for existing settings
 A temporary palette keeps the saved theme available in the same selector.
 Applying a permanent theme dismisses the temporary palette for the rest of the
 local calendar day. The editor restores the saved theme when the event ends.
-Library music follows the master and song volume controls. It stops when you
-leave the Library, minimize the window or switch to a permanent theme.
+Library music follows the master and song volume controls. Minimizing the window
+pauses the music. Restoring it resumes the same track at the paused position.
+Leaving the Library or switching to a permanent theme stops the music.
 
 Themes colour the shared editor interface, including the library, panels, menus,
 dialogs and canvas surfaces. The osu! skin selector remains independent: themes

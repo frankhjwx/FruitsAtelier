@@ -32,7 +32,7 @@ internal sealed partial class EditorWindow
 
     private void PollWindowUpdates()
     {
-        libraryMusic?.Update(view.LibraryMusicActive && !Native.IsIconic(hwnd));
+        libraryMusic?.Update(view.LibraryMusicActive);
         // Recovery must remain drawable even when a native poll repeatedly fails.
         if (view.ErrorVisible) return;
         diagnosticPollFailure?.Invoke();
