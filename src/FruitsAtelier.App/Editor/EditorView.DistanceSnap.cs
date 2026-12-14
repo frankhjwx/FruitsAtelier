@@ -138,37 +138,70 @@ public sealed partial class EditorView
         dsSnap = SnapDivisors[index];
     }
 
-    private void DrawFlowSnapConfiguration(ICanvas c, Rect row)
-    {
-        float labelWidth = Math.Clamp(row.Width - 500, 90, 136);
-        var toggle = new Rect(row.X + labelWidth, row.Y + 2, 46, 24);
-        FlowSnapToggleBounds = new(row.X, row.Y, labelWidth + 46, row.Height);
-        c.Text(L.Get("pencil.flow"), row.X, row.Y + 7, 12, Foreground, labelWidth - 4, true);
-        c.Fill(toggle, dsDrawing.FlowSnap ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
-        c.Circle(toggle.X + (dsDrawing.FlowSnap ? 34 : 12), toggle.Y + 12, 9, 0xF0F3F6);
-        hits.Add(new(FlowSnapToggleBounds, () => dsDrawing = dsDrawing with { FlowSnap = !dsDrawing.FlowSnap }, true));
+    private static readonly (double Beats, string Text)[] FlowSliderLengths =
+    [
+        (0, "0"), (1d / 16, "1/16"), (1d / 12, "1/12"), (1d / 8, "1/8"), (1d / 6, "1/6"),
+        (.25, "1/4"), (1d / 3, "1/3"), (.5, "1/2"), (2d / 3, "2/3"), (.75, "3/4"),
+        (1, "1"), (1.5, "1.5"), (2, "2"), (3, "3"), (4, "4")
+    ];
 
-        float start = toggle.Right + 10;
-        float buttonWidth = (row.Right - 200 - start) / 3;
+    private void DrawFlowSnapConfiguration(ICanvas c, Rect r)
+    {
+        bool enabled = dsDrawing.FlowSnap;
+        c.Line(r.X, r.Y, r.Right, r.Y, Grid);
+        FlowSnapToggleBounds = new(r.X, r.Y + 6, 182, 28);
+        c.Text(L.Get("pencil.flow"), r.X, r.Y + 14, 12, Foreground, 130, true);
+        var toggle = new Rect(r.X + 136, r.Y + 8, 46, 24);
+        c.Fill(toggle, enabled ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
+        c.Circle(toggle.X + (enabled ? 34 : 12), toggle.Y + 12, 9, 0xF0F3F6);
+        hits.Add(new(FlowSnapToggleBounds, () => dsDrawing = dsDrawing with { FlowSnap = !enabled }, true));
+
+        float second = r.X + (r.Width + 12) / 2;
+        var hyper = new Rect(second + 136, toggle.Y, 46, 24);
+        bool ignore = dsDrawing.IgnoreHyperJumps;
+        c.Text(L.Get("pencil.ignoreHyper"), second, r.Y + 14, 11, enabled ? Foreground : Muted, 130);
+        c.Fill(hyper, enabled && ignore ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
+        c.Circle(hyper.X + (ignore ? 34 : 12), hyper.Y + 12, 9, enabled ? 0xF0F3F6u : Muted);
+        hits.Add(new(new(second, r.Y + 6, 182, 28), () => dsDrawing = dsDrawing with { IgnoreHyperJumps = !ignore }, enabled));
+
+        c.Text(L.Get("pencil.direction"), r.X, r.Y + 45, 11, enabled ? Foreground : Muted, 130);
+        float buttonWidth = Math.Min(116, (r.Right - toggle.X - 8) / 3);
         void Direction(int index, string key, FlowDirection direction)
         {
             string label = L.Get(key);
-            float size = Math.Clamp(12 * (buttonWidth - 14) / Math.Max(1, c.MeasureText(label, 12, true)), 10, 12);
-            Button(c, new(start + index * buttonWidth, row.Y, buttonWidth - 4, row.Height), label,
-                () => dsDrawing = dsDrawing with { Direction = direction },
-                dsDrawing.FlowSnap && dsDrawing.Direction == direction, dsDrawing.FlowSnap, size, textPadding: 5);
+            bool active = enabled && dsDrawing.Direction == direction;
+            float padding = Math.Max(4, (buttonWidth - c.MeasureText(label, 12, active)) / 2);
+            Button(c, new(toggle.X + index * (buttonWidth + 4), r.Y + 38, buttonWidth, 26), label,
+                () => dsDrawing = dsDrawing with { Direction = direction }, active, enabled, textPadding: padding, textRightPadding: 4);
         }
         Direction(0, "pencil.in", FlowDirection.Incoming);
         Direction(1, "pencil.out", FlowDirection.Outgoing);
         Direction(2, "pencil.both", FlowDirection.Both);
-        c.Text(L.Get("pencil.strength"), row.Right - 190, row.Y + 8, 11, dsDrawing.FlowSnap ? Foreground : Muted, 90);
-        Button(c, new(row.Right - 98, row.Y + 1, 26, 26), "−",
-            () => dsDrawing = dsDrawing with { Strength = Math.Max(0, dsDrawing.Strength - 5) },
-            enabled: dsDrawing.FlowSnap && dsDrawing.Strength > 0);
-        c.Text(dsDrawing.Strength + "%", row.Right - 65, row.Y + 8, 11, dsDrawing.FlowSnap ? Foreground : Muted, 39);
-        Button(c, new(row.Right - 26, row.Y + 1, 26, 26), "+",
-            () => dsDrawing = dsDrawing with { Strength = Math.Min(100, dsDrawing.Strength + 5) },
-            enabled: dsDrawing.FlowSnap && dsDrawing.Strength < 100);
+
+        float stepWidth = Math.Min(buttonWidth, second - toggle.X - 8);
+        Stepper(r.X, toggle.X, stepWidth, "pencil.strength", dsDrawing.Strength + "%",
+            dsDrawing.Strength > 0, dsDrawing.Strength < 100,
+            step => dsDrawing = dsDrawing with { Strength = Math.Clamp(dsDrawing.Strength + step * 5, 0, 100) });
+
+        int index = Array.FindIndex(FlowSliderLengths, item => item.Beats >= dsDrawing.SkipSliderBeats);
+        var length = FlowSliderLengths[index];
+        string beats = length.Beats == 0 ? L.Get("inspector.off")
+            : L.Get(length.Beats <= 1 ? "pencil.beat" : "ds.objectBeats", length.Text);
+        float width = Math.Min(116, (r.Right - second) / 2);
+        Stepper(second, Math.Min(second + 136, r.Right - width), width, "pencil.skipSlider", beats,
+            index > 0, index < FlowSliderLengths.Length - 1,
+            step => dsDrawing = dsDrawing with { SkipSliderBeats = FlowSliderLengths[index + step].Beats });
+
+        void Stepper(float x, float start, float w, string key, string value, bool less, bool more, Action<int> adjust)
+        {
+            uint color = enabled ? Foreground : Muted;
+            c.Text(L.Get(key), x, r.Y + 77, 11, color, start - x - 4);
+            float size = w < 90 ? 20 : 24;
+            Button(c, new(start, r.Y + 70, size, 26), "−", () => adjust(-1), enabled: enabled && less, textPadding: 6, textRightPadding: 2);
+            float textWidth = c.MeasureText(value, 11);
+            c.Text(value, start + (w - textWidth) / 2, r.Y + 77, 11, color, w - 2 * size + 2);
+            Button(c, new(start + w - size, r.Y + 70, size, 26), "+", () => adjust(1), enabled: enabled && more, textPadding: 6, textRightPadding: 2);
+        }
     }
 
     private void DrawDistanceSnapDialog(ICanvas c)
@@ -178,48 +211,65 @@ public sealed partial class EditorView
         var r = DistanceSnapDialogBounds;
         c.Fill(new(0, 84, width, Math.Max(0, height - 84)), Background, opacity: .65f);
         c.Fill(r, Panel, 8); c.Stroke(r, Grid, radius: 8);
-        bool compact = !IsOsuCanvas && r.Height < 620;
-        c.Text(L.Get("ds.title"), r.X + 20, r.Y + (compact ? 11 : 18), 16, Foreground, r.Width - 40, true);
+        bool compact = r.Height < 632;
         float split = r.X + r.Width * .62f;
-        c.Line(split, r.Y + 56, split, r.Bottom - 64, Grid);
-        DrawDistanceBase(c, new(r.X + 20, r.Y + (compact ? 46 : 64), split - r.X - 40, 190), compact);
-        float divider = r.Y + (compact ? 228 : 258);
+        float header = r.Y + (compact ? 36 : 48);
+        float footer = r.Bottom - (compact ? 48 : 56);
+        float snapTop = footer - (compact ? 100 : 112);
+        float collinearY = snapTop - (compact ? 36 : 44);
+        float divider = r.Y + Math.Min(202, r.Height - 392);
+        float leftWidth = split - r.X - 36;
+        c.Text(L.Get("ds.title"), r.X + 20, r.Y + (compact ? 8 : 14), 16, Foreground, r.Width - 40, true);
+        c.Line(r.X + 20, header, r.Right - 16, header, Grid);
+        c.Line(split, header, split, footer, Grid);
+        c.Line(r.X + 20, footer, r.Right - 16, footer, Grid);
+        float baseY = header + (compact ? 8 : 12);
+        DrawDistanceBase(c, new(r.X + 20, baseY, leftWidth, divider - baseY - (compact ? 6 : 12)));
         c.Line(r.X + 20, divider, split - 16, divider, Grid);
-        var left = new Rect(r.X, divider + 36, split - r.X - 84, r.Bottom - divider - 50);
+        var left = new Rect(r.X, divider + 34, split - r.X - 84, collinearY - divider - 34);
+        string count = L.Get("ds.presets", dsDraft.Count, DistanceSnapPresetLimit);
+        float countWidth = c.MeasureText(count, 11) + 2;
+        c.Text(count, split - 16 - countWidth, divider + 12, 11, Muted, countWidth);
         float dsTabWidth = c.MeasureText(L.Get("ds.dsPresets"), 12, true) + 20;
         float speedTabWidth = c.MeasureText(L.Get("ds.speedPresets"), 12, true) + 20;
-        DistanceSnapDsModeBounds = new(r.X + 20, divider + 7, dsTabWidth, 24);
-        DistanceSnapSpeedModeBounds = new(DistanceSnapDsModeBounds.Right + 8, divider + 7, speedTabWidth, 24);
+        float tabScale = Math.Min(1, (leftWidth - countWidth - 16) / (dsTabWidth + speedTabWidth));
+        DistanceSnapDsModeBounds = new(r.X + 20, divider + 6, dsTabWidth * tabScale, 24);
+        DistanceSnapSpeedModeBounds = new(DistanceSnapDsModeBounds.Right + 8, divider + 6, speedTabWidth * tabScale, 24);
         Button(c, DistanceSnapDsModeBounds, L.Get("ds.dsPresets"),
-            () => SetDistanceSnapPresetMode(false), active: !dsSpeedMode);
+            () => SetDistanceSnapPresetMode(false), active: !dsSpeedMode, fontSize: Math.Max(10, 12 * tabScale));
         Button(c, DistanceSnapSpeedModeBounds, L.Get("ds.speedPresets"),
-            () => SetDistanceSnapPresetMode(true), active: dsSpeedMode);
+            () => SetDistanceSnapPresetMode(true), active: dsSpeedMode, fontSize: Math.Max(10, 12 * tabScale));
         DrawDistanceSnapReference(c, left);
         Button(c, new(split - 82, left.Y + 54, 72, 30), L.Get("ds.add"), () => AddDistanceSnapPreset(dsSpeedMode
                 ? Enumerable.Range(1, 30).Select(index => index / 10d).First(speed => !dsDraft.Contains(speed)) : 0),
             enabled: dsDraft.Count < DistanceSnapPresetLimit);
         if (dsSpeedMode) c.Text(L.Get("ds.speedUnit"), split - 82, left.Y + 98, 10, Muted, 72);
-        float textX = r.X + 20, textY = compact ? Math.Min(left.Y + 180, r.Bottom - 124) : left.Y + 186;
-        c.Text(L.Get("ds.presets", dsDraft.Count, DistanceSnapPresetLimit), textX, Math.Max(left.Y + 140, textY - 32), 12, Foreground);
-        float badgeHeight = compact ? 24 : 32;
-        bool narrowBadges = !IsOsuCanvas && dsDraft.Count * (dsSpeedMode ? 56 : 70) > split - r.X - 36;
-        float badgeFont = narrowBadges ? 11 : 14;
-        float padding = narrowBadges ? 4 : dsSpeedMode ? 8 : 12;
+        float badgeHeight = compact ? 24 : 28;
+        float textX = r.X + 20, textY = collinearY - badgeHeight - (compact ? 6 : 10);
+        bool narrowBadges = dsDraft.Count * (dsSpeedMode ? 56 : 70) > leftWidth;
+        float badgeFont = narrowBadges ? 11 : 13;
+        float padding = narrowBadges ? 4 : dsSpeedMode ? 8 : 10;
         foreach (var entry in dsDraft.Select((value, index) => (value, index)).OrderBy(entry => entry.value))
         {
             string label = DistanceSnapPresetText(entry.value);
-            float labelWidth = c.MeasureText(label, badgeFont) + 2 * padding;
-            if (textX + labelWidth > split - 16) { textX = r.X + 20; textY += badgeHeight + 6; }
+            float gap = narrowBadges ? 4 : 6;
+            float labelWidth = Math.Min(c.MeasureText(label, badgeFont, DistanceSnapPresetFixed(entry.index)) + 2 * padding,
+                (leftWidth + gap) / dsDraft.Count - gap);
             uint color = DistanceSnapColor(entry.value);
             var badge = new Rect(textX, textY, labelWidth, badgeHeight);
             if (!DistanceSnapPresetFixed(entry.index)) dsBadges.Add((badge, entry.index));
             c.Fill(badge, Surface, 4);
             c.Stroke(badge, color, entry.index == dsSliderDrag ? 2 : 1, 4);
-            c.Text(label, textX + padding, textY + (badgeHeight - badgeFont) / 2 - 2, badgeFont, Foreground, bold: DistanceSnapPresetFixed(entry.index));
-            textX += labelWidth + (narrowBadges ? 4 : dsSpeedMode ? 6 : 8);
+            c.Text(label, textX + padding, textY + (badgeHeight - badgeFont) / 2 - 2, badgeFont, Foreground, labelWidth - 2 * padding + 1, bold: DistanceSnapPresetFixed(entry.index));
+            textX += labelWidth + gap;
         }
-        c.Text(L.Get("ui.snap"), split + 22, r.Y + 69, 11, Muted, 40);
-        DistanceSnapSubdivisionBounds = new(split + 62, r.Y + 60, r.Right - split - 246, 29);
+        float previewToolsY = header + (compact ? 4 : 8);
+        float previewWidth = r.Right - split - 32;
+        float resetWidth = Math.Min(64, previewWidth * .20f);
+        float showWidth = Math.Min(88, previewWidth * .27f);
+        float showX = r.Right - 20 - resetWidth - showWidth;
+        c.Text(L.Get("ui.snap"), split + 16, previewToolsY + 8, 11, Muted, 36);
+        DistanceSnapSubdivisionBounds = new(split + 52, previewToolsY, showX - split - 56, 29);
         var snapBounds = DistanceSnapSubdivisionBounds;
         float snapStart = snapBounds.X + 7, snapEnd = snapBounds.Right - 31;
         float snapX = snapStart + Array.IndexOf(SnapDivisors, dsSnap) / (float)(SnapDivisors.Length - 1) * (snapEnd - snapStart);
@@ -231,19 +281,19 @@ public sealed partial class EditorView
             dsSnapDragStart = dsSnap; dsSnapDragging = true;
             SetDistanceSnapSubdivision(mouseX);
         }, true));
-        Button(c, new(r.Right - 80, r.Y + 60, 64, 29), L.Get("ds.reset"), dsPreviewFruits.Clear);
-        Button(c, new(r.Right - 176, r.Y + 60, 88, 29), L.Get("ds.showValues"),
-            () => dsShowValues = !dsShowValues, dsShowValues);
-        DistanceSnapPreviewBounds = new(split + 16, r.Y + 108, r.Right - split - 32, r.Height - 286);
+        Button(c, new(r.Right - 16 - resetWidth, previewToolsY, resetWidth, 29), L.Get("ds.reset"), dsPreviewFruits.Clear,
+            fontSize: 11, textPadding: 6, textRightPadding: 2);
+        Button(c, new(showX, previewToolsY, showWidth, 29), L.Get("ds.showValues"),
+            () => dsShowValues = !dsShowValues, dsShowValues, fontSize: 11, textPadding: 6, textRightPadding: 2);
+        float previewTop = previewToolsY + (compact ? 34 : 40);
+        DistanceSnapPreviewBounds = new(split + 16, previewTop, previewWidth, snapTop - previewTop - 10);
         DrawDistanceSnapPreview(c);
-        DrawObjectSnapConfiguration(c, new(split + 16, r.Bottom - 168, r.Right - split - 32, 104));
-        float collinearY = dsDraft.Count == 0 ? textY : textY + badgeHeight + (compact ? 8 : 12);
-        if (!IsOsuCanvas) collinearY = Math.Max(collinearY, r.Bottom - 114);
+        DrawObjectSnapConfiguration(c, new(split + 16, snapTop, previewWidth, footer - snapTop));
         c.Line(r.X + 20, collinearY, split - 16, collinearY, Grid);
-        float toggleWidth = split - r.X - 36;
+        float toggleWidth = leftWidth;
         if (dsSpeedMode) toggleWidth = (toggleWidth - 12) / 2;
-        var collinearRow = new Rect(r.X + 20, collinearY + 10, toggleWidth, 32);
-        c.Text(L.Get("ds.collinear"), collinearRow.X, collinearRow.Y + 8, 12, Foreground, 126);
+        var collinearRow = new Rect(r.X + 20, (collinearY + snapTop) / 2 - 16, toggleWidth, 32);
+        c.Text(L.Get("ds.collinear"), collinearRow.X, collinearRow.Y + 8, 12, Foreground, 130, true);
         var collinearSwitch = new Rect(collinearRow.X + 136, collinearRow.Y + 4, 46, 24);
         c.Fill(collinearSwitch, dsCollinear ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
         c.Circle(collinearSwitch.X + (dsCollinear ? 34 : 12), collinearSwitch.Y + 12, 9, 0xF0F3F6);
@@ -251,32 +301,29 @@ public sealed partial class EditorView
         if (dsSpeedMode)
         {
             var guidesRow = new Rect(collinearRow.Right + 12, collinearRow.Y, toggleWidth, 32);
-            c.Text(L.Get("ds.showGuides"), guidesRow.X, guidesRow.Y + 8, 12, Foreground, 126);
+            c.Text(L.Get("ds.showGuides"), guidesRow.X, guidesRow.Y + 8, 12, Foreground, 130, true);
             var guidesSwitch = new Rect(guidesRow.X + 136, guidesRow.Y + 4, 46, 24);
             c.Fill(guidesSwitch, dsShowGuides ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
             c.Circle(guidesSwitch.X + (dsShowGuides ? 34 : 12), guidesSwitch.Y + 12, 9, 0xF0F3F6);
             hits.Add(new(guidesRow, () => dsShowGuides = !dsShowGuides, true));
         }
-        if (!IsOsuCanvas)
-        {
-            float flowY = Math.Max(r.Bottom - 62, collinearRow.Bottom + 6);
-            DrawFlowSnapConfiguration(c, new(r.X + 20, flowY, Math.Min(772, r.Width - 232), 29));
-        }
-        Button(c, new(r.Right - 196, r.Bottom - 44, 80, 30), L.Get("mac.cancel"), CloseDistanceSnapDialog);
+        if (!IsOsuCanvas) DrawFlowSnapConfiguration(c, new(r.X + 20, snapTop, leftWidth, footer - snapTop));
+        float actionY = (footer + r.Bottom) / 2 - 15;
+        Button(c, new(r.Right - 196, actionY, 80, 30), L.Get("mac.cancel"), CloseDistanceSnapDialog);
         double? editedBase = DistanceBaseValue(dsBaseText);
         bool validBase = !dsBaseEdited || editedBase is not null;
-        Button(c, new(r.Right - 108, r.Bottom - 44, 88, 30), L.Get("library.apply"), ApplyDistanceSnap,
-            enabled: validBase && !SliderMultiplierValidationBusy);
+        Button(c, new(r.Right - 108, actionY, 88, 30), L.Get("library.apply"), ApplyDistanceSnap,
+            active: validBase && !SliderMultiplierValidationBusy, enabled: validBase && !SliderMultiplierValidationBusy);
         if (dsPendingApply is not null || dsBaseError.Length > 0)
         {
             float messageX = r.X + 40 + c.MeasureText(L.Get("ds.title"), 16, true);
             c.Text(dsPendingApply is not null ? L.Get("timing.sliderMultiplierChecking") : dsBaseError,
-                messageX, r.Y + (compact ? 14 : 21), 11, dsPendingApply is not null ? Muted : Error, r.Right - messageX - 16);
+                messageX, r.Y + (compact ? 11 : 17), 11, dsPendingApply is not null ? Muted : Error, r.Right - messageX - 16);
         }
         if (dsPendingApply is not null)
         {
             hits.Clear(); fields.Clear();
-            hits.Add(new(new(r.Right - 196, r.Bottom - 44, 80, 30), CloseDistanceSnapDialog, true));
+            hits.Add(new(new(r.Right - 196, actionY, 80, 30), CloseDistanceSnapDialog, true));
         }
         if (collinearRow.Contains(mouseX, mouseY))
             DrawPaletteTooltip(c, L.Get("ds.collinearTip"), collinearSwitch, left: false, above: false);
@@ -440,10 +487,11 @@ public sealed partial class EditorView
         SetDistanceBaseDraft(dsBaseEdited ? value : dsBaseOpeningValue);
     }
 
-    private void DrawDistanceBase(ICanvas c, Rect r, bool compact)
+    private void DrawDistanceBase(ICanvas c, Rect r)
     {
-        c.Text(L.Get("ds.baseTitle"), r.X + 4, r.Y + 2, 12, Foreground, r.Width - 8, true);
-        DistanceSnapBaseTrackBounds = new(r.X + 4, r.Y + 36, r.Width - 8, 24);
+        c.Text(L.Get("ds.baseTitle"), r.X, r.Y, 12, Foreground, r.Width, true);
+        float gap = (r.Height - 98) / 3;
+        DistanceSnapBaseTrackBounds = new(r.X, r.Y + 16 + gap, r.Width, 24);
         var track = DistanceSnapBaseTrackBounds;
         double[] limits = DistanceSnapLimits(false);
         string[] names = ["movement.stand", "movement.walk", "movement.dash", "movement.hyperdash"];
@@ -464,9 +512,9 @@ public sealed partial class EditorView
             dsBaseDragPresets = dsRatioDraft.ToList();
             UpdateDistanceBase(mouseX);
         }, true));
-        if (compact) r = r with { Y = r.Y - 12 };
-        DistanceSnapSvUnitBounds = new(r.X + 4, r.Y + 80, 48, 30);
-        DistanceSnapDpbUnitBounds = new(r.X + 56, r.Y + 80, 48, 30);
+        float unitY = track.Bottom + gap;
+        DistanceSnapSvUnitBounds = new(r.X, unitY, 48, 30);
+        DistanceSnapDpbUnitBounds = new(r.X + 52, unitY, 48, 30);
         bool unitEnabled = !dsBaseEdited || DistanceBaseValue(dsBaseText) is not null;
         foreach (var unit in new[] { (DistanceSnapSvUnitBounds, true, "ui.sv"), (DistanceSnapDpbUnitBounds, false, "ui.dpb") })
         {
@@ -474,7 +522,7 @@ public sealed partial class EditorView
             Button(c, unit.Item1, L.Get(unit.Item3), () => { if (dsBaseSv != unit.Item2) ToggleDistanceBaseUnit(); },
                 active: dsBaseSv == unit.Item2, enabled: unitEnabled, textPadding: 12);
         }
-        DistanceSnapBaseFieldBounds = new(r.X + 112, r.Y + 80, 106, 30);
+        DistanceSnapBaseFieldBounds = new(r.X + 104, unitY, 106, 30);
         var field = DistanceSnapBaseFieldBounds;
         c.Fill(field, Surface, 4);
         c.Stroke(field, DistanceBaseValue(dsBaseText) is null ? Error : dsBaseFocused ? Accent : Grid, radius: 4);
@@ -484,18 +532,26 @@ public sealed partial class EditorView
         c.Text(L.Get("ds.baseRange", Number(dsBaseSv ? SliderMultiplierEditing.Minimum : DistanceBaseMinimum),
             Number(dsBaseSv ? SliderMultiplierEditing.Maximum : DistanceBaseMaximum())), field.Right + 44, field.Y + 8,
             11, Muted, r.Right - field.Right - 48);
-        var gridRow = new Rect(r.X + 4, r.Y + 116, r.Width - 8, 32);
-        c.Text(L.Get("ui.gridSnap"), gridRow.X, gridRow.Y + 8, 12, Foreground, 126);
-        var switchTrack = new Rect(r.X + 136, gridRow.Y + 4, 46, 24);
+        var gridRow = new Rect(r.X, r.Bottom - 28, 182, 28);
+        c.Text(L.Get("ui.gridSnap"), gridRow.X, gridRow.Y + 6, 12, Foreground, 130, true);
+        var switchTrack = new Rect(r.X + 136, gridRow.Y + 2, 46, 24);
         c.Fill(switchTrack, dsGridSnap ? Chrome(0x417D77, Accent) : Chrome(0x46515F, Grid), 12);
         c.Circle(switchTrack.X + (dsGridSnap ? 34 : 12), switchTrack.Y + 12, 9, 0xF0F3F6);
         hits.Add(new(gridRow, () => dsGridSnap = !dsGridSnap, true));
-        c.Text(L.Get("ui.gridLevel", L.Get("ui.grid" + dsGridSize)), r.X + 4, r.Y + 161, 12, dsGridSnap ? Foreground : Muted, 126);
+        string level = L.Get("ui.gridLevel", L.Get("ui.grid" + dsGridSize));
+        float levelWidth = c.MeasureText(level, 11);
+        float choicesX = gridRow.Right + 16;
+        if (r.Right - choicesX >= levelWidth + 200)
+        {
+            c.Text(level, choicesX, gridRow.Y + 7, 11, dsGridSnap ? Foreground : Muted, levelWidth + 2);
+            choicesX += levelWidth + 10;
+        }
+        float choiceWidth = Math.Min(64, (r.Right - choicesX) / 4);
         for (int i = 0; i < 4; i++)
         {
             int size = 4 << i;
-            Button(c, new(r.X + 136 + i * 70, r.Y + 153, 64, 28), L.Get("ui.pixelCount", size), () => dsGridSize = size,
-                active: dsGridSnap && size == dsGridSize, enabled: dsGridSnap);
+            Button(c, new(choicesX + i * choiceWidth, gridRow.Y, choiceWidth - 2, 28), L.Get("ui.pixelCount", size), () => dsGridSize = size,
+                active: dsGridSnap && size == dsGridSize, enabled: dsGridSnap, fontSize: 11, textPadding: 6, textRightPadding: 3);
         }
     }
 
@@ -542,6 +598,8 @@ public sealed partial class EditorView
         c.Unclip();
     }
 
+    private double PreviewTimeMs(double beat) => (dsSpeedMode ? dsReferenceTime : 0) + beat * 60000 / dsBpm;
+
     private HashSet<MapPoint> DrawDistanceSnapPreviewConnections(ICanvas c, MapPoint? candidate,
         out List<(Rect Bounds, string Text, uint Color, uint Border)> labels)
     {
@@ -550,7 +608,7 @@ public sealed partial class EditorView
         if (candidate is { } ghost && !fruits.Contains(ghost)) fruits.Add(ghost);
         var ordered = fruits.OrderBy(f => f.TimeMs).ToArray();
         var objects = ordered.Select((f, i) => new ConvertedCatchObject(Guid.Empty, i, CatchObjectKind.Fruit,
-            (dsSpeedMode ? dsReferenceTime : 0) + f.TimeMs * 60000 / dsBpm, f.X, f.X, f.X, 0)).ToArray();
+            PreviewTimeMs(f.TimeMs), f.X, f.X, f.X, 0)).ToArray();
         var states = HyperDashCalculator.Calculate(objects, Document.CircleSize);
         var hyperdashStarts = ordered.Where((_, i) => states[i].IsHyperDash).ToHashSet();
         var r = DistanceSnapPreviewBounds;
@@ -586,11 +644,23 @@ public sealed partial class EditorView
         double beat = Math.Clamp(Math.Floor((r.Bottom - 12 - y) / (r.Height - 24) * 4 * dsSnap + .5), 0, 4 * dsSnap) / dsSnap;
         double px = Math.Clamp((x - r.X - 10) / (r.Width - 20) * 512, 0, 512);
         var point = new MapPoint(beat, px);
-        if (!IsOsuCanvas && dsDrawing.FlowSnap)
+        if (!IsOsuCanvas && dsDrawing.FlowSnap && !altHeld)
         {
             var references = dsPreviewFruits.OrderBy(p => p.TimeMs)
+                .Select(p => new MapPoint(PreviewTimeMs(p.TimeMs), p.X))
                 .Select(p => new DistanceSnap.Reference(Guid.Empty, p, p, 0, 0)).ToArray();
-            if (SliderDrawing.FlowX(beat, references, dsDrawing.Direction) is double target
+            double time = PreviewTimeMs(beat);
+            HyperDashContext? movement = null;
+            if (dsDrawing.IgnoreHyperJumps)
+            {
+                movement = HyperDashCalculator.CreateContext(Document.CircleSize);
+                for (int i = 1; i < references.Length && references[i].Start.TimeMs < time; i++)
+                {
+                    var a = references[i - 1].End; var b = references[i].Start;
+                    movement = HyperDashCalculator.Evaluate(a.TimeMs, a.X, b.TimeMs, b.X, movement.Value).NextContext;
+                }
+            }
+            if (SliderDrawing.FlowX(time, references, dsDrawing.Direction, movement: movement, cursorX: px) is double target
                 && target is >= 0 and <= 512 && Math.Abs(target - px) <= dsDrawing.SnapTolerance)
                 return point with { X = target };
         }
@@ -741,9 +811,9 @@ public sealed partial class EditorView
             var label = new Rect(Math.Clamp(pointer - labelWidth / 2, r.X + 20, r.Right - 20 - labelWidth), r.Y + 22, labelWidth, 13);
             var candidates = new[] { label.X }.Concat(Enumerable.Range(0, (int)((r.Width - 40) / (labelWidth + 6)))
                 .Select(column => r.X + 20 + column * (labelWidth + 6)));
-            label = candidates.SelectMany(x => Enumerable.Range(0, 4).Select(row => new Rect(x, r.Y + 22 - row * 14, labelWidth, 13)))
-                .First(candidate => !labels.Any(other => candidate.X < other.Right + 6 && candidate.Right + 6 > other.X
-                    && candidate.Y < other.Bottom && candidate.Bottom > other.Y));
+            label = candidates.SelectMany(x => Enumerable.Range(0, 2).Select(row => new Rect(x, r.Y + 22 - row * 14, labelWidth, 13)))
+                .FirstOrDefault(candidate => !labels.Any(other => candidate.X < other.Right + 6 && candidate.Right + 6 > other.X
+                    && candidate.Y < other.Bottom && candidate.Bottom > other.Y), label);
             labels.Add(label);
             c.Text(value, label.X, label.Y, 11, color, bold: DistanceSnapPresetFixed(i));
             c.Line(pointer, r.Y + 41, pointer, r.Y + 51, color, 2);

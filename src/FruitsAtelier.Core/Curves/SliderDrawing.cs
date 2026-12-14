@@ -14,6 +14,8 @@ public sealed record SliderDrawingOptions
     [System.Text.Json.Serialization.JsonIgnore]
     public bool CurveSnap { get; init; }
     public bool FlowSnap { get; init; }
+    public bool IgnoreHyperJumps { get; init; }
+    public double SkipSliderBeats { get; init; } = .5;
     public FlowDirection Direction { get; init; }
     public bool Mirror { get; init; }
     public bool Locked { get; init; }
@@ -31,6 +33,7 @@ public sealed record SliderDrawingOptions
         {
             Presets = presets, Selected = Math.Clamp(Selected, 0, Math.Max(0, presets.Length - 1)),
             CurveSnap = false, Direction = Enum.IsDefined(Direction) ? Direction : FlowDirection.Incoming,
+            SkipSliderBeats = double.IsFinite(SkipSliderBeats) ? Math.Clamp(SkipSliderBeats, 0, 4) : .5,
             Strength = Math.Clamp(Strength, 0, 100)
         };
     }
@@ -131,7 +134,7 @@ public static class SliderDrawing
     }
 
     public static double? FlowX(double time, DistanceSnap.Reference[] references, FlowDirection direction,
-        IReadOnlyDictionary<Guid, CurveTrack>? curves = null)
+        IReadOnlyDictionary<Guid, CurveTrack>? curves = null, HyperDashContext? movement = null, double? cursorX = null)
     {
         int before = After(references, Math.BitDecrement(time)) - 1, after = After(references, time);
         var previous = before >= 0 && references[before].End.TimeMs < time ? references[before] : null;
@@ -144,17 +147,34 @@ public static class SliderDrawing
             : Tangent(next, false, curves) ?? Slope(next.Start, next.End)
                 ?? FruitTrend(references, after, 1, interpolate ? 0 : next.Start.TimeMs - time);
 
+        double x;
         if (interpolate && previous != null && next != null)
         {
             // Match known tangents at both ends of the gap, using the chord for a missing tangent.
             var a = previous.End; var b = next.Start;
             double dt = b.TimeMs - a.TimeMs, dx = b.X - a.X, u = (time - a.TimeMs) / dt;
             double left = incoming * dt - dx ?? 0, right = dx - outgoing * dt ?? 0;
-            return a.X + u * dx + u * (1 - u) * ((1 - u) * left + u * right);
+            x = a.X + u * dx + u * (1 - u) * ((1 - u) * left + u * right);
         }
-        if (previous != null && incoming is double enter) return previous.End.X + enter * (time - previous.End.TimeMs);
-        if (next != null && outgoing is double exit) return next.Start.X + exit * (time - next.Start.TimeMs);
-        return null;
+        else if (previous != null && incoming is double enter) x = previous.End.X + enter * (time - previous.End.TimeMs);
+        else if (next != null && outgoing is double exit) x = next.Start.X + exit * (time - next.Start.TimeMs);
+        else return null;
+
+        if (movement is { } context && (CrossesHyper(x, context) || cursorX is double raw && CrossesHyper(raw, context))) return null;
+        return x;
+
+        bool CrossesHyper(double position, HyperDashContext context)
+        {
+            if (previous != null)
+            {
+                var from = previous.End;
+                var jump = HyperDashCalculator.Evaluate(from.TimeMs, from.X, time, position, context);
+                if (direction != FlowDirection.Outgoing && jump.State.IsHyperDash) return true;
+                context = jump.NextContext;
+            }
+            return direction != FlowDirection.Incoming && next != null
+                && HyperDashCalculator.Evaluate(time, position, next.Start.TimeMs, next.Start.X, context).State.IsHyperDash;
+        }
 
         static double? Slope(MapPoint a, MapPoint b) => b.TimeMs > a.TimeMs ? (b.X - a.X) / (b.TimeMs - a.TimeMs) : null;
     }
@@ -195,17 +215,29 @@ public static class SliderDrawing
     }
 
     public static (double? In, double? Out) Slopes(MapPoint start, MapPoint end,
-        DistanceSnap.Reference[] references, FlowDirection direction, IReadOnlyDictionary<Guid, CurveTrack>? curves = null)
+        DistanceSnap.Reference[] references, FlowDirection direction, IReadOnlyDictionary<Guid, CurveTrack>? curves = null,
+        HyperDashContext? movement = null)
     {
         int before = After(references, start.TimeMs) - 1, after = After(references, end.TimeMs);
         while (before >= 0 && Math.Abs(references[before].Start.TimeMs - start.TimeMs) <= 2
             && references[before].Start == references[before].End) before--;
         double? incoming = null, outgoing = null;
-        if (direction != FlowDirection.Outgoing && before >= 0)
+        if (before >= 0)
         {
-            var delta = start - references[before].End;
-            if (Math.Abs(delta.TimeMs) < .001 && Math.Abs(delta.X) < .01) incoming = Tangent(references[before], true, curves);
-            else if (delta.TimeMs > 0) incoming = delta.X / delta.TimeMs;
+            var from = references[before].End;
+            var delta = start - from;
+            bool hyper = false;
+            if (delta.TimeMs > 0 && movement is { } context)
+            {
+                var jump = HyperDashCalculator.Evaluate(from.TimeMs, from.X, start.TimeMs, start.X, context);
+                movement = jump.NextContext;
+                hyper = jump.State.IsHyperDash;
+            }
+            if (!hyper && direction != FlowDirection.Outgoing)
+            {
+                if (Math.Abs(delta.TimeMs) < .001 && Math.Abs(delta.X) < .01) incoming = Tangent(references[before], true, curves);
+                else if (delta.TimeMs > 0) incoming = delta.X / delta.TimeMs;
+            }
         }
         if (direction != FlowDirection.Incoming)
         {
@@ -214,7 +246,15 @@ public static class SliderDrawing
                 outgoing = Tangent(references[after - 1], false, curves);
             if (!outgoing.HasValue && after < references.Length)
             {
-                var delta = references[after].Start - end;
+                var to = references[after].Start;
+                var delta = to - end;
+                if (movement is { } context)
+                {
+                    // The provisional endpoints are available before fitting and converting the slider.
+                    var tail = HyperDashCalculator.Evaluate(start.TimeMs, start.X, end.TimeMs, end.X, context).NextContext;
+                    if (HyperDashCalculator.Evaluate(end.TimeMs, end.X, to.TimeMs, to.X, tail).State.IsHyperDash)
+                        return (incoming, null);
+                }
                 outgoing = delta.X / delta.TimeMs;
             }
         }

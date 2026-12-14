@@ -9,8 +9,12 @@ public sealed partial class EditorView
     internal bool FreehandPlacement { get; private set; }
     private static readonly SliderDrawingOptions DefaultDrawing = new();
     private SliderDrawingOptions DrawingOptions => EditingPreferences.SliderDrawing ?? DefaultDrawing;
+    private bool FlowSnapActive => !altHeld && DrawingOptions.FlowSnap;
+    private bool StraightPointPlacement => placementCtrl || altHeld && draftTrack != Guid.Empty && DrawingOptions.FlowSnap;
     private DistanceSnap.Reference[] drawingReferences = [];
     private Dictionary<Guid, CurveTrack>? drawingCurves;
+    private HyperDashContext? drawingMovement;
+    private double drawingFlowCutoff;
     private readonly List<MapPoint> strokePoints = [];
     private double strokeLastMove;
     private (float X, float Y)? strokeZoomPointer;
@@ -31,25 +35,48 @@ public sealed partial class EditorView
         FreehandPlacement = !LegacyMode;
     }
 
-    private void CaptureDrawingReferences()
+    private HyperDashContext? FlowMovementAt(double time)
+    {
+        if (!DrawingOptions.IgnoreHyperJumps) return null;
+        EnsureLazerGuideMovement(null);
+        int index = GuideDepartureBefore(time);
+        return index < 0 ? HyperDashCalculator.CreateContext(Document.CircleSize) : lazerGuideMovementContexts[index];
+    }
+
+    private void CaptureDrawingReferences(double startTime)
     {
         if (!DrawingOptions.FlowSnap) return;
         EnsureDistanceReferences();
         drawingReferences = distanceReferences;
         drawingCurves = DistanceCurves;
+        drawingMovement = FlowMovementAt(startTime);
+        drawingFlowCutoff = SnapTiming().OffsetBeats(startTime, DrawingOptions.SkipSliderBeats);
+    }
+
+    private (double? In, double? Out) DrawingSlopes(MapPoint head, MapPoint tail)
+    {
+        if (!FlowSnapActive || tail.TimeMs <= drawingFlowCutoff + 1e-7) return default;
+        return SliderDrawing.Slopes(head, tail, drawingReferences, DrawingOptions.Direction, drawingCurves, drawingMovement);
     }
 
     private void ApplyDrawingAssist(CurveTrack track, double[]? offsets = null)
     {
         var options = DrawingOptions;
-        if (track.Nodes.Count < 2 || offsets == null && !options.FlowSnap) return;
-        var flow = SliderDrawing.Slopes(Point(track.Nodes[0]), Point(track.Nodes[^1]), drawingReferences, options.Direction, drawingCurves);
+        if (track.Nodes.Count < 2 || offsets == null && !FlowSnapActive) return;
+        var flow = DrawingSlopes(Point(track.Nodes[0]), Point(track.Nodes[^1]));
+        if (!LegacyMode && offsets == null && flow == default)
+        {
+            // A simple Pen click creates a tangent along the chord. Keep a skipped segment linear.
+            track.Nodes[0].OutgoingKind = CurveKind.Linear;
+            track.Nodes[0].HandleOut = track.Nodes[1].HandleIn = default;
+            return;
+        }
         SliderDrawing.Apply(track, options, offsets, flow, preserveUnmatched: !DrawingStroke, smoothing: LibrarySettings.Freehand.Smoothing);
     }
 
     private void AssistPen(CurveTrack track, bool straight)
     {
-        if (straight || DrawingStroke || !DrawingOptions.FlowSnap || track.Nodes.Count != 2) return;
+        if (straight || DrawingStroke || !FlowSnapActive || track.Nodes.Count != 2) return;
         var a = track.Nodes[0]; var b = track.Nodes[1];
         var delta = Point(b) - Point(a);
         bool Shaped(MapPoint handle) => Math.Abs(handle.X - handle.TimeMs * delta.X / delta.TimeMs) > .01;
@@ -88,6 +115,11 @@ public sealed partial class EditorView
     {
         if (placementCtrl == pressed) return;
         placementCtrl = pressed;
+        RefreshFlowDraft();
+    }
+
+    private void RefreshFlowDraft()
+    {
         if (draftTrack == Guid.Empty || !DrawingOptions.FlowSnap) return;
         // Legacy and Freehand store their preview on the draft even when the pointer stays still.
         if (DrawingStroke && SelectedTrack is { Nodes.Count: >= 2 } track) FitStroke(track);
@@ -150,13 +182,13 @@ public sealed partial class EditorView
 
     private void DrawDrawingGuides(ICanvas c)
     {
-        if (draftTrack == Guid.Empty || !DrawingStroke && !DrawingOptions.FlowSnap || SelectedTrack is not { } draft) return;
+        if (draftTrack == Guid.Empty || !DrawingStroke && !FlowSnapActive || SelectedTrack is not { } draft) return;
         var curve = placementDraftTrack ?? draft;
         if (curve.Nodes.Count < 2) return;
         if (DrawingStroke && !showTargets) DrawStrokePath(c, curve, 0);
-        if (!DrawingOptions.FlowSnap || placementCtrl) return;
+        if (!FlowSnapActive || placementCtrl) return;
         var head = Point(curve.Nodes[0]); var tail = Point(curve.Nodes[^1]);
-        var slopes = SliderDrawing.Slopes(head, tail, drawingReferences, DrawingOptions.Direction, drawingCurves);
+        var slopes = DrawingSlopes(head, tail);
         if (slopes.In is double enter) Guide(head, enter, 1);
         if (slopes.Out is double exit) Guide(tail, exit, -1);
         void Guide(MapPoint point, double slope, double direction)

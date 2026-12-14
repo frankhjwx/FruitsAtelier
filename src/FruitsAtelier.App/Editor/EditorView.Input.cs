@@ -361,7 +361,7 @@ public sealed partial class EditorView
         if (tool == Tool.Fruit) { PlaceFruit(x, y); return; }
         if (tool == Tool.Slider && draftTrack != Guid.Empty && LegacyMode)
         {
-            PlaceLegacyPoint(x, y, ctrl);
+            PlaceLegacyPoint(x, y, StraightPointPlacement);
             return;
         }
         if (ctrl && StraightenHitPoint(x, y)) return;
@@ -443,7 +443,7 @@ public sealed partial class EditorView
             { PickObject(lockedDroplet.SourceId, false); return; }
             if (FreehandPlacement) StartStroke(x, y);
             else if (LegacyMode) PlaceLegacyPoint(x, y, ctrl);
-            else AddCurveAnchor(x, y, ctrl);
+            else AddCurveAnchor(x, y, StraightPointPlacement);
             return;
         }
         var hitObject = HitCatchObject(x, y);
@@ -1968,7 +1968,7 @@ public sealed partial class EditorView
         CurveTrack track;
         if (draftTrack == Guid.Empty)
         {
-            BeginDraftConversion();
+            BeginDraftConversion(p.TimeMs);
             history.Begin(L.Get("editor.command.drawTrack"));
             track = new CurveTrack
             {

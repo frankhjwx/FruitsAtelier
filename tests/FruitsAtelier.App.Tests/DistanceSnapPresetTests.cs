@@ -31,18 +31,18 @@ internal static class DistanceSnapPresetTests
             && Math.Abs(f.Bounds.X - (track.X + track.Width * .75f)) < 1)
             && ui.Canvas.Lines.Any(l => Math.Abs(l.X1 - X(80)) < 1 && l.Y1 == track.Y - 4),
             "The HDash region and 1.0x marker should use the preset bar's distance scale.");
-        var level = ui.Canvas.Texts.First(t => t.Value == "32 px" && t.Y > track.Y + 110 && t.Y < track.Y + 145);
+        var level = ui.Canvas.Texts.First(t => t.Value == "32 px" && t.Y > ui.View.DistanceSnapBaseFieldBounds.Bottom && t.Y < ui.View.DistanceSnapDsModeBounds.Y);
         ui.Click(level.X + 4, level.Y + 5); ui.Paint();
         uint enabledLevelColor = ui.Canvas.Texts.First(t => t.Value == Strings.Get("ui.gridLevel", Strings.Get("ui.grid32"))).Color;
         ui.View.PointerDown(x, track.Y + 12, 0, false, false);
         ui.View.PointerUp(x, track.Y + 12, 0); ui.Paint();
         Check(ui.Canvas.Texts.Any(t => t.Value == "64"), "Changing Grid Level in the dialog did not update DPB dragging.");
-        var toggle = ui.Canvas.Texts.First(t => t.Value == Strings.Get("ui.gridSnap") && t.Y > track.Y + 70 && t.Y < track.Y + 110);
+        var toggle = ui.Canvas.Texts.First(t => t.Value == Strings.Get("ui.gridSnap") && Math.Abs(t.Y - level.Y) < 4);
         ui.Click(toggle.X + 4, toggle.Y + 5); ui.Paint();
         Check(ui.View.EditorGridSettings == (true, 16), "Dialog Grid Snap settings changed the editor grid.");
         var disabledLevel = ui.Canvas.Texts.First(t => t.Value == Strings.Get("ui.gridLevel", Strings.Get("ui.grid32")));
         Check(disabledLevel.Color != enabledLevelColor, "Grid Level label should dim when dialog Grid Snap is off.");
-        var disabledChoice = ui.Canvas.Texts.First(t => t.Value == "4 px" && t.Y > track.Y + 110 && t.Y < track.Y + 145);
+        var disabledChoice = ui.Canvas.Texts.First(t => t.Value == "4 px" && t.Y > ui.View.DistanceSnapBaseFieldBounds.Bottom && t.Y < ui.View.DistanceSnapDsModeBounds.Y);
         Check(disabledChoice.Color == 0x5B6777, "Grid Level choices should dim when dialog Grid Snap is off.");
         ui.Click(disabledChoice.X + 4, disabledChoice.Y + 5); ui.Paint();
         Check(ui.Canvas.Texts.Any(t => t.Value == Strings.Get("ui.gridLevel", Strings.Get("ui.grid32"))),

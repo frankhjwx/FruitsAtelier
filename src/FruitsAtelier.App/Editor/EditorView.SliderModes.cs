@@ -79,7 +79,7 @@ public sealed partial class EditorView
             : PlacementPoint(x, y);
         if (draftTrack == Guid.Empty)
         {
-            BeginDraftConversion();
+            BeginDraftConversion(point.TimeMs);
             history.Begin(L.Get("editor.command.drawTrack"));
             var track = new CurveTrack { BpmMultiplier = Document.EnableSliderBpmMultiplier ? Document.DefaultSliderBpmMultiplier : 1, Kind = CurveKind.Linear, CompensateTinyDroplets = true,
                 DropletMode = NewSliderDropletMode,
@@ -145,7 +145,7 @@ public sealed partial class EditorView
         {
             SliderControlEditing.Apply(track, candidate, allowArcFallback: true);
             bool straightTail = candidate.Count == 2 && legacyDraft is { Count: 2 } && legacyDraft[1].Type == SliderCurveType.Linear;
-            if (!straight && !placementCtrl && !straightTail && DrawingOptions.FlowSnap
+            if (!straight && !placementCtrl && !straightTail && FlowSnapActive
                 && candidate.Count <= 3 && (candidate.Count == 2 || candidate[1].Type == null))
                 ApplyDrawingAssist(track, candidate.Count == 2 ? null : CurvePreset.Sample(track).Offsets);
             Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(track));

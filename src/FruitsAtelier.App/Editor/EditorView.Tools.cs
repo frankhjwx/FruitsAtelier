@@ -132,7 +132,7 @@ public sealed partial class EditorView
     private CatchConversionResult? placementSource;
     private MapPoint? cachedPlacementPoint;
     private Tool cachedPlacementTool;
-    private bool placementCtrl, cachedPlacementCtrl;
+    private bool placementCtrl, cachedPlacementStraight;
     private bool cachedPreserveSameTimeObjects;
     private ConvertedCatchObject? placementGhost;
     private CurveTrack? placementDraftTrack;
@@ -156,10 +156,10 @@ public sealed partial class EditorView
             return;
         }
         if (ReferenceEquals(placementSource, conversion) && point == cachedPlacementPoint
-            && cachedPlacementTool == tool && cachedPlacementCtrl == placementCtrl
+            && cachedPlacementTool == tool && cachedPlacementStraight == StraightPointPlacement
             && cachedPreserveSameTimeObjects == LibrarySettings.PreserveSameTimeObjects) return;
         placementSource = conversion; cachedPlacementPoint = point;
-        cachedPlacementTool = tool; cachedPlacementCtrl = placementCtrl;
+        cachedPlacementTool = tool; cachedPlacementStraight = StraightPointPlacement;
         cachedPreserveSameTimeObjects = LibrarySettings.PreserveSameTimeObjects;
         placementGhost = null; placementMovementObjects = null; placementHyperdash = hyperdashObjects;
         placementDraftTrack = null; placementDraftEvents = [];
@@ -198,8 +198,8 @@ public sealed partial class EditorView
         if (tool == Tool.Slider && draftTrack != Guid.Empty && !LegacyMode)
         {
             var track = candidate.Tracks.Single(t => t.Id == draftTrack);
-            if (AppendDraftAnchor(track, point.Value, placementCtrl) is null) return;
-            AssistPen(track, placementCtrl);
+            if (AppendDraftAnchor(track, point.Value, StraightPointPlacement) is null) return;
+            AssistPen(track, StraightPointPlacement);
             source = track.Id;
         }
         else
@@ -467,7 +467,7 @@ public sealed partial class EditorView
                 }
                 var point = MapAt(x, y, true);
                 if (point.TimeMs >= track.Nodes[^1].TimeMs + CurveMath.MinimumAnchorSpacingMs)
-                { AddCurveAnchor(x, y, placementCtrl); drag = DragKind.None; }
+                { AddCurveAnchor(x, y, StraightPointPlacement); drag = DragKind.None; }
             }
             FinishCurve();
             return;

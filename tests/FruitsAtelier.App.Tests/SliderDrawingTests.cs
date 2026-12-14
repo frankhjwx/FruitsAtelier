@@ -20,12 +20,15 @@ internal static class SliderDrawingTests
         DrawingSettings();
         CircleFlow();
         TurningFlow();
+        FlowLimits();
         foreach (var mode in Enum.GetValues<SliderEditingMode>()) GuidedPlacement(mode);
         foreach (bool lazer in new[] { false, true })
         {
             StraightPlacement(SliderEditingMode.OsuLegacy, lazer);
             StraightPlacement(SliderEditingMode.PenTool, lazer);
             StraightPlacement(null, lazer);
+            StraightPlacement(SliderEditingMode.OsuLegacy, lazer, alt: true);
+            StraightPlacement(SliderEditingMode.PenTool, lazer, alt: true);
         }
         FlowLayout();
     }
@@ -181,7 +184,7 @@ internal static class SliderDrawingTests
         Near(.2, track.Nodes[0].HandleOut.X / track.Nodes[0].HandleOut.TimeMs);
     }
 
-    private static void StraightPlacement(SliderEditingMode? mode, bool lazer)
+    private static void StraightPlacement(SliderEditingMode? mode, bool lazer, bool alt = false)
     {
         var map = new MapDocument { DurationMs = 8000 };
         map.Fruits.Add(new Fruit { TimeMs = 500, X = 100 });
@@ -195,10 +198,17 @@ internal static class SliderDrawingTests
         ui.Key('B');
         if (mode is null)
         {
-            ui.DownMap(1000, 200); ui.MoveMap(1250, 238); ui.MoveMap(1500, 250); ui.MoveMap(1750, 238);
+            ui.DownMap(1000, 200); ui.MoveMap(1250, 230); ui.MoveMap(1500, 240); ui.MoveMap(1750, 230);
         }
         else ui.ClickMap(1000, 200);
         ui.MoveMap(2000, 200);
+        void Modifier(bool pressed)
+        {
+            if (alt) view.SetModifiers(pressed, false);
+            else if (pressed) view.KeyDown(17, true, false);
+            else view.KeyUp(17);
+            ui.Paint();
+        }
         double Midpoint()
         {
             var current = view.Document.Tracks.Single();
@@ -210,39 +220,108 @@ internal static class SliderDrawingTests
             double curved = Midpoint();
             double straight = (preview.Nodes[0].X + preview.Nodes[^1].X) / 2;
             Check(curved - straight > 45, "Missing curved preview.");
-            ui.Key(17, ctrl: true);
+            if (mode is null)
+            {
+                view.SetModifiers(true, false); ui.Paint();
+                Check(Midpoint() > straight + 20 && Midpoint() < curved - 5, "Alt did not preserve the Freehand stroke.");
+                view.SetModifiers(false, false); ui.Paint();
+                Near(curved, Midpoint());
+            }
+            Modifier(true);
             Near(straight, Midpoint());
-            view.KeyUp(17); ui.Paint();
+            Modifier(false);
             Near(curved, Midpoint());
         }
-        ui.Key(17, ctrl: true);
+        Modifier(true);
         var tail = ui.ScreenAt(2000, 200);
         if (mode is null) ui.UpMap(2000, 200);
         else
         {
-            view.PointerDown(tail.X, tail.Y, 2, false, true);
+            view.PointerDown(tail.X, tail.Y, 2, false, !alt);
             view.PointerUp(tail.X, tail.Y, 2);
         }
-        view.KeyUp(17); DraftConversionTests.Wait(ui);
+        Modifier(false); DraftConversionTests.Wait(ui);
         var track = view.Document.Tracks.Single();
         Check(track.Nodes.Count == 2 && CurveMath.SegmentKind(track, 0) == CurveKind.Linear,
-            $"Ctrl failed to keep a straight segment in {mode?.ToString() ?? "Freehand"}, lazer={lazer}.");
+            $"{(alt ? "Alt" : "Ctrl")} failed to keep a straight segment in {mode?.ToString() ?? "Freehand"}, lazer={lazer}.");
         Near((track.Nodes[0].X + track.Nodes[1].X) / 2, Midpoint());
-        Check(view.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!.FlowSnap, "Ctrl disabled Flow Snap.");
+        Check(view.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing!.FlowSnap, "Modifier disabled Flow Snap.");
         ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
         Check(view.Document.Tracks.Count == 0 && view.Document.Fruits.Count == 1, "Straight placement split the undo step.");
         if (mode is not null)
         {
-            ui.Key('B'); ui.ClickMap(1000, 200); ui.ClickMap(2000, 200, ctrl: true);
-            view.KeyUp(17); ui.MoveMap(2000, 200); ui.Key(13); DraftConversionTests.Wait(ui);
+            ui.Key('B'); ui.ClickMap(1000, 200); Modifier(true); ui.ClickMap(2000, 200, ctrl: !alt);
+            Modifier(false); ui.MoveMap(2000, 200); ui.Key(13); DraftConversionTests.Wait(ui);
             Check(CurveMath.SegmentKind(view.Document.Tracks.Single(), 0) == CurveKind.Linear,
-                "Releasing Ctrl before Enter changed the placed straight segment.");
+                "Releasing the modifier before Enter changed the placed straight segment.");
+        }
+    }
+
+    private static void FlowLimits()
+    {
+        var options = new SliderDrawingOptions { FlowSnap = true };
+        var filtered = options with { IgnoreHyperJumps = true };
+        var context = HyperDashCalculator.CreateContext(5);
+        static DistanceSnap.Reference Fruit(int t, int x) => new(Guid.NewGuid(), new(t, x), new(t, x), 0, 0);
+        var incoming = SliderDrawing.Slopes(new(1000, 200), new(1500, 200),
+            [Fruit(500, 100), Fruit(1625, 500)], FlowDirection.Both, movement: context);
+        Check(incoming is (.2, null), "An outgoing hyper jump hid the normal incoming guide.");
+        var outgoing = SliderDrawing.Slopes(new(1000, 200), new(1500, 200),
+            [Fruit(875, 0), Fruit(2000, 300)], FlowDirection.Both, movement: context);
+        Check(outgoing is (null, .2), "An incoming hyper jump hid the normal outgoing guide.");
+        DistanceSnap.Reference[] fast = [Fruit(750, 20), Fruit(875, 230)];
+        Near(440, SliderDrawing.FlowX(1000, fast, FlowDirection.Incoming)!.Value);
+        Check(SliderDrawing.FlowX(1000, fast, FlowDirection.Incoming, movement: context) == null,
+            "A fruit was projected across a hyper jump.");
+        Near(210, SliderDrawing.FlowX(1000, [Fruit(750, 110), Fruit(875, 160)], FlowDirection.Incoming, movement: context)!.Value);
+
+        var shortStroke = new Ui();
+        var source = new MapDocument { DurationMs = 8000 };
+        source.Fruits.Add(new() { TimeMs = 500, X = 100 });
+        shortStroke.LoadDocument(source);
+        shortStroke.View.SetFreehandPlacement();
+        shortStroke.View.SetDrawingOptions(options);
+        shortStroke.Key('B'); shortStroke.DownMap(1000, 200); shortStroke.MoveMap(1125, 230); shortStroke.UpMap(1250, 200);
+        DraftConversionTests.Wait(shortStroke);
+        Check(CurveMath.PositionAtTime(shortStroke.View.Document.Tracks.Single(), 1125) > 220,
+            "The half-beat cutoff reshaped a manual Freehand stroke.");
+
+        foreach (var mode in Enum.GetValues<SliderEditingMode>())
+        {
+            Place(1125, options, false);
+            Place(1250, options, false);
+            Place(1375, options, true);
+            Place(1250, options with { SkipSliderBeats = 0 }, true);
+            Place(1375, filtered, false, hyper: true);
+            Place(1375, options, true, hyper: true);
+            Place(1375, filtered, false, tempoChange: true);
+            Place(1250, options, false, lazer: true);
+            Place(1375, options, true, lazer: true);
+
+            void Place(int tail, SliderDrawingOptions settings, bool curved, bool hyper = false, bool tempoChange = false, bool lazer = false)
+            {
+                var map = new MapDocument { DurationMs = 8000 };
+                map.Fruits.Add(new Fruit { TimeMs = hyper ? 875 : 500, X = hyper ? 0 : 100 });
+                if (tempoChange) map.TimingPoints.Add(new() { TimeMs = 1125, BeatLengthMs = 1000 });
+                var ui = new Ui(); ui.View.LibrarySettings.LazerEditing = lazer;
+                ui.LoadDocument(map); ui.View.SetSliderEditingMode(mode);
+                ui.View.SetDrawingOptions(settings);
+                ui.Key('B'); ui.ClickMap(1000, 200);
+                ui.MoveMap(1500, 200); ui.MoveMap(tail, 200);
+                var end = ui.ScreenAt(tail, 200);
+                ui.View.PointerDown(end.X, end.Y, 2, false, false);
+                ui.View.PointerUp(end.X, end.Y, 2); DraftConversionTests.Wait(ui);
+                var track = ui.View.Document.Tracks.Single();
+                Near(tail, track.Nodes[^1].TimeMs);
+                Check((CurveMath.SegmentKind(track, 0) != CurveKind.Linear) == curved,
+                    $"Flow limit failed in {mode}, tail={tail}, hyper={hyper}, tempo change={tempoChange}, expected curve={curved}.");
+            }
         }
     }
 
     private static void FlowLayout()
     {
-        foreach (var (width, height) in new[] { (1440, 900), (980, 620), (760, 580) })
+        foreach (var (width, height) in new[] { (1440, 900), (980, 664), (980, 620), (760, 580) })
         foreach (bool speed in new[] { false, true })
         {
             var ui = new Ui(false);
@@ -254,11 +333,26 @@ internal static class SliderDrawingTests
             ui.LoadDocument(map); ui.Resize(width, height); ui.View.OpenDistanceSnapDialog(); ui.Paint();
             var flow = ui.View.FlowSnapToggleBounds;
             var collinear = ui.Canvas.Texts.Single(t => t.Value == L.Get("ds.collinear"));
-            Check(flow.Y > collinear.Y + 16 && flow.Bottom <= ui.View.DistanceSnapDialogBounds.Bottom
-                && flow.X == collinear.X, $"Flow Snap row misplaced at {width}×{height}, speed={speed}.");
-            ui.ClickText(L.Get("pencil.flow")); ui.ClickText(L.Get("pencil.out")); ui.ClickText(L.Get("library.apply"));
-            Check(ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing is
-                { FlowSnap: true, Direction: FlowDirection.Outgoing }, "Flow Snap row is not clickable.");
+            var caption = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.flow"));
+            var direction = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.direction"));
+            var strength = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.strength"));
+            var skip = ui.Canvas.Texts.Single(t => t.Value == L.Get("pencil.skipSlider"));
+            var right = ui.View.ObjectSnapToggleBounds;
+            Check(caption.Bold && collinear.Bold && flow.X == collinear.X && flow.Y == right.Y
+                && ui.Canvas.Lines.Any(l => l.X1 == flow.X && l.X2 < right.X && l.Y1 > collinear.Y + 12 && l.Y1 < flow.Y)
+                && direction.Y > flow.Bottom && strength.Y > direction.Y + 20 && skip.Y == strength.Y
+                && strength.Y + 12 < ui.View.DistanceSnapDialogBounds.Bottom - 48,
+                $"Flow Snap section misplaced at {width}×{height}, speed={speed}.");
+            ui.ClickText(L.Get("pencil.flow")); ui.ClickText(L.Get("pencil.out"));
+            ui.ClickText(L.Get("pencil.ignoreHyper"));
+            var buttons = ui.Canvas.Texts.Where(t => t.Value == "+" && t.X < right.X && Math.Abs(strength.Y - t.Y) < 5)
+                .OrderBy(t => t.X).ToArray();
+            Check(buttons.Length == 2 && buttons[0].X < skip.X && buttons[1].X > skip.X, "Flow Snap steppers overlap.");
+            foreach (var button in buttons) ui.Click(button.X + 3, button.Y + 4);
+            ui.ClickText(L.Get("library.apply"));
+            var saved = ui.View.LibrarySettings.MapEditingPreferences.Values.Single().SliderDrawing;
+            Check(saved is { FlowSnap: true, Direction: FlowDirection.Outgoing, IgnoreHyperJumps: true, Strength: 55 }
+                && saved.SkipSliderBeats == 2d / 3, "Flow Snap controls did not save the selected values.");
         }
     }
 
@@ -359,8 +453,16 @@ internal static class SliderDrawingTests
         ui.Key('Y'); ui.Key('F'); ui.MoveMap(1500, 220);
         Check(ui.View.DistanceSnapEnabled, "DS was not enabled for the flow precedence check.");
         var target = ui.ScreenAt(1500, 210);
-        Check(ui.Canvas.Circles.Any(c => !c.Filled && Math.Abs(c.X - target.X) < .01 && Math.Abs(c.Y - target.Y) < .01
-            && Math.Abs(c.Opacity - .95f) < .01), "Flow preview did not mark the projected fruit position.");
+        bool Ring() => ui.Canvas.Circles.Any(c => !c.Filled && Math.Abs(c.X - target.X) < .01 && Math.Abs(c.Y - target.Y) < .01
+            && Math.Abs(c.Opacity - .95f) < .01);
+        Check(Ring(), "Flow preview did not mark the projected fruit position.");
+        ui.View.SetModifiers(true, false); ui.Paint();
+        Check(!Ring(), "Alt left the fruit prediction visible.");
+        ui.ClickMap(1500, 220);
+        Near(220, ui.View.Document.Fruits.Last().X);
+        ui.View.SetModifiers(false, false);
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui); ui.MoveMap(1500, 220);
+        Check(Ring(), "Flow Snap did not resume after releasing Alt.");
         ui.ClickMap(1500, 220);
         Near(210, ui.View.Document.Fruits.Last().X);
         ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);

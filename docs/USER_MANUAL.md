@@ -570,7 +570,9 @@ Scroll to **Freehand mode** in **Settings → Mapping Canvas** to adjust stabili
 
 To follow a pattern, hover over **Distance Snap** in the right toolbar and open **Configure DS…**. Enable **Flow Snap** below **Collinear snap**, choose **Incoming**, **Outgoing** or **Both**, then select **Apply**. Move a new fruit near the gold ring to align it horizontally. The ring follows turns across three fruits or a slider followed by a fruit. For a guided FSlider, place the head and right-click at the tail. The settings are shared by fruits and FSliders in this difficulty.
 
-For a straight FSlider, **Ctrl+right-click** the tail after placing the head. In **Freehand mode**, hold **Ctrl** when you release the mouse button. Release **Ctrl** to resume Flow Snap.
+Enable **Ignore hyper jumps** to keep hyper jumps from bending your slider or attracting a new fruit. **Both** can still follow a normal jump on the other side. **Skip sliders ≤** keeps sliders of **1/2 beat or less** straight by default when you place just the head and tail. Use **−** or **+** to change the cutoff, or lower it to **Off**. You can still shape short sliders by hand.
+
+Hold **Alt** to pause Flow Snap. You can place a straight tail or keep your own Freehand stroke. Release **Alt** to resume snapping. For a straight FSlider, **Ctrl+right-click** the tail after placing the head. In **Freehand mode**, hold **Ctrl** when you release the mouse button. Release **Ctrl** to resume Flow Snap.
 
 ### Edit control points and handles
 

@@ -34,7 +34,9 @@ public sealed partial class EditorView
     public void SetModifiers(bool alt, bool shift)
     {
         if (altHeld && !alt) volumeShortcutKeys.Clear();
+        bool altChanged = altHeld != alt;
         altHeld = alt; shiftHeld = shift;
+        if (altChanged && !ErrorVisible) RefreshFlowDraft();
         if (!ErrorVisible && dsSliderDrag >= 0) UpdateDistanceSnapSlider(dsDragX, shift);
     }
 
@@ -80,9 +82,10 @@ public sealed partial class EditorView
     private bool TrySnapFruitFlow(MapPoint point, double rawX, out MapPoint result)
     {
         result = point;
-        if (tool != Tool.Fruit || !DrawingOptions.FlowSnap || IsOsuCanvas || draftTrack != Guid.Empty) return false;
+        if (tool != Tool.Fruit || !FlowSnapActive || IsOsuCanvas || draftTrack != Guid.Empty) return false;
         EnsureDistanceReferences();
-        double? target = SliderDrawing.FlowX(point.TimeMs, distanceReferences, DrawingOptions.Direction, DistanceCurves);
+        double? target = SliderDrawing.FlowX(point.TimeMs, distanceReferences, DrawingOptions.Direction, DistanceCurves,
+            FlowMovementAt(point.TimeMs), rawX);
         if (target is not (>= 0 and <= 512)) return false;
         fruitFlowTarget = point with { X = target.Value };
         if (Math.Abs(target.Value - rawX) > DrawingOptions.SnapTolerance) return false;

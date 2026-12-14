@@ -24,7 +24,7 @@ public sealed partial class EditorView
         lazerGuideMovementContexts = HyperDashCalculator.CreateContexts(lazerGuideMovementObjects, Document.CircleSize);
     }
 
-    internal CatchMovementMode LazerGuideMovementAt(double time, double x)
+    private int GuideDepartureBefore(double time)
     {
         int low = 0, high = lazerGuideMovementObjects.Length;
         while (low < high)
@@ -32,9 +32,15 @@ public sealed partial class EditorView
             int mid = (low + high) / 2;
             if (lazerGuideMovementObjects[mid].TimeMs < time) low = mid + 1; else high = mid;
         }
-        if (low == 0) return CatchMovementMode.Stand;
-        var departure = lazerGuideMovementObjects[low - 1];
-        var context = lazerGuideMovementContexts[low - 1]!.Value;
+        return low - 1;
+    }
+
+    internal CatchMovementMode LazerGuideMovementAt(double time, double x)
+    {
+        int index = GuideDepartureBefore(time);
+        if (index < 0) return CatchMovementMode.Stand;
+        var departure = lazerGuideMovementObjects[index];
+        var context = lazerGuideMovementContexts[index]!.Value;
         return HyperDashCalculator.Evaluate(departure.TimeMs, departure.X, time, x, context).State.Movement?.Mode
             ?? CatchMovementMode.Stand;
     }
