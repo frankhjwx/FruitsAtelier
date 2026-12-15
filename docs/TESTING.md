@@ -215,17 +215,7 @@ DPI scales, with captures under `artifacts/tests/bookmark-panel/native`.
 `App.Tests --editor-theme-check` verifies all seven themes in English and Chinese,
 live preview and cancellation, settings persistence, compatibility with older or
 unknown theme IDs, per-editor isolation, text contrast and unchanged map content
-and osu! skin selection. Controlled clocks cover event-wide dismissal,
-restarts, midnight boundaries and annual recurrence on both the device
-calendar and a fixed UTC+8 calendar. Library checks cover particle distribution,
-edge placement, side hover and retraction, falling, foot contact in both
-directions and isolation from editing and testplay.
-The suite also runs the multilingual settings layout checks.
-
-`Audio.Tests --hitsound-check` verifies both packaged Library loops, sample-accurate
-repetition, live volume and output disposal using an in-memory audio device.
-It also checks silence while minimized and sample-accurate resume on restore.
-`Mac.Tests --offline-audio-check` verifies pause and resume in the native mixer.
+and osu! skin selection. It also runs the multilingual settings layout checks.
 
 On Windows, `FruitsAtelier.App --render-check --editor-theme-render-check` operates
 the Appearance selector through native pointer input, checks Windows title-bar
@@ -502,7 +492,7 @@ dotnet build ../FruitsAtelier.sln -c Release -p:RestoreLockedMode=true
 See [Running on macOS](MACOS.md) for launch and packaging. Project files and `packages.lock.json` pin package versions; NuGet caches packages in `artifacts/packages`.
 
 `App.Tests --droplet-defaults-check` verifies global Droplet Settings and Inspector
-mode persistence, new-project initialization, both FSlider drawing modes after
+mode persistence, new-project initialization, the Legacy and Pen modes after
 reloading preferences, and preservation of existing project values. Legacy single-
 and multi-difficulty projects and imported maps exercise compatible drawing defaults,
 explicit randomization, cancellation, undo/redo, persistence and exported output.

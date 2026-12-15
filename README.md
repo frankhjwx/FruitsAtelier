@@ -8,7 +8,7 @@ An independent osu!catch beatmap editor for Windows and macOS. Find a track, sha
 
 [Website](https://fruitsatelier.himiko.moe/) · [Download](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**Current version: 1.5.0**
+**Current version: 1.5.1**
 
 ![FruitsAtelier's editing canvas, object timeline, and Catch preview](assets/screenshots/twin-bloom.png)
 
@@ -28,7 +28,8 @@ An independent osu!catch beatmap editor for Windows and macOS. Find a track, sha
 
 ## Tools built for Catch
 
-- **FSliders.** Draw horizontal movement over time using control points or Bézier handles, add repeats, or convert imported Legacy Sliders. FSliders export as ordinary osu! sliders; workspace projects retain their editable curves.
+- **FSliders.** Draw horizontal movement over time with control points, Bézier handles or a freehand stroke. Add repeats or convert imported Legacy Sliders. FSliders export as ordinary osu! sliders. Projects retain the editable curves.
+- **Flow Snap.** Enable it in **Configure DS…** to preview the next beat of a pattern. Follow the guide to place a fruit or shape a new FSlider. Hold Alt to pause the assist.
 - **Direct droplet editing.** Select individual slider fruits and droplets, drag them horizontally, or enter their X positions. Use grid and distance snapping to refine their spacing.
 - **Randomization and derandomization.** Compensate TinyDroplet randomness for NM or HR, or customize randomization strength and seed. Inspect the result in both preview modes when targeting HR.
 - **DPB and Distance Snap.** Set Distance Per Beat as the horizontal spacing reference, with up to eight simultaneous distance presets for different patterns. Beat Snap controls time, while Grid Snap controls horizontal alignment.

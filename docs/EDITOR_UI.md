@@ -105,18 +105,10 @@ and **Enter** retries. Keep the original media alongside a recovered project.
 
 ## Editor themes
 
-**Settings → Appearance → Editor theme** offers seven permanent dark themes: Graphite, Studio, Black Pearl,
+**Settings → Appearance → Editor theme** offers seven dark themes: Graphite, Studio, Black Pearl,
 Midnight, Forest, Rose and Slate. Selecting a theme previews the editor colours
-immediately. **Apply** saves the choice for subsequent launches. Closing Settings without
+immediately; **Apply** saves it for subsequent launches. Closing Settings without
 applying restores the saved theme. Graphite is the default for existing settings.
-
-A temporary palette keeps the saved theme available in the same selector.
-Applying a permanent theme dismisses the temporary palette for the rest of
-that event, including after a restart. The selector can restore it during the
-event. Later events start with their own temporary palette.
-Library music follows the master and song volume controls. Minimizing the window
-pauses the music. Restoring it resumes the same track at the paused position.
-Leaving the Library or switching to a permanent theme stops the music.
 
 Themes colour the shared editor interface, including the library, panels, menus,
 dialogs and canvas surfaces. The osu! skin selector remains independent: themes
@@ -902,7 +894,7 @@ Follow map, Derandomize or Randomize for the selected ordinary FSliders and Lega
 switching tabs. Explicit modes take precedence over the difficulty default.
 Multiple differing modes display Mixed; choosing a mode applies it to all eligible
 selected sliders in one undo step. The chosen mode is also remembered globally for
-newly drawn FSliders in both drawing modes, including after restarting; it initially
+newly drawn FSliders in all three drawing modes, including after restarting; it initially
 uses Follow map. Existing sliders keep their own modes. Managed Stream/Stack objects
 are excluded. Both canvases allow droplet mode changes, including mixed Legacy/FSlider
 selections. Legacy changes retain the slider representation and regenerate compensation

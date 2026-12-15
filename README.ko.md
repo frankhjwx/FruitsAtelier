@@ -8,7 +8,7 @@ Windows와 macOS에서 사용할 수 있는 독립 osu!catch 비트맵 편집기
 
 [공식 웹사이트](https://fruitsatelier.himiko.moe/) · [다운로드](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**현재 버전: 1.5.0**
+**현재 버전: 1.5.1**
 
 ![FruitsAtelier의 편집 캔버스, 오브젝트 타임라인, Catch 미리 보기](assets/screenshots/twin-bloom.png)
 
@@ -28,7 +28,8 @@ Windows와 macOS에서 사용할 수 있는 독립 osu!catch 비트맵 편집기
 
 ## Catch를 위한 도구
 
-- **FSlider.** 제어점이나 베지어 핸들로 시간에 따른 가로 이동을 직접 그리세요. 반복을 추가하거나 가져온 Legacy Slider를 변환할 수 있습니다. 일반 osu! 슬라이더로 내보내며, 편집 가능한 곡선은 프로젝트에 보관합니다.
+- **FSlider.** 제어점이나 베지어 핸들, 자유 그리기 모드로 시간에 따른 가로 이동을 그리세요. 반복을 추가하거나 가져온 Legacy Slider를 변환할 수 있습니다. 일반 osu! 슬라이더로 내보내며, 편집 가능한 곡선은 프로젝트에 보관합니다.
+- **흐름 스냅.** DS 설정에서 켜면 다음 한 박자의 움직임이 점선으로 표시됩니다. 안내선을 따라 과일을 배치하거나 새 FSlider의 곡선을 그릴 수 있습니다. Alt를 누르고 있는 동안 흐름 스냅이 일시 중지됩니다.
 - **드롭렛 직접 편집.** 슬라이더 안의 과일이나 드롭렛을 개별 선택해 가로로 드래그하거나 X 좌표를 입력할 수 있습니다. 격자와 거리 스냅으로 간격을 조정하세요.
 - **무작위화와 무작위화 보정.** NM 또는 HR에 맞춰 TinyDroplet의 무작위 위치 변화를 보정하거나, 무작위화 강도와 시드를 설정할 수 있습니다. HR 보정을 사용할 때는 두 미리 보기 모드에서 결과를 확인할 수 있습니다.
 - **DPB와 거리 스냅.** Distance Per Beat(비트당 거리)를 가로 간격의 기준으로 설정하고, 최대 8개의 거리 프리셋을 동시에 사용할 수 있습니다. 비트 스냅은 시간을, 격자 스냅은 가로 위치를 맞춥니다.
