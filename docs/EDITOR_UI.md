@@ -2369,9 +2369,11 @@ Connections and the floating panel's corresponding previous/next values are hidd
 when the gap from the preceding object's end to the next object's head exceeds
 two beats, including placement previews. Beat lengths follow BPM changes across
 the gap; exactly two beats remains visible.
-The osu! DS ratio uses two-dimensional endpoint-to-head distance and the preceding
-object's SV, matching placement spacing independently of canvas zoom. Switching
-analysis does not change beatmap content.
+Movement Analysis uses the same horizontal displacement, elapsed time and base
+DPB as the Catch canvas, including during placement previews. Objects with the
+same X show 0.00x regardless of their Y coordinates. Distance Snap uses the
+two-dimensional endpoint-to-head distance and the preceding object's SV for
+placement and dragging. Toggling analysis does not change beatmap content.
 
 Hand-drawn Legacy Sliders also use Droplet Settings for Catch preview, Testplay
 and export. Their original two-dimensional controls and visible authored SV are retained

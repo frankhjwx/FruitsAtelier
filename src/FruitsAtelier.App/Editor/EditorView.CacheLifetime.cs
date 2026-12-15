@@ -76,6 +76,7 @@ public sealed partial class EditorView
         hitsoundConversion = null; hitsoundDocument = null; resolvedHitsounds = []; hitsoundEvents = [];
         distanceConversion = null; distanceReferences = []; distanceCurves = null; fruitFlowTarget = null;
         distanceLayoutSource = distanceLayoutAuthoredSource = null; distanceLayoutTiming = null;
+        distanceLabelEvents = [];
         distanceLayoutBreaks = null; distanceLayout.Clear();
         objectSnapConversion = null; objectSnapFruits = []; objectSnapTarget = null; EndObjectDragSnap();
         lazerDistanceConversion = null; lazerDistanceReferences = []; lazerDistanceParentEnds.Clear();
