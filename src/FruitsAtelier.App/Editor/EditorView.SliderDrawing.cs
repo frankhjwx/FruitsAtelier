@@ -47,6 +47,7 @@ public sealed partial class EditorView
     {
         if (!DrawingOptions.FlowSnap) return;
         EnsureDistanceReferences();
+        if (FlowAt(startTime) is null) return;
         drawingReferences = distanceReferences;
         drawingCurves = DistanceCurves;
         drawingMovement = FlowMovementAt(startTime);
@@ -55,7 +56,7 @@ public sealed partial class EditorView
 
     private (double? In, double? Out) DrawingSlopes(MapPoint head, MapPoint tail)
     {
-        if (!FlowSnapActive || tail.TimeMs <= drawingFlowCutoff + 1e-7) return default;
+        if (!FlowSnapActive || drawingReferences.Length == 0 || tail.TimeMs <= drawingFlowCutoff + 1e-7) return default;
         return SliderDrawing.Slopes(head, tail, drawingReferences, DrawingOptions.Direction, drawingCurves, drawingMovement);
     }
 
@@ -191,8 +192,9 @@ public sealed partial class EditorView
         var pointer = Transform.ToMap(mouseX, mouseY);
         double time = snap ? renderedTiming!.Snap(pointer.TimeMs, divisor) : pointer.TimeMs;
         RefreshDistanceReferences();
-        if (FruitFlowAt(time, out double end) is not { } flow || flow.Origin.TimeMs < viewStart || time > end + 1e-7) return;
-        double start = flow.Origin.TimeMs;
+        if (FlowAt(time) is not { } flow || flow.Origin.TimeMs < viewStart) return;
+        double start = flow.Origin.TimeMs, end = renderedTiming!.OffsetBeats(start, 1);
+        if (time > end + 1e-7) return;
         if (snap)
         {
             if (canvasGrid.Count == 0) return;
@@ -208,7 +210,8 @@ public sealed partial class EditorView
         float phase = (float)(TestplayRealtime * .036 % period);
         float distance = 0;
         var a = Screen(flow.Origin);
-        float left = Math.Max(plot.X, Playfield.X), right = Math.Min(plot.Right, Playfield.Right);
+        var bounds = CanvasRenderBounds;
+        float left = bounds.X, right = bounds.Right;
         if (a.X < left || a.X > right) return;
         for (int i = 1; i <= 48; i++)
         {

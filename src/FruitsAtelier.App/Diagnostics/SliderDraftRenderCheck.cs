@@ -103,17 +103,19 @@ internal static class SliderDraftRenderCheck
                 editor.LibrarySettings.SliderDrawing = new() { FlowSnap = true };
                 CheckFlow("flow", 370, 256, 176, 145, 130);
                 CheckFlow("flow-forecast", 260.64, 361.44, 421.92, 380, 442.08);
-                CheckFlow("slider-turn", 355, 380, 308, 155, 188.34023, slider: true);
-                CheckFlow("flow-arc", 433.92, 408.96, 311.04, 311, 182.88);
-                CheckFlow("flow-reversal", 256, 409.6, 334.72, 182, 213.14354);
+                CheckFlow("slider-turn", 355, 380, 308, 155, 139, slider: true);
+                CheckFlow("flow-arc", 433.92, 408.96, 311.04, 311, 140.16);
+                CheckFlow("flow-reversal", 256, 409.6, 334.72, 215, 211.6, beatsAhead: .25);
+                CheckFlow("flow-outside", 384, 350.4, 226.56, 160, null, beatsAhead: .75);
                 CheckFlow("circle-turn", 356, 394, 356, 202, 242);
                 editor.NewProject();
 
-                void CheckFlow(string name, double first, double second, double third, double pointer, double expected, bool slider = false)
+                void CheckFlow(string name, double first, double second, double third, double pointer, double? snapX,
+                    bool slider = false, double beatsAhead = .5)
                 {
                     var turn = new MapDocument { DurationMs = 5000, BeatLengthMs = height >= 900 ? 400 : 500 };
                     double start = turn.BeatLengthMs / 4, step = 2 * start;
-                    double targetTime = start + 3 * step;
+                    double targetTime = start + 2 * step + beatsAhead * turn.BeatLengthMs;
                     if (slider)
                     {
                         var line = new CurveTrack { Kind = CurveKind.Linear };
@@ -137,8 +139,10 @@ internal static class SliderDraftRenderCheck
                     float X(double value) => lane.X + lane.Width * (float)value / 512;
                     editor.PointerMove(X(pointer), y, false, false); Paint(name);
                     if (!editor.FlowForecastNeedsRedraw) throw new InvalidOperationException($"Missing animated guide for {name}.");
-                    editor.PointerMove(X(expected + 12), y, false, false); Paint();
-                    Click(X(expected + 12), y);
+                    double click = snapX + 12 ?? 4;
+                    editor.PointerMove(X(click), y, false, false); Paint();
+                    Click(X(click), y);
+                    double expected = snapX ?? click;
                     var fruit = editor.Document.Fruits[^1];
                     if (Math.Abs(fruit.TimeMs - targetTime) > .01 || Math.Abs(fruit.X - expected) > .01)
                         throw new InvalidOperationException($"Native {name} at {width}×{height} placed ({fruit.TimeMs}, {fruit.X}), expected ({targetTime}, {expected}).");

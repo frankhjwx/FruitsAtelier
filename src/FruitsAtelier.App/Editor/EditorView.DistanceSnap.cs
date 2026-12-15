@@ -633,11 +633,9 @@ public sealed partial class EditorView
                     movement = HyperDashCalculator.Evaluate(a.TimeMs, a.X, b.TimeMs, b.X, movement.Value).NextContext;
                 }
             }
-            double beatLength = 60000 / dsBpm;
-            if (SliderDrawing.IncomingFlow(time, references, null, out double nextTime) is { } flow
-                && time > flow.Origin.TimeMs && nextTime > flow.Origin.TimeMs + 3 * beatLength + 1e-7)
+            if (SliderDrawing.IncomingFlow(time, references, null, null, 60000 / dsBpm) is { } flow && time > flow.Origin.TimeMs)
             {
-                double target = flow.FitToDuration(beatLength).XAt(time);
+                double target = flow.XAt(time);
                 if (target is >= 0 and <= 512 && Math.Abs(target - px) <= dsDrawing.SnapTolerance
                     && !flow.IsHyper(time, target, movement) && !flow.IsHyper(time, px, movement))
                     return point with { X = target };

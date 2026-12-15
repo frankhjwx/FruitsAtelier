@@ -142,36 +142,32 @@ public static class SliderDrawing
             return Origin.X + dt * (Tangent + Change * Math.Abs(dt));
         }
 
-        public FlowProjection FitToDuration(double duration)
-        {
-            // Scale the whole arc about its origin. Clamping individual samples would straighten the bend.
-            double scale = ScaleFor(duration);
-            if (Change != 0)
-            {
-                double turn = -Tangent / (2 * Change);
-                if (turn > 0 && turn < duration) scale = Math.Min(scale, ScaleFor(turn));
-            }
-            return new(Origin, Tangent * scale, Change * scale);
-        }
-
-        private double ScaleFor(double dt)
-        {
-            double dx = dt * (Tangent + Change * dt);
-            if (dx < -Origin.X) return -Origin.X / dx;
-            if (dx > 512 - Origin.X) return (512 - Origin.X) / dx;
-            return 1;
-        }
-
         public bool IsHyper(double time, double x, HyperDashContext? movement) => movement is { } context
             && HyperDashCalculator.Evaluate(Origin.TimeMs, Origin.X, time, x, context).State.IsHyperDash;
     }
 
     public static FlowProjection? IncomingFlow(double time, DistanceSnap.Reference[] references,
-        IReadOnlyDictionary<Guid, CurveTrack>? curves, out double nextTime)
+        IReadOnlyDictionary<Guid, CurveTrack>? curves, TimingMap.Lookup? timing, double previewBeatMs = double.PositiveInfinity)
     {
-        int after = After(references, time);
-        nextTime = after < references.Length ? references[after].Start.TimeMs : double.PositiveInfinity;
-        return after == 0 || references[after - 1].End.TimeMs > time ? null : Project(references, after - 1, -1, curves);
+        int index = After(references, time) - 1;
+        if (index < 0) return null;
+        var source = references[index];
+        double start = source.End.TimeMs;
+        if (time < start) return null;
+        double limit = ThreeBeatsAfter(start);
+        if (time > limit || index + 1 < references.Length && references[index + 1].Start.TimeMs <= limit) return null;
+
+        // Empty space between objects starts a new pattern. The duration of a slider is part of the pattern.
+        if (source.Start == source.End)
+        {
+            if (index < 1 || start > ThreeBeatsAfter(references[index - 1].End.TimeMs)) return null;
+            var previous = references[index - 1];
+            if (previous.Start == previous.End
+                && (index < 2 || previous.Start.TimeMs > ThreeBeatsAfter(references[index - 2].End.TimeMs))) return null;
+        }
+        return Project(references, index, -1, curves, requireTurn: true);
+
+        double ThreeBeatsAfter(double t) => (timing?.OffsetBeats(t, 3) ?? t + 3 * previewBeatMs) + 1e-7;
     }
 
     public static double? FlowX(double time, DistanceSnap.Reference[] references, FlowDirection direction,
@@ -181,7 +177,7 @@ public static class SliderDrawing
         var previous = before >= 0 && references[before].End.TimeMs < time ? references[before] : null;
         var next = after < references.Length ? references[after] : null;
         bool interpolate = direction == FlowDirection.Both && previous != null && next != null;
-        var incoming = previous == null || direction == FlowDirection.Outgoing ? null : Project(references, before, -1, curves);
+        var incoming = previous == null || direction == FlowDirection.Outgoing ? null : Project(references, before, -1, curves, requireTurn: direction == FlowDirection.Incoming);
         var outgoing = next == null || direction == FlowDirection.Incoming ? null : Project(references, after, 1, curves);
 
         double x;
@@ -215,15 +211,21 @@ public static class SliderDrawing
     }
 
     private static FlowProjection? Project(DistanceSnap.Reference[] references, int index, int step,
-        IReadOnlyDictionary<Guid, CurveTrack>? curves)
+        IReadOnlyDictionary<Guid, CurveTrack>? curves, bool requireTurn = false)
     {
         var source = references[index];
         var a = step < 0 ? source.End : source.Start;
         if (source.End.TimeMs > source.Start.TimeMs)
         {
-            double tangent = Tangent(source, step < 0, curves)
-                ?? (source.End.X - source.Start.X) / (source.End.TimeMs - source.Start.TimeMs);
-            return new(a, tangent);
+            double chord = (source.End.X - source.Start.X) / (source.End.TimeMs - source.Start.TimeMs);
+            if (curves == null || !curves.TryGetValue(source.Id, out var track)) return new(a, chord);
+            double tangent = Tangent(source, step < 0, curves) ?? chord;
+            if (step > 0) return new(a, tangent);
+            // Match the exit tangent and the displacement over the final span, including reversed repeats.
+            double duration = track.Nodes[^1].TimeMs - track.Nodes[0].TimeMs;
+            if (duration <= 0) return null;
+            double spanSpeed = (track.Nodes[^1].X - track.Nodes[0].X) / duration * (track.SpanCount % 2 == 0 ? -1 : 1);
+            return new(a, tangent, (tangent - spanSpeed) / duration);
         }
         int second = index + step, third = second + step;
         if ((uint)second >= (uint)references.Length) return null;
@@ -238,12 +240,13 @@ public static class SliderDrawing
             c = step < 0 ? neighbour.Start : neighbour.End;
         else
         {
-            if ((uint)third >= (uint)references.Length) return new(a, speed);
+            if ((uint)third >= (uint)references.Length) return requireTurn ? null : new(a, speed);
             c = step < 0 ? references[third].End : references[third].Start;
         }
         double priorGap = (c.TimeMs - b.TimeMs) * step;
-        if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap)) return new(a, speed);
+        if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap)) return requireTurn ? null : new(a, speed);
         double prior = (c.X - b.X) * step / priorGap;
+        if (requireTurn && Math.Abs(speed - prior) * Math.Min(gap, priorGap) < 1e-7) return null;
         // Interval speeds belong at their midpoints. Integrate their change once from the last fruit.
         double change = (speed - prior) / (gap + priorGap);
         return new(a, speed + change * gap, change);

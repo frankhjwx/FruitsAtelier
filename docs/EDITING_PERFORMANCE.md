@@ -237,10 +237,11 @@ preview; switching projects or difficulties retires the pending result.
 
 Flow Snap uses sorted distance references and a track lookup tied to the current
 conversion. Fruit previews use binary search and read up to three preceding
-objects to estimate horizontal speed and its change over time. The next reference
-is checked against the three-beat exclusion window. The animated guide samples one projection
-with a fixed segment budget and schedules redraws only while visible. Slider drafts
-retain the reference snapshot until completion or cancellation.
+objects to estimate horizontal speed and its change over time. Check gaps and
+the next reference against the three-beat window using the current timing lookup.
+The animated guide samples one projection with a fixed segment budget and clips
+dash generation to the visible canvas. Slider drafts retain the reference
+snapshot until completion or cancellation.
 Freehand fitting uses a fixed number of time samples from the current stroke.
 The settings preview works on a separate curve and never requests map conversion.
 
