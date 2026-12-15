@@ -35,6 +35,14 @@ internal static class ObjectSnapRenderCheck
                     throw new InvalidOperationException("Native object snap changed time or failed to align X.");
                 view.KeyDown(90, true, false); Paint();
                 if (!view.Document.ContentEquals(map)) throw new InvalidOperationException("Native snapped placement failed undo.");
+                var nudged = new Fruit { TimeMs = 375, X = 255.25 };
+                map.Fruits.Add(nudged);
+                view.LoadDocument(map); view.KeyDown(49, false, false); Paint();
+                ClickFruit(nudged, false);
+                view.KeyDown(39, true, false); view.KeyUp(39); Paint($"nudge-{locale}-{size.Item1}x{size.Item2}-{dpi}");
+                if (view.ObjectSnapTargetPoint != new MapPoint(100, 256.25)
+                    || view.Document.Fruits.Single(f => f.Id == nudged.Id).X != 256.25)
+                    throw new InvalidOperationException("Native horizontal nudge missed the aligned fruit.");
                 var group = new MapDocument { DurationMs = 8000, BeatLengthMs = 500 };
                 var first = new Fruit { TimeMs = 100, X = 100 };
                 var last = new Fruit { TimeMs = 250, X = 300 };

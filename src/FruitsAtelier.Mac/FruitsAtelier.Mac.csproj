@@ -26,6 +26,7 @@
     <Compile Include="../FruitsAtelier.App/Media/*.cs" Link="Media/%(Filename)%(Extension)" />
     <Content Include="../FruitsAtelier.App/Media/Licenses/*.txt" Link="Media/Licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="../FruitsAtelier.App/Editor/*.cs" Link="Editor/%(Filename)%(Extension)" />
+    <Compile Include="../FruitsAtelier.App/Audio/LibraryMusic.cs" Link="Audio/LibraryMusic.cs" />
     <Compile Include="../FruitsAtelier.App/Skinning/CatchSkin.cs" Link="Skinning/CatchSkin.cs" />
     <Compile Include="../FruitsAtelier.App/Rendering/ICanvas.cs" Link="Rendering/ICanvas.cs" />
     <Compile Include="../FruitsAtelier.App/Rendering/ThumbnailCache.cs" Link="Rendering/ThumbnailCache.cs" />

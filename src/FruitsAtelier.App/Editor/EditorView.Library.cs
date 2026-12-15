@@ -62,6 +62,7 @@ public sealed partial class EditorView
     {
         try { LibrarySettings = settings ?? LibrarySettings.Load(); }
         catch (Exception e) { libraryError = e.Message; }
+        RefreshSeasonalTheme();
         ConfigurePatternGallery(Path.Combine(LibrarySettings.Workspace, "Patterns"));
         RestoreMapEditingPreferences();
         RestoreDockLayouts();
@@ -187,6 +188,7 @@ public sealed partial class EditorView
         if (LibraryVisible && !exportPage) { RememberLibraryPosition(); SaveLibraryMemory(); }
         LibraryVisible = !HasEditorProject; exportPage = resourcePage = false; librarySettingsOpen = false; updatesPage = false;
         libraryField = -1; libraryPointerActive = false; contextItems.Clear(); languageMenuOpen = false;
+        papaya?.Cancel();
         if (WorkspaceSession is not null && !syncBypass) ShowSyncProblem(activeDifficulty);
     }
     public bool TryResumeLibraryProject(LibraryMap map, bool selectDifficulty = false)

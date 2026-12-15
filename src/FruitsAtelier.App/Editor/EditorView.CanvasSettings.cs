@@ -6,7 +6,7 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
-    internal const float MappingCanvasContentHeight = 512;
+    internal const float MappingCanvasContentHeight = 716;
     private float MappingCanvasSettingsTop => SettingsTop - workspaceScroll;
 
     private void DrawMappingCanvasSettings(ICanvas c)
@@ -59,6 +59,7 @@ public sealed partial class EditorView
             () => draftMovementLabelTimeThresholdMs = Math.Min(500, draftMovementLabelTimeThresholdMs + 2.5), enabled: draftMovementLabelTimeThresholdMs < 500);
         SettingsButton(c, new(threshold.Right + 12, threshold.Y, Math.Min(174, available - threshold.Width - 12), threshold.Height),
             L.Get("settings.movementLabelReset"), () => draftMovementLabelTimeThresholdMs = LibrarySettings.DefaultMovementLabelTimeThresholdMs);
+        DrawFreehandSettings(c, new(SettingsContentX, top + 640, available, 180));
         c.Unclip();
         ClipSettingsHits(firstHit);
         DrawSettingsScrollbar(c, MappingCanvasContentHeight);

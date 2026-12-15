@@ -17,7 +17,7 @@ This document distinguishes lazer behavior from the time-based editor's adaptati
 | Ctrl selection | Mouse-down preserves existing selected points; Ctrl mouse-up deselects only if no drag occurred. | Ctrl-click on an existing control makes it a straight boundary. Box selection remains available. |
 | Right click | Opens a context menu; quick deletion is a separate selection-blueprint operation. | A straight point returns to curved; a curved point is deleted. Body clicks delete the parent. Delete handles batch selection. |
 | Segment type | Context menus, Tab/Shift+Tab and Alt+number change types; S starts a new segment during placement. | Ctrl+click makes an existing point straight or places a straight draft segment; right-click restores a straight point to curved. Repeated endpoint clicks start segments; double-clicking an existing interior point toggles a boundary. |
-| Freehand placement | Dragging from the initial head enters Drawing state and fits a B-spline on release. | Not implemented in osu legacy mode. Pen tool mode retains its handle-drag gesture. |
+| Freehand placement | Dragging from the initial head enters Drawing state and fits a B-spline on release. | [Freehand](EDITOR_UI.md#fsliders) samples horizontal offsets at equal time intervals and fits editable cubic segments. Pen drags still create handles. |
 | Tail length | The tail marker changes expected path length independently of path nodes; Shift can adjust velocity instead. | No independent expected-length marker: endpoint time determines span duration. |
 | Repeats | Timeline duration edits and path geometry are separate operations. | Reverses property and Ctrl+= / Ctrl+− edit repeat count. No extra canvas repeat-drag marker. |
 

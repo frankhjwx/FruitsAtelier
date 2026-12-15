@@ -114,7 +114,8 @@ internal static class LazerDistanceSettingsTests
                 ui.View.LibrarySettings.LazerDistanceCustomSpeeds = crowded;
                 ui.View.OpenDistanceSnapDialog(); ui.Paint();
                 Check(ui.View.DistanceSnapPointerBounds.Count == 10, "Compact shared dialog must retain all eight custom and two fixed arrows.");
-                var badgeRows = ui.Canvas.Texts.Where(text => text.Y > ui.View.DistanceSnapTrackBounds.Y + 140
+                var badgeRows = ui.Canvas.Texts.Where(text => text.Y > ui.View.DistanceSnapTrackBounds.Bottom && text.Y < ui.View.FlowSnapToggleBounds.Y
+                    && ui.Canvas.Outlines.Any(o => o.Bounds.Contains(text.X, text.Y) && o.Bounds.Y > ui.View.DistanceSnapTrackBounds.Bottom)
                     && crowded.Concat([.5, 1d]).Any(speed => text.Value == L.Get("ds.lazerValue", speed))).ToArray();
                 Check(badgeRows.Length == 10 && badgeRows.Select(text => text.Y).Distinct().Count() == 1,
                     "All speed badges must fit one row at 980 by 620 without pushing lower controls beyond the dialog.");

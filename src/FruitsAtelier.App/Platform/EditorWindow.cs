@@ -362,6 +362,7 @@ internal sealed partial class EditorWindow : IDisposable
             Native.DestroyWindow(hwnd);
             return 0;
         }
+        libraryMusic = new(() => new Audio.HitsoundPlayer(AppLog.Write), AppLog.Write) { Volume = audio.SongVolume };
         ConfigureUpdates();
         CompleteStartupFiles();
         RestoreWindowPreferences();
@@ -541,8 +542,8 @@ internal sealed partial class EditorWindow : IDisposable
             case 0x0113: // WM_TIMER
                 if (painting || failed || nativeRecovery || NativeModalScope.Active) return 0;
                 long pollStart = view.Performance.Start();
-                if (view.ErrorVisible) return 0;
                 PollWindowUpdates();
+                if (view.ErrorVisible) return 0;
                 if (view.CanDropAudio && !view.StartupDialogVisible && FazFileAssociation.Pending.TryDequeue(out var openedFaz))
                 {
                     Native.ShowWindow(window, Native.IsIconic(window) ? 9 : 5);
@@ -552,11 +553,13 @@ internal sealed partial class EditorWindow : IDisposable
                     Invalidate();
                 }
                 view.Performance.End(EditorPerformanceStage.Poll, pollStart);
-                if ((view.BrowserFeedbackNeedsRedraw || view.TimingFeedbackNeedsRedraw || view.OsuLinkNoticeNeedsRedraw || view.TextCaretNeedsRedraw || view.SliderHoldNeedsRedraw || view.MarqueeScrollNeedsRedraw || view.TimelineDragScrollNeedsRedraw
+                if ((view.BrowserFeedbackNeedsRedraw || view.TimingFeedbackNeedsRedraw || view.OsuLinkNoticeNeedsRedraw || view.TextCaretNeedsRedraw || view.SliderHoldNeedsRedraw || view.FlowForecastNeedsRedraw || view.MarqueeScrollNeedsRedraw || view.TimelineDragScrollNeedsRedraw
                     || view.LazerPresentationNeedsRedraw || view.CanvasBackgroundDimNeedsRedraw || view.BookmarkToolbarNeedsRedraw || view.VolumePopoverNeedsRedraw || view.WaveformNeedsRedraw || view.PatternGalleryNeedsRedraw || view.DiscussionNeedsRedraw || view.MapsetVerifierNeedsRedraw || view.ConversionNeedsRedraw || view.SynchronizationNeedsRedraw
                     || view.MediaNeedsRedraw || canvas?.MediaNeedsRedraw == true || canvas?.SliderRasterNeedsRedraw == true) && !Native.IsIconic(window)) Invalidate();
                 return 0;
-            case 0x0005: RefreshUiScale(window); Invalidate(); return 0; // WM_SIZE
+            case 0x0005: // WM_SIZE
+                libraryMusic?.SetMinimized(wParam == 1); // SIZE_MINIMIZED
+                RefreshUiScale(window); Invalidate(); return 0;
             case 0x02E4: // WM_GETDPISCALEDSIZE
                 var pendingSize = Marshal.PtrToStructure<Native.Point>(lParam);
                 uint style = (uint)Native.GetWindowLongPtr(window, -16);
@@ -602,7 +605,7 @@ internal sealed partial class EditorWindow : IDisposable
                 UpdateTitle(); Invalidate(); return 0;
             case 0x0020: // WM_SETCURSOR
                 if ((lParam.ToInt64() & 0xffff) == 1)
-                { Native.SetCursor(view.TestplayUsesCursor ? 0 : Native.LoadCursor(0, (nint)(view.FloatingPanelResizeCursor is 1 or 4 ? 32642 : view.FloatingPanelResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512))); return 1; }
+                { Native.SetCursor(view.TestplayUsesCursor ? 0 : Native.LoadCursor(0, (nint)(view.FloatingPanelResizeCursor is 1 or 4 ? 32642 : view.FloatingPanelResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.PapayaHovered || view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512))); return 1; }
                 break;
             case 0x02A3: // WM_MOUSELEAVE
                 view.PointerLeave(); Invalidate(); return 0;
@@ -611,7 +614,7 @@ internal sealed partial class EditorWindow : IDisposable
                 Native.TrackMouseEvent(ref tracking);
                 view.SetModifiers(Native.Alt, Native.Shift);
                 view.PointerMove(x, y, Native.Shift, Native.Control);
-                Native.SetCursor(view.TestplayUsesCursor ? 0 : Native.LoadCursor(0, (nint)(view.FloatingPanelResizeCursor is 1 or 4 ? 32642 : view.FloatingPanelResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512)));
+                Native.SetCursor(view.TestplayUsesCursor ? 0 : Native.LoadCursor(0, (nint)(view.FloatingPanelResizeCursor is 1 or 4 ? 32642 : view.FloatingPanelResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.PapayaHovered || view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512)));
                 UpdateTitle(); Invalidate(); return 0;
             case 0x0202:
             case 0x0205:
@@ -715,7 +718,7 @@ internal sealed partial class EditorWindow : IDisposable
         view.StopTestplay();
         audio.Dispose();
         setupAudio?.Dispose();
-        hitsounds.Dispose(); libraryAudition.Dispose();
+        hitsounds.Dispose(); libraryAudition.Dispose(); libraryMusic?.Dispose();
         osuBrowser?.Dispose();
         _ = view.CompleteLibraryCacheWritesAsync();
         view.StopFileMonitoring();

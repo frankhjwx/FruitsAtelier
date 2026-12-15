@@ -293,7 +293,7 @@ public sealed partial class EditorView
         if (virtualKey == 84) timingTapHeld = false;
         if (virtualKey == 'F') hitsoundingHighlightHeld = false;
         ReleaseVolumeShortcut(virtualKey);
-        if (virtualKey is 17 or 162 or 163) placementCtrl = false;
+        if (virtualKey is 17 or 162 or 163) SetDrawingControlKey(false);
         if (virtualKey == 27) testplayEscapeConsumed = false;
         if (virtualKey == 9) testplayTabHeld = false;
         if (virtualKey == 114) testplaySpeedHeld = false;

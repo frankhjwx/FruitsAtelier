@@ -99,6 +99,22 @@ public sealed class LibrarySettings
         set => catchHitLighting = Enum.IsDefined(value) ? value : CatchHitLightingMode.FollowMode;
     }
     public bool ReverseCanvasScroll { get; set; }
+    private SliderDrawingOptions sliderDrawing = new();
+    public SliderDrawingOptions SliderDrawing
+    {
+        get => sliderDrawing;
+        set => sliderDrawing = value?.Validated() ?? new();
+    }
+    private FreehandOptions freehand = new();
+    public FreehandOptions Freehand
+    {
+        get => freehand;
+        set => freehand = value == null ? new() : value with
+        {
+            Stabilization = Math.Clamp(value.Stabilization, 0, 100),
+            Smoothing = Math.Clamp(value.Smoothing, 0, 100)
+        };
+    }
     public bool LockDropletSelection { get; set; } = true;
     public bool LockSlidersToCanvas { get; set; }
     public bool RotationSelectionCentre { get; set; } = true;
@@ -110,6 +126,8 @@ public sealed class LibrarySettings
         set => osuSliderDefaultSv = double.IsFinite(value) ? Math.Clamp(value, .1, 10) : 1;
     }
     public bool LowLatencyDisplay { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? SeasonalThemeDismissedOn { get; set; }
     private EditorThemeId editorTheme;
     public EditorThemeId EditorTheme
     {

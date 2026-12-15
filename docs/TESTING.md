@@ -492,7 +492,7 @@ dotnet build ../FruitsAtelier.sln -c Release -p:RestoreLockedMode=true
 See [Running on macOS](MACOS.md) for launch and packaging. Project files and `packages.lock.json` pin package versions; NuGet caches packages in `artifacts/packages`.
 
 `App.Tests --droplet-defaults-check` verifies global Droplet Settings and Inspector
-mode persistence, new-project initialization, both FSlider drawing modes after
+mode persistence, new-project initialization, the Legacy and Pen modes after
 reloading preferences, and preservation of existing project values. Legacy single-
 and multi-difficulty projects and imported maps exercise compatible drawing defaults,
 explicit randomization, cancellation, undo/redo, persistence and exported output.
@@ -991,10 +991,12 @@ and independently of meter, bidirectional fruit and slider-start placement, exac
 and Distance Snap, undo, hover isolation, default preferences and Apply/Cancel.
 Whole-object checks sweep horizontally in both directions with DS, object and
 collinear candidates, with Grid Snap on/off, and verify ordering, export,
-cancellation and one-step undo/redo.
+cancellation and one-step undo/redo. Keyboard checks verify the guide at exact
+horizontal alignment, one-unit steps, selection exclusion and guide dismissal.
 On Windows, `FruitsAtelier.App.exe --render-check --object-snap-render-check`
-checks native placement and configuration in English and Chinese at two window
-sizes and three DPI settings, saving captures under `artifacts/tests/object-snap-native`.
+checks placement, dragging, keyboard alignment and configuration in English and
+Chinese at two window sizes and three DPI settings, saving captures under
+`artifacts/tests/object-snap-native`.
 
 `App.Tests --acknowledgements-check` verifies English-only consent, disabled
 confirmation, cancellation, scrolling, startup blocking, persistent notice
@@ -1432,12 +1434,11 @@ the selected-object drag path directly and excludes native input dispatch and GP
 
 `App.Tests --slider-draft-check` covers draft preview DS and movement indicators,
 including Legacy endpoints preceded by fruits or droplets, repeated pointer updates,
-invalid-position recovery, single endpoint rendering and cancellation. Windows
-`FruitsAtelier.App --render-check --slider-draft-render-check` checks both modes' preview readouts
-through the native renderer at two window sizes and three DPI settings.
+invalid-position recovery, single endpoint rendering and cancellation. It also exercises Freehand fitting, hold, wheel navigation and zoom in both editing styles, rollback, fixed incoming direction and 50% strength, one-beat animated forecasts through turns and reversals, Select forecasts at the visible end and before the earliest selected object, fresh patterns after gaps, single-slider forecasts, the inclusive 2:1 interval limit at fractional beat times, out-of-bounds guides and placement, the inclusive three-beat exclusion across tempo changes, straight FSlider placement with Ctrl in all three modes, temporary bypass with Alt, hyper jump filtering, inclusive slider duration limits across timing changes, three-row Flow Snap layout with full preset lists and fruit placement priority. It checks global Flow Snap and Freehand preferences across difficulty and project changes, including saving and reloading an explicit choice to disable the hyper jump filter.
+`FruitsAtelier.App --render-check --slider-draft-render-check` checks point-based preview readouts, Freehand navigation, the drawing flyout, the Mapping Canvas practice area, shared DS configuration and fruit placement along the animated arc, near the playfield edge and half a beat after a one-beat slider at two window sizes and three DPI settings. It also captures the guide with the placed fruit selected and after clearing the selection. English and Chinese captures go to `artifacts/tests/slider-drawing`.
 
 The App test executable accepts `--slider-draft-performance <path.catchdiff>` for
-new FSlider previews in Legacy and Pen modes. Use an isolated copy of the project.
+new FSlider previews in Legacy, Pen and assisted Freehand modes. Use an isolated copy of the project.
 It measures pointer dispatch, rendering and allocations for horizontal movement
 and changing endpoint times, checks cancellation, and prints a digest of all
 validated export text and NM/HR events for comparisons between builds.

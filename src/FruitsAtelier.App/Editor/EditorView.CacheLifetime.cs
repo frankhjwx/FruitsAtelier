@@ -74,7 +74,7 @@ public sealed partial class EditorView
         previewSource = null; previewObjects = []; previewComboTimes = []; previewAutoplay = null; previewPlate = null;
         previewLighting = []; previewHyperdash.Clear(); previewComboEnds.Clear();
         hitsoundConversion = null; hitsoundDocument = null; resolvedHitsounds = []; hitsoundEvents = [];
-        distanceConversion = null; distanceReferences = [];
+        distanceConversion = null; distanceReferences = []; distanceCurves = null; fruitFlowTarget = null;
         distanceLayoutSource = distanceLayoutAuthoredSource = null; distanceLayoutTiming = null;
         distanceLayoutBreaks = null; distanceLayout.Clear();
         objectSnapConversion = null; objectSnapFruits = []; objectSnapTarget = null; EndObjectDragSnap();

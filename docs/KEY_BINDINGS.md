@@ -63,7 +63,7 @@ assignments and Mapping view preferences are preserved when switching modes.
 | Wheel / Left / Right | Seek along the lazer beat grid; Shift uses a coarser lattice. Playback seeks use the upstream BPM-dependent seek-distance adjustment. |
 | Z / V | Seek first object / maximum object end; pressing at that boundary seeks song start / end. |
 | Right-click object | Open its context menu. |
-| Right-click during an FSlider draft | Finish the draft. |
+| Right-click away from draft points in Legacy or Pen mode | Finish the FSlider. |
 | Shift+right-click object | Delete the object. Middle-click also deletes on the object timeline. |
 | Middle-button drag on canvas | Pan horizontally without seeking, bounded by the enlarged game screen. |
 | Middle-button drag on empty object timeline | Marquee selection. |
@@ -177,7 +177,7 @@ open it. Enter seeks; Esc cancels. Volume shortcuts also work during testplay.
 | G | Cycle those horizontal grid spacings. |
 | T | Toggle Grid Snap in Compose. In Timing, T is tap tempo. |
 | Y | Toggle Distance Snap. |
-| Hold Alt | Temporarily invert Distance Snap. |
+| Hold Alt | Temporarily invert Distance Snap and pause Flow Snap. |
 | Hold Shift | Temporarily invert horizontal Grid Snap, unless Alt is also held. |
 | Q | Toggle New Combo for the selection or placement state. |
 | W / E / R | Toggle Whistle / Finish / Clap for the selection or placement state. |
@@ -193,12 +193,16 @@ families. Beat snapping is independent of Slider Tick Rate.
 
 | Keys | Action |
 | --- | --- |
-| Enter | Finish a slider draft. |
+| Enter | Finish a point-based slider draft. |
+| Left-drag upward in Freehand mode | Draw an FSlider. Release to finish. |
+| Wheel / Shift+wheel while drawing freehand | Scroll through time / take larger steps. Alt+wheel zooms. |
+| Ctrl+right-click the tail after placing the head | Draw a straight FSlider in Legacy or Pen mode with Flow Snap enabled. |
+| Hold Ctrl when releasing a Freehand stroke | With Flow Snap enabled, join the endpoints with a straight line. |
 | Esc | Cancel a draft or active gesture. |
 | Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. |
 | Edit → Toggle straight / curved point | Toggle the selected control between straight and curved. |
 | Ctrl+Shift+I | Insert a control on the curve under the pointer in Compose. |
-| Ctrl+= / Ctrl+- | Increase / decrease UI scale by 25 percentage points, within 50%–200%. |
+| Ctrl+= / Ctrl+- | In Compose, add or remove a reverse on each selected slider. With no slider selected, change UI scale by 25 percentage points within 50%–200%. |
 | Ctrl+G | Reverse the selection in time, including each slider’s own path. A single FSlider retains its time range and repeats. |
 | Ctrl+J | Extend the selected FSlider to the pointer at a valid later canvas time. |
 | Ctrl+Shift+F | Open/focus the Stream/Stack dock, adding it if closed. Existing patterns retain their mode; ordinary sliders start on Stream. |
@@ -218,7 +222,7 @@ available.
 
 Ctrl+L restores the previous saved version with confirmation. Ctrl+J and Ctrl+Shift+I have editor-specific meanings; do not assume
 osu!stable behavior. Ctrl++ (Ctrl+Shift+= on a US keyboard) and Ctrl+keypad plus/minus
-also adjust UI scale. Slider reverses use the object-timeline tail drag, with no keyboard binding.
+follow the same selection rules. You can also drag the final tail in the object timeline to change repeats.
 Scale changes use the saved 50%–200% range in 25% steps, outside text fields,
 dialogs and active gestures.
 
@@ -241,7 +245,7 @@ dialogs and active gestures.
 | Ctrl+click bottom overview | Toggle a bookmark at the clicked time; clicking near an existing bookmark removes it. |
 | Shift+drag bottom overview | Create a break interval. Esc cancels. |
 | Right-click a break in bottom overview | Remove that break. |
-| Ctrl+click while drawing a slider | Add a straight segment. |
+| Ctrl+click in Pen mode | Add a straight segment. |
 | Ctrl+click an existing slider control | Make it straight. |
 | Ctrl+click within an editable slider's time range | Insert a control at the pointer; may change its shape. |
 | Shift while adjusting a DS preset or Prev DS slider | Use 0.01 steps instead of 0.1. |

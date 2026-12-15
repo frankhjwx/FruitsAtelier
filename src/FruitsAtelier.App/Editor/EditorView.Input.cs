@@ -174,6 +174,13 @@ public sealed partial class EditorView
         if (BookmarkToolbarPointerDown(x, y, button)) return;
         if (BeginTimelinePanelResize(x, y, button)) return;
         if (BeginDockHorizontal(x, y, button)) return;
+        if (!IsOsuCanvas && !TimingPageVisible && !HitsoundingPageVisible && sliderModeFlyoutOpen
+            && menu < 0 && contextItems.Count == 0 && DrawingFlyoutBounds.Contains(x, y))
+        {
+            if (button == 0) for (int i = hits.Count - 1; i >= 0; i--)
+                if (hits[i].Bounds.Contains(x, y)) { if (hits[i].Enabled) hits[i].Action(); break; }
+            return;
+        }
         if (BeginDockPointer(x, y, button)) return;
         if (AimodPointer(x, y, button, shift, ctrl)) return;
         if (BookmarkPanelPointer(x, y, button)) return;
@@ -354,7 +361,7 @@ public sealed partial class EditorView
         if (tool == Tool.Fruit) { PlaceFruit(x, y); return; }
         if (tool == Tool.Slider && draftTrack != Guid.Empty && LegacyMode)
         {
-            PlaceLegacyPoint(x, y, ctrl);
+            PlaceLegacyPoint(x, y, StraightPointPlacement);
             return;
         }
         if (ctrl && StraightenHitPoint(x, y)) return;
@@ -434,7 +441,9 @@ public sealed partial class EditorView
             if (draftTrack == Guid.Empty && dropletSelectionLocked
                 && HitCatchObject(x, y, includeLockedDroplets: true) is { Kind: CatchObjectKind.Droplet or CatchObjectKind.TinyDroplet } lockedDroplet)
             { PickObject(lockedDroplet.SourceId, false); return; }
-            if (LegacyMode) PlaceLegacyPoint(x, y, ctrl); else AddCurveAnchor(x, y, ctrl);
+            if (FreehandPlacement) StartStroke(x, y);
+            else if (LegacyMode) PlaceLegacyPoint(x, y, ctrl);
+            else AddCurveAnchor(x, y, StraightPointPlacement);
             return;
         }
         var hitObject = HitCatchObject(x, y);
@@ -566,6 +575,7 @@ public sealed partial class EditorView
         if (SongSetupVisible || SongDockEditing && songDrag >= 0) { mouseX = x; mouseY = y; MoveSongSetup(x, y, shift); return; }
         if (dsSliderDrag >= 0) { UpdateDistanceSnapSlider(x, shift); return; }
         if (distanceDragging) { UpdateDistanceSlider(x, shift); return; }
+        bool modifierChanged = placementCtrl != ctrl;
         placementCtrl = ctrl;
         if (volumeDrag >= 0) { UpdateVolumeDrag(x); return; }
         mouseX = x; mouseY = y;
@@ -574,7 +584,7 @@ public sealed partial class EditorView
         if (settingsColourDrag != 0) { UpdateSettingsColourDrag(x, y); return; }
         if (updatesPage) return;
         if (sliderHoldConsumed) return;
-        if (SliderHoldNeedsRedraw && (Math.Abs(x - sliderHoldX) >= 2 || Math.Abs(y - sliderHoldY) >= 2)) { sliderHoldId = Guid.Empty; noteHoldTarget = null; }
+        if (HasSliderHold && (Math.Abs(x - sliderHoldX) >= 2 || Math.Abs(y - sliderHoldY) >= 2)) { sliderHoldId = Guid.Empty; noteHoldTarget = null; }
         if ((StreamDialogVisible || PatternDockEditing) && stackFruitDragging >= 0) { MoveStackFruit(x, y); return; }
         if ((StreamDialogVisible || PatternDockEditing) && stackPointDragging >= 0) { MoveStackPoint(x, y); return; }
         if ((StreamDialogVisible || PatternDockEditing) && streamSnapDragging) { SetStreamSnap(x); return; }
@@ -582,8 +592,14 @@ public sealed partial class EditorView
         if (ErrorVisible || DiscardConfirmationVisible) return;
         if (SliderDialogVisible) return;
         if (librarySettingsOpen || ExportVisible || languageMenuOpen) return;
-        if (LibraryVisible) { MoveLibraryPointer(y); return; }
+        if (LibraryVisible)
+        {
+            if (papaya is { Pressed: true }) papaya.Move(x, y);
+            else MoveLibraryPointer(y);
+            return;
+        }
         if (tabPointer) { MoveTabPointer(x); return; }
+        if (DrawingStroke) { MoveStroke(x, y, false, modifierChanged); return; }
         if (OsuPointerMove(x, y, shift)) return;
         if (drag == DragKind.TimelinePanelResize) { MoveTimelinePanelResize(y); return; }
         if (drag == DragKind.PreviewResize)
@@ -776,8 +792,19 @@ public sealed partial class EditorView
         if (TimeJumpVisible || BananaEditVisible || StreamDialogVisible || MergeDialogVisible || VolumeDialogVisible || DistanceSnapDialogVisible) return;
         if (ErrorVisible || DiscardConfirmationVisible) return;
         if (SliderDialogVisible) return;
-        if (LibraryVisible) { if (button == 0) EndLibraryPointer(x, y); return; }
+        if (LibraryVisible)
+        {
+            if (button == 0 && papaya is { Pressed: true }) papaya.Release(x, y, width, height);
+            else if (button == 0) EndLibraryPointer(x, y);
+            return;
+        }
         if (librarySettingsOpen || ExportVisible) return;
+        if (DrawingStroke && button == 0)
+        {
+            MoveStroke(x, y, true);
+            if (SelectedTrack is { Nodes.Count: >= 2 }) FinishCurve(); else CancelInteraction();
+            return;
+        }
         if (OsuPointerUp(x, y, button, shift)) return;
         if (IsLazerEditing && lazerMiddleMarquee && button == 1 && drag == DragKind.Marquee)
         { lazerMiddleMarquee = false; PointerMove(x, y, shiftHeld, false); FinishBox(x, y); return; }
@@ -855,6 +882,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
+        if (DrawingStroke) return;
         if (syncModePrompt && SynchronizationVisible) return;
         if (libraryExitConfirmation) return;
         if (MediaRefinementVisible) return;
@@ -927,6 +955,7 @@ public sealed partial class EditorView
         if (TimeJumpVisible) { if (TimeJumpInputBounds.Contains(x, y)) SelectInput("time", timeJumpText); return; }
         if (ErrorVisible || DiscardConfirmationVisible) return;
         if (SliderDialogVisible) return;
+        if (PapayaHit(x, y)) return;
         if ((librarySettingsOpen || ExportVisible || LibraryVisible) && SelectLibraryInputAt(x, y)) return;
         if (librarySettingsOpen || ExportVisible) return;
         if (LibraryVisible) { if (!libraryPointerMoved && contextItems.Count == 0 && !languageMenuOpen) OpenLibraryCard(x, y); return; }
@@ -982,6 +1011,12 @@ public sealed partial class EditorView
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)
     {
         if (libraryExitConfirmation) return;
+        if (DrawingStroke)
+        {
+            if (!ctrl && !ErrorVisible && plot.Contains(x, y))
+                WheelStroke(x, y, delta, shift || shiftHeld, alt || altHeld);
+            return;
+        }
         if ((alt || altHeld) && !ctrl && !shift && !shiftHeld && CanUseVolumeWheel
             && (VolumePopoverVisible && VolumePopoverBounds.Contains(x, y) || !UsesAltWheelZoom(x, y)))
         {
@@ -1279,14 +1314,18 @@ public sealed partial class EditorView
             if (!AudioLoading && !ctrl && !alt) SeekByWheel(-delta / 120 * (shift ? 4 : 1), 2);
             return;
         }
-        if (!onCanvas) return;
+        if (onCanvas && !ctrl && !(alt && shift)) NavigateCanvas(y, delta, shift, alt);
+    }
+
+    private void NavigateCanvas(float y, float delta, bool shift, bool alt)
+    {
         if (!AudioPlaying) pinPlayhead = false;
-        if (alt && !ctrl && !shift)
+        if (alt)
         {
             ZoomCanvasAt(y, Math.Pow(1.16, delta / 120));
             StatusMessage = L.Get("editor.status.canvasZoom", canvasZoom * 100);
         }
-        else if (!ctrl && !alt) SeekByWheel(-delta / 120 * (shift ? 4 : 1) * (LibrarySettings.ReverseCanvasScroll ? -1 : 1), 0);
+        else SeekByWheel(-delta / 120 * (shift ? 4 : 1) * (LibrarySettings.ReverseCanvasScroll ? -1 : 1), 0);
         ClampView();
     }
 
@@ -1832,6 +1871,8 @@ public sealed partial class EditorView
 
     public void CancelInteraction(bool preserveTestplay = false)
     {
+        sliderModeFlyoutOpen = false;
+        drawingControl = -1;
         CancelHitsoundingTimingPointer();
         FinishTimingHelperVolume(cancel: true);
         timingHelperScrolling = false;
@@ -1904,6 +1945,7 @@ public sealed partial class EditorView
         bindingCapture = -1;
         SetModifiers(false, false);
         FinishTabPointer(cancel: true);
+        papaya?.Cancel();
         if (libraryPointerActive) { libraryPointerActive = false; libraryPressedMap = null; RememberLibraryPosition(); }
         if (drag == DragKind.Marquee) { CancelBox(); contextItems.Clear(); return; }
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.LegacyControl or DragKind.TimelineTail)
@@ -1938,7 +1980,7 @@ public sealed partial class EditorView
         CurveTrack track;
         if (draftTrack == Guid.Empty)
         {
-            BeginDraftConversion();
+            BeginDraftConversion(p.TimeMs);
             history.Begin(L.Get("editor.command.drawTrack"));
             track = new CurveTrack
             {
@@ -2166,6 +2208,8 @@ public sealed partial class EditorView
     }
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
+        ClearNudgeSnap();
+        if (DrawingStroke) { if (button == 2) CancelInteraction(); return; }
         if (MediaRefinementVisible && !ErrorVisible) { MediaRefinementPointerDown(x, y, button); return; }
         timingContextRequest++;
         if (preparingError) return;
@@ -2206,6 +2250,15 @@ public sealed partial class EditorView
     }
     public void KeyDown(int virtualKey, bool ctrl, bool shift)
     {
+        ClearNudgeSnap();
+        if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
+            SetDrawingControlKey(true);
+        if (DrawingStroke && virtualKey != 27)
+        {
+            if (!ctrl && !shift && !altHeld && virtualKey is 189 or 187)
+                AdjustCanvasScrollSpeed(virtualKey == 187);
+            return;
+        }
         if (libraryExitConfirmation && !ErrorVisible)
         {
             if (virtualKey is 27 or 13) AnswerDiscard(2);

@@ -12,6 +12,10 @@ public sealed partial class EditorView
     private (Guid Id, int Edge)? soundEdge;
     private CatchConversionResult? distanceConversion;
     private DistanceSnap.Reference[] distanceReferences = [];
+    private Dictionary<Guid, CurveTrack>? distanceCurves;
+    private Dictionary<Guid, CurveTrack> DistanceCurves => distanceCurves ??=
+        Document.Tracks.Where(t => t.Nodes.Count >= 2).ToDictionary(t => t.Id);
+    private MapPoint? fruitFlowTarget;
     private readonly List<Rect> assistButtons = [];
     private Rect assistPalette;
     private float assistScroll, assistScrollLimit;
@@ -30,14 +34,22 @@ public sealed partial class EditorView
     public void SetModifiers(bool alt, bool shift)
     {
         if (altHeld && !alt) volumeShortcutKeys.Clear();
+        bool altChanged = altHeld != alt;
         altHeld = alt; shiftHeld = shift;
+        if (altChanged && !ErrorVisible) RefreshFlowDraft();
         if (!ErrorVisible && dsSliderDrag >= 0) UpdateDistanceSnapSlider(dsDragX, shift);
     }
 
     private void EnsureDistanceReferences()
     {
         EnsureConversion();
+        RefreshDistanceReferences();
+    }
+
+    private void RefreshDistanceReferences()
+    {
         if (ReferenceEquals(distanceConversion, conversion)) return;
+        distanceCurves = null;
         distanceReferences = DistanceSnap.References(Document, conversion!);
         distanceConversion = conversion;
     }
@@ -72,11 +84,34 @@ public sealed partial class EditorView
         return !distanceOutside;
     }
 
+    private SliderDrawing.FlowProjection? FlowAt(double time)
+        => SliderDrawing.IncomingFlow(time, distanceReferences, DistanceCurves, renderedTiming!);
+
+    private bool TrySnapFruitFlow(MapPoint point, double rawX, out MapPoint result)
+    {
+        result = point;
+        if (tool != Tool.Fruit || !FlowSnapActive || IsOsuCanvas || draftTrack != Guid.Empty) return false;
+        EnsureDistanceReferences();
+        if (FlowAt(point.TimeMs) is not { } flow || point.TimeMs <= flow.Origin.TimeMs) return false;
+        double target = flow.XAt(point.TimeMs);
+        if (!double.IsFinite(target)) return false;
+        bool playable = target is >= 0 and <= 512;
+        var movement = FlowMovementAt(point.TimeMs);
+        if (flow.IsHyper(point.TimeMs, rawX, movement) || playable && flow.IsHyper(point.TimeMs, target, movement)) return false;
+        fruitFlowTarget = point with { X = target };
+        if (!playable || Math.Abs(target - rawX) > DrawingOptions.SnapTolerance) return false;
+        distanceOutside = false;
+        result = fruitFlowTarget.Value;
+        return true;
+    }
+
     private MapPoint PlacementPoint(float x, float y)
     {
+        fruitFlowTarget = null;
         if (UsesSpeedDistanceSnap) return LazerPlacementPoint(x, y);
         var point = MapAt(x, y, true);
-        if (TrySnapToObject(point, Transform.ToMap(x, y).X, out var aligned)) return aligned;
+        double rawX = Transform.ToMap(x, y).X;
+        if (TrySnapToObject(point, rawX, out var aligned) || TrySnapFruitFlow(point, rawX, out aligned)) return aligned;
         point = SnapDistance(point);
         return point with { X = Math.Clamp(SnapX(point.X), 0, 512) };
     }

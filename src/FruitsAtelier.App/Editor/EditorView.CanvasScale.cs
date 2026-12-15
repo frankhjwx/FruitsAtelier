@@ -28,6 +28,7 @@ public sealed partial class EditorView
     {
         double next = Math.Clamp(canvasScrollTarget + (increase ? -1 : 1), 1, 10);
         if (next == canvasScrollTarget) return;
+        if (DrawingStroke) strokeZoomPointer = (mouseX, mouseY);
         canvasScrollFrom = CanvasScrollMultiplier;
         canvasScrollTarget = next;
         canvasScrollStarted = TestplayRealtime;

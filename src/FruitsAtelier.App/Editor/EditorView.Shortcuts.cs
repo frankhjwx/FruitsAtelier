@@ -103,7 +103,7 @@ public sealed partial class EditorView
     {
         var ids = ClipboardSelectedParentIds();
         if (ids.Count == 0 || notesLocked || !ClipboardInteractionReady) return;
-        EditSliderRepresentation(L.Get("editor.command.moveObjects"), () =>
+        bool moved = EditSliderRepresentation(L.Get("editor.command.moveObjects"), () =>
         {
             foreach (var fruit in Document.Fruits.Where(f => ids.Contains(f.Id))) { fruit.TimeMs += time; fruit.X += x; }
             foreach (var track in Document.Tracks.Where(t => ids.Contains(t.Id)))
@@ -118,6 +118,8 @@ public sealed partial class EditorView
             var errors = CurveMath.Validate(Document);
             if (errors.Count > 0) throw new InvalidOperationException(errors[0]);
         });
+        if (moved && x != 0 && !IsOsuCanvas && LibrarySettings.ObjectSnap && !UsesSpeedDistanceSnap)
+            pendingNudgeSnap = ids;
     }
 
     private void MirrorSelection()

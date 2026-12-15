@@ -8,7 +8,8 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
-    private EditorThemePalette Theme => EditorThemePalette.For(librarySettingsOpen ? draftEditorTheme : LibrarySettings.EditorTheme);
+    private EditorThemePalette Theme => (librarySettingsOpen ? draftEditorTheme : CurrentEditorTheme) is { } id
+        ? EditorThemePalette.For(id) : SeasonalPalette;
     private uint Background => Theme.Background;
     private uint Panel => Theme.Panel;
     private uint Surface => Theme.Surface;
@@ -20,8 +21,10 @@ public sealed partial class EditorView
     private uint Purple => Theme.Purple;
     private uint Error => Theme.Error;
     private uint HoverSurface => MixThemeColour(Surface, Foreground, .08f);
-    private uint SelectedSurface => MixThemeColour(Surface, Accent, .18f);
-    private uint SelectedHoverSurface => MixThemeColour(Surface, Accent, .28f);
+    private uint SelectedSurface => ReferenceEquals(Theme, EditorThemePalette.Christmas) ? 0x502731
+        : ReferenceEquals(Theme, EditorThemePalette.ChineseNewYear) ? 0x822631 : MixThemeColour(Surface, Accent, .18f);
+    private uint SelectedHoverSurface => ReferenceEquals(Theme, EditorThemePalette.Christmas) ? 0x642F35
+        : ReferenceEquals(Theme, EditorThemePalette.ChineseNewYear) ? 0x982F36 : MixThemeColour(Surface, Accent, .28f);
     private uint AccentForeground => ((Accent >> 16 & 255) * 299 + (Accent >> 8 & 255) * 587 + (Accent & 255) * 114) > 145000 ? 0x171A20u : 0xFFFFFFu;
     private static uint MixThemeColour(uint from, uint to, float amount)
     {
@@ -145,7 +148,7 @@ public sealed partial class EditorView
     public Action? RequestLoadSkin { get; set; }
     public bool IsDirty => projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(DifficultyIsDirty);
     public bool IsEditingText => MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
-    public bool WantsCapture => hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
+    public bool WantsCapture => drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
     public MapDocument Document => history.Document;
     public string? SkinName => skin?.Name;
     public double PlayheadMs => playhead;
@@ -522,6 +525,7 @@ public sealed partial class EditorView
         var track = Document.Tracks.First(t => t.Id == draftTrack);
         if (LegacyMode && legacyDraft is not null && !legacyPreviewValid) { StatusMessage = L.Get("editor.status.needTwoAnchors"); return; }
         if (track.Nodes.Count < 2) { StatusMessage = L.Get("editor.status.needTwoAnchors"); return; }
+        if (!LegacyMode) AssistPen(track, draftStraight);
         var head = track.Nodes[0];
         if (!LibrarySettings.PreserveSameTimeObjects)
             Document.Fruits.RemoveAll(fruit => Math.Abs(fruit.TimeMs - head.TimeMs) <= 2);

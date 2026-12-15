@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.5.0
+User Manual | Version 1.5.1
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.5.0. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.5.1. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -184,7 +184,7 @@ UI scale and selection highlighting live in Appearance. Mapping Canvas contains 
 
 Your osu! Web sign-in data, cookies and browser storage are kept only on your computer. You can clear them in **Settings → osu! Links & Web → Clear local user data and cookies**.
 
-Set UI scale from 50% to 200% in 25% steps, or use Ctrl+plus/minus variants listed in the keyboard reference. Skin/language/volume and some preferences save immediately; draft Settings values use Apply. Changing view or preferences does not modify beatmap objects.
+Set UI scale from 50% to 200% in 25% steps, or use Ctrl+plus/minus with no slider selected. Skin/language/volume and some preferences save immediately; draft Settings values use Apply. Changing view or preferences does not modify beatmap objects.
 
 Enable Video/Storyboard in Testplay shares its preference with View and the canvas control; Apply commits the Settings draft. See Video and storyboard.
 
@@ -556,14 +556,27 @@ Conversion constructs an editable catch path; it does not recover the original a
 
 ### Draw a curve
 
-Hover the FSlider tool and select a mode. Both modes create FSliders; **osu legacy mode** names an editing style, not a different output object.
+Hover the FSlider tool and select a drawing mode. All three create editable FSliders.
 
 | Mode | Placement |
 | --- | --- |
 | osu legacy mode | Press 3, click the start, then add control points at later times |
 | pen tool mode | Click anchors; hold and drag while placing one to pull out direction handles |
+| Freehand mode | Hold the left button, draw upward and release. Scroll through time or use Alt+wheel to zoom while drawing. Pause briefly before release to simplify an arc. |
 
-Press **Enter** or right-click away from existing points to finish. **Escape** cancels the draft. Ctrl-click creates a straight segment in pen mode.
+In either point-based mode, press **Enter** or right-click away from existing points to finish. **Escape** cancels the draft. Ctrl-click creates a straight segment in pen mode.
+
+Scroll to **Freehand mode** in **Settings → Mapping Canvas** to adjust stabilization, smoothing and **Hold to simplify**. Draw upward in the practice area, then select **Apply**. These settings apply to freehand strokes across all difficulties.
+
+To follow a pattern, hover over **Distance Snap** in the right toolbar and open **Configure DS…**. Enable **Flow Snap** below **Collinear snap** and select **Apply**. Flow Snap follows the incoming movement at 50% strength. The switch and both filters apply across all maps and difficulties.
+
+At the start of a map or after a gap longer than three beats, place three fruits that form a turn or draw one slider. Hover just after the last fruit or slider tail to see a moving dashed line trace the next beat. The line and gold ring can extend outside the playfield. Only a ring inside the playfield can attract a new fruit. For a guided FSlider, place the head and right-click at the tail. Flow Snap pauses if another fruit or slider starts within the next three beats.
+
+In **Select**, the dashed line appears automatically at the end of the visible pattern. Select a fruit or slider to see the prediction from just before you placed it. Select a group to see the prediction for its earliest note. Click empty space to return to the end of the pattern.
+
+**Ignore hyper jumps** is on by default so hyper jumps do not bend your slider or attract a new fruit. **Skip sliders ≤** keeps sliders of **1/2 beat or less** straight by default when you place just the head and tail. Use **−** or **+** to change the cutoff, or lower it to **Off**. You can still shape short sliders by hand.
+
+Hold **Alt** to pause Flow Snap. You can place a straight tail or keep your own Freehand stroke. Release **Alt** to resume snapping. With Flow Snap enabled, **Ctrl+right-click** the tail after placing the head to draw a straight FSlider. In **Freehand mode**, hold **Ctrl** when you release the mouse button. Release **Ctrl** to resume Flow Snap.
 
 ### Edit control points and handles
 
@@ -576,7 +589,7 @@ Press **1**, enable **Slider Path** and double-click the FSlider. Drag controls 
 
 ### Reverses and extension
 
-Drag the final tail in the upper timeline to change traversals. **Ctrl+= / Ctrl+-** adjusts UI scale in the current editor; it does not add/remove a reverse.
+Drag the final tail in the upper timeline to change the number of traversals. You can also select a slider in Compose and press **Ctrl+=** to add a reverse or **Ctrl+-** to remove one.
 
 To extend, select the slider, point to empty canvas after its final end and press **Ctrl+J**. FA adds a straight segment to a new anchor. Repeats share the base path, so extending it lengthens every traversal.
 
@@ -715,7 +728,7 @@ TinyDroplets are excluded by default; enable **View → Include tiny droplets** 
 
 Choose map-specific Distance Snap presets or Global speed presets independently in ordinary Catch and experimental lazer editing. Global presets include 0.5 and 1.0 px/ms plus up to eight custom values. Movement labels and Inspector readouts use the selected units. Guide visibility and collinear snapping work with either system.
 
-Object Snap aligns X to nearby objects without moving placement time. Configure earlier/later search windows in beats. These settings are shared across difficulties and persist on this computer. Without saved global values, Object Snap starts disabled with two earlier beats and one later beat; older per-difficulty values are ignored. Whole-object Distance Snap, collinear and object targets compete by their pointer correction distance. osu! geometric object alignment instead uses visible circles/slider endpoints and its own DS multiplier.
+Object Snap aligns X to nearby objects without moving placement time. When you nudge a selection with Ctrl+Left or Ctrl+Right, the guide appears as soon as the first or last selected fruit lines up exactly with a target. Each press still moves the selection by one X unit. Configure earlier/later search windows in beats. These settings are shared across difficulties and persist on this computer. Without saved global values, Object Snap starts disabled with two earlier beats and one later beat; older per-difficulty values are ignored. Whole-object Distance Snap, collinear and object targets compete by their pointer correction distance. osu! geometric object alignment instead uses visible circles/slider endpoints and its own DS multiplier.
 
 Optional experimental divisions add fine grids; tenth/eleventh families are also available where supported. Beat Snap governs time, Grid Snap governs position, and SliderTickRate governs derived ticks. Slider head and tail snapping have independent controls; inspect them before editing duration.
 
@@ -1248,11 +1261,15 @@ and proposed additions, see the [compatibility review](KEY_BINDINGS_REVIEW.md).
 ### Hitsounding
 
 In the Hitsounding workspace, **5** adds an inherited timing point at the playhead.
+**F** toggles Notes highlights for the selected sound tags.
+**Ctrl+Left/Right** selects the previous or next sound-editable note beyond the
+current selection. Slider repeats count as notes. Slider ticks and SB samples
+are skipped. With no selection, the keys seek bookmarks in Default or parent
+starts in Lazer. **Alt+Shift+Left/Right** in Default and **Alt+Left/Right** in
+Lazer seek bookmarks even with a selection.
 Left/Right and Shift+Left/Right follow Mapping navigation for the active Default/lazer profile,
 including during drags. J/K moves the unlocked Notes, addition or SB selection by one Snap step.
 Shift+Q/W/E/R sets Sampleset to Auto/Normal/Soft/Drum; Ctrl+Q/W/E/R sets Additions.
-Ctrl+Left/Right selects the previous or next sound-editable note beyond the
-current selection, including slider repeats. Slider ticks and SB samples are skipped.
 Q/A/S/D changes selected banks only. W/E/R toggles Whistle/Finish/Clap on selected
 Notes, including a selected slider edge, or on the selected fruit event in the
 sound tracks. The corresponding addition track must be unlocked.
@@ -1284,7 +1301,7 @@ assignments and Mapping view preferences are preserved when switching modes.
 | Wheel / Left / Right | Seek along the lazer beat grid; Shift uses a coarser lattice. Playback seeks use the upstream BPM-dependent seek-distance adjustment. |
 | Z / V | Seek first object / maximum object end; pressing at that boundary seeks song start / end. |
 | Right-click object | Open its context menu. |
-| Right-click during an FSlider draft | Finish the draft. |
+| Right-click away from draft points in Legacy or Pen mode | Finish the FSlider. |
 | Shift+right-click object | Delete the object. Middle-click also deletes on the object timeline. |
 | Middle-button drag on canvas | Pan horizontally without seeking, bounded by the enlarged game screen. |
 | Middle-button drag on empty object timeline | Marquee selection. |
@@ -1398,7 +1415,7 @@ open it. Enter seeks; Esc cancels. Volume shortcuts also work during testplay.
 | G | Cycle those horizontal grid spacings. |
 | T | Toggle Grid Snap in Compose. In Timing, T is tap tempo. |
 | Y | Toggle Distance Snap. |
-| Hold Alt | Temporarily invert Distance Snap. |
+| Hold Alt | Temporarily invert Distance Snap and pause Flow Snap. |
 | Hold Shift | Temporarily invert horizontal Grid Snap, unless Alt is also held. |
 | Q | Toggle New Combo for the selection or placement state. |
 | W / E / R | Toggle Whistle / Finish / Clap for the selection or placement state. |
@@ -1414,12 +1431,16 @@ families. Beat snapping is independent of Slider Tick Rate.
 
 | Keys | Action |
 | --- | --- |
-| Enter | Finish a slider draft. |
+| Enter | Finish a point-based slider draft. |
+| Left-drag upward in Freehand mode | Draw an FSlider. Release to finish. |
+| Wheel / Shift+wheel while drawing freehand | Scroll through time / take larger steps. Alt+wheel zooms. |
+| Ctrl+right-click the tail after placing the head | Draw a straight FSlider in Legacy or Pen mode with Flow Snap enabled. |
+| Hold Ctrl when releasing a Freehand stroke | With Flow Snap enabled, join the endpoints with a straight line. |
 | Esc | Cancel a draft or active gesture. |
 | Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. |
 | Edit → Toggle straight / curved point | Toggle the selected control between straight and curved. |
 | Ctrl+Shift+I | Insert a control on the curve under the pointer in Compose. |
-| Ctrl+= / Ctrl+- | Increase / decrease UI scale by 25 percentage points, within 50%–200%. |
+| Ctrl+= / Ctrl+- | In Compose, add or remove a reverse on each selected slider. With no slider selected, change UI scale by 25 percentage points within 50%–200%. |
 | Ctrl+G | Reverse the selection in time, including each slider’s own path. A single FSlider retains its time range and repeats. |
 | Ctrl+J | Extend the selected FSlider to the pointer at a valid later canvas time. |
 | Ctrl+Shift+F | Open/focus the Stream/Stack dock, adding it if closed. Existing patterns retain their mode; ordinary sliders start on Stream. |
@@ -1439,7 +1460,7 @@ available.
 
 Ctrl+L restores the previous saved version with confirmation. Ctrl+J and Ctrl+Shift+I have editor-specific meanings; do not assume
 osu!stable behavior. Ctrl++ (Ctrl+Shift+= on a US keyboard) and Ctrl+keypad plus/minus
-also adjust UI scale. Slider reverses use the object-timeline tail drag, with no keyboard binding.
+follow the same selection rules. You can also drag the final tail in the object timeline to change repeats.
 Scale changes use the saved 50%–200% range in 25% steps, outside text fields,
 dialogs and active gestures.
 
@@ -1462,7 +1483,7 @@ dialogs and active gestures.
 | Ctrl+click bottom overview | Toggle a bookmark at the clicked time; clicking near an existing bookmark removes it. |
 | Shift+drag bottom overview | Create a break interval. Esc cancels. |
 | Right-click a break in bottom overview | Remove that break. |
-| Ctrl+click while drawing a slider | Add a straight segment. |
+| Ctrl+click in Pen mode | Add a straight segment. |
 | Ctrl+click an existing slider control | Make it straight. |
 | Ctrl+click within an editable slider's time range | Insert a control at the pointer; may change its shape. |
 | Shift while adjusting a DS preset or Prev DS slider | Use 0.01 steps instead of 0.1. |
@@ -1571,7 +1592,4 @@ Unlocking canvas Zoom shows two persistent toolbar sliders, X above Y, each up t
 
 ### References
 
-- [User manual](USER_MANUAL.md)
-- [Editing controls and mouse gestures](EDITOR_UI.md)
-- [Shortcut compatibility review and possible additions](KEY_BINDINGS_REVIEW.md)
-- [osu!stable default shortcut reference](https://osu.ppy.sh/wiki/en/Client/Keyboard_shortcuts)
+[Editing controls](EDITOR_UI.md) · [Shortcut compatibility review](KEY_BINDINGS_REVIEW.md) · [osu!stable default shortcuts](https://osu.ppy.sh/wiki/en/Client/Keyboard_shortcuts)

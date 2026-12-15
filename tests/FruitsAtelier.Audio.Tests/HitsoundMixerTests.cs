@@ -14,6 +14,8 @@ static class HitsoundMixerTests
         AuditionWithoutMusic();
         ExclusiveAudition();
         TestplayMenuSamples();
+        LibraryMusicLoop(LibraryMusic.Christmas, 2_016_000);
+        LibraryMusicLoop(LibraryMusic.ChineseNewYear, 1_975_680);
         WaveformDecoding();
         UnavailableSamples();
         using var mixer = new HitsoundPlayer();
@@ -121,6 +123,43 @@ static class HitsoundMixerTests
         output.Source.Read(block, 0, block.Length);
         if (block.Any(b => b != 0)) throw new Exception("Pause loop ignored effects volume");
         Console.WriteLine("PASS Official osu interface PCM, continuous pause loop, fade and volume");
+    }
+
+    private static void LibraryMusicLoop(Hitsound song, int samples)
+    {
+        var output = new AuditionOutput();
+        using var music = new LibraryMusic(() => new HitsoundPlayer(createAuditionOutput: () => output),
+            error => throw new Exception(error)) { Volume = .5f };
+        using var track = new NVorbis.VorbisReader(song.FilePath!);
+        if (track.Channels != 1 || track.SampleRate != HitsoundSamples.SampleRate || track.TotalSamples != samples)
+            throw new Exception("Expected the complete Library loop at the mixer rate.");
+        music.SetMinimized(true);
+        music.Update(song);
+        if (output.Source is not null) throw new Exception("A minimized Library must not start music.");
+        music.SetMinimized(false);
+        if (!SpinWait.SpinUntil(() => { music.Update(song); return output.PlaybackState == PlaybackState.Playing; }, 5000))
+            throw new Exception("Library music never started.");
+        byte[] cycle = new byte[track.TotalSamples * sizeof(float)], head = new byte[HitsoundSamples.SampleRate * sizeof(float)];
+        int split = head.Length;
+        output.Source!.Read(cycle, 0, split);
+        music.SetMinimized(true);
+        music.Update(song);
+        output.Source.Read(head, 0, head.Length);
+        if (head.Any(b => b != 0) || output.Disposed) throw new Exception("Minimizing must pause the Library loop in place.");
+        music.SetMinimized(false);
+        music.Update(song);
+        output.Source.Read(cycle, split, cycle.Length - split);
+        output.Source.Read(head, 0, head.Length);
+        const int afterFade = 8820 * sizeof(float);
+        if (!head.Any(b => b != 0) || !head.AsSpan(afterFade).SequenceEqual(cycle.AsSpan(afterFade, head.Length - afterFade)))
+            throw new Exception("Restoring the Library must resume at the paused sample and preserve the loop boundary.");
+        music.Volume = 0;
+        output.Source.Read(head, 0, head.Length);
+        if (head.Any(b => b != 0)) throw new Exception("Library music ignored song volume.");
+        music.SetMinimized(true);
+        music.Update(null);
+        if (!output.Disposed) throw new Exception("Leaving the Library must release its playback device.");
+        Console.WriteLine("PASS Library music decode, minimize, resume, loop boundary, volume and shutdown");
     }
 
     private static void AuditionWithoutMusic()

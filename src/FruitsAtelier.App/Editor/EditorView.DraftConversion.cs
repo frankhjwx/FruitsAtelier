@@ -17,11 +17,12 @@ public sealed partial class EditorView
     private sealed record DeferredConversion(MapDocument Snapshot, EditorHistory Owner, bool Compensation,
         string Language, OsuWriteCache Cache, CatchConversionResult Conversion, OsuWriteResult? Export);
 
-    private void BeginDraftConversion()
+    private void BeginDraftConversion(double startTime)
     {
         deferredTestplay = false;
         EnsureConversion();
         draftBaseConversion = conversion;
+        CaptureDrawingReferences(startTime);
         draftBaseObjects = playableObjects;
         draftBaseExport = playableExport;
         draftPreviewSnapshot = null;
@@ -87,6 +88,9 @@ public sealed partial class EditorView
 
     private void EndDraftConversion(bool cancelled)
     {
+        strokePoints.Clear();
+        drawingReferences = [];
+        drawingCurves = null;
         if (draftBaseConversion is null) return;
         if (cancelled)
         {

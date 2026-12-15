@@ -56,22 +56,17 @@ public sealed partial class EditorView
                 ChangeTool(mode);
             }, true));
         }
-        var slider = toolButtons[2];
-        var hoverArea = new Rect(slider.Right, slider.Y, 144, Math.Max(66, slider.Height));
-        var flyout = new Rect(slider.Right, slider.Y, 144, 66);
-        sliderModeFlyoutOpen = !IsOsuCanvas && (slider.Contains(mouseX, mouseY) || sliderModeFlyoutOpen && hoverArea.Contains(mouseX, mouseY));
-        if (sliderModeFlyoutOpen)
-        {
-            c.Fill(flyout, Surface, 4);
-            Button(c, new(flyout.X, flyout.Y, 142, 32), L.Get("ui.osuLegacyMode"), () => SetSliderEditingMode(SliderEditingMode.OsuLegacy), LegacyMode);
-            Button(c, new(flyout.X, flyout.Y + 34, 142, 32), L.Get("ui.penToolMode"), () => SetSliderEditingMode(SliderEditingMode.PenTool), !LegacyMode);
-        }
+    }
+
+    private void DrawToolFlyouts(ICanvas c)
+    {
+        if (!IsOsuCanvas) DrawDrawingFlyout(c, toolButtons[2]);
         for (int i = 0; i < toolButtons.Count; i++)
             if (toolButtons[i].Contains(mouseX, mouseY))
                 DrawPaletteTooltip(c, ShortcutHint(L.Get(IsOsuCanvas ? i switch
                 {
                     0 => "osu.hint.select", 1 => "osu.hint.circle", 2 => "osu.sliderDraft", _ => "osu.hint.spinner"
-                } : IsLazerEditing && i < 3 ? i switch
+                } : FreehandPlacement && i == 2 ? "pencil.hint" : IsLazerEditing && i < 3 ? i switch
                 {
                     0 => "tools.hint.lazerSelect", 1 => "tools.hint.lazerFruit",
                     _ => LegacyMode ? "tools.hint.lazerSliderLegacy" : "tools.hint.lazerSliderPen"
@@ -80,7 +75,8 @@ public sealed partial class EditorView
                     0 => "tools.hint.select", 1 => "tools.hint.fruit",
                     2 => LegacyMode ? "tools.hint.sliderLegacy" : "tools.hint.sliderPen",
                     _ => "tools.hint.banana"
-                }), i switch { 0 => "select", 1 => "fruit", 2 => "slider", _ => "banana" }, ShortcutScope.Compose), toolButtons[i], left: false, above: i == 2);
+                }), i switch { 0 => "select", 1 => "fruit", 2 => "slider", _ => "banana" }, ShortcutScope.Compose),
+                    i == 2 && !IsOsuCanvas ? toolButtons[i] with { Y = DrawingFlyoutBounds.Y } : toolButtons[i], left: false, above: i == 2);
     }
 
     private void DrawMappingCanvasSelector(ICanvas c, float top)
@@ -136,14 +132,14 @@ public sealed partial class EditorView
     private CatchConversionResult? placementSource;
     private MapPoint? cachedPlacementPoint;
     private Tool cachedPlacementTool;
-    private bool placementCtrl, cachedPlacementCtrl;
+    private bool placementCtrl, cachedPlacementStraight;
     private bool cachedPreserveSameTimeObjects;
     private ConvertedCatchObject? placementGhost;
     private CurveTrack? placementDraftTrack;
     private IReadOnlyList<ConvertedCatchObject> placementDraftEvents = [];
     private (double? Previous, double? Next) placementDistances;
-    private bool LegacyDraftPreviewActive => !IsOsuCanvas && tool == Tool.Slider
-        && draftTrack != Guid.Empty && LegacyMode && legacyPreviewValid;
+    private bool DraftIncludesEndpoint => !IsOsuCanvas && tool == Tool.Slider
+        && draftTrack != Guid.Empty && (DrawingStroke || LegacyMode && legacyPreviewValid);
     private IReadOnlyList<ConvertedCatchObject>? placementMovementObjects;
     private HashSet<(Guid SourceId, int EventIndex)> placementHyperdash = [];
     private OsuWriteResult? placementOrderSource;
@@ -160,17 +156,16 @@ public sealed partial class EditorView
             return;
         }
         if (ReferenceEquals(placementSource, conversion) && point == cachedPlacementPoint
-            && cachedPlacementTool == tool && cachedPlacementCtrl == placementCtrl
+            && cachedPlacementTool == tool && cachedPlacementStraight == StraightPointPlacement
             && cachedPreserveSameTimeObjects == LibrarySettings.PreserveSameTimeObjects) return;
         placementSource = conversion; cachedPlacementPoint = point;
-        cachedPlacementTool = tool; cachedPlacementCtrl = placementCtrl;
+        cachedPlacementTool = tool; cachedPlacementStraight = StraightPointPlacement;
         cachedPreserveSameTimeObjects = LibrarySettings.PreserveSameTimeObjects;
         placementGhost = null; placementMovementObjects = null; placementHyperdash = hyperdashObjects;
         placementDraftTrack = null; placementDraftEvents = [];
         placementDistances = (null, null);
-        if (LegacyDraftPreviewActive)
+        if (DraftIncludesEndpoint)
         {
-            // The live legacy track already contains its preview endpoint and generated events.
             placementMovementObjects = playableObjects;
             placementGhost = playableObjects.LastOrDefault(o => o.SourceId == draftTrack && o.Kind == CatchObjectKind.Fruit);
             if (placementGhost is { } endpoint) UpdatePlacementDistances(endpoint, playableObjects);
@@ -203,7 +198,8 @@ public sealed partial class EditorView
         if (tool == Tool.Slider && draftTrack != Guid.Empty && !LegacyMode)
         {
             var track = candidate.Tracks.Single(t => t.Id == draftTrack);
-            if (AppendDraftAnchor(track, point.Value, placementCtrl) is null) return;
+            if (AppendDraftAnchor(track, point.Value, StraightPointPlacement) is null) return;
+            AssistPen(track, StraightPointPlacement);
             source = track.Id;
         }
         else
@@ -255,7 +251,7 @@ public sealed partial class EditorView
     {
         if (PointerOverCanvasBackgroundDim) return null;
         if (!IsOsuCanvas && tool == Tool.Fruit && !FruitPlacementContains(mouseX, mouseY)) return null;
-        if (tool is not (Tool.Fruit or Tool.Slider) || !plot.Contains(mouseX, mouseY) || drag != DragKind.None
+        if (tool is not (Tool.Fruit or Tool.Slider) || !plot.Contains(mouseX, mouseY) || drag != DragKind.None && !DrawingStroke
             || menu >= 0 || contextItems.Count > 0 || editField >= 0 || !IsOsuCanvas && tool == Tool.Slider && draftTrack == Guid.Empty && SelectedTrack is not null) return null;
         if (IsOsuCanvas)
         {
@@ -275,7 +271,7 @@ public sealed partial class EditorView
         }
         if (tool == Tool.Slider && SelectedTrack is { } draft && draft.Id == draftTrack)
         {
-            if (LegacyDraftPreviewActive) return Point(draft.Nodes[^1]);
+            if (DraftIncludesEndpoint) return Point(draft.Nodes[^1]);
             if (draft.Nodes.Any(n => Near(Point(n), mouseX, mouseY, 8))) return null;
         }
         var point = tool == Tool.Slider && !LegacyMode
@@ -297,19 +293,11 @@ public sealed partial class EditorView
             return;
         }
         if (PlacementGhostPoint() is not { } point) return;
-        if (LegacyDraftPreviewActive) return;
+        if (DraftIncludesEndpoint) return;
         DrawObjectSnapGuide(c, point);
         if (placementDraftTrack is { Nodes.Count: >= 2 } previewTrack && draftTrack != Guid.Empty)
         {
-            int segment = previewTrack.Nodes.Count - 2;
-            var previous = Screen(CurveMath.Evaluate(previewTrack, segment, 0));
-            uint colour = CurveMath.SegmentKind(previewTrack, segment) == CurveKind.Bezier ? Purple : Accent;
-            for (int i = 1; i <= 64; i++)
-            {
-                var current = Screen(CurveMath.Evaluate(previewTrack, segment, i / 64.0));
-                c.Line(previous.X, previous.Y, current.X, current.Y, colour, 2, .6f);
-                previous = current;
-            }
+            DrawStrokePath(c, previewTrack, Math.Max(0, (SelectedTrack?.Nodes.Count ?? 1) - 1));
             foreach (var item in placementDraftEvents)
             {
                 var position = Screen(new(item.TimeMs, item.X));
@@ -327,6 +315,12 @@ public sealed partial class EditorView
             c.Circle(p.X, p.Y, diameter / 2, Foreground, opacity: .6f);
         }
         c.Line(Playfield.X, p.Y, Playfield.Right, p.Y, Gold, opacity: .4f);
+        if (tool == Tool.Fruit && !IsOsuCanvas && fruitFlowTarget is { } target)
+        {
+            var guide = Screen(target);
+            bool snapped = point == target;
+            c.Circle(guide.X, guide.Y, snapped ? diameter / 2 + 3 : 5, Gold, false, 1.5f, snapped ? .95f : .7f);
+        }
         if (tool == Tool.Fruit && nextFruitNewCombo)
             c.Text(L.Get("tools.newComboAbbreviation"), p.X + diameter / 2 + 6, p.Y - 8, 11, Gold, 120);
     }
@@ -448,6 +442,7 @@ public sealed partial class EditorView
                 {
                     vertices.RemoveAt(index);
                     if (vertices.Count == 0) { CancelInteraction(); return; }
+                    legacyPreviewVertices = null;
                     vertices[0] = vertices[0] with { Type = vertices[0].Type ?? SliderCurveType.Bezier };
                     if (vertices.Count > 1) { SliderControlEditing.Apply(track, vertices, allowArcFallback: true); legacyPreviewValid = true; }
                     else { track.Nodes.Clear(); track.Nodes.Add(new Anchor { Id = vertices[0].Id, TimeMs = vertices[0].Point.TimeMs, X = vertices[0].Point.X }); legacyPreviewValid = false; }
@@ -472,7 +467,7 @@ public sealed partial class EditorView
                 }
                 var point = MapAt(x, y, true);
                 if (point.TimeMs >= track.Nodes[^1].TimeMs + CurveMath.MinimumAnchorSpacingMs)
-                { AddCurveAnchor(x, y); drag = DragKind.None; }
+                { AddCurveAnchor(x, y, StraightPointPlacement); drag = DragKind.None; }
             }
             FinishCurve();
             return;

@@ -32,7 +32,20 @@ public sealed partial class EditorView
     public bool SupportsDisplayMode { get; set; }
     private bool draftLowLatencyDisplay;
     private int draftUiScalePercent;
-    private EditorThemeId draftEditorTheme;
+    private readonly record struct SeasonalEvent(DateOnly Today, DateOnly Holiday)
+    {
+        // Anchor both days to the holiday because the final lunar month can have 29 or 30 days.
+        public bool Contains(DateOnly? date) => date is { } day && Holiday.DayNumber - day.DayNumber is 0 or 1;
+    }
+
+    private SeasonalEvent? seasonalEvent;
+    private DateOnly chineseNewYear;
+    private bool IsChineseNewYear => seasonalEvent is { Holiday.Month: 1 or 2 };
+    private EditorThemePalette SeasonalPalette => IsChineseNewYear ? EditorThemePalette.ChineseNewYear : EditorThemePalette.Christmas;
+    // The seasonal choice leaves the regular theme ID intact for automatic restoration.
+    private EditorThemeId? CurrentEditorTheme => seasonalEvent is { } current && !current.Contains(LibrarySettings.SeasonalThemeDismissedOn)
+        ? null : LibrarySettings.EditorTheme;
+    private EditorThemeId? draftEditorTheme;
     public float UiScaleFactor => StartupDialogVisible ? 1 : LibrarySettings.UiScalePercent / (float)FruitsAtelier.Core.LibrarySettings.DefaultUiScalePercent;
     public bool SupportsFullscreen { get; set; }
     public Action<bool>? RequestFullscreen { get; set; }
@@ -147,9 +160,12 @@ public sealed partial class EditorView
         draftLazerEditing = LibrarySettings.LazerEditing;
         draftCatchHitLighting = LibrarySettings.CatchHitLighting;
         draftReverseCanvasScroll = LibrarySettings.ReverseCanvasScroll;
+        draftFreehand = LibrarySettings.Freehand;
+        drawingControl = -1;
+        trialPoints.Clear();
         draftLowLatencyDisplay = LibrarySettings.LowLatencyDisplay;
         draftUiScalePercent = LibrarySettings.UiScalePercent;
-        draftEditorTheme = LibrarySettings.EditorTheme;
+        draftEditorTheme = CurrentEditorTheme;
         draftFullscreen = LibrarySettings.Fullscreen;
         draftSettingsColours[0] = LibrarySettings.StandIndicatorColour;
         draftSettingsColours[1] = LibrarySettings.WalkIndicatorColour;
@@ -194,7 +210,7 @@ public sealed partial class EditorView
             draftDerandomizeNewProjects != LibrarySettings.DerandomizeNewProjects) ||
         draftLowLatencyDisplay != LibrarySettings.LowLatencyDisplay ||
         draftUiScalePercent != LibrarySettings.UiScalePercent ||
-        draftEditorTheme != LibrarySettings.EditorTheme ||
+        draftEditorTheme != CurrentEditorTheme ||
         draftSettingsColours[6] != LibrarySettings.SelectionHighlightColour ||
         draftFullscreen != LibrarySettings.Fullscreen ||
         draftExperimentalSnapDivisions != LibrarySettings.ExperimentalSnapDivisions ||
@@ -202,6 +218,7 @@ public sealed partial class EditorView
         draftLazerEditing != LibrarySettings.LazerEditing ||
         draftCatchHitLighting != LibrarySettings.CatchHitLighting ||
         draftReverseCanvasScroll != LibrarySettings.ReverseCanvasScroll ||
+        draftFreehand != LibrarySettings.Freehand ||
         draftSettingsColours[0] != LibrarySettings.StandIndicatorColour ||
         draftSettingsColours[1] != LibrarySettings.WalkIndicatorColour ||
         draftSettingsColours[2] != LibrarySettings.DashIndicatorColour ||
@@ -218,6 +235,8 @@ public sealed partial class EditorView
         FinishBackgroundDimDrag();
         FinishVolumeDrag();
         workspaceScrollDragging = false;
+        drawingControl = -1;
+        trialPoints.Clear();
         librarySettingsOpen = false;
         CancelShortcutCapture(); shortcutResetMode = false; shortcutPhysicalKeys.Clear();
         settingsColourIndex = -1;
@@ -426,7 +445,39 @@ public sealed partial class EditorView
     internal Rect EditorThemeSelectorBounds => new(SettingsContentX + Math.Min(180, SettingsContentWidth * .4f),
         SettingsTop + 128, SettingsContentWidth - Math.Min(180, SettingsContentWidth * .4f), SettingsControlHeight);
 
+    private SeasonalEvent? GetSeasonalEvent()
+    {
+        var now = timeProvider.GetLocalNow();
+        var local = DateOnly.FromDateTime(now.DateTime);
+        SeasonalEvent candidate;
+        if (local.Month == 12)
+            candidate = new(local, new DateOnly(local.Year, 12, 25));
+        else
+        {
+            var china = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(8)).DateTime);
+            if (china is not { Month: 1 or 2, Year: >= 1901 and <= 2100 }) return null;
+            if (chineseNewYear.Year != china.Year)
+                chineseNewYear = DateOnly.FromDateTime(new ChineseLunisolarCalendar().ToDateTime(china.Year, 1, 1, 0, 0, 0, 0));
+            candidate = new(china, chineseNewYear);
+        }
+        return candidate.Contains(candidate.Today) ? candidate : null;
+    }
+
+    private void RefreshSeasonalTheme()
+    {
+        var available = GetSeasonalEvent();
+        if (available == seasonalEvent) return;
+        bool previewing = draftEditorTheme != CurrentEditorTheme;
+        seasonalEvent = available;
+        if (!previewing || draftEditorTheme is null) draftEditorTheme = CurrentEditorTheme;
+        if (librarySettingsOpen && settingsCategory == SettingsCategory.Appearance) contextItems.Clear();
+        papaya = null;
+    }
+
     private static string EditorThemeKey(EditorThemeId theme) => "settings.theme." + theme.ToString().ToLowerInvariant();
+
+    private string EditorThemeKey(EditorThemeId? theme) => theme is { } id ? EditorThemeKey(id)
+        : IsChineseNewYear ? "settings.theme.chineseNewYear" : "settings.theme.christmas";
 
     private void DrawEditorThemeSelector(ICanvas c)
     {
@@ -437,9 +488,10 @@ public sealed partial class EditorView
         {
             languageMenuOpen = false; menu = -1; contextItems.Clear();
             libraryField = bindingCapture = -1;
-            foreach (var theme in Enum.GetValues<EditorThemeId>())
-                contextItems.Add(new((draftEditorTheme == theme ? "✓ " : "") + L.Get(EditorThemeKey(theme)),
-                    () => draftEditorTheme = theme));
+            void AddTheme(EditorThemeId? theme) => contextItems.Add(new(
+                (draftEditorTheme == theme ? "✓ " : "") + L.Get(EditorThemeKey(theme)), () => draftEditorTheme = theme));
+            foreach (var theme in Enum.GetValues<EditorThemeId>()) AddTheme(theme);
+            if (seasonalEvent.HasValue) AddTheme(null);
             float menuHeight = 12 + contextItems.Count * 32;
             contextBounds = new(bounds.X, Math.Clamp(bounds.Bottom + 4, 0, Math.Max(0, height - menuHeight)), bounds.Width, menuHeight);
         });
@@ -501,7 +553,8 @@ public sealed partial class EditorView
             settings.DefaultDropletSeed = LibrarySettings.DefaultDropletSeed;
             settings.LowLatencyDisplay = draftLowLatencyDisplay;
             settings.UiScalePercent = draftUiScalePercent;
-            settings.EditorTheme = draftEditorTheme;
+            if (draftEditorTheme is { } theme) settings.EditorTheme = theme;
+            if (seasonalEvent is { } current) settings.SeasonalThemeDismissedOn = draftEditorTheme.HasValue ? current.Today : null;
             settings.SelectionHighlightColour = draftSettingsColours[6];
             settings.Fullscreen = draftFullscreen;
             settings.ExperimentalSnapDivisions = draftExperimentalSnapDivisions;
@@ -515,6 +568,7 @@ public sealed partial class EditorView
             settings.RotationClockwise = LibrarySettings.RotationClockwise;
             settings.CatchHitLighting = draftCatchHitLighting;
             settings.ReverseCanvasScroll = draftReverseCanvasScroll;
+            settings.Freehand = draftFreehand;
             settings.StandIndicatorColour = draftSettingsColours[0]; settings.WalkIndicatorColour = draftSettingsColours[1];
             settings.DashIndicatorColour = draftSettingsColours[2]; settings.HyperDashIndicatorColour = draftSettingsColours[3];
             settings.MasterVolume = LibrarySettings.MasterVolume; settings.SongVolume = LibrarySettings.SongVolume; settings.HitsoundVolume = LibrarySettings.HitsoundVolume;

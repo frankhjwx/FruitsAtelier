@@ -6,11 +6,12 @@
 #define FA_VOICES 128
 #define FA_RATE 44100.0
 
-typedef struct { const float *data; unsigned length; double start; float volume; unsigned generation; bool rendered; bool loop; unsigned loopGeneration; float loopGain; } FAHit;
+typedef struct { const float *data; unsigned length; double start; float volume; unsigned generation; bool rendered; bool loop; unsigned loopGeneration; float loopGain; unsigned loopPosition; } FAHit;
 typedef struct {
     FAHit queue[FA_QUEUE], voices[FA_VOICES];
     _Atomic unsigned read, write, generation, active;
     _Atomic unsigned loopGeneration;
+    _Atomic bool loopPaused;
     _Atomic double lastStart, lastDuration, lastRenderedStart;
     _Atomic float volume;
     double secondsPerTick;
@@ -41,19 +42,23 @@ static void render(FAMix *mix, double time, unsigned frames, float *out) {
     for (unsigned v = 0; v < FA_VOICES; v++) {
         FAHit hit = mix->voices[v];
         if (!hit.data || hit.generation != generation) continue;
-        long offset = llround((time - hit.start) * FA_RATE);
         if (hit.loop) {
+            // Loop position follows rendered samples so a paused loop never catches up to host time.
+            if (atomic_load(&mix->loopPaused)) continue;
             bool stopping = hit.loopGeneration != atomic_load(&mix->loopGeneration);
             for (unsigned f = 0; f < frames; f++) {
                 float target = stopping ? 0 : 1;
                 hit.loopGain += fmaxf(-1.0f / 8820, fminf(1.0f / 8820, target - hit.loopGain));
-                if (offset + f >= 0 && hit.length) out[f] += hit.data[(offset + f) % hit.length] * hit.volume * hit.loopGain;
+                out[f] += hit.data[hit.loopPosition] * hit.volume * hit.loopGain;
+                if (++hit.loopPosition == hit.length) hit.loopPosition = 0;
             }
+            mix->voices[v].loopPosition = hit.loopPosition;
             mix->voices[v].loopGain = hit.loopGain;
             if (stopping && hit.loopGain == 0) mix->voices[v].data = NULL;
             else active++;
             continue;
         }
+        long offset = llround((time - hit.start) * FA_RATE);
         if (offset >= hit.length) { mix->voices[v].data = NULL; continue; }
         active++;
         unsigned first = offset < 0 ? (unsigned)MIN((long)frames, -offset) : 0;
@@ -158,6 +163,9 @@ void fa_hitsounds_loop(void *handle, void *sample, float volume) {
     atomic_store(&mix->lastStart, mix->queue[write].start);
     atomic_store(&mix->lastDuration, buffer.frameLength / FA_RATE);
     atomic_store(&mix->write, next);
+}
+void fa_hitsounds_pause_loop(void *handle, int paused) {
+    atomic_store(&(((__bridge FAHitEngine *)handle)->mix->loopPaused), paused != 0);
 }
 void fa_hitsounds_volume(void *handle, float volume) {
     atomic_store(&(((__bridge FAHitEngine *)handle)->mix->volume), fmaxf(0, fminf(1, volume)));

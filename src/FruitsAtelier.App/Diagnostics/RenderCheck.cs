@@ -164,6 +164,9 @@ internal static class RenderCheck
             foreach (string lang in new[] { "en", "zh-CN" })
             {
                 FruitsAtelier.Localization.Strings.SetLanguage(lang); Paint();
+                var opening = Stopwatch.StartNew();
+                while (view.LibraryOpening && opening.ElapsedMilliseconds < 10000) { Thread.Sleep(1); Paint(); }
+                if (view.LibraryOpening) throw new InvalidOperationException("Timing fixture media preparation timed out.");
                 view.KeyDown(114, false, false); Paint();
                 if (!view.TimingPageVisible) throw new InvalidOperationException("F3 failed to open timing page.");
                 var svRow = view.TimingSliderVelocityLinkBounds;
@@ -1202,7 +1205,12 @@ internal static class RenderCheck
             foreach (int dpi in new[] { 96, 144, 192 })
             foreach (var size in new[] { (1440, 900), (980, 620) })
             {
-                view.LoadDocument(DemoMap.Create()); view.CloseLibrary();
+                // The Apply check needs a slider whose playable events survive SV compensation exactly.
+                var map = new MapDocument { DurationMs = 10000, SliderMultiplier = 1.4 };
+                var slider = new ImportedSlider { TimeMs = 1000, X = 100, Y = 192, PathType = 'L', PixelLength = 140 };
+                slider.ControlPoints.AddRange([new(100, 192), new(240, 192)]);
+                map.ImportedSliders.Add(slider);
+                view.LoadDocument(map); view.CloseLibrary();
                 canvas.Resize(size.Item1 * dpi / 96, size.Item2 * dpi / 96, dpi);
                 CheckTimingSetup(canvas, view, size.Item1, size.Item2);
             }

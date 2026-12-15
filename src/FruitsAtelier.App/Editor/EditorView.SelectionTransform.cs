@@ -10,6 +10,7 @@ public sealed partial class EditorView
     private IReadOnlyList<ConvertedCatchObject>? selectionBoundsObjects;
     private double selectionBoundsCircleSize = double.NaN;
     private readonly HashSet<Guid> selectionBoundsIds = [];
+    private double? firstSelectedTime;
     private (double Left, double Right, double Start, double End)? selectionMapBounds;
     private (double Left, double Right) selectionFruitX, selectionDropletX, selectionTinyDropletX;
     private double selectionFruitStart, selectionFruitEnd, selectionDropletStart, selectionDropletEnd;
@@ -56,6 +57,7 @@ public sealed partial class EditorView
         selectionMapBounds = null;
         RefreshTimelineSources();
         int first = Array.FindIndex(timelineSources, s => objectSelection.Contains(s.Id));
+        firstSelectedTime = first < 0 ? null : timelineSources[first].Start;
         int last = Array.FindLastIndex(timelineSources, s => objectSelection.Contains(s.Id));
         if (first < 0 || last - first + 1 != objectSelection.Count) return;
         for (int i = first; i <= last; i++)

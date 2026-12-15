@@ -35,6 +35,8 @@ public sealed partial class EditorView
 
     public void Render(ICanvas c, float width, float height)
     {
+        FlowForecastNeedsRedraw = false;
+        if (seasonalEvent.HasValue) RefreshSeasonalTheme();
         // Full-screen pages can return before laying out docks; never reuse their previous native viewport.
         browserRenderedViewport = browserToolbar = default;
         discussionMarkerHits.Clear(); discussionQuoteBounds.Clear(); discussionQuoteActions.Clear(); discussionQuoteViews.Clear();
@@ -135,11 +137,11 @@ public sealed partial class EditorView
         if (LibraryVisible)
         {
             var libraryPointer = (X: mouseX, Y: mouseY);
-            if (librarySettingsOpen) mouseX = mouseY = -1;
+            if (librarySettingsOpen || PapayaHovered) mouseX = mouseY = -1;
             try { DrawLibrary(c); }
             finally { mouseX = libraryPointer.X; mouseY = libraryPointer.Y; }
             if (librarySettingsOpen) { DrawSettings(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawDiscardConfirmation(c); }
-            else { DrawUpdateNotice(c); DrawLibraryCollectionDialog(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawSongSetup(c); DrawDiscardConfirmation(c); }
+            else { DrawUpdateNotice(c); DrawSeasonalLibrary(c); DrawLibraryCollectionDialog(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawSongSetup(c); DrawDiscardConfirmation(c); }
             return;
         }
         LayoutDockPanels();
@@ -154,8 +156,11 @@ public sealed partial class EditorView
         ClampCanvasPan();
         pixelsPerMs = CanvasPixelsPerMs;
         ClampView();
+        UpdateStrokeHold();
         AdvanceLazerPresentationGesture();
         EnsureConversion();
+        if (pendingNudgeSnap is { } moved && !LegacyDropletRefreshBusy && !deferredConversion)
+            ResolveNudgeSnapGuide(moved);
         PrepareDiscussionRegions();
         if (!history.HasActiveTransaction && Document.CollaborationEditableRanges is not null)
         {
@@ -199,6 +204,7 @@ public sealed partial class EditorView
                 DrawMovementOverlay(c);
                 DrawKiaiBadge(c);
                 DrawCanvasBackgroundDim(c);
+                DrawToolFlyouts(c);
             }
             DrawTransport(c);
             if (!TimingPageVisible && !OverviewTimelineCollapsed) DrawDiscussionOverview(c);
@@ -475,6 +481,7 @@ public sealed partial class EditorView
         }
         DrawSelectionTransform(c, background: true);
         DrawLazerDistanceGuides(c);
+        DrawFlowForecast(c, axisStart, axisEnd);
         if (!movementAnalysis) DrawCanvasCatchObjects(c);
         if (showTargets)
         {
@@ -523,6 +530,7 @@ public sealed partial class EditorView
                 uint color = track.Kind == CurveKind.Bezier ? Purple : Accent;
                 bool selected = IsObjectSelected(track.Id);
                 float opacity = selected ? 1 : 0.5f;
+                if (DrawingStroke && track.Id == draftTrack) continue;
                 if (selected && LegacyMode && controlsActive)
                 {
                     DrawLegacyControls(c, track);
@@ -557,8 +565,11 @@ public sealed partial class EditorView
         DrawSelectionTransform(c, background: false);
         DrawSelectedDistanceTick(c);
         DrawPlacementGhost(c);
+        DrawDrawingGuides(c);
         if (drag == DragKind.Objects && !objectDragTimeline && objectDragSnapPoint is { } snapPoint)
             DrawObjectSnapGuide(c, snapPoint);
+        else if (drag == DragKind.None && nudgeSnapGuide is { } guide)
+            DrawObjectSnapGuide(c, guide.Point, guide.Target);
         float headY = Screen(new(LazerPresentationTime, 0)).Y;
         c.Line(plot.X, headY, plot.Right, headY, MappingPlaybackLineHovered(mouseX, mouseY) || drag == DragKind.PlaybackLine ? 0xFFF0A6u : Gold, 1.5f);
         c.Fill(new(plot.X, headY - 3, 5, 6), Gold);

@@ -54,7 +54,7 @@ static class CanvasGridSettingsTests
                 Check(horizontal.SequenceEqual(ui.Canvas.Lines.Where(l => l.Y1 == l.Y2)), "Grid preferences changed horizontal lines.");
                 Check(original.ContentEquals(ui.View.Document) && dirty == ui.View.IsDirty, "Grid preferences edited map content.");
                 ui.Resize(760, 580); Open();
-                ui.View.Wheel(ui.View.SettingsBounds.X + 300, ui.View.SettingsBounds.Y + 200, -1200, false); ui.Paint();
+                ui.View.Wheel(ui.View.SettingsBounds.X + 300, ui.View.SettingsBounds.Y + 200, -480, false); ui.Paint();
                 var opacity = ui.Canvas.Texts.Single(t => t.Value == L.Get("settings.canvasGridOpacity", 60) + " ▾");
                 Check(opacity.Y >= ui.View.SettingsBounds.Y + 116 && opacity.Y + 20 < ui.View.SettingsBounds.Bottom - 86,
                     "Narrow settings cannot reach grid opacity.");
