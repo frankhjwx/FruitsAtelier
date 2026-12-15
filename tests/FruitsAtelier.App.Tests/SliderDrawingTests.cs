@@ -20,6 +20,7 @@ internal static class SliderDrawingTests
         DrawingSettings();
         CircleFlow();
         TurningFlow();
+        FlowForecast();
         FlowLimits();
         foreach (var mode in Enum.GetValues<SliderEditingMode>()) GuidedPlacement(mode);
         foreach (bool lazer in new[] { false, true })
@@ -384,14 +385,91 @@ internal static class SliderDrawingTests
         var ui = new Ui(); ui.LoadDocument(map);
         var before = ui.View.Document.DeepClone();
         ui.View.SetDrawingOptions(new() { FlowSnap = true });
-        ui.Key('F'); ui.MoveMap(1250, 155);
-        var ring = ui.ScreenAt(1250, 139);
+        ui.Key('F'); ui.MoveMap(1250, 201);
+        var ring = ui.ScreenAt(1250, 188.34023);
         Check(ui.Canvas.Circles.Any(c => !c.Filled && Math.Abs(c.X - ring.X) < .01 && Math.Abs(c.Y - ring.Y) < .01
             && Math.Abs(c.Opacity - .95f) < .01), "Flow preview missed the turn from the slider to the fruit.");
-        ui.ClickMap(1250, 155);
-        Near(139, ui.View.Document.Fruits.Last().X);
+        ui.ClickMap(1250, 201);
+        Near(188.34023, ui.View.Document.Fruits.Last().X);
         ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
         Check(before.ContentEquals(ui.View.Document), "Undo changed the source slider or fruit.");
+    }
+
+    private static void FlowForecast()
+    {
+        var clock = new Clock();
+        var ui = new Ui(timeProvider: clock);
+        var map = new MapDocument { DurationMs = 8000, BeatLengthMs = 500 };
+        map.Fruits.Add(new() { TimeMs = 250, X = 132 });
+        map.Fruits.Add(new() { TimeMs = 500, X = 260.64 });
+        map.Fruits.Add(new() { TimeMs = 750, X = 361.44 });
+        map.Fruits.Add(new() { TimeMs = 1000, X = 421.92 });
+        void Hover()
+        {
+            ui.LoadDocument(map);
+            ui.View.SetDrawingOptions(new() { FlowSnap = true });
+            ui.Key('F'); ui.MoveMap(1250, 450);
+        }
+        RecordingCanvas.Segment[] Dashes() => ui.Canvas.Lines.Where(l => l.Width == 2 && l.Opacity == .78f).ToArray();
+        bool Ring() => ui.Canvas.Circles.Any(c => !c.Filled && Math.Abs(c.X - ui.ScreenAt(1250, 442.08).X) < .01
+            && Math.Abs(c.Y - ui.ScreenAt(1250, 442.08).Y) < .01 && c.Opacity == .95f);
+        void CheckEnd(double time)
+        {
+            var lines = Dashes();
+            float y = ui.ScreenAt(time, 0).Y;
+            Check(lines.Length > 1 && lines.All(l => l.Y1 >= l.Y2 && l.Y2 >= y - .01f) && lines[^1].Y2 < y + 7,
+                $"Forecast did not stop at {time} ms.");
+        }
+
+        Hover();
+        var first = Dashes();
+        Check(ui.View.FlowForecastNeedsRedraw && Ring(), "Slowing from 1.05x to 0.63x should predict a further 0.21x.");
+        CheckEnd(1500);
+        Check(first.Any(l => l.X2 > l.X1) && first.Any(l => l.X2 < l.X1)
+            && first.Zip(first.Skip(1)).Any(pair => pair.First.Y2 - pair.Second.Y1 > 2), "Expected a dashed arc through the turn.");
+        clock.Now += 100; ui.Paint();
+        Check(!Dashes().SequenceEqual(first) && Ring(), "A stationary pointer should animate the dashes and keep the target fixed.");
+        ui.View.SetModifiers(true, false); ui.Paint();
+        Check(!ui.View.FlowForecastNeedsRedraw && Dashes().Length == 0 && !Ring(), "Alt left an active forecast.");
+        ui.View.SetModifiers(false, false); ui.MoveMap(1250, 0);
+        Check(!ui.View.FlowForecastNeedsRedraw && !Ring(), "A hyper jump kept the forecast active.");
+        ui.MoveMap(1250, 450); ui.ClickMap(1250, 450);
+        Near(442.08, ui.View.Document.Fruits[^1].X);
+        Check(ui.View.FlowForecastNeedsRedraw && Dashes().All(l => l.Y1 <= ui.ScreenAt(1250, 0).Y + .01),
+            "The forecast did not advance after placing a fruit.");
+        ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
+        Check(map.ContentEquals(ui.View.Document), "The guide changed the source pattern.");
+
+        map.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 500 });
+        map.TimingPoints.Add(new() { TimeMs = 1250, BeatLengthMs = 250 });
+        map.Fruits.Add(new() { TimeMs = 1875, X = 260 });
+        Hover();
+        Check(!ui.View.FlowForecastNeedsRedraw && !Ring(), "A fruit exactly three beats ahead allowed prediction.");
+        map.Fruits[^1].TimeMs++;
+        Hover();
+        Check(ui.View.FlowForecastNeedsRedraw && Ring(), "A fruit beyond three beats suppressed prediction.");
+        CheckEnd(1375);
+        ui.Key('1');
+        Check(!ui.View.FlowForecastNeedsRedraw && Dashes().Length == 0, "Changing tools left the guide animating.");
+
+        map.TimingPoints.Clear();
+        foreach (var (a, b, c, middle) in new[] { (433.92, 408.96, 311.04, 182.88), (256d, 409.6, 334.72, 213.14354) })
+        {
+            map.Fruits.Clear();
+            map.Fruits.Add(new() { TimeMs = 500, X = a });
+            map.Fruits.Add(new() { TimeMs = 750, X = b });
+            map.Fruits.Add(new() { TimeMs = 1000, X = c });
+            Hover();
+            ui.MoveMap(1250, middle + 12);
+            CheckEnd(1500);
+            var centre = ui.ScreenAt(1250, middle);
+            var arc = Dashes();
+            Check(arc.All(l => l.X2 >= ui.Plot.X - .01 && l.X1 <= ui.Plot.Right + .01)
+                && arc.Any(l => Math.Abs(l.Y1 - centre.Y) < 4 && Math.Abs(l.X1 - centre.X) < 10)
+                && centre.X > ui.ScreenAt(1250, c / 2).X + 8, "The one-beat arc flattened or missed its target.");
+            ui.ClickMap(1250, middle + 12);
+            Near(middle, ui.View.Document.Fruits[^1].X);
+        }
     }
 
     private static void CircleFlow()
@@ -403,10 +481,10 @@ internal static class SliderDrawingTests
         Near(232.5, SliderDrawing.FlowX(1500, refs, FlowDirection.Both)!.Value);
         Check(SliderDrawing.FlowX(500, refs, FlowDirection.Incoming) == null, "Flow used a same-time circle.");
         DistanceSnap.Reference[] turn = [Fruit(500, 370), Fruit(750, 256), Fruit(1000, 176)];
-        Near(147, SliderDrawing.FlowX(1250, turn, FlowDirection.Incoming)!.Value);
-        Near(147, SliderDrawing.FlowX(1250, turn, FlowDirection.Both)!.Value);
-        Near(360, SliderDrawing.FlowX(1500, [Fruit(500, 100), Fruit(1000, 260), Fruit(1250, 320)], FlowDirection.Incoming)!.Value);
-        Near(147, SliderDrawing.FlowX(250, [Fruit(500, 176), Fruit(750, 256), Fruit(1000, 370)], FlowDirection.Outgoing)!.Value);
+        Near(130, SliderDrawing.FlowX(1250, turn, FlowDirection.Incoming)!.Value);
+        Near(130, SliderDrawing.FlowX(1250, turn, FlowDirection.Both)!.Value);
+        Near(366.6667, SliderDrawing.FlowX(1500, [Fruit(500, 100), Fruit(1000, 260), Fruit(1250, 320)], FlowDirection.Incoming)!.Value);
+        Near(130, SliderDrawing.FlowX(250, [Fruit(500, 176), Fruit(750, 256), Fruit(1000, 370)], FlowDirection.Outgoing)!.Value);
         Near(300, SliderDrawing.FlowX(1500, [Fruit(500, 100), Fruit(750, 150), Fruit(1250, 250)], FlowDirection.Incoming)!.Value);
         Near(200, SliderDrawing.FlowX(1500, [Fruit(500, 30), Fruit(1000, 180), Fruit(1000, 130), Fruit(1250, 165)], FlowDirection.Incoming)!.Value);
         var curved = new Ui();
@@ -414,12 +492,12 @@ internal static class SliderDrawingTests
         foreach (var point in turn) arcMap.Fruits.Add(new Fruit { TimeMs = point.Start.TimeMs, X = point.Start.X });
         curved.LoadDocument(arcMap);
         curved.View.SetDrawingOptions(new() { FlowSnap = true });
-        curved.Key('F'); curved.MoveMap(1250, 160); curved.ClickMap(1250, 160);
-        Near(147, curved.View.Document.Fruits.Last().X);
-        curved.ClickMap(1500, 181);
-        Near(169, curved.View.Document.Fruits.Last().X);
-        curved.ClickMap(1750, 235);
-        Near(242, curved.View.Document.Fruits.Last().X);
+        curved.Key('F'); curved.MoveMap(1250, 145); curved.ClickMap(1250, 145);
+        Near(130, curved.View.Document.Fruits.Last().X);
+        curved.ClickMap(1500, 131);
+        Near(118, curved.View.Document.Fruits.Last().X);
+        curved.ClickMap(1750, 157);
+        Near(140, curved.View.Document.Fruits.Last().X);
         for (int i = 0; i < 3; i++) { curved.Key('Z', ctrl: true); DraftConversionTests.Wait(curved); }
         Check(curved.View.Document.Fruits.Count == 3, "Undo changed the source pattern.");
         var slider = new CurveTrack();

@@ -633,9 +633,15 @@ public sealed partial class EditorView
                     movement = HyperDashCalculator.Evaluate(a.TimeMs, a.X, b.TimeMs, b.X, movement.Value).NextContext;
                 }
             }
-            if (SliderDrawing.FlowX(time, references, dsDrawing.Direction, movement: movement, cursorX: px) is double target
-                && target is >= 0 and <= 512 && Math.Abs(target - px) <= dsDrawing.SnapTolerance)
-                return point with { X = target };
+            double beatLength = 60000 / dsBpm;
+            if (SliderDrawing.IncomingFlow(time, references, null, out double nextTime) is { } flow
+                && time > flow.Origin.TimeMs && nextTime > flow.Origin.TimeMs + 3 * beatLength + 1e-7)
+            {
+                double target = flow.FitToDuration(beatLength).XAt(time);
+                if (target is >= 0 and <= 512 && Math.Abs(target - px) <= dsDrawing.SnapTolerance
+                    && !flow.IsHyper(time, target, movement) && !flow.IsHyper(time, px, movement))
+                    return point with { X = target };
+            }
         }
         var previous = dsPreviewFruits.Where(f => f.TimeMs < beat).OrderByDescending(f => f.TimeMs).ThenBy(f => Math.Abs(f.X - px)).ToArray();
         // Preview time is measured in beats, so speed presets use milliseconds per beat as their reference velocity.

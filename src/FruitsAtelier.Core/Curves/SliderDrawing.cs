@@ -134,6 +134,46 @@ public static class SliderDrawing
         return (CurveMath.PositionAtTime(track, t + dt) - CurveMath.PositionAtTime(track, t)) / dt;
     }
 
+    public readonly record struct FlowProjection(MapPoint Origin, double Tangent, double Change = 0)
+    {
+        public double XAt(double time)
+        {
+            double dt = time - Origin.TimeMs;
+            return Origin.X + dt * (Tangent + Change * Math.Abs(dt));
+        }
+
+        public FlowProjection FitToDuration(double duration)
+        {
+            // Scale the whole arc about its origin. Clamping individual samples would straighten the bend.
+            double scale = ScaleFor(duration);
+            if (Change != 0)
+            {
+                double turn = -Tangent / (2 * Change);
+                if (turn > 0 && turn < duration) scale = Math.Min(scale, ScaleFor(turn));
+            }
+            return new(Origin, Tangent * scale, Change * scale);
+        }
+
+        private double ScaleFor(double dt)
+        {
+            double dx = dt * (Tangent + Change * dt);
+            if (dx < -Origin.X) return -Origin.X / dx;
+            if (dx > 512 - Origin.X) return (512 - Origin.X) / dx;
+            return 1;
+        }
+
+        public bool IsHyper(double time, double x, HyperDashContext? movement) => movement is { } context
+            && HyperDashCalculator.Evaluate(Origin.TimeMs, Origin.X, time, x, context).State.IsHyperDash;
+    }
+
+    public static FlowProjection? IncomingFlow(double time, DistanceSnap.Reference[] references,
+        IReadOnlyDictionary<Guid, CurveTrack>? curves, out double nextTime)
+    {
+        int after = After(references, time);
+        nextTime = after < references.Length ? references[after].Start.TimeMs : double.PositiveInfinity;
+        return after == 0 || references[after - 1].End.TimeMs > time ? null : Project(references, after - 1, -1, curves);
+    }
+
     public static double? FlowX(double time, DistanceSnap.Reference[] references, FlowDirection direction,
         IReadOnlyDictionary<Guid, CurveTrack>? curves = null, HyperDashContext? movement = null, double? cursorX = null)
     {
@@ -141,12 +181,8 @@ public static class SliderDrawing
         var previous = before >= 0 && references[before].End.TimeMs < time ? references[before] : null;
         var next = after < references.Length ? references[after] : null;
         bool interpolate = direction == FlowDirection.Both && previous != null && next != null;
-        double? incoming = previous == null || direction == FlowDirection.Outgoing ? null
-            : Tangent(previous, true, curves) ?? Slope(previous.Start, previous.End)
-                ?? FruitTrend(references, before, -1, interpolate ? 0 : time - previous.End.TimeMs);
-        double? outgoing = next == null || direction == FlowDirection.Incoming ? null
-            : Tangent(next, false, curves) ?? Slope(next.Start, next.End)
-                ?? FruitTrend(references, after, 1, interpolate ? 0 : next.Start.TimeMs - time);
+        var incoming = previous == null || direction == FlowDirection.Outgoing ? null : Project(references, before, -1, curves);
+        var outgoing = next == null || direction == FlowDirection.Incoming ? null : Project(references, after, 1, curves);
 
         double x;
         if (interpolate && previous != null && next != null)
@@ -154,11 +190,11 @@ public static class SliderDrawing
             // Match known tangents at both ends of the gap, using the chord for a missing tangent.
             var a = previous.End; var b = next.Start;
             double dt = b.TimeMs - a.TimeMs, dx = b.X - a.X, u = (time - a.TimeMs) / dt;
-            double left = incoming * dt - dx ?? 0, right = dx - outgoing * dt ?? 0;
+            double left = incoming?.Tangent * dt - dx ?? 0, right = dx - outgoing?.Tangent * dt ?? 0;
             x = a.X + u * dx + u * (1 - u) * ((1 - u) * left + u * right);
         }
-        else if (previous != null && incoming is double enter) x = previous.End.X + enter * (time - previous.End.TimeMs);
-        else if (next != null && outgoing is double exit) x = next.Start.X + exit * (time - next.Start.TimeMs);
+        else if (incoming is { } enter) x = enter.XAt(time);
+        else if (outgoing is { } exit) x = exit.XAt(time);
         else return null;
 
         if (movement is { } context && (CrossesHyper(x, context) || cursorX is double raw && CrossesHyper(raw, context))) return null;
@@ -176,15 +212,21 @@ public static class SliderDrawing
             return direction != FlowDirection.Incoming && next != null
                 && HyperDashCalculator.Evaluate(time, position, next.Start.TimeMs, next.Start.X, context).State.IsHyperDash;
         }
-
-        static double? Slope(MapPoint a, MapPoint b) => b.TimeMs > a.TimeMs ? (b.X - a.X) / (b.TimeMs - a.TimeMs) : null;
     }
 
-    private static double? FruitTrend(DistanceSnap.Reference[] references, int index, int step, double horizon)
+    private static FlowProjection? Project(DistanceSnap.Reference[] references, int index, int step,
+        IReadOnlyDictionary<Guid, CurveTrack>? curves)
     {
+        var source = references[index];
+        var a = step < 0 ? source.End : source.Start;
+        if (source.End.TimeMs > source.Start.TimeMs)
+        {
+            double tangent = Tangent(source, step < 0, curves)
+                ?? (source.End.X - source.Start.X) / (source.End.TimeMs - source.Start.TimeMs);
+            return new(a, tangent);
+        }
         int second = index + step, third = second + step;
         if ((uint)second >= (uint)references.Length) return null;
-        var a = references[index].Start;
         var neighbour = references[second];
         var b = step < 0 ? neighbour.End : neighbour.Start;
         double gap = (b.TimeMs - a.TimeMs) * step;
@@ -196,23 +238,15 @@ public static class SliderDrawing
             c = step < 0 ? neighbour.Start : neighbour.End;
         else
         {
-            if ((uint)third >= (uint)references.Length) return speed;
+            if ((uint)third >= (uint)references.Length) return new(a, speed);
             c = step < 0 ? references[third].End : references[third].Start;
         }
         double priorGap = (c.TimeMs - b.TimeMs) * step;
-        if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap)) return speed;
+        if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap)) return new(a, speed);
         double prior = (c.X - b.X) * step / priorGap;
-        // Interval speeds describe their midpoints. Estimate the tangent at the fruit,
-        // then carry the change in speed for at most one more interval.
+        // Interval speeds belong at their midpoints. Integrate their change once from the last fruit.
         double change = (speed - prior) / (gap + priorGap);
-        double advance = change * Math.Min(horizon, gap);
-        double forecast = speed + change * gap + advance;
-        // Ease into a tightening arc without making it turn back early.
-        if (forecast * advance < 0)
-            forecast += Math.Clamp(advance, -Math.Abs(forecast), Math.Abs(forecast));
-        // With equal spacing a symmetric turn has displacements +d, -d, -3d.
-        double bound = (prior * speed < 0 ? 3 : 1.5) * Math.Max(Math.Abs(speed), Math.Abs(prior));
-        return Math.Clamp(forecast, -bound, bound);
+        return new(a, speed + change * gap, change);
     }
 
     public static (double? In, double? Out) Slopes(MapPoint start, MapPoint end,

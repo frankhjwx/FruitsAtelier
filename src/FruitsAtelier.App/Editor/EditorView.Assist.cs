@@ -43,6 +43,11 @@ public sealed partial class EditorView
     private void EnsureDistanceReferences()
     {
         EnsureConversion();
+        RefreshDistanceReferences();
+    }
+
+    private void RefreshDistanceReferences()
+    {
         if (ReferenceEquals(distanceConversion, conversion)) return;
         distanceCurves = null;
         distanceReferences = DistanceSnap.References(Document, conversion!);
@@ -79,16 +84,29 @@ public sealed partial class EditorView
         return !distanceOutside;
     }
 
+    private SliderDrawing.FlowProjection? FruitFlowAt(double time, out double end)
+    {
+        var flow = SliderDrawing.IncomingFlow(time, distanceReferences, DistanceCurves, out double next);
+        end = time;
+        if (flow is not { } projection) return null;
+        double start = projection.Origin.TimeMs;
+        if (next <= renderedTiming!.OffsetBeats(start, 3) + 1e-7) return null;
+        end = renderedTiming.OffsetBeats(start, 1);
+        return projection.FitToDuration(end - start);
+    }
+
     private bool TrySnapFruitFlow(MapPoint point, double rawX, out MapPoint result)
     {
         result = point;
         if (tool != Tool.Fruit || !FlowSnapActive || IsOsuCanvas || draftTrack != Guid.Empty) return false;
         EnsureDistanceReferences();
-        double? target = SliderDrawing.FlowX(point.TimeMs, distanceReferences, DrawingOptions.Direction, DistanceCurves,
-            FlowMovementAt(point.TimeMs), rawX);
-        if (target is not (>= 0 and <= 512)) return false;
-        fruitFlowTarget = point with { X = target.Value };
-        if (Math.Abs(target.Value - rawX) > DrawingOptions.SnapTolerance) return false;
+        if (FruitFlowAt(point.TimeMs, out _) is not { } flow || point.TimeMs <= flow.Origin.TimeMs) return false;
+        double target = flow.XAt(point.TimeMs);
+        var movement = FlowMovementAt(point.TimeMs);
+        if (target is not (>= 0 and <= 512) || flow.IsHyper(point.TimeMs, target, movement)
+            || flow.IsHyper(point.TimeMs, rawX, movement)) return false;
+        fruitFlowTarget = point with { X = target };
+        if (Math.Abs(target - rawX) > DrawingOptions.SnapTolerance) return false;
         distanceOutside = false;
         result = fruitFlowTarget.Value;
         return true;

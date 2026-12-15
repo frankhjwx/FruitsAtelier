@@ -35,6 +35,7 @@ public sealed partial class EditorView
 
     public void Render(ICanvas c, float width, float height)
     {
+        FlowForecastNeedsRedraw = false;
         if (seasonalEvent.HasValue) RefreshSeasonalTheme();
         // Full-screen pages can return before laying out docks; never reuse their previous native viewport.
         browserRenderedViewport = browserToolbar = default;
@@ -478,6 +479,7 @@ public sealed partial class EditorView
         }
         DrawSelectionTransform(c, background: true);
         DrawLazerDistanceGuides(c);
+        DrawFlowForecast(c, axisStart, axisEnd);
         if (!movementAnalysis) DrawCanvasCatchObjects(c);
         if (showTargets)
         {

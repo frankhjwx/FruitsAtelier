@@ -180,6 +180,69 @@ public sealed partial class EditorView
             FitStroke(track);
     }
 
+    public bool FlowForecastNeedsRedraw { get; private set; }
+
+    private void DrawFlowForecast(ICanvas c, double viewStart, double viewEnd)
+    {
+        if (!FlowSnapActive || tool is not (Tool.Fruit or Tool.Slider) || draftTrack != Guid.Empty || drag != DragKind.None
+            || !DockContentInputAvailable || AudioPlaying || menu >= 0 || contextItems.Count != 0 || editField >= 0
+            || !FruitPlacementContains(mouseX, mouseY) || PointerOverCanvasBackgroundDim) return;
+
+        var pointer = Transform.ToMap(mouseX, mouseY);
+        double time = snap ? renderedTiming!.Snap(pointer.TimeMs, divisor) : pointer.TimeMs;
+        RefreshDistanceReferences();
+        if (FruitFlowAt(time, out double end) is not { } flow || flow.Origin.TimeMs < viewStart || time > end + 1e-7) return;
+        double start = flow.Origin.TimeMs;
+        if (snap)
+        {
+            if (canvasGrid.Count == 0) return;
+            viewEnd = Math.Min(viewEnd, canvasGrid[^1].TimeMs);
+        }
+        end = Math.Min(end, Math.Min(viewEnd, EditableDurationMs));
+        if (end <= start) return;
+        var movement = FlowMovementAt(Math.BitIncrement(start));
+        if (time > start && time <= EditableDurationMs && flow.IsHyper(time, pointer.X, movement)) return;
+
+        // Advance the dash phase by screen distance so bends and zoom retain the same spacing.
+        const float period = 15, dash = 9;
+        float phase = (float)(TestplayRealtime * .036 % period);
+        float distance = 0;
+        var a = Screen(flow.Origin);
+        float left = Math.Max(plot.X, Playfield.X), right = Math.Min(plot.Right, Playfield.Right);
+        if (a.X < left || a.X > right) return;
+        for (int i = 1; i <= 48; i++)
+        {
+            double t = start + (end - start) * i / 48;
+            double x = flow.XAt(t);
+            if (!double.IsFinite(x)) break;
+            var b = Screen(new(t, x));
+            float dx = b.X - a.X, dy = b.Y - a.Y;
+            if (!float.IsFinite(dx)) break;
+            bool outside = b.X < left || b.X > right;
+            if (outside)
+            {
+                float clipped = Math.Clamp(b.X, left, right) - a.X;
+                dy *= clipped / dx;
+                dx = clipped;
+            }
+            float length = MathF.Sqrt(dx * dx + dy * dy);
+            if (!float.IsFinite(length)) break;
+            if (length <= 0) continue;
+            float offset = phase - distance;
+            offset -= MathF.Ceiling(offset / period) * period;
+            for (; offset < length; offset += period)
+            {
+                float from = Math.Max(0, offset) / length, to = Math.Min(length, offset + dash) / length;
+                if (to > from)
+                    c.Line(a.X + dx * from, a.Y + dy * from, a.X + dx * to, a.Y + dy * to, Gold, 2, .78f);
+            }
+            distance += length;
+            if (outside) break;
+            a = b;
+        }
+        FlowForecastNeedsRedraw = distance > 0;
+    }
+
     private void DrawDrawingGuides(ICanvas c)
     {
         if (draftTrack == Guid.Empty || !DrawingStroke && !FlowSnapActive || SelectedTrack is not { } draft) return;

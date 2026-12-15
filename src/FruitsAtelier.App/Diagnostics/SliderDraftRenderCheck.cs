@@ -101,15 +101,18 @@ internal static class SliderDraftRenderCheck
                 editor.KeyDown(27, false, false); editor.KeyUp(27);
 
                 editor.LibrarySettings.SliderDrawing = new() { FlowSnap = true };
-                CheckFlow("flow", 370, 256, 176, 160, 147);
-                CheckFlow("slider-turn", 355, 380, 308, 155, 139, slider: true);
+                CheckFlow("flow", 370, 256, 176, 145, 130);
+                CheckFlow("flow-forecast", 260.64, 361.44, 421.92, 380, 442.08);
+                CheckFlow("slider-turn", 355, 380, 308, 155, 188.34023, slider: true);
+                CheckFlow("flow-arc", 433.92, 408.96, 311.04, 311, 182.88);
+                CheckFlow("flow-reversal", 256, 409.6, 334.72, 182, 213.14354);
                 CheckFlow("circle-turn", 356, 394, 356, 202, 242);
                 editor.NewProject();
 
-                void CheckFlow(string name, int first, int second, int third, int pointer, int expected, bool slider = false)
+                void CheckFlow(string name, double first, double second, double third, double pointer, double expected, bool slider = false)
                 {
                     var turn = new MapDocument { DurationMs = 5000, BeatLengthMs = height >= 900 ? 400 : 500 };
-                    double start = turn.BeatLengthMs / 4, step = height >= 900 ? 2 * start : start;
+                    double start = turn.BeatLengthMs / 4, step = 2 * start;
                     double targetTime = start + 3 * step;
                     if (slider)
                     {
@@ -129,9 +132,11 @@ internal static class SliderDraftRenderCheck
                     editor.LoadProject(project);
                     editor.KeyDown('F', false, false); editor.KeyUp('F'); Paint();
                     var lane = editor.PlayfieldBounds;
+                    editor.Wheel(lane.X + lane.Width / 2, lane.Bottom - 30, height >= 900 ? -240 : -480, false); Paint();
                     float y = lane.Bottom - (float)((targetTime - editor.ViewStartMs) * editor.PixelsPerMs);
-                    float X(int value) => lane.X + lane.Width * value / 512;
+                    float X(double value) => lane.X + lane.Width * (float)value / 512;
                     editor.PointerMove(X(pointer), y, false, false); Paint(name);
+                    if (!editor.FlowForecastNeedsRedraw) throw new InvalidOperationException($"Missing animated guide for {name}.");
                     editor.PointerMove(X(expected + 12), y, false, false); Paint();
                     Click(X(expected + 12), y);
                     var fruit = editor.Document.Fruits[^1];
