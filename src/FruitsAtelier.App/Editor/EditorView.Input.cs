@@ -2208,6 +2208,7 @@ public sealed partial class EditorView
     }
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
+        ClearNudgeSnap();
         if (DrawingStroke) { if (button == 2) CancelInteraction(); return; }
         if (MediaRefinementVisible && !ErrorVisible) { MediaRefinementPointerDown(x, y, button); return; }
         timingContextRequest++;
@@ -2249,6 +2250,7 @@ public sealed partial class EditorView
     }
     public void KeyDown(int virtualKey, bool ctrl, bool shift)
     {
+        ClearNudgeSnap();
         if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
             SetDrawingControlKey(true);
         if (DrawingStroke && virtualKey != 27)

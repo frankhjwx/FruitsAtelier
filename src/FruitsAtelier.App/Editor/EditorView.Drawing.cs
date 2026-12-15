@@ -159,6 +159,8 @@ public sealed partial class EditorView
         UpdateStrokeHold();
         AdvanceLazerPresentationGesture();
         EnsureConversion();
+        if (pendingNudgeSnap is { } moved && !LegacyDropletRefreshBusy && !deferredConversion)
+            ResolveNudgeSnapGuide(moved);
         PrepareDiscussionRegions();
         if (!history.HasActiveTransaction && Document.CollaborationEditableRanges is not null)
         {
@@ -566,6 +568,8 @@ public sealed partial class EditorView
         DrawDrawingGuides(c);
         if (drag == DragKind.Objects && !objectDragTimeline && objectDragSnapPoint is { } snapPoint)
             DrawObjectSnapGuide(c, snapPoint);
+        else if (drag == DragKind.None && nudgeSnapGuide is { } guide)
+            DrawObjectSnapGuide(c, guide.Point, guide.Target);
         float headY = Screen(new(LazerPresentationTime, 0)).Y;
         c.Line(plot.X, headY, plot.Right, headY, MappingPlaybackLineHovered(mouseX, mouseY) || drag == DragKind.PlaybackLine ? 0xFFF0A6u : Gold, 1.5f);
         c.Fill(new(plot.X, headY - 3, 5, 6), Gold);

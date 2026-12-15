@@ -1001,10 +1001,12 @@ and independently of meter, bidirectional fruit and slider-start placement, exac
 and Distance Snap, undo, hover isolation, default preferences and Apply/Cancel.
 Whole-object checks sweep horizontally in both directions with DS, object and
 collinear candidates, with Grid Snap on/off, and verify ordering, export,
-cancellation and one-step undo/redo.
+cancellation and one-step undo/redo. Keyboard checks verify the guide at exact
+horizontal alignment, one-unit steps, selection exclusion and guide dismissal.
 On Windows, `FruitsAtelier.App.exe --render-check --object-snap-render-check`
-checks native placement and configuration in English and Chinese at two window
-sizes and three DPI settings, saving captures under `artifacts/tests/object-snap-native`.
+checks placement, dragging, keyboard alignment and configuration in English and
+Chinese at two window sizes and three DPI settings, saving captures under
+`artifacts/tests/object-snap-native`.
 
 `App.Tests --acknowledgements-check` verifies English-only consent, disabled
 confirmation, cancellation, scrolling, startup blocking, persistent notice

@@ -1733,6 +1733,9 @@ time distance and stable event order. DS and collinear positions follow Grid Sna
 before the distance comparison; object alignments retain their exact X and show
 the alignment guide.
 With DS inactive, object alignment retains the six-DIP capture limit.
+Ctrl+Left/Right moves the selection one X unit at a time. The same guide appears
+when the first or last selected fruit reaches the exact X of an eligible target.
+Nearby targets leave the keyboard step unchanged.
 Timeline dragging, scaling and individual
 slider control/event edits retain their existing rules. Apply saves the switch and
 ranges as global preferences on this computer; Cancel discards their drafts. These preferences survive restart

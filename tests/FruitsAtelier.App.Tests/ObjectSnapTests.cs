@@ -10,7 +10,7 @@ internal static class ObjectSnapTests
 
     public static void Run()
     {
-        BeatRanges(); Placement(); Configuration(); GlobalPreferences(); Dragging(); OrderedDragging();
+        BeatRanges(); Placement(); Configuration(); GlobalPreferences(); Dragging(); OrderedDragging(); Nudging();
     }
 
     private static void LoadWithObjectSnap(Ui ui, MapDocument map)
@@ -76,6 +76,70 @@ internal static class ObjectSnapTests
         LoadWithObjectSnap(ui, sliderMap); ui.Key('F'); ui.MoveMap(2000, 192);
         Near(190, ui.View.ObjectSnapTargetPoint!.Value.X);
         Check(sliderMap.ContentEquals(ui.View.Document), "Object snap hover edited map content.");
+    }
+
+    private static void Nudging()
+    {
+        var map = new MapDocument { DurationMs = 8000, BeatLengthMs = 500 };
+        var moving = new Fruit { TimeMs = 1000, X = 198.25 };
+        var target = new Fruit { TimeMs = 1500, X = 200.25 };
+        map.Fruits.AddRange([moving, target, new() { TimeMs = 1625, X = 199.25 }]);
+        var ui = new Ui(); LoadWithObjectSnap(ui, map); ui.Key('1'); ui.ClickFruit(moving.Id);
+        ui.Key(39, ctrl: true);
+        Near(199.25, ui.Fruit(moving.Id).X);
+        Check(ui.View.ObjectSnapTargetPoint is null, "A near miss or out-of-range fruit showed a nudge guide.");
+        ui.Key(39, ctrl: true);
+        Near(target.X, ui.Fruit(moving.Id).X);
+        Near(moving.TimeMs, ui.Fruit(moving.Id).TimeMs);
+        AssertGuide(moving.TimeMs);
+        var conversion = ui.View.Conversion;
+        ui.View.KeyUp(39); ui.Paint();
+        AssertGuide(moving.TimeMs);
+        Check(ReferenceEquals(conversion, ui.View.Conversion), "Repainting a nudge guide rebuilt conversion.");
+        ui.Key(39, ctrl: true);
+        Near(201.25, ui.Fruit(moving.Id).X);
+        Check(ui.View.ObjectSnapTargetPoint is null, "Moving off an alignment retained its guide.");
+        ui.Key(37, ctrl: true);
+        AssertGuide(moving.TimeMs);
+        ui.Key('Z', ctrl: true);
+        Near(201.25, ui.Fruit(moving.Id).X);
+        Check(ui.View.ObjectSnapTargetPoint is null, "Undo retained the nudge guide.");
+
+        map.Fruits.Add(new() { TimeMs = 500, X = 199.25 });
+        moving.X = 199.25;
+        ui.LoadDocument(map); ui.Key('1');
+        ui.ClickFruit(moving.Id); ui.ClickMap(500, 199.25, ctrl: true);
+        ui.Key(39, ctrl: true);
+        AssertGuide(moving.TimeMs);
+        ui.ClickMap(2500, 400);
+        Check(ui.View.ObjectSnapTargetPoint is null, "Changing selection retained the nudge guide.");
+        ui.View.LibrarySettings.ObjectSnap = false;
+        ui.ClickFruit(moving.Id); ui.Key(37, ctrl: true); ui.Key(39, ctrl: true);
+        Check(ui.View.ObjectSnapTargetPoint is null, "Disabled Object Snap showed a nudge guide.");
+
+        var slider = new CurveTrack { Kind = CurveKind.Linear, SpanCount = 2, CompensateTinyDroplets = false,
+            Nodes = { new() { TimeMs = 250, X = 199.25 }, new() { TimeMs = 625, X = 300 } } };
+        map.Fruits.Clear(); map.Fruits.Add(target); map.Tracks.Add(slider);
+        ui.LoadDocument(map); ui.SelectTrack(slider.Id);
+        ui.View.LibrarySettings.ObjectSnap = true;
+        ui.View.LibrarySettings.LazerEditing = true;
+        ui.View.LibrarySettings.LazerSpeedDistanceSnap = false;
+        ui.View.UpdateTransport(800, 8000, true, false, false, null, null);
+        ui.Key(39, ctrl: true);
+        AssertGuide(1000);
+        ui.Key('Z', ctrl: true);
+        Check(map.ContentEquals(ui.View.Document), "A repeated slider nudge did not undo as one edit.");
+
+        void AssertGuide(double time)
+        {
+            var a = ui.ScreenAt(time, target.X);
+            var b = ui.ScreenAt(target.TimeMs, target.X);
+            Check(ui.Canvas.Lines.Any(line => Math.Abs(line.X1 - b.X) < .01 && Math.Abs(line.X2 - a.X) < .01
+                && Math.Abs(line.Y1 - b.Y) < .01 && Math.Abs(line.Y2 - a.Y) < .01 && line.Opacity == .8f),
+                "Horizontal nudge did not draw the Object Snap line to the aligned fruit.");
+            Check(ui.View.ObjectSnapTargetPoint == new MapPoint(target.TimeMs, target.X),
+                "Nudge targeted a selected fruit or the wrong beat window.");
+        }
     }
 
     private static void Configuration()

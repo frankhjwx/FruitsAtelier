@@ -7,12 +7,15 @@ public sealed partial class EditorView
     private CatchConversionResult? objectSnapConversion;
     private ConvertedCatchObject[] objectSnapFruits = [];
     private ConvertedCatchObject? objectSnapTarget;
+    private HashSet<Guid>? pendingNudgeSnap;
+    private (MapPoint Point, ConvertedCatchObject Target)? nudgeSnapGuide;
     private ConvertedCatchObject[] objectDragSnapFruits = [];
     private DistanceSnap.Reference[] objectDragDistanceReferences = [];
     private MapPoint? objectDragSnapFirst, objectDragSnapLast, objectDragSnapPoint;
     internal (bool Enabled, int Earlier, int Later) ObjectSnapSettings =>
         (LibrarySettings.ObjectSnap, LibrarySettings.ObjectSnapEarlierBeats, LibrarySettings.ObjectSnapLaterBeats);
-    internal MapPoint? ObjectSnapTargetPoint => objectSnapTarget is { } target ? new(target.TimeMs, target.X) : null;
+    internal MapPoint? ObjectSnapTargetPoint =>
+        (nudgeSnapGuide?.Target ?? objectSnapTarget) is { } target ? new(target.TimeMs, target.X) : null;
 
     private bool TrySnapToObject(MapPoint point, double rawX, out MapPoint result)
     {
@@ -131,6 +134,7 @@ public sealed partial class EditorView
 
     private void EndObjectDragSnap()
     {
+        ClearNudgeSnap();
         objectDragSnapFruits = [];
         objectDragDistanceReferences = [];
         objectDragSnapFirst = objectDragSnapLast = objectDragSnapPoint = null;
@@ -138,9 +142,36 @@ public sealed partial class EditorView
         lazerGestureDistance = null;
     }
 
-    private void DrawObjectSnapGuide(FruitsAtelier.App.Rendering.ICanvas c, MapPoint point)
+    private void ClearNudgeSnap()
     {
-        if (draftTrack != Guid.Empty || objectSnapTarget is not { } target) return;
+        pendingNudgeSnap = null;
+        nudgeSnapGuide = null;
+    }
+
+    private void ResolveNudgeSnapGuide(HashSet<Guid> moved)
+    {
+        pendingNudgeSnap = null;
+        RefreshObjectSnapFruits();
+        bool Selected(ConvertedCatchObject fruit) => moved.Contains(fruit.SourceId);
+        if (Array.Find(objectSnapFruits, Selected) is not { } first) return;
+        double nearest = double.PositiveInfinity, nearestTime = double.PositiveInfinity;
+        Consider(first);
+        if (Array.FindLast(objectSnapFruits, Selected) is { } last && last != first) Consider(last);
+
+        void Consider(ConvertedCatchObject fruit)
+        {
+            var point = new MapPoint(fruit.TimeMs, fruit.X);
+            // A keyboard step fixes X, so only an exact match can show the guide.
+            var target = FindObjectSnapTarget(point, point.X, objectSnapFruits, moved,
+                point.X, point.X, ref nearest, ref nearestTime);
+            if (target is not null) nudgeSnapGuide = (point, target);
+        }
+    }
+
+    private void DrawObjectSnapGuide(FruitsAtelier.App.Rendering.ICanvas c, MapPoint point, ConvertedCatchObject? target = null)
+    {
+        target ??= objectSnapTarget;
+        if (draftTrack != Guid.Empty || target is null) return;
         var p = Screen(point);
         var reference = Screen(new(target.TimeMs, target.X));
         c.Line(p.X, Math.Clamp(reference.Y, plot.Y, plot.Bottom), p.X, p.Y, Accent, 1, .8f);
