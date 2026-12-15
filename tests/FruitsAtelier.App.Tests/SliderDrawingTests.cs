@@ -20,6 +20,7 @@ internal static class SliderDrawingTests
         DrawingSettings();
         CircleFlow();
         TurningFlow();
+        FlowIntervalBoundary();
         FlowStart();
         FlowForecast();
         FlowLimits();
@@ -403,6 +404,20 @@ internal static class SliderDrawingTests
         Near(139, ui.View.Document.Fruits.Last().X);
         ui.Key('Z', ctrl: true); DraftConversionTests.Wait(ui);
         Check(before.ContentEquals(ui.View.Document), "Undo changed the source slider or fruit.");
+    }
+
+    private static void FlowIntervalBoundary()
+    {
+        var map = new MapDocument { DurationMs = 90000, BeatLengthMs = 342.85714285714, TimingOffsetMs = 427 };
+        var timing = new TimingMap.Lookup(map);
+        double head = timing.Snap(79626, 4), tail = timing.Snap(79969, 4);
+        double circle = timing.Snap(80141, 4), next = timing.Snap(80312, 4);
+        var slider = new DistanceSnap.Reference(Guid.NewGuid(), new(head, 344), new(tail, 448), 0, 0);
+        var fruit = new DistanceSnap.Reference(Guid.NewGuid(), new(circle, 387), new(circle, 387), 0, 0);
+        Near(250 + 2d / 3, SliderDrawing.IncomingFlow(next, [slider, fruit], null, timing)!.Value.XAt(next));
+        var longer = slider with { Start = new(head - 1, 344) };
+        Check(SliderDrawing.IncomingFlow(next, [longer, fruit], null, timing) == null,
+            "A slider longer than twice the following gap started a forecast.");
     }
 
     private static void FlowStart()

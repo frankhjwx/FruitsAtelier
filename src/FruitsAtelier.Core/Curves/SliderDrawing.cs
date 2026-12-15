@@ -69,6 +69,7 @@ public static class SliderDrawing
 {
     public const int Count = 33;
     private const int Last = Count - 1;
+    private const double TimeToleranceMs = 1e-7;
 
     public static double[] Stroke(IReadOnlyList<MapPoint> points, FreehandOptions options, bool simplify)
     {
@@ -167,7 +168,7 @@ public static class SliderDrawing
         }
         return Project(references, index, -1, curves, requireTurn: true);
 
-        double ThreeBeatsAfter(double t) => (timing?.OffsetBeats(t, 3) ?? t + 3 * previewBeatMs) + 1e-7;
+        double ThreeBeatsAfter(double t) => (timing?.OffsetBeats(t, 3) ?? t + 3 * previewBeatMs) + TimeToleranceMs;
     }
 
     public static double? FlowX(double time, DistanceSnap.Reference[] references, FlowDirection direction,
@@ -244,7 +245,9 @@ public static class SliderDrawing
             c = step < 0 ? references[third].End : references[third].Start;
         }
         double priorGap = (c.TimeMs - b.TimeMs) * step;
-        if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap)) return requireTurn ? null : new(a, speed);
+        // Subtracting absolute beat times can put a snapped 2:1 pair just over the inclusive limit.
+        if (priorGap <= 0 || Math.Max(gap, priorGap) > 2 * Math.Min(gap, priorGap) + TimeToleranceMs)
+            return requireTurn ? null : new(a, speed);
         double prior = (c.X - b.X) * step / priorGap;
         if (requireTurn && Math.Abs(speed - prior) * Math.Min(gap, priorGap) < 1e-7) return null;
         // Interval speeds belong at their midpoints. Integrate their change once from the last fruit.

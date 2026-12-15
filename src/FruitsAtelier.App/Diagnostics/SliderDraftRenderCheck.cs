@@ -108,6 +108,16 @@ internal static class SliderDraftRenderCheck
                 CheckFlow("flow-reversal", 256, 409.6, 334.72, 215, 211.6, beatsAhead: .25);
                 CheckFlow("flow-outside", 384, 350.4, 226.56, 160, null, beatsAhead: .75);
                 CheckFlow("circle-turn", 356, 394, 356, 202, 242);
+
+                var fractional = new MapDocument { DurationMs = 90000, BeatLengthMs = 342.85714285714, TimingOffsetMs = 427, CircleSize = 4.2 };
+                var timing = new TimingMap.Lookup(fractional);
+                var arc = new CurveTrack { Kind = CurveKind.Bezier };
+                arc.Nodes.Add(new Anchor { TimeMs = timing.Snap(79626, 4), X = 344, HandleOut = new(115, 100) });
+                arc.Nodes.Add(new Anchor { TimeMs = timing.Snap(79969, 4), X = 448, HandleIn = new(-115, 35) });
+                fractional.Tracks.Add(arc);
+                fractional.Fruits.Add(new Fruit { TimeMs = timing.Snap(80141, 4), X = 387 });
+                CheckFlowPlacement("flow-half-beat", fractional, timing.Snap(80312, 4), 274, 250 + 2d / 3,
+                    seekTime: arc.Nodes[0].TimeMs + fractional.BeatLengthMs * (height >= 900 ? .25 : .5));
                 editor.NewProject();
 
                 void CheckFlow(string name, double first, double second, double third, double pointer, double? snapX,
@@ -129,12 +139,19 @@ internal static class SliderDraftRenderCheck
                         turn.Fruits.Add(new Fruit { TimeMs = start + step, X = second });
                     }
                     turn.Fruits.Add(new Fruit { TimeMs = start + 2 * step, X = third });
+                    CheckFlowPlacement(name, turn, targetTime, pointer, snapX);
+                }
+
+                void CheckFlowPlacement(string name, MapDocument turn, double targetTime, double pointer, double? snapX, double? seekTime = null)
+                {
                     var project = BeatmapProject.FromDocuments([turn]);
                     editor.LibrarySettings.MapEditingPreferences[project.Difficulties[0].Id] = new() { MovementAnalysis = true };
                     editor.LoadProject(project);
                     editor.KeyDown('F', false, false); editor.KeyUp('F'); Paint();
                     var lane = editor.PlayfieldBounds;
-                    editor.Wheel(lane.X + lane.Width / 2, lane.Bottom - 30, height >= 900 ? -240 : -480, false); Paint();
+                    if (seekTime is double position) editor.RestoreAudioDiagnosticPosition(position);
+                    else editor.Wheel(lane.X + lane.Width / 2, lane.Bottom - 30, height >= 900 ? -240 : -480, false);
+                    Paint();
                     float y = lane.Bottom - (float)((targetTime - editor.ViewStartMs) * editor.PixelsPerMs);
                     float X(double value) => lane.X + lane.Width * (float)value / 512;
                     editor.PointerMove(X(pointer), y, false, false); Paint(name);
