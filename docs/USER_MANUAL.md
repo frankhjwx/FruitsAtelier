@@ -572,6 +572,8 @@ To follow a pattern, hover over **Distance Snap** in the right toolbar and open 
 
 At the start of a map or after a gap longer than three beats, place three fruits that form a turn or draw one slider. Hover just after the last fruit or slider tail to see a moving dashed line trace the next beat. The line and gold ring can extend outside the playfield. Only a ring inside the playfield can attract a new fruit. For a guided FSlider, place the head and right-click at the tail. Flow Snap pauses if another fruit or slider starts within the next three beats.
 
+In **Select**, the dashed line appears automatically at the end of the visible pattern. Select a fruit or slider to see the prediction from just before you placed it. Select a group to see the prediction for its earliest note. Click empty space to return to the end of the pattern.
+
 **Ignore hyper jumps** is on by default so hyper jumps do not bend your slider or attract a new fruit. **Skip sliders ≤** keeps sliders of **1/2 beat or less** straight by default when you place just the head and tail. Use **−** or **+** to change the cutoff, or lower it to **Off**. You can still shape short sliders by hand.
 
 Hold **Alt** to pause Flow Snap. You can place a straight tail or keep your own Freehand stroke. Release **Alt** to resume snapping. For a straight FSlider, **Ctrl+right-click** the tail after placing the head. In **Freehand mode**, hold **Ctrl** when you release the mouse button. Release **Ctrl** to resume Flow Snap.

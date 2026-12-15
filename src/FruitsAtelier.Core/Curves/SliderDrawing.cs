@@ -149,8 +149,25 @@ public static class SliderDrawing
 
     public static FlowProjection? IncomingFlow(double time, DistanceSnap.Reference[] references,
         IReadOnlyDictionary<Guid, CurveTrack>? curves, TimingMap.Lookup? timing, double previewBeatMs = double.PositiveInfinity)
+        => ProjectIncoming(After(references, time) - 1, time, references, curves, timing, previewBeatMs);
+
+    public static FlowProjection? SelectionFlow(double viewEnd, double? selectionStart, DistanceSnap.Reference[] references,
+        IReadOnlyDictionary<Guid, CurveTrack> curves, TimingMap.Lookup timing)
     {
-        int index = After(references, time) - 1;
+        if (selectionStart is double time)
+        {
+            // Replay the guide before this placement, excluding everything at or after its start.
+            int count = After(references, Math.BitDecrement(time));
+            return ProjectIncoming(count - 1, time, references.AsSpan(0, count), curves, timing);
+        }
+
+        int index = After(references, viewEnd) - 1;
+        return index < 0 ? null : ProjectIncoming(index, references[index].End.TimeMs, references, curves, timing);
+    }
+
+    private static FlowProjection? ProjectIncoming(int index, double time, ReadOnlySpan<DistanceSnap.Reference> references,
+        IReadOnlyDictionary<Guid, CurveTrack>? curves, TimingMap.Lookup? timing, double previewBeatMs = double.PositiveInfinity)
+    {
         if (index < 0) return null;
         var source = references[index];
         double start = source.End.TimeMs;
@@ -211,7 +228,7 @@ public static class SliderDrawing
         }
     }
 
-    private static FlowProjection? Project(DistanceSnap.Reference[] references, int index, int step,
+    private static FlowProjection? Project(ReadOnlySpan<DistanceSnap.Reference> references, int index, int step,
         IReadOnlyDictionary<Guid, CurveTrack>? curves, bool requireTurn = false)
     {
         var source = references[index];

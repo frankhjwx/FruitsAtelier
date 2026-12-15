@@ -183,33 +183,57 @@ public sealed partial class EditorView
 
     public bool FlowForecastNeedsRedraw { get; private set; }
 
+    private double? FlowSelectionStart()
+    {
+        if (objectSelection.Count > 0)
+        {
+            RefreshSelectionBounds();
+            return firstSelectedTime;
+        }
+        return selectedTrack != Guid.Empty && DistanceCurves.TryGetValue(selectedTrack, out var track)
+            ? track.Nodes[0].TimeMs : null;
+    }
+
     private void DrawFlowForecast(ICanvas c, double viewStart, double viewEnd)
     {
-        if (!FlowSnapActive || tool is not (Tool.Fruit or Tool.Slider) || draftTrack != Guid.Empty || drag != DragKind.None
-            || !DockContentInputAvailable || AudioPlaying || menu >= 0 || contextItems.Count != 0 || editField >= 0
-            || !FruitPlacementContains(mouseX, mouseY) || PointerOverCanvasBackgroundDim) return;
-
-        var pointer = Transform.ToMap(mouseX, mouseY);
-        double time = snap ? renderedTiming!.Snap(pointer.TimeMs, divisor) : pointer.TimeMs;
-        RefreshDistanceReferences();
-        if (FlowAt(time) is not { } flow || flow.Origin.TimeMs < viewStart) return;
-        double start = flow.Origin.TimeMs, end = renderedTiming!.OffsetBeats(start, 1);
-        if (time > end + 1e-7) return;
+        if (!FlowSnapActive || tool is not (Tool.Select or Tool.Fruit or Tool.Slider) || draftTrack != Guid.Empty || drag != DragKind.None
+            || !DockContentInputAvailable || AudioPlaying || menu >= 0 || contextItems.Count != 0 || editField >= 0) return;
         if (snap)
         {
             if (canvasGrid.Count == 0) return;
             viewEnd = Math.Min(viewEnd, canvasGrid[^1].TimeMs);
         }
-        end = Math.Min(end, Math.Min(viewEnd, EditableDurationMs));
+        viewEnd = Math.Min(viewEnd, EditableDurationMs);
+
+        MapPoint? hover = null;
+        if (tool != Tool.Select)
+        {
+            if (!FruitPlacementContains(mouseX, mouseY) || PointerOverCanvasBackgroundDim) return;
+            var pointer = Transform.ToMap(mouseX, mouseY);
+            hover = snap ? new(renderedTiming!.Snap(pointer.TimeMs, divisor), pointer.X) : pointer;
+        }
+
+        RefreshDistanceReferences();
+        double? selectedTime = tool == Tool.Select ? FlowSelectionStart() : null;
+        if (selectedTime < viewStart) return;
+        var projection = hover is { } target ? FlowAt(target.TimeMs)
+            : SliderDrawing.SelectionFlow(viewEnd, selectedTime, distanceReferences, DistanceCurves, renderedTiming!);
+        if (projection is not { } flow || selectedTime is null && flow.Origin.TimeMs < viewStart) return;
+        double origin = flow.Origin.TimeMs, beatEnd = renderedTiming!.OffsetBeats(origin, 1);
+        double start = Math.Max(viewStart, origin), end = Math.Min(viewEnd, beatEnd);
         if (end <= start) return;
-        var movement = FlowMovementAt(Math.BitIncrement(start));
-        if (time > start && time <= EditableDurationMs && flow.IsHyper(time, pointer.X, movement)) return;
+        if (hover is { } point)
+        {
+            if (point.TimeMs > beatEnd + 1e-7) return;
+            if (point.TimeMs > origin && point.TimeMs <= EditableDurationMs
+                && flow.IsHyper(point.TimeMs, point.X, FlowMovementAt(Math.BitIncrement(origin)))) return;
+        }
 
         // Advance the dash phase by screen distance so bends and zoom retain the same spacing.
         const float period = 15, dash = 9;
         float phase = (float)(TestplayRealtime * .036 % period);
         float distance = 0;
-        var a = Screen(flow.Origin);
+        var a = Screen(new(start, flow.XAt(start)));
         var bounds = CanvasRenderBounds;
         float left = bounds.X, right = bounds.Right;
         if (a.X < left || a.X > right) return;

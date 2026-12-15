@@ -23,6 +23,7 @@ internal static class SliderDrawingTests
         FlowIntervalBoundary();
         FlowStart();
         FlowForecast();
+        SelectionForecast();
         FlowLimits();
         foreach (var mode in Enum.GetValues<SliderEditingMode>()) GuidedPlacement(mode);
         foreach (bool lazer in new[] { false, true })
@@ -453,6 +454,13 @@ internal static class SliderDrawingTests
             DistanceSnap.Reference[] notes = [Fruit(0, 100), Fruit(gap, 150), Fruit(gap + 1000, 160)];
             Check(SliderDrawing.IncomingFlow(gap + 1250, notes, null, timing).HasValue == (gap == 1500),
                 "Only gaps longer than three beats start a new pattern.");
+
+            DistanceSnap.Reference[] pattern = [Fruit(0, 100), Fruit(250, 150), Fruit(500, 160), Fruit(500 + gap, 240)];
+            var curves = new Dictionary<Guid, CurveTrack>();
+            Check(SliderDrawing.SelectionFlow(1000, null, pattern, curves, timing).HasValue == (gap > 1500),
+                "An offscreen note should block the visible end through the third beat.");
+            Check(SliderDrawing.SelectionFlow(8000, 500 + gap, pattern, curves, timing).HasValue == (gap <= 1500),
+                "A selection should only recall the preceding pattern within three beats.");
         }
 
         var slider = new CurveTrack { Kind = CurveKind.Linear };
@@ -526,7 +534,7 @@ internal static class SliderDrawingTests
         Check(ui.View.FlowForecastNeedsRedraw && Ring(), "A fruit beyond three beats suppressed prediction.");
         CheckEnd(1375);
         ui.Key('1');
-        Check(!ui.View.FlowForecastNeedsRedraw && Dashes().Length == 0, "Changing tools left the guide animating.");
+        Check(!ui.View.FlowForecastNeedsRedraw && Dashes().Length == 0, "Select predicted from a single fruit after a gap.");
 
         map.TimingPoints.Clear();
         foreach (var (a, b, c, middle) in new[] { (433.92, 408.96, 311.04, 140.16), (384d, 350.4, 226.56, 12.48) })
@@ -563,6 +571,60 @@ internal static class SliderDrawingTests
             ui.ClickMap(1250, X(4));
             Near(X(4), ui.View.Document.Fruits[^1].X);
         }
+    }
+
+    private static void SelectionForecast()
+    {
+        var clock = new Clock();
+        var ui = new Ui(timeProvider: clock);
+        var map = new MapDocument { DurationMs = 8000, BeatLengthMs = 500 };
+        map.Fruits.Add(new() { TimeMs = 250, X = 120 });
+        map.Fruits.Add(new() { TimeMs = 500, X = 150 });
+        map.Fruits.Add(new() { TimeMs = 750, X = 210 });
+        RecordingCanvas.Segment[] Dashes() => ui.Canvas.Lines.Where(l => l.Width == 2 && l.Opacity == .78f).ToArray();
+        ui.LoadDocument(map);
+        ui.View.SetDrawingOptions(new() { FlowSnap = true });
+        ui.Key('1');
+        ui.View.PointerMove(0, 0, false, false); ui.Paint();
+        var before = Dashes();
+        Check(ui.View.FlowForecastNeedsRedraw && before.Length > 1
+            && Math.Abs(before[0].Y1 - ui.ScreenAt(750, 210).Y) < .01
+            && Math.Abs(before[^1].Y2 - ui.ScreenAt(1250, 0).Y) < 7, "Select did not forecast one beat from the visible end.");
+        ui.MoveMap(250, 490);
+        Check(before.SequenceEqual(Dashes()), "The pointer changed the Select forecast.");
+
+        map.Fruits.Add(new() { TimeMs = 1000, X = 235 });
+        map.Fruits.Add(new() { TimeMs = 1250, X = 305 });
+        ui.LoadDocument(map);
+        var latest = Dashes();
+        Check(latest.Length > 1 && Math.Abs(latest[0].Y1 - ui.ScreenAt(1250, 305).Y) < .01, "Select did not follow the latest fruit.");
+        ui.ClickMap(1000, 235);
+        Check(before.SequenceEqual(Dashes()), "Selecting a fruit did not recover its original incoming guide.");
+        ui.ClickMap(1250, 305);
+        Check(!before.SequenceEqual(Dashes()), "Changing selection kept the old guide.");
+        ui.ClickMap(1000, 235, ctrl: true);
+        Check(ui.View.SelectedObjectIds.Count == 2 && before.SequenceEqual(Dashes()), "Select did not use the earliest selected fruit.");
+        ui.View.SetModifiers(true, false); ui.Paint();
+        Check(!ui.View.FlowForecastNeedsRedraw && Dashes().Length == 0, "Alt kept a selection forecast visible.");
+        ui.View.SetModifiers(false, false); ui.Paint();
+        Check(before.SequenceEqual(Dashes()), "Releasing Alt did not restore the selection forecast.");
+        ui.ClickMap(2000, 400);
+        Check(latest.SequenceEqual(Dashes()), "Clearing the selection did not restore the latest forecast.");
+        ui.ClickMap(750, 210);
+        Check(!ui.View.FlowForecastNeedsRedraw, "The selected fruit supplied its own turn.");
+        Check(map.ContentEquals(ui.View.Document), "Reviewing the guide changed the map.");
+
+        map.Fruits.RemoveRange(3, 2);
+        var slider = new CurveTrack { Kind = CurveKind.Linear };
+        slider.Nodes.Add(new() { TimeMs = 1000, X = 235 });
+        slider.Nodes.Add(new() { TimeMs = 1500, X = 305 });
+        map.Tracks.Add(slider);
+        ui.LoadDocument(map); ui.SelectTrack(slider.Id);
+        Check(before.SequenceEqual(Dashes()), "A selected slider did not use the guide before its head.");
+        clock.Now += 100; ui.Paint();
+        Check(ui.View.FlowForecastNeedsRedraw && !before.SequenceEqual(Dashes()), "The selection guide did not animate.");
+        ui.View.SetDrawingOptions(new() { FlowSnap = false }); ui.Paint();
+        Check(!ui.View.FlowForecastNeedsRedraw && Dashes().Length == 0, "Disabling Flow Snap left the selection guide active.");
     }
 
     private static void CircleFlow()

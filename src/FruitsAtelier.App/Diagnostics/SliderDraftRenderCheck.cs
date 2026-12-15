@@ -163,6 +163,17 @@ internal static class SliderDraftRenderCheck
                     var fruit = editor.Document.Fruits[^1];
                     if (Math.Abs(fruit.TimeMs - targetTime) > .01 || Math.Abs(fruit.X - expected) > .01)
                         throw new InvalidOperationException($"Native {name} at {width}×{height} placed ({fruit.TimeMs}, {fruit.X}), expected ({targetTime}, {expected}).");
+                    if (seekTime.HasValue)
+                    {
+                        editor.KeyDown('1', false, false); editor.KeyUp('1');
+                        editor.PointerMove(0, 0, false, false); Paint("flow-selected");
+                        if (!editor.SelectedObjectIds.Contains(fruit.Id) || !editor.FlowForecastNeedsRedraw)
+                            throw new InvalidOperationException("Missing incoming guide for the selected fruit.");
+                        Click(X(100), y);
+                        Paint("flow-select");
+                        if (editor.SelectedObjectIds.Count != 0 || !editor.FlowForecastNeedsRedraw)
+                            throw new InvalidOperationException("Missing guide after clearing the selection.");
+                    }
                 }
 
                 void Click(float px, float py)
