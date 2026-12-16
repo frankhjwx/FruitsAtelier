@@ -1287,7 +1287,7 @@ After changing input or drawing, manually check affected operations, language sw
 
 ## Automatic New Combo
 
-Run `App.Tests --auto-nc-check` for interval grouping, slider boundaries,
+Run `App.Tests --auto-nc-check` for beat and multi-measure grouping, slider boundaries,
 Stream offsets, selection changes, Q overrides, colour preferences, undo/redo
 and project and .osu roundtrips. On Windows, run
 `FruitsAtelier.App.exe --render-check --auto-nc-render-check` for the NC flyout

@@ -5,6 +5,7 @@ static class AutoComboTests
 {
     public static void Run()
     {
+        Measures();
         Intervals();
         Sliders();
         Selection();
@@ -14,6 +15,40 @@ static class AutoComboTests
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
+    }
+
+    private static void Measures()
+    {
+        const double downbeat = 107055, beat = 60000d / 175;
+        var document = new MapDocument { DurationMs = 140000, AutoCombo = new() { Enabled = true } };
+        document.TimingPoints.Add(new() { TimeMs = downbeat, BeatLengthMs = beat, Meter = 4 });
+        document.TimingPoints.Add(new() { TimeMs = 120000, BeatLengthMs = 500, Meter = 3 });
+        document.Fruits.Add(new() { TimeMs = downbeat - beat });
+        var history = new EditorHistory(document);
+        var map = history.Document;
+        var slider = new CurveTrack { Kind = CurveKind.Linear };
+        slider.Nodes.AddRange([new() { TimeMs = downbeat, X = 330 }, new() { TimeMs = downbeat + beat, X = 440 }]);
+        history.Begin("manual slider");
+        map.Tracks.Add(slider);
+        ObjectFlags.SetNewCombo(map, slider.Id, true);
+        history.Commit();
+        var resolver = new AutoComboResolver(map, CatchStreamConverter.Convert(map));
+        Check(!resolver.Preview(downbeat + beat * 1.5, downbeat + beat * 1.5, true),
+            "A manual slider at the downbeat should cover the whole measure in preview.");
+        history.Begin("fill measures");
+        double[] times = [downbeat + beat * 1.5, downbeat + beat * 4, downbeat + beat * 8, 120000, 121500, 123000];
+        foreach (double time in times) map.Fruits.Add(new() { TimeMs = time, X = 288 });
+        history.Commit();
+        bool Starts(int index) => ObjectFlags.NewCombo(history.Document, history.Document.Fruits[index + 1].Id);
+        Check(ObjectFlags.NewCombo(map, slider.Id) && !Starts(0) && Starts(1) && Starts(2) && Starts(3) && Starts(4) && Starts(5),
+            "Default NC did not group by the active measure.");
+        history.Begin("two measures"); map.AutoCombo!.Measures = 2; history.Commit();
+        Check(!Starts(0) && !Starts(1) && Starts(2) && Starts(3) && !Starts(4) && Starts(5),
+            "Two measures did not follow manual ownership, meter and red line changes.");
+        var saved = ProjectSerializer.Read(ProjectSerializer.Serialize(map));
+        Check(saved.ContentEquals(map) && saved.AutoCombo?.Measures == 2, "Multi-measure interval was not persisted.");
+        history.Undo();
+        Check(Starts(1) && Starts(4) && history.Document.AutoCombo!.Measures == 1, "Measure interval undo failed.");
     }
 
     private static void Intervals()
@@ -26,7 +61,7 @@ static class AutoComboTests
         void Change(Action<MapDocument> change) { history.Begin("NC"); change(Doc()); history.Commit(); }
         void CheckStarts(params double[] times) => Check(Doc().Fruits.Where(f => ObjectFlags.NewCombo(Doc(), f.Id))
             .Select(f => f.TimeMs).Order().SequenceEqual(times), "Unexpected auto NC starts, expected " + string.Join(", ", times));
-        Change(d => d.AutoCombo = new() { Enabled = true });
+        Change(d => d.AutoCombo = new() { Enabled = true, Beats = 1 });
         foreach (double time in new double[] { 1750, 225, 750, 1000, 498, 650 })
             Change(d => d.Fruits.Add(new() { TimeMs = time, X = 123 }));
         CheckStarts(498, 1000, 1750);
@@ -55,7 +90,7 @@ static class AutoComboTests
 
     private static void Sliders()
     {
-        var history = new EditorHistory(new MapDocument { AutoCombo = new() { Enabled = true } });
+        var history = new EditorHistory(new MapDocument { AutoCombo = new() { Enabled = true, Beats = 1 } });
         var map = history.Document;
         var track = new CurveTrack { Kind = CurveKind.Linear, SpanCount = 2 };
         track.Nodes.AddRange([new() { TimeMs = 375, X = 10 }, new() { TimeMs = 500, X = 90 }]);
@@ -132,14 +167,14 @@ static class AutoComboTests
         void Hex(int row, string text)
         {
             var dialog = view.ComboDialogBounds;
-            ui.Click(dialog.Right - 160, dialog.Y + 49 + (row + .5f) * (dialog.Height - 98) / 8);
+            ui.Click(dialog.Right - 160, dialog.Y + 49 + (row + .5f) * (dialog.Height - 98) / 9);
             foreach (var c in text) view.TextInput(c);
             ui.Paint();
         }
-        Open(); Hex(6, "112233"); Hex(7, "445566"); ui.Key(27);
+        Open(); Hex(7, "112233"); Hex(8, "445566"); ui.Key(27);
         Check(!view.IsDirty && view.LibrarySettings.AutoComboColour == LibrarySettings.DefaultAutoComboColour,
             "Cancel changed NC preferences.");
-        Open(); Hex(6, "112233"); Hex(7, "445566"); Click("library.apply");
+        Open(); Hex(7, "112233"); Hex(8, "445566"); Click("library.apply");
         Check(!view.IsDirty && view.LibrarySettings.ManualComboColour == 0x112233
             && view.LibrarySettings.AutoComboColour == 0x445566, "Colour-only edit changed content or failed to apply.");
         Open(); Click("ds.reset"); Click("library.apply");
@@ -151,7 +186,16 @@ static class AutoComboTests
         Click("library.apply");
         Check(!view.IsDirty && view.LibrarySettings.ManualComboColour == LibrarySettings.DefaultManualComboColour,
             "Manual colour reset did not restore gold.");
-        Open(); Hex(6, "112233"); Click("nc.enable"); Click("library.apply");
+        Open(); Click("nc.enable"); Click("library.apply");
+        Check(view.Document.AutoCombo is { Enabled: true, Beats: 0, Measures: 1 }, "Auto NC should default to one measure.");
+        Open();
+        var interval = view.ComboDialogBounds;
+        ui.Click(interval.Right - 68, interval.Y + 49 + 2.5f * (interval.Height - 98) / 9);
+        view.TextInput('0'); ui.Key(13);
+        Check(view.ComboDialogVisible && view.Document.AutoCombo!.Measures == 1, "Zero measures accepted.");
+        ui.Key('A', ctrl: true); view.TextInput('6'); ui.Key(13);
+        Check(view.Document.AutoCombo!.Measures == 6, "Custom measure count was ignored.");
+        Open(); Hex(7, "112233"); Click("nc.beat"); Click("library.apply");
         Check(view.Document.AutoCombo?.Enabled == true && !ObjectFlags.NewCombo(view.Document, map.Fruits[0].Id)
             && ObjectFlags.NewCombo(view.Document, map.Fruits[1].Id), "Enabling Auto NC changed an existing note.");
         ui.Key('F'); ui.MoveMap(1250, 190);

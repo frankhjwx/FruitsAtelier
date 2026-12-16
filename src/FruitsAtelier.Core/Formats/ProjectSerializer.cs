@@ -30,6 +30,8 @@ public static partial class ProjectSerializer
                 info.Properties.First(p => p.Name == nameof(Fruit.Y)).ShouldSerialize = (owner, _) => HasFruitY((Fruit)owner);
             if (info.Type == typeof(BeatmapProject))
                 info.Properties.First(p => p.Name == nameof(BeatmapProject.Notes)).ShouldSerialize = (_, value) => ((string)value!).Length > 0;
+            if (info.Type == typeof(AutoComboState))
+                info.Properties.First(p => p.Name == nameof(AutoComboState.Measures)).ShouldSerialize = (_, value) => (int)value! != 1;
             if (info.Type == typeof(CurveTrack))
                 info.Properties.First(p => p.Name == nameof(CurveTrack.StreamNewComboOffsets)).ShouldSerialize = (_, value) => ((List<double>)value!).Count > 0;
             if (info.Type != typeof(MapDocument)) return;

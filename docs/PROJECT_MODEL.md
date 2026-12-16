@@ -497,7 +497,9 @@ remain readable. See [Aspire controls](EDITOR_UI.md#aspire-slider-bpm-multiplier
 
 Schemas 53 (single difficulty) and 54 (multi-difficulty) store optional
 `AutoCombo` settings, managed parent IDs, manual overrides and suppressed
-intervals. A manual target identifies the parent and the fruit's offset in
+intervals. Zero `Beats` uses the active meter multiplied by `Measures`,
+which defaults to one. A positive `Beats` value selects a beat interval.
+A manual target identifies the parent and the fruit's offset in
 milliseconds, with zero for the head. The actual NC flag remains in
 `OriginalLine` or `StreamNewComboOffsets`. Documents without this state use
 their existing schema. An imported .osu file preserves flags and has no

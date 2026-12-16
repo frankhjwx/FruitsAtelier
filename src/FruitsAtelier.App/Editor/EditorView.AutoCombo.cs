@@ -12,6 +12,7 @@ public sealed partial class EditorView
     private Rect comboFlyoutBounds;
     private readonly string[] comboInputs = ["1", "", ""];
     private int comboField = -1;
+    private string otherComboInterval = "1";
     private enum ComboScope { New, Preserve, Restore }
     private ComboScope comboScope;
     private (AutoComboState State, int Added, int Removed)? comboPlan;
@@ -37,8 +38,9 @@ public sealed partial class EditorView
         var state = Document.AutoCombo;
         comboEnabled = state?.Enabled == true;
         comboNext = state?.JoinNext == true;
-        comboMeasure = state?.Beats == 0;
-        comboInputs[0] = (state is { Beats: > 0 } ? state.Beats : 1).ToString(CultureInfo.InvariantCulture);
+        comboMeasure = state is null || state.Beats == 0;
+        comboInputs[0] = (comboMeasure ? state?.Measures ?? 1 : state!.Beats).ToString(CultureInfo.InvariantCulture);
+        otherComboInterval = "1";
         comboInputs[1] = $"{LibrarySettings.ManualComboColour:X6}";
         comboInputs[2] = $"{LibrarySettings.AutoComboColour:X6}";
         comboSelection = FlagTargets().Except(Document.BananaShowers.Select(b => b.Id)).ToHashSet();
@@ -63,10 +65,19 @@ public sealed partial class EditorView
         return value.Length == 6 && uint.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out colour);
     }
 
-    private bool ComboInterval(out double beats)
+    private void SetComboUnit(bool measures)
     {
-        beats = 0;
-        return comboMeasure || double.TryParse(comboInputs[0], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out beats)
+        if (comboMeasure == measures) return;
+        (comboInputs[0], otherComboInterval) = (otherComboInterval, comboInputs[0]);
+        comboMeasure = measures;
+    }
+
+    private bool ComboInterval(out double beats, out int measures)
+    {
+        beats = 0; measures = 1;
+        if (comboMeasure)
+            return int.TryParse(comboInputs[0], NumberStyles.None, CultureInfo.InvariantCulture, out measures) && measures > 0;
+        return double.TryParse(comboInputs[0], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out beats)
             && beats is >= .0625 and <= 64;
     }
 
@@ -82,17 +93,17 @@ public sealed partial class EditorView
 
     private void UpdateComboPlan()
     {
-        comboPlan = comboEnabled && comboScope != ComboScope.New && ComboInterval(out var beats) && conversion is { Success: true }
-            ? AutoComboResolver.PlanSelection(Document, comboSelection, comboScope == ComboScope.Preserve, beats, comboNext, conversion)
+        comboPlan = comboEnabled && comboScope != ComboScope.New && ComboInterval(out var beats, out int measures) && conversion is { Success: true }
+            ? AutoComboResolver.PlanSelection(Document, comboSelection, comboScope == ComboScope.Preserve, beats, comboNext, conversion, measures)
             : null;
     }
 
     private void ApplyComboDialog()
     {
-        if (!ComboInterval(out double beats) || !ComboColourValue(comboInputs[1], out uint manual)
+        if (!ComboInterval(out double beats, out int measures) || !ComboColourValue(comboInputs[1], out uint manual)
             || !ComboColourValue(comboInputs[2], out uint automatic)) return;
         var old = Document.AutoCombo;
-        if ((old?.Enabled ?? false) != comboEnabled || (old?.Beats ?? 1) != beats
+        if ((old?.Enabled ?? false) != comboEnabled || (old?.Beats ?? 0) != beats || (old?.Measures ?? 1) != measures
             || (old?.JoinNext ?? false) != comboNext || comboEnabled && comboScope != ComboScope.New)
         {
             if (!Edit(L.Get("nc.configure"), () =>
@@ -101,7 +112,7 @@ public sealed partial class EditorView
                 else
                 {
                     var state = Document.AutoCombo ??= new();
-                    state.Enabled = comboEnabled; state.Beats = beats; state.JoinNext = comboNext;
+                    state.Enabled = comboEnabled; state.Beats = beats; state.Measures = measures; state.JoinNext = comboNext;
                 }
             })) return;
         }
@@ -133,7 +144,7 @@ public sealed partial class EditorView
     }
 
     internal Rect ComboDialogBounds => new((width - Math.Min(648, width - 24)) / 2,
-        (height - Math.Min(454, height - 24)) / 2, Math.Min(648, width - 24), Math.Min(454, height - 24));
+        (height - Math.Min(498, height - 24)) / 2, Math.Min(648, width - 24), Math.Min(498, height - 24));
 
     private void DrawComboDialog(ICanvas c)
     {
@@ -142,7 +153,7 @@ public sealed partial class EditorView
         c.Fill(new(0, 0, width, height), Background, opacity: .7f);
         c.Fill(r, Panel, 8); c.Stroke(r, Grid, radius: 8);
         float x = r.X + 22, w = r.Width - 44;
-        float row = (r.Height - 98) / 8;
+        float row = (r.Height - 98) / 9;
         float Y(int i) => r.Y + 49 + row * i + (row - 30) / 2;
         c.Text(L.Get("nc.title"), x, r.Y + 13, 17, Foreground, w, true);
         c.Line(x, r.Y + 44, x + w, r.Y + 44, Grid);
@@ -166,54 +177,54 @@ public sealed partial class EditorView
             hits.Add(new(bounds, () =>
             {
                 comboField = index;
-                if (index == 0) comboMeasure = false;
                 textEditor.SelectAll(name, comboInputs[index]);
             }, true));
         }
-        Label("nc.interval", 1);
         float space = w - label;
-        float preset = (space - 90) / 6;
-        ReadOnlySpan<double> choices = [.5, 1, 2, 4, 0];
-        bool valid = ComboInterval(out double beats);
+        float half = (space - 6) / 2;
+        Label("nc.unit", 1);
+        Option(new(x + label, Y(1), half, 30), "nc.measure", comboMeasure, () => SetComboUnit(true));
+        Option(new(x + label + half + 6, Y(1), half, 30), "nc.beat", !comboMeasure, () => SetComboUnit(false));
+        Label("nc.interval", 2);
+        ReadOnlySpan<double> choices = comboMeasure ? [1, 2, 3, 4, 8] : [.5, 1, 2, 3, 4];
+        float preset = (space - 90) / choices.Length;
+        bool intervalValid = ComboInterval(out double beats, out int measures);
+        bool valid = intervalValid;
         for (int i = 0; i < choices.Length; i++)
         {
             double choice = choices[i];
-            string text = choice == 0 ? L.Get("nc.measure") : choice == .5 ? "1/2" : $"{choice:0}/1";
-            var box = new Rect(x + label + i * preset, Y(1), (i == 4 ? 2 : 1) * preset - 5, 30);
+            string text = comboMeasure ? $"{choice:0}" : choice == .5 ? "1/2" : $"{choice:0}/1";
+            var box = new Rect(x + label + i * preset, Y(2), preset - 5, 30);
             c.Fill(box, Surface, 4);
-            Button(c, box, text, () =>
-            {
-                comboMeasure = choice == 0;
-                if (!comboMeasure) comboInputs[0] = choice.ToString(CultureInfo.InvariantCulture);
-            }, valid && choice == beats, fontSize: 12, textPadding: 7);
+            Button(c, box, text, () => comboInputs[0] = choice.ToString(CultureInfo.InvariantCulture),
+                valid && choice == (comboMeasure ? measures : beats), fontSize: 12, textPadding: 7);
         }
-        Field(0, new(x + w - 88, Y(1), 88, 30), valid);
-        Label("nc.crossing", 2);
-        float half = (space - 6) / 2;
-        Option(new(x + label, Y(2), half, 30), "nc.previous", !comboNext, () => comboNext = false);
-        Option(new(x + label + half + 6, Y(2), half, 30), "nc.next", comboNext, () => comboNext = true);
-        Label("nc.scope", 3);
+        Field(0, new(x + w - 88, Y(2), 88, 30), valid);
+        Label("nc.crossing", 3);
+        Option(new(x + label, Y(3), half, 30), "nc.previous", !comboNext, () => comboNext = false);
+        Option(new(x + label + half + 6, Y(3), half, 30), "nc.next", comboNext, () => comboNext = true);
+        Label("nc.scope", 4);
         float third = (space - 12) / 3;
         bool selection = comboEnabled && comboSelection.Count > 0 && conversion is { Success: true };
-        Option(new(x + label, Y(3), third, 30), "nc.new", !comboEnabled || comboScope == ComboScope.New, () => comboScope = ComboScope.New);
-        Option(new(x + label + third + 6, Y(3), third, 30), "nc.preserve", selection && comboScope == ComboScope.Preserve,
+        Option(new(x + label, Y(4), third, 30), "nc.new", !comboEnabled || comboScope == ComboScope.New, () => comboScope = ComboScope.New);
+        Option(new(x + label + third + 6, Y(4), third, 30), "nc.preserve", selection && comboScope == ComboScope.Preserve,
             () => comboScope = ComboScope.Preserve, selection);
-        Option(new(x + label + 2 * third + 12, Y(3), third, 30), "nc.restore", selection && comboScope == ComboScope.Restore,
+        Option(new(x + label + 2 * third + 12, Y(4), third, 30), "nc.restore", selection && comboScope == ComboScope.Restore,
             () => comboScope = ComboScope.Restore, selection);
         string hint = !comboEnabled || comboScope == ComboScope.New ? "nc.hint" : comboScope == ComboScope.Preserve ? "nc.keepHint" : "nc.restoreHint";
-        c.Text(L.Get(hint), x, Y(4) + 4, 12, Muted, w);
+        c.Text(L.Get(hint), x, Y(5) + 4, 12, Muted, w);
         if (comboPlan is { } plan)
             c.Text($"{L.Get("tools.newComboAbbreviation")}  +{plan.Added}  −{plan.Removed}", x + w - 135, r.Y + 16, 13, Accent, 135, true);
-        c.Line(x, Y(5) - 8, x + w, Y(5) - 8, Grid);
-        c.Text(L.Get("nc.colours"), x, Y(5) + 5, 14, Foreground, w, true);
+        c.Line(x, Y(6) - 8, x + w, Y(6) - 8, Grid);
+        c.Text(L.Get("nc.colours"), x, Y(6) + 5, 14, Foreground, w, true);
         ReadOnlySpan<uint> palette = [0xF2C66D, 0x69DDB5, 0x76C7FF, 0xB09CFF, 0xFA9ED6, 0xFF807E, 0xFFFFFF];
         for (int i = 1; i <= 2; i++)
         {
             int field = i;
-            float y = Y(i + 5);
+            float y = Y(i + 6);
             bool colourValid = ComboColourValue(comboInputs[i], out uint colour);
             valid &= colourValid;
-            Label(i == 1 ? "nc.manual" : "nc.auto", i + 5);
+            Label(i == 1 ? "nc.manual" : "nc.auto", i + 6);
             c.Text(L.Get("tools.newComboAbbreviation"), x + label, y + 4, 15, colourValid ? colour : Muted, 34, true);
             float step = Math.Clamp((space - 218) / palette.Length, 0, 28);
             for (int j = 0; step >= 10 && j < palette.Length; j++)
@@ -230,7 +241,7 @@ public sealed partial class EditorView
                 (field == 1 ? LibrarySettings.DefaultManualComboColour : LibrarySettings.DefaultAutoComboColour).ToString("X6"));
         }
         c.Line(x, r.Bottom - 49, x + w, r.Bottom - 49, Grid);
-        if (!valid) c.Text(L.Get("nc.invalid"), x, r.Bottom - 32, 12, Error, w - 209);
+        if (!valid) c.Text(L.Get(intervalValid ? "song.invalidHex" : comboMeasure ? "nc.invalidMeasure" : "nc.invalid"), x, r.Bottom - 32, 12, Error, w - 209);
         Button(c, new(x + w - 200, r.Bottom - 40, 94, 30), L.Get("mac.cancel"), CloseComboDialog);
         Button(c, new(x + w - 100, r.Bottom - 40, 100, 30), L.Get("library.apply"), ApplyComboDialog, active: true, enabled: valid);
     }

@@ -6,7 +6,8 @@ public sealed class AutoComboState
 {
     public bool Enabled { get; set; }
     // Zero follows the meter of each red point.
-    public double Beats { get; set; } = 1;
+    public double Beats { get; set; }
+    public int Measures { get; set; } = 1;
     public bool JoinNext { get; set; }
     public HashSet<Guid> Managed { get; private set; } = [];
     public HashSet<ComboTarget> Manual { get; private set; } = [];
@@ -17,12 +18,12 @@ public sealed class AutoComboState
 
     internal AutoComboState DeepClone() => new()
     {
-        Enabled = Enabled, Beats = Beats, JoinNext = JoinNext,
+        Enabled = Enabled, Beats = Beats, Measures = Measures, JoinNext = JoinNext,
         Managed = new(Managed), Manual = new(Manual), Suppressed = new(Suppressed)
     };
 
     internal static bool Equal(AutoComboState? a, AutoComboState? b) => a == b || a is not null && b is not null
-        && a.Enabled == b.Enabled && a.Beats == b.Beats && a.JoinNext == b.JoinNext
+        && a.Enabled == b.Enabled && a.Beats == b.Beats && a.Measures == b.Measures && a.JoinNext == b.JoinNext
         && a.Managed.SetEquals(b.Managed) && a.Manual.SetEquals(b.Manual) && a.Suppressed.SetEquals(b.Suppressed);
 }
 
@@ -96,7 +97,7 @@ public sealed class AutoComboResolver
         if (i < red.Length && red[i] - time <= 2) time = red[i];
         else if (i > 0 && time - red[i - 1] <= 2) time = red[i - 1];
         var at = timing.At(tail ? Math.BitDecrement(time) : time);
-        double step = at.BeatLengthMs * (state.Beats == 0 ? at.Meter : state.Beats);
+        double step = at.BeatLengthMs * (state.Beats == 0 ? (double)at.Meter * state.Measures : state.Beats);
         double position = (time - at.OffsetMs) / step;
         double nearest = Math.Round(position);
         double index = Math.Abs(time - (at.OffsetMs + nearest * step)) <= 2 + 1e-7 ? nearest - (tail ? 1 : 0) : Math.Floor(position);
@@ -107,10 +108,10 @@ public sealed class AutoComboResolver
         ? Math.Max(Bucket(e.Start), Bucket(e.End, true)) : Bucket(e.Start);
 
     public static (AutoComboState State, int Added, int Removed) PlanSelection(MapDocument map,
-        IReadOnlySet<Guid> ids, bool preserveManual, double beats, bool joinNext, CatchConversionResult conversion)
+        IReadOnlySet<Guid> ids, bool preserveManual, double beats, bool joinNext, CatchConversionResult conversion, int measures = 1)
     {
         var state = map.AutoCombo?.DeepClone() ?? new();
-        state.Enabled = true; state.Beats = beats; state.JoinNext = joinNext;
+        state.Enabled = true; state.Beats = beats; state.Measures = measures; state.JoinNext = joinNext;
         var resolver = new AutoComboResolver(map, null, joinNext
             ? conversion.Sliders.ToDictionary(s => s.SourceId, s => s.StartTimeMs + s.DurationMs) : null, state);
         var selected = new HashSet<double>();

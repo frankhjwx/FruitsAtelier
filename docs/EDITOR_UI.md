@@ -1792,12 +1792,14 @@ The four left tool buttons show multiline operation hints. FSlider's hint follow
 
 Hover **New Combo (Q)** and click **Configure NC…**. The button and Q still
 toggle NC. **Enable Auto NC for this difficulty** starts managing new notes.
-Existing notes and their beat intervals stay protected. Turning Auto NC off
+Existing notes and their intervals stay protected. Turning Auto NC off
 leaves the current flags in place.
 
-The interval defaults to one beat. Choose a preset, follow the current meter
-with **1 measure**, or enter 0.0625–64 beats. Each red timing point starts
-a fresh grid, independent of Beat Snap and SV. The first note in a nonempty
+The default interval is **1 measure**. Choose 1, 2, 3, 4 or 8 measures,
+or enter a positive whole number. Each measure follows the active meter.
+For shorter divisions, switch to **Beats** and select a preset or enter
+0.0625–64 beats. Each red timing point starts a fresh grid, independent
+of Beat Snap and SV. The first note in a nonempty
 interval starts a combo, including when it falls between grid lines. Positions
 within 2 ms of a boundary count as on it. The first note in the map and the
 first one after a banana shower already start combos.

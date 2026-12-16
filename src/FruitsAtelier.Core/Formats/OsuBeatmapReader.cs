@@ -203,7 +203,7 @@ public static class OsuBeatmapReader
     public static void Validate(MapDocument document)
     {
         if (!Enum.IsDefined(document.SliderImportState)) throw new InvalidDataException(L.Get("core.project.schema"));
-        if (document.AutoCombo is { } combo && (!double.IsFinite(combo.Beats)
+        if (document.AutoCombo is { } combo && (combo.Measures < 1 || !double.IsFinite(combo.Beats)
             || combo.Beats != 0 && combo.Beats is < .0625 or > 64
             || combo.Manual.Any(t => !double.IsFinite(t.OffsetMs) || t.OffsetMs < 0)
             || combo.Suppressed.Any(time => !double.IsFinite(time))))
