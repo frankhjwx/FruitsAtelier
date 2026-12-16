@@ -10,16 +10,21 @@ internal static class Mp3Timeline
     internal static int LeadingFrames(string path)
     {
         using var input = File.OpenRead(path);
+        var frame = ReadFirstFrame(input);
+        if (frame is null || frame.SampleCount != 1152) return 0;
+        return LeadingFrames(frame.RawData, frame.ChannelMode == ChannelMode.Mono, frame.SampleCount);
+    }
+
+    internal static Mp3Frame? ReadFirstFrame(Stream input)
+    {
         Span<byte> header = stackalloc byte[10];
         if (input.Read(header) == 10 && header[..3].SequenceEqual("ID3"u8))
         {
-            if ((header[6] | header[7] | header[8] | header[9]) >= 128) return 0;
+            if ((header[6] | header[7] | header[8] | header[9]) >= 128) return null;
             input.Position = 10L + (header[6] << 21 | header[7] << 14 | header[8] << 7 | header[9]);
         }
         else input.Position = 0;
-        var frame = Mp3Frame.LoadFromStream(input);
-        if (frame is null || frame.SampleCount != 1152) return 0;
-        return LeadingFrames(frame.RawData, frame.ChannelMode == ChannelMode.Mono, frame.SampleCount);
+        return Mp3Frame.LoadFromStream(input);
     }
 
     internal static int LeadingFrames(byte[] frame, bool mono, int samplesPerFrame)

@@ -8,15 +8,26 @@ internal static class SeekAlignmentTests
         var failures = new List<string>();
         foreach (string file in Directory.GetFiles(Path.Combine(root, "artifacts", "beatmaps"), "*.mp3", SearchOption.AllDirectories).Take(2))
         {
-            using var sequential = MediaFoundationAudioReader.Open(file);
-            using var memory = new MemoryStream();
-            sequential.CopyTo(memory);
-            byte[] baseline = memory.ToArray();
-            int alignment = sequential.WaveFormat.BlockAlign;
-            int bytesPerSecond = sequential.WaveFormat.AverageBytesPerSecond;
+            byte[] baseline;
+            using (var sequential = MediaFoundationAudioReader.Open(file, allowParallel: false))
+            {
+                baseline = new byte[sequential.Length];
+                sequential.ReadExactly(baseline, 0, baseline.Length);
+            }
             using var seeking = MediaFoundationAudioReader.Open(file);
-            foreach (double targetMs in new[] { 12345.0, 200.0, 17123.0, sequential.TotalTime.TotalMilliseconds / 2,
-                1100.0, sequential.TotalTime.TotalMilliseconds - 100, sequential.TotalTime.TotalMilliseconds, 0.0 })
+            if (seeking.Length != baseline.Length) throw new Exception("MP3 duration differs from continuous decode.");
+            var buffer = new byte[65536];
+            for (int offset = 0; offset < baseline.Length; offset += buffer.Length)
+            {
+                int size = Math.Min(buffer.Length, baseline.Length - offset);
+                seeking.ReadExactly(buffer, 0, size);
+                if (!buffer.AsSpan(0, size).SequenceEqual(baseline.AsSpan(offset, size)))
+                    throw new Exception($"{Path.GetFileName(file)} differs from continuous decode in the block at byte {offset}.");
+            }
+            int alignment = seeking.WaveFormat.BlockAlign;
+            int bytesPerSecond = seeking.WaveFormat.AverageBytesPerSecond;
+            foreach (double targetMs in new[] { 12345.0, 200.0, 17123.0, seeking.TotalTime.TotalMilliseconds / 2,
+                1100.0, seeking.TotalTime.TotalMilliseconds - 100, seeking.TotalTime.TotalMilliseconds, 0.0 })
             {
                 long desired = (long)(targetMs * bytesPerSecond / 1000);
                 desired -= desired % alignment;
@@ -28,7 +39,7 @@ internal static class SeekAlignmentTests
                     && baseline.AsSpan((int)desired, count).SequenceEqual(actual.AsSpan(0, count));
                 if (!same)
                 {
-                    var lag = FindLag(baseline, actual, (int)desired, sequential.WaveFormat, 0);
+                    var lag = FindLag(baseline, actual, (int)desired, seeking.WaveFormat, 0);
                     string diagnosis = $"{Path.GetFileName(file)} seek {targetMs:0.###}ms: sample mismatch, best correlation offset {lag.OffsetMs:0.###}ms (r={lag.Score:0.000})";
                     Console.WriteLine("  " + diagnosis);
                     failures.Add(diagnosis);

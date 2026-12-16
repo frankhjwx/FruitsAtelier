@@ -1106,7 +1106,7 @@ The repository contains synthetic format fixtures, older `.catchproj` compatibil
 
 - The two real-beatmap checks enabled by default in Formats need external beatmaps under `artifacts/beatmaps`. `--skip-external-fixtures` skips them and is used by CI and Mac scripts.
 - Core's `--fixtures` option enables additional real-beatmap checks.
-- A full Windows `Audio.Tests` run needs a default audio device and MP3 fixtures under `artifacts/beatmaps`. `--recovery-check` runs only injected output-failure checks; `--lifecycle-check` runs only playback lifecycle checks.
+- A full Windows `Audio.Tests` run needs a default audio device and two MP3 fixtures under `artifacts/beatmaps`. To exercise parallel loading, use two-minute or longer MPEG-1 Layer III tracks on a machine with at least four logical processors. The suite compares all PCM bytes against continuous decoding before checking seeks. `--recovery-check` runs only injected output-failure checks. `--lifecycle-check` runs only playback lifecycle checks.
 - Tests using a specific default skin or user project depend on uncommitted local files. Check test output for skipped cases.
 
 `App.Tests --hitsound-check` checks sample resolution, preview scheduling and

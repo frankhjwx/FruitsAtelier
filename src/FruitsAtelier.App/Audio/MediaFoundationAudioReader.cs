@@ -17,12 +17,28 @@ internal sealed class MediaFoundationAudioReader : WaveStream
     private long position;
     private bool disposed;
 
-    private MediaFoundationAudioReader(MediaFoundationReader decoder, Func<bool>? cancelled, int leadingFrames)
+    private MediaFoundationAudioReader(MediaFoundationReader decoder, Func<bool>? cancelled, int leadingFrames, byte[][]? decoded)
     {
         format = decoder.WaveFormat;
-        chunkSize = 65536 / format.BlockAlign * format.BlockAlign;
-        chunks = new();
-        // Continuous decoding makes later seeks frame-exact; the logical origin excludes MP3 codec padding.
+        if (decoded is not null)
+        {
+            chunks = new(decoded);
+            chunkSize = decoded[0].Length;
+            length = (long)(decoded.Length - 1) * chunkSize + decoded[^1].Length;
+        }
+        else
+        {
+            chunkSize = 65536 / format.BlockAlign * format.BlockAlign;
+            chunks = new();
+            length = DecodeSequentially(decoder, cancelled);
+        }
+        leadingBytes = Math.Clamp((long)leadingFrames * format.BlockAlign, -528L * format.BlockAlign, length);
+        length -= leadingBytes;
+    }
+
+    private long DecodeSequentially(MediaFoundationReader decoder, Func<bool>? cancelled)
+    {
+        long bytes = 0;
         while (true)
         {
             if (cancelled?.Invoke() == true) throw new OperationCanceledException(L.Get("audio.cancelled"));
@@ -36,17 +52,16 @@ internal sealed class MediaFoundationAudioReader : WaveStream
                 used += count;
             }
             if (used == 0) break;
-            if ((length += used) > maximumDecodedBytes)
+            if ((bytes += used) > maximumDecodedBytes)
                 throw new InvalidDataException(L.Get("audio.cacheLimit"));
             if (used % format.BlockAlign != 0) throw new InvalidDataException(L.Get("audio.incompleteFrame"));
             chunks.Add(chunk);
             if (used < chunk.Length) break;
         }
-        leadingBytes = Math.Clamp((long)leadingFrames * format.BlockAlign, -528L * format.BlockAlign, length);
-        length -= leadingBytes;
+        return bytes;
     }
 
-    public static MediaFoundationAudioReader Open(string path, Func<bool>? cancelled = null)
+    public static MediaFoundationAudioReader Open(string path, Func<bool>? cancelled = null, bool allowParallel = true)
     {
         lock (lifetimeLock)
         {
@@ -56,7 +71,9 @@ internal sealed class MediaFoundationAudioReader : WaveStream
         try
         {
             using var decoder = new MediaFoundationReader(path, new() { SingleReaderObject = true });
-            return new(decoder, cancelled, Mp3Timeline.LeadingFrames(path));
+            int leadingFrames = Mp3Timeline.LeadingFrames(path);
+            var decoded = allowParallel ? ParallelMp3Decoder.TryDecode(path, decoder.WaveFormat, maximumDecodedBytes, cancelled) : null;
+            return new(decoder, cancelled, leadingFrames, decoded);
         }
         finally { ReleaseRuntime(); }
     }
