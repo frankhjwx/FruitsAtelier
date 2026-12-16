@@ -474,6 +474,7 @@ public sealed partial class EditorView
     private void RightClickCanvas(float x, float y)
     {
         if (!plot.Contains(x, y)) return;
+        if (TryEditCorridorPoint(x, y, CorridorPointAction.RestoreOrRemove)) return;
         if (draftBanana != Guid.Empty) { FinishBanana(x, y); return; }
         if (draftTrack != Guid.Empty)
         {

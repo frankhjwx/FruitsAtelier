@@ -32,12 +32,54 @@ public sealed partial class EditorView
     {
         if (brush) return path.Nodes.Select(n => new SliderVertex(n.Id, Point(n), SliderCurveType.Linear)).ToList();
         var vertices = SliderControlEditing.Vertices(path);
-        // A straight segment exposes one midpoint. It becomes a real quadratic
-        // control only if the user bends it.
+        // Midpoints on straight segments remain virtual until edited.
         for (int i = vertices.Count - 2; i >= 0; i--)
             if (vertices[i].Type == SliderCurveType.Linear && vertices[i + 1].Type is not null)
                 vertices.Insert(i + 1, new(Guid.Empty, MapPoint.Lerp(vertices[i].Point, vertices[i + 1].Point, .5), null));
         return vertices;
+    }
+
+    private enum CorridorPointAction { InsertOrStraighten, ToggleBoundary, RestoreOrRemove }
+
+    private bool TryEditCorridorPoint(float x, float y, CorridorPointAction action)
+    {
+        if (tool != Tool.Select || AspirePlacement || IsOsuCanvas || notesLocked || LegacyDropletRefreshBusy
+            || history.HasActiveTransaction || drag != DragKind.None || SelectedDtb() is not { Kind: DtbKind.Corridor } element
+            || !dtbWalls.TryGetValue(element.Group, out var wall) || wall.Nodes.Count < 2) return false;
+
+        var path = CorridorCentre(wall);
+        var controls = PathControls(path, false);
+        var hit = controls.Where(v => Near(v.Point, x, y, 7)).OrderBy(v => PointerDistance(v.Point, x, y))
+            .ThenBy(v => v.Type is null).FirstOrDefault();
+        try
+        {
+            if (hit is null)
+            {
+                if (action != CorridorPointAction.InsertOrStraighten) return false;
+                var point = MapAt(x, y, anchorSnap, clampX: false);
+                if (point.TimeMs <= path.Nodes[0].TimeMs || point.TimeMs >= path.Nodes[^1].TimeMs) return false;
+                var source = HitCatchObject(x, y)?.SourceId ?? HitSliderLocation(x, y)?.Id ?? HitBananaRectangle(x, y)?.Id;
+                if (source.HasValue && !objectSelection.Contains(source.Value)) return false;
+                int segment = path.Nodes.FindIndex(n => n.TimeMs > point.TimeMs) - 1;
+                SliderControlEditing.Insert(path, segment, point, ControlCurveMath.ReferenceScale(Document.ApproachRate), allowArcFallback: true);
+            }
+            else if (hit == controls[0] || hit == controls[^1]) return true;
+            else if (hit.Id == Guid.Empty)
+            {
+                if (action == CorridorPointAction.RestoreOrRemove) return true;
+                controls[controls.IndexOf(hit)] = hit with { Id = Guid.NewGuid(), Type = SliderCurveType.Linear };
+                controls.RemoveAll(v => v.Id == Guid.Empty);
+                SliderControlEditing.Apply(path, controls);
+            }
+            else if (action == CorridorPointAction.RestoreOrRemove && hit.Type is null)
+                SliderControlEditing.Remove(path, [hit.Id]);
+            else if (action != CorridorPointAction.InsertOrStraighten || hit.Type is null)
+                SliderControlEditing.ToggleBoundary(path, hit.Id);
+            else return true;
+        }
+        catch (ArgumentException error) { StatusMessage = error.Message; return true; }
+        CommitAspirePlacement(path, element);
+        return true;
     }
 
     private bool TryBeginDtbPath(float x, float y)

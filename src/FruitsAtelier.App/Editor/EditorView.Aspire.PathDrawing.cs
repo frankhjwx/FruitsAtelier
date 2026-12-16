@@ -78,7 +78,7 @@ public sealed partial class EditorView
                 }
             }
             DrawPathLine(c, centre, false, Gold, active ? 2 : 1, active ? .9f : .4f, offset);
-            DrawPathControls(c, centre, false, active, offset);
+            DrawPathControls(c, centre, false, active, offset, corridor: true);
         }
     }
 
@@ -108,7 +108,7 @@ public sealed partial class EditorView
         }
     }
 
-    private void DrawPathControls(ICanvas c, CurveTrack path, bool brush, bool active, double offset = 0)
+    private void DrawPathControls(ICanvas c, CurveTrack path, bool brush, bool active, double offset = 0, bool corridor = false)
     {
         float dx = (float)offset * PlayfieldScale;
         if (active && !brush)
@@ -135,7 +135,9 @@ public sealed partial class EditorView
             lastX = p.X; lastY = p.Y;
             if (p.Y < plot.Y - 8 || p.Y > plot.Bottom + 8) continue;
             c.Circle(p.X + dx, p.Y, active ? 6 : 4, Background);
-            Diamond(c, p.X + dx, p.Y, active ? 5.5f : 3.5f, active ? Gold : Accent);
+            if (corridor && active && node != path.Nodes[0] && node != path.Nodes[^1])
+                c.Circle(p.X + dx, p.Y, 5, Error);
+            else Diamond(c, p.X + dx, p.Y, active ? 5.5f : 3.5f, active ? Gold : Accent);
         }
     }
 }

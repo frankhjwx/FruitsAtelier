@@ -2512,10 +2512,14 @@ divisor. **Break apart** releases individual fruits and wall sliders in one
 undo step. Project files retain grouping. Exported `.osu` files contain
 the resulting circles and sliders.
 
-In **Select**, click a corridor or its centre line. Drag a diamond to
-move an anchor or a round handle to bend the curve. A straight segment
-has a midpoint handle. Both slider walls and the enabled side fills
-follow the centre line. The gap and beat subdivision stay fixed.
+In **Select**, click a corridor or its centre line. Drag an endpoint
+diamond or a red point to move an anchor. Drag a hollow handle to bend
+the curve. Ctrl+click between the start and end times to insert a control
+at the pointer. Ctrl+click a handle, including a straight segment's midpoint,
+to make it a red segment boundary. Double-click an interior point to toggle
+that boundary. Right-click a red point to restore a curved control, then
+right-click the control to remove it. Each edit updates both walls and the
+enabled side fills in one undo step, keeping the gap and beat subdivision.
 
 Hover over **Fill rect** in the fourth DTB tool slot. Drag a rectangle to
 fill the current beat subdivisions with columns spaced by **Step**.

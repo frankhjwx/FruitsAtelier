@@ -62,6 +62,15 @@ internal static class SliderBpmRenderCheck
                 Click(field.X + field.Width * (float)member.X / 512, field.Bottom - (float)((member.TimeMs - editor.ViewStartMs) * editor.PixelsPerMs));
                 if (editor.SelectedObjectIds.Count != editor.Document.Fruits.Count + 2) throw new InvalidOperationException("Corridor group");
                 Paint("element");
+                var wall = editor.Document.Tracks.First(t => t.Dtb is not null);
+                var control = SliderControlEditing.Vertices(wall).Single(v => v.Type is null).Point;
+                float cx = field.X + field.Width * (float)(control.X - wall.Dtb!.OffsetX) / 512;
+                float cy = field.Bottom - (float)((control.TimeMs - editor.ViewStartMs) * editor.PixelsPerMs);
+                editor.PointerDown(cx, cy, 0, false, true);
+                editor.PointerUp(cx, cy, 0); Paint("corridor-boundary");
+                if (editor.Document.Tracks.Count(t => t.Dtb is not null && t.Nodes.Count == 3) != 2)
+                    throw new InvalidOperationException("Corridor boundary " + editor.StatusMessage);
+                editor.KeyDown('Z', true, false); Paint();
                 editor.KeyDown('Z', true, false); Paint();
                 var grid = editor.ToolButtonBounds[3];
                 editor.PointerMove(grid.X + 8, grid.Y + 8, false, false); Paint("grid-tools");

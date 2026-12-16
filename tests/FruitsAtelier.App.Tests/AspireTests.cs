@@ -304,6 +304,8 @@ internal static class AspireTests
             ("dtb.right", DtbSides.Right), ("dtb.both", DtbSides.Both) })
         {
             Mode(2, key);
+            var mode = view.SliderMode;
+            if (side == DtbSides.None) view.SetSliderEditingMode(SliderEditingMode.OsuLegacy);
             ui.ClickMap(1000, 256); ui.ClickMap(2000, 256); ui.Key(13);
             var group = view.Document.Tracks;
             Check(group.Count == 2 && group.All(t => t.Dtb?.Sides == side), key + " walls " + view.StatusMessage);
@@ -312,6 +314,23 @@ internal static class AspireTests
                 && fruits.All(f => f.TimeMs % 125 == 0 && (f.X < 192 && side.HasFlag(DtbSides.Left)
                     || f.X > 320 && side.HasFlag(DtbSides.Right))), key + " subdivisions " + fruits.Length);
             Check(OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches, "Corridor output");
+            if (side == DtbSides.None)
+            {
+                var straight = view.Document.DeepClone();
+                ui.Key('1'); ui.ClickMap(1500, 256);
+                ui.ClickMap(1500, 256, ctrl: true);
+                Check(view.Document.Tracks.All(t => t.Nodes.Count == 3 && t.Nodes[1].TimeMs == 1500),
+                    "Ctrl-click promotes a straight midpoint to a boundary");
+                var mid = ui.ScreenAt(1500, 256);
+                view.PointerDoubleClick(mid.X, mid.Y, false, false); ui.Paint();
+                Check(view.Document.Tracks.All(t => SliderControlEditing.Vertices(t) is [_, { Type: null }, _]),
+                    "Double-click merges the segments");
+                ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+                ui.ClickMap(1500, 256); ui.ClickMap(1500, 130, ctrl: true);
+                Check(view.SelectedObjectIds.Count == 3 && view.Document.ContentEquals(straight),
+                    "Ctrl-click on an unrelated fruit extends the selection");
+                view.SetSliderEditingMode(mode);
+            }
             if (side == DtbSides.Both)
             {
                 var copy = ProjectSerializer.Read(ProjectSerializer.Serialize(view.Document));
@@ -321,6 +340,40 @@ internal static class AspireTests
                     "Multi-difficulty DTB round trip");
                 ui.Key('1'); ui.ClickMap(1500, 384);
                 Check(view.SelectedObjectIds.Count == 56, "Select from side fruit");
+                int initialCount = SliderControlEditing.Vertices(copy.Tracks[0]).Count;
+                bool HasControl(CurveTrack wall) => SliderControlEditing.Vertices(wall).Any(v => v.Type is null
+                    && Math.Abs(v.Point.TimeMs - 1500) < .1 && Math.Abs(v.Point.X - wall.Dtb!.OffsetX - 288) < .1);
+                ui.ClickMap(1500, 288, ctrl: true);
+                var curved = view.Document.DeepClone();
+                Check(curved.Tracks.Count == 2 && curved.Tracks.All(t => HasControl(t)
+                    && SliderControlEditing.Vertices(t).Count == initialCount + 1), "Ctrl-click inserts a control on both walls " + view.StatusMessage);
+                ui.ClickMap(1500, 288, ctrl: true);
+                var corner = view.Document.DeepClone();
+                Check(corner.Tracks.Count == 2 && corner.Tracks.All(t => t.Nodes.Count == 3
+                    && Math.Abs(t.Nodes[1].X - t.Dtb!.OffsetX - 288) < .1 && Math.Abs(t.Nodes[1].TimeMs - 1500) < .1)
+                    && corner.Fruits.Any(f => f.TimeMs == 1500 && Math.Abs(f.X - 416) < .1)
+                    && corner.Fruits.Any(f => f.TimeMs == 1500 && Math.Abs(f.X - 160) < .1)
+                    && OsuBeatmapWriter.Serialize(corner).ObjectSequenceMatches, "Red point splits both walls and updates fills");
+                var point = ui.ScreenAt(1500, 288);
+                void RightClickPoint()
+                {
+                    view.PointerDown(point.X, point.Y, 2, false, false);
+                    view.PointerUp(point.X, point.Y, 2); ui.Paint();
+                }
+                RightClickPoint();
+                Check(view.Document.Tracks.All(HasControl),
+                    "Right-click restores a curved corridor control");
+                RightClickPoint();
+                Check(view.Document.Tracks.Count == 2 && view.Document.Tracks.All(t => !HasControl(t)
+                    && SliderControlEditing.Vertices(t).Count == initialCount),
+                    "Right-click removes the control and keeps the corridor");
+                ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(corner), "Undo corridor control removal and restore");
+                ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(curved), "Undo red point");
+                ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(copy), "Undo corridor insertion");
+                ui.ClickMap(1500, 384);
                 ui.DownMap(2000, 256); ui.MoveMap(2000, 320); ui.UpMap(2000, 320);
                 Check(view.Document.Tracks.All(t => Math.Abs(t.Nodes[^1].X - t.Dtb!.OffsetX - 320) < .1)
                     && view.Document.Fruits.Any(f => f.TimeMs == 2000 && f.X == 192)

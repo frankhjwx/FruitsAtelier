@@ -323,6 +323,7 @@ public sealed partial class EditorView
             return;
         }
         if (!plot.Contains(x, y)) return;
+        if (ctrl && !shift && TryEditCorridorPoint(x, y, CorridorPointAction.InsertOrStraighten)) return;
         if (!ctrl && !shift && tool == Tool.Select && !AspirePlacement && TryBeginDtbPath(x, y)) return;
         if (GridActive && gridTool != GridTool.Rect && draftTrack == Guid.Empty && !ResolveGridTarget(x, y)) return;
         if (FillingShape || GridActive && gridTool != GridTool.Curve || DodgeActive && tool == Tool.Fruit)
@@ -994,6 +995,8 @@ public sealed partial class EditorView
         if (FillingShape || GridActive && gridTool != GridTool.Curve || ctrl || tool == Tool.Fruit) { PointerDown(x, y, 0, shift, ctrl); return; }
         if (!LegacyMode && draftTrack != Guid.Empty && SelectedTrack is { } draft && Near(Point(draft.Nodes[^1]), x, y, 8))
         { draft.Nodes[^1].HandleOut = default; draftStraight = true; return; }
+        if (!shift && plot.Contains(x, y) && !buttonTargetIsUnavailable()
+            && TryEditCorridorPoint(x, y, CorridorPointAction.ToggleBoundary)) return;
         if (menu < 0 && contextItems.Count == 0 && editField < 0 && LegacyDoubleClick(x, y)) return;
         if (drag != DragKind.None || buttonTargetIsUnavailable()) return;
         Guid sourceId = Guid.Empty;

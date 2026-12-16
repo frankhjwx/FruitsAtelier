@@ -1895,7 +1895,8 @@ window and exercises cancellation at its supported sizes and DPI scales.
 `App.Tests --aspire-check` covers the Catch palette, DTB gap, distribution,
 Medium defaults, fixed spacing, Pen, Legacy and Freehand corridors, four side
 fills across red lines, grouped selection, inspector edits, break, copy,
-project persistence, corridor handles, intersecting cuts, restored cells,
+project persistence, corridor handles, control insertion, red segment
+boundaries, intersecting cuts, restored cells,
 empty rectangles, brush edits, simultaneous slider export, dodge
 routing, gesture cancellation, free and snapped fills with canvas snap off,
 image masks, history and exported red timing in English and Chinese.
