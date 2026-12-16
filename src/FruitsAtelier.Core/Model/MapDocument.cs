@@ -292,6 +292,7 @@ public sealed partial class MapDocument
     public List<double> DistanceSnapRatios { get; } = new();
     public Dictionary<string, StoryboardAudio> StoryboardAudio { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<EventHitsound> HitsoundOverrides { get; } = new();
+    public List<DtbGrid> DtbGrids { get; } = new();
     public List<Fruit> Fruits { get; } = new();
     public List<CurveTrack> Tracks { get; } = new();
     public List<TimingPoint> TimingPoints { get; } = new();
@@ -319,6 +320,7 @@ public sealed partial class MapDocument
         copy.DistanceSnapRatios.AddRange(DistanceSnapRatios);
         copy.HitsoundOverrides.AddRange(HitsoundOverrides);
         foreach (var pair in StoryboardAudio) copy.StoryboardAudio.Add(pair.Key, pair.Value);
+        copy.DtbGrids.AddRange(DtbGrids.Select(g => g.DeepClone()));
         copy.Fruits.AddRange(Fruits.Select(f => f.DeepClone()));
         copy.Tracks.AddRange(Tracks.Select(t => t.DeepClone()));
         copy.TimingPoints.AddRange(TimingPoints.Select(t => t.DeepClone()));
@@ -375,10 +377,11 @@ public sealed partial class MapDocument
             || DistanceSpacing != other.DistanceSpacing || (!ignoreOsuDistanceSpacing && OsuDistanceSpacing != other.OsuDistanceSpacing)
             || DerandomizeDroplets != other.DerandomizeDroplets || SliderImportState != other.SliderImportState
             || !HitsoundOverrides.SequenceEqual(other.HitsoundOverrides)
-            || Fruits.Count != other.Fruits.Count || Tracks.Count != other.Tracks.Count
+            || DtbGrids.Count != other.DtbGrids.Count || Fruits.Count != other.Fruits.Count || Tracks.Count != other.Tracks.Count
             || TimingPoints.Count != other.TimingPoints.Count || ImportedSliders.Count != other.ImportedSliders.Count
             || BananaShowers.Count != other.BananaShowers.Count || !FileStateEquals(other))
             return false;
+        for (int i = 0; i < DtbGrids.Count; i++) if (!DtbGrids[i].ContentEquals(other.DtbGrids[i])) return false;
         for (int i = 0; i < Fruits.Count; i++)
         {
             var a = Fruits[i]; var b = other.Fruits[i];

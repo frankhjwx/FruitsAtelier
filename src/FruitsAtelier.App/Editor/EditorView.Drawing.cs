@@ -492,6 +492,7 @@ public sealed partial class EditorView
                 PresentationViewStart, PresentationViewStart + plot.Height / pixelsPerMs);
             foreach (var track in Document.Tracks)
             {
+                if (ReplacingCorridor(track.Id) || gridTool == GridTool.Curve && track.Id == draftTrack) continue;
                 bool selected = IsObjectSelected(track.Id);
                 float opacity = selected ? 1 : 0.5f;
                 for (int span = 0; span < track.SpanCount; span++)
@@ -531,6 +532,7 @@ public sealed partial class EditorView
             foreach (var track in Document.Tracks)
             {
                 uint color = track.Kind == CurveKind.Bezier ? Purple : Accent;
+                if (ReplacingCorridor(track.Id)) continue;
                 bool selected = IsObjectSelected(track.Id);
                 float opacity = selected ? 1 : 0.5f;
                 if (DrawingStroke && track.Id == draftTrack) continue;
@@ -567,6 +569,7 @@ public sealed partial class EditorView
         }
         DrawSelectionTransform(c, background: false);
         DrawSelectedDistanceTick(c);
+        DrawDtbPaths(c);
         DrawPlacementGhost(c);
         DrawDrawingGuides(c);
         if (drag == DragKind.Objects && !objectDragTimeline && objectDragSnapPoint is { } snapPoint)
@@ -594,6 +597,7 @@ public sealed partial class EditorView
         {
             float opacity = IsLazerEditing ? LazerCanvasObjectOpacity(item) : 1;
             if (opacity <= 0) continue;
+            if (ReplacingCorridor(item.SourceId) || gridTool == GridTool.Curve && item.SourceId == draftTrack) continue;
             if (StreamDialogVisible && streamTargets.Contains(item.SourceId)) continue;
             var p = Screen(new(item.TimeMs, item.X));
             float radius = (float)(CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512);

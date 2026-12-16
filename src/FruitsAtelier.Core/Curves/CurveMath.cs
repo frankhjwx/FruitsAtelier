@@ -207,7 +207,7 @@ public static class CurveMath
         return errors;
     }
 
-    private static List<string> ValidateTrack(CurveTrack track, bool requireComplete)
+    internal static List<string> ValidateTrack(CurveTrack track, bool requireComplete)
     {
         var errors = new List<string>();
         if (requireComplete && track.Nodes.Count < 2) errors.Add(L.Get("core.curves.minimumAnchors"));

@@ -143,6 +143,7 @@ public sealed partial class EditorView
         string reference = SelectionReference(snapshot!);
         if (!Edit(L.Get("editor.command.cutObjects"), () =>
         {
+            RemoveDtbGrids(ids);
             Document.Fruits.RemoveAll(f => ids.Contains(f.Id));
             Document.Tracks.RemoveAll(t => ids.Contains(t.Id));
             Document.ImportedSliders.RemoveAll(s => ids.Contains(s.Id));
@@ -190,6 +191,8 @@ public sealed partial class EditorView
                         target.Manual.Add(manual with { Id = replacement.NewId });
             }
             DtbElement.RemapGroups(pasted);
+            foreach (var grid in pasted.DtbGrids) grid.TransformFrom(grid, ShiftTime, x => x);
+            Document.DtbGrids.AddRange(pasted.DtbGrids);
             double end = playhead;
             foreach (var fruit in pasted.Fruits)
             {
@@ -334,6 +337,7 @@ public sealed partial class EditorView
             selected.AutoCombo.Manual.UnionWith(state.Manual.Where(t => ids.Contains(t.Id)));
         }
         selected.Fruits.AddRange(Document.Fruits.Where(f => ids.Contains(f.Id)));
+        selected.DtbGrids.AddRange(GridsFor(ids));
         selected.Tracks.AddRange(Document.Tracks.Where(t => ids.Contains(t.Id)));
         selected.ImportedSliders.AddRange(Document.ImportedSliders.Where(s => ids.Contains(s.Id)));
         selected.BananaShowers.AddRange(Document.BananaShowers.Where(s => ids.Contains(s.Id)));

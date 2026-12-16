@@ -30,11 +30,19 @@ DTB elements use schema 55 (single difficulty) or 56 (multiple difficulties).
 `Fruit.Dtb` and `CurveTrack.Dtb` store an immutable group ID, kind, spacing,
 distribution, filled sides, beat divisor and horizontal offset. A row fruit
 or surviving corridor wall retains the relative position needed to recover
-the centre after moving the group. A rectangular grid stores its remaining
-fruits after each cut. Clipboard and pattern placement remap group IDs.
-Breaking clears this membership and keeps the authored parents. Older
-projects without DTB membership retain independent objects and need no
-migration. See [Dodge the Beat](EDITOR_UI.md#dodge-the-beat).
+the centre after moving the group. Clipboard and pattern placement remap
+group IDs. Older projects without DTB membership retain independent objects.
+
+Editable rectangles use schema 57 (single difficulty) or 58 (multiple
+difficulties). Each entry in `MapDocument.DtbGrids` records the two corners,
+each cut's curve and width, and the fruits hidden by the union of the cuts.
+A positive brush scale identifies a freehand polyline and preserves its
+original distance metric. Only visible fruits enter gameplay conversion.
+Each hidden fruit retains its ID when restored. Breaking the group discards
+the frame, paths and hidden cells and releases the visible parents.
+For schema 55/56 grids, the editor infers a frame from the surviving cells.
+Those files do not record the earlier cuts or the removed cells.
+See [Dodge the Beat](EDITOR_UI.md#dodge-the-beat).
 
 Horizontal slider-event edits retain event times and the supported 10x SV ceiling.
 The remaining time to the next event therefore limits horizontal movement, including

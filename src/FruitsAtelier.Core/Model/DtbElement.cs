@@ -18,6 +18,17 @@ public sealed record DtbElement(Guid Group, DtbKind Kind, int Gap, int Step, Dtb
         foreach (var track in copy.Tracks)
             if (track.Dtb is { } wall) track.Dtb = Remap(wall);
 
+        foreach (var grid in copy.DtbGrids)
+        {
+            foreach (var fruit in grid.Hidden)
+            {
+                fruit.Dtb = Remap(fruit.Dtb!);
+                fruit.Id = Guid.NewGuid();
+            }
+            grid.Group = groups[grid.Group];
+            foreach (var cut in grid.Cuts) cut.Path.Id = Guid.NewGuid();
+        }
+
         DtbElement Remap(DtbElement element)
         {
             if (!groups.TryGetValue(element.Group, out var id)) groups[element.Group] = id = Guid.NewGuid();

@@ -73,47 +73,97 @@ public sealed partial class EditorView
         }
     }
 
+    private readonly HashSet<Guid> previouslyHidden = [];
+    private readonly HashSet<Guid> otherCuts = [];
+
     private bool ResolveGridTarget(float x, float y)
     {
         if (notesLocked) { StatusMessage = L.Get("assist.locked"); return false; }
+        EnsureDtbIndex();
+        if (!dtbFrames.ContainsKey(gridTarget)) gridTarget = Guid.Empty;
         if (gridTarget == Guid.Empty && HitCatchObject(x, y) is { } hit && DtbOf(hit.SourceId) is { Kind: DtbKind.Grid } grid)
             gridTarget = grid.Group;
-        cutSource = Document.Fruits.Where(f => f.Dtb is { Kind: DtbKind.Grid } element && element.Group == gridTarget).ToArray();
-        cutIds.Clear();
-        if (cutSource.Length != 0) return true;
-        gridTarget = Guid.Empty;
+        if (gridTarget == Guid.Empty)
+            foreach (var candidate in dtbFrames.Values)
+                if (GridFrame(candidate).Contains(x, y)) gridTarget = candidate.Group;
+        if (dtbFrames.TryGetValue(gridTarget, out var target))
+        {
+            PrepareCut(target);
+            return true;
+        }
         StatusMessage = L.Get("dtb.pickGrid");
         return false;
     }
 
-    private void PreviewCutCurve(CurveTrack curve)
+    private void PrepareCut(DtbGrid grid, DtbCut? moving = null, int movingIndex = -1)
+    {
+        gridTarget = grid.Group;
+        cutSource = Document.Fruits.Where(f => f.Dtb?.Group == grid.Group).Concat(grid.Hidden).ToArray();
+        previouslyHidden.Clear();
+        foreach (var f in grid.Hidden) previouslyHidden.Add(f.Id);
+        otherCuts.Clear();
+        // Only the moving path changes during the drag. Retain the union of every
+        // other lane, including strokes that overlap the moving one completely.
+        if (moving is null) otherCuts.UnionWith(previouslyHidden);
+        else
+        {
+            foreach (var other in grid.Cuts)
+                if (other != moving) AddCut(other, otherCuts);
+                else if (other.BrushScale > 0) AddCut(other, otherCuts, movingIndex);
+            var occupied = Document.Fruits.Where(f => f.Dtb?.Group != grid.Group).Select(Cell).ToHashSet();
+            foreach (var f in grid.Hidden)
+                if (occupied.Contains(Cell(f))) otherCuts.Add(f.Id);
+        }
+        cutIds.Clear();
+        static (double, double) Cell(Fruit f) => (OsuBeatmapWriter.QuantizeTime(f.TimeMs), Math.Round(f.X, MidpointRounding.AwayFromZero));
+    }
+
+    private void AddCut(DtbCut cut, HashSet<Guid> mask, int? exclude = null)
+    {
+        if (cut.BrushScale == 0) AddCurve(cut.Path, cut.Gap, mask);
+        else
+        {
+            var nodes = cut.Path.Nodes;
+            for (int i = 0; i < nodes.Count; i++)
+                if (i != exclude && i != exclude + 1)
+                    AddBrushSegment(Point(nodes[Math.Max(0, i - 1)]), Point(nodes[i]), cut.BrushScale, cut.Gap, mask);
+        }
+    }
+
+    private void PreviewCutCurve(CurveTrack curve, double gap)
+    {
+        cutIds.Clear();
+        AddCurve(curve, gap, cutIds);
+    }
+
+    private void AddCurve(CurveTrack curve, double gap, HashSet<Guid> mask)
     {
         cutCentres.Clear();
-        cutIds.Clear();
         double first = curve.Nodes[0].TimeMs, last = curve.Nodes[^1].TimeMs;
         foreach (var fruit in cutSource)
         {
             if (fruit.TimeMs < first || fruit.TimeMs > last) continue;
             if (!cutCentres.TryGetValue(fruit.TimeMs, out double centre))
                 cutCentres[fruit.TimeMs] = centre = CurveMath.PositionAtTime(curve, fruit.TimeMs);
-            if (Math.Abs(fruit.X - centre) < Gap / 2d) cutIds.Add(fruit.Id);
+            if (Math.Abs(fruit.X - centre) < gap / 2) mask.Add(fruit.Id);
         }
     }
 
-    private void PreviewBrush()
+    private void PreviewBrush() => AddBrushSegment(aspireStroke[Math.Max(0, aspireStroke.Count - 2)], aspireStroke[^1],
+        pixelsPerMs / PlayfieldScale, Gap, cutIds);
+
+    private void AddBrushSegment(MapPoint a, MapPoint b, double scale, double gap, HashSet<Guid> mask)
     {
-        var a = aspireStroke[Math.Max(0, aspireStroke.Count - 2)];
-        var b = aspireStroke[^1];
-        double scale = pixelsPerMs / PlayfieldScale;
         double dx = b.X - a.X, dy = (b.TimeMs - a.TimeMs) * scale;
-        double length = dx * dx + dy * dy;
-        double radius = Gap / 2d;
+        double length = dx * dx + dy * dy, radius = gap / 2;
+        double min = Math.Min(a.TimeMs, b.TimeMs) - radius / scale, max = Math.Max(a.TimeMs, b.TimeMs) + radius / scale;
         foreach (var fruit in cutSource)
         {
+            if (fruit.TimeMs < min || fruit.TimeMs > max) continue;
             double x = fruit.X - a.X, y = (fruit.TimeMs - a.TimeMs) * scale;
             double u = length == 0 ? 0 : Math.Clamp((x * dx + y * dy) / length, 0, 1);
             x -= dx * u; y -= dy * u;
-            if (x * x + y * y < radius * radius) cutIds.Add(fruit.Id);
+            if (x * x + y * y < radius * radius) mask.Add(fruit.Id);
         }
     }
 
@@ -121,34 +171,64 @@ public sealed partial class EditorView
     {
         if (curve is not null)
         {
-            PreviewCutCurve(curve);
-            DrawStrokePath(c, curve, 0);
+            PreviewCutCurve(curve, Gap);
+            if (dtbFrames.TryGetValue(gridTarget, out var grid)) DrawCutLine(c, curve, false, GridFrame(grid), true);
         }
-        if (curve is not null || drag == DragKind.Aspire)
-        {
-            foreach (var fruit in cutSource)
-            {
-                if (!cutIds.Contains(fruit.Id)) continue;
-                var p = Screen(new(fruit.TimeMs, fruit.X));
-                c.Circle(p.X, p.Y, radius, Background, opacity: .75f);
-                c.Line(p.X - 4, p.Y - 4, p.X + 4, p.Y + 4, Gold, 2);
-                c.Line(p.X + 4, p.Y - 4, p.X - 4, p.Y + 4, Gold, 2);
-            }
-        }
+        if (curve is not null || drag == DragKind.Aspire) DrawCutChanges(c, radius);
         if (plot.Contains(mouseX, mouseY) && menu < 0 && contextItems.Count == 0)
             c.Circle(mouseX, mouseY, Gap * PlayfieldScale / 2, Gold, false, 1.5f);
     }
 
-    private void CommitCut()
+    private void DrawCutChanges(ICanvas c, float radius)
     {
-        int count = cutIds.Count;
-        if (count == 0) StatusMessage = L.Get("dtb.noCut");
-        else if (Edit(L.Get("dtb.carve"), () =>
-            Document.Fruits.RemoveAll(f => f.Dtb?.Group == gridTarget && cutIds.Contains(f.Id))))
+        foreach (var f in cutSource)
         {
-            StatusMessage = L.Get("dtb.cut", count);
-            if (count == cutSource.Length) gridTarget = Guid.Empty;
-            Select(Guid.Empty);
+            bool hidden = cutIds.Contains(f.Id) || otherCuts.Contains(f.Id);
+            if (hidden == previouslyHidden.Contains(f.Id)) continue;
+            var p = Screen(new(f.TimeMs, f.X));
+            if (p.Y < plot.Y - radius || p.Y > plot.Bottom + radius) continue;
+            c.Circle(p.X, p.Y, radius, hidden ? Background : Accent, opacity: .75f);
+            if (!hidden) { c.Circle(p.X, p.Y, 3, Foreground); continue; }
+            c.Line(p.X - 4, p.Y - 4, p.X + 4, p.Y + 4, Gold, 2);
+            c.Line(p.X + 4, p.Y - 4, p.X - 4, p.Y + 4, Gold, 2);
+        }
+    }
+
+    private void CommitCut(CurveTrack? curve = null, DtbCut? moving = null)
+    {
+        var path = curve ?? new CurveTrack();
+        if (curve is null)
+            foreach (var p in aspireStroke) path.Nodes.Add(new() { TimeMs = p.TimeMs, X = p.X });
+        var cut = moving is null ? new DtbCut(path, Gap, curve is null ? pixelsPerMs / PlayfieldScale : 0)
+            : moving with { Path = path };
+        if (moving is null && cut.BrushScale > 0)
+        {
+            cutIds.Clear();
+            AddCut(cut, cutIds);
+        }
+        int count = cutIds.Count(id => !previouslyHidden.Contains(id));
+        if (moving is null && cutIds.Count == 0) StatusMessage = L.Get("dtb.noCut");
+        else if (Edit(L.Get("dtb.carve"), () =>
+        {
+            var grid = Document.DtbGrids.Find(g => g.Group == gridTarget);
+            if (grid is null)
+            {
+                grid = dtbFrames[gridTarget].DeepClone();
+                Document.DtbGrids.Add(grid);
+            }
+            if (moving is null) grid.Cuts.Add(cut);
+            else grid.Cuts[grid.Cuts.FindIndex(c => c.Path.Id == path.Id)] = cut;
+            cutIds.UnionWith(otherCuts);
+            var restored = grid.Hidden.Where(f => !cutIds.Contains(f.Id)).ToArray();
+            grid.Hidden.RemoveAll(f => !cutIds.Contains(f.Id));
+            grid.Hidden.AddRange(Document.Fruits.Where(f => f.Dtb?.Group == gridTarget && cutIds.Contains(f.Id)));
+            Document.Fruits.RemoveAll(f => f.Dtb?.Group == gridTarget && cutIds.Contains(f.Id));
+            Document.Fruits.AddRange(restored);
+        }))
+        {
+            focusedCut = path.Id;
+            if (moving is null) { StatusMessage = L.Get("dtb.cut", count); Select(Guid.Empty); }
+            else SelectDtbGroup(gridTarget);
         }
         cutSource = [];
         cutIds.Clear();

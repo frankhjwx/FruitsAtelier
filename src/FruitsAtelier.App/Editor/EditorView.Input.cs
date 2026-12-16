@@ -323,6 +323,7 @@ public sealed partial class EditorView
             return;
         }
         if (!plot.Contains(x, y)) return;
+        if (!ctrl && !shift && tool == Tool.Select && !AspirePlacement && TryBeginDtbPath(x, y)) return;
         if (GridActive && gridTool != GridTool.Rect && draftTrack == Guid.Empty && !ResolveGridTarget(x, y)) return;
         if (FillingShape || GridActive && gridTool != GridTool.Curve || DodgeActive && tool == Tool.Fruit)
         { BeginAspirePlacement(x, y); return; }
@@ -874,7 +875,7 @@ public sealed partial class EditorView
             selectionScaleSide = 0;
             objectDragStart = null;
             EndObjectDragSnap();
-            dragFruits.Clear(); dragTracks.Clear(); dragBananas.Clear();
+            dragGrids = []; dragFruits.Clear(); dragTracks.Clear(); dragBananas.Clear();
             objectDragPrepared = false;
             if (AudioPlaying || pinPlayhead) FollowPlayhead();
         }
@@ -891,7 +892,7 @@ public sealed partial class EditorView
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
         if (ComboDialogVisible) return;
-        if (DrawingStroke || drag == DragKind.Aspire) return;
+        if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) return;
         if (syncModePrompt && SynchronizationVisible) return;
         if (libraryExitConfirmation) return;
         if (MediaRefinementVisible) return;
@@ -1021,7 +1022,7 @@ public sealed partial class EditorView
     {
         if (ComboDialogVisible) return;
         if (libraryExitConfirmation) return;
-        if (drag == DragKind.Aspire) return;
+        if (drag is DragKind.Aspire or DragKind.DtbPath) return;
         if (DrawingStroke)
         {
             if (!ctrl && !ErrorVisible && plot.Contains(x, y))
@@ -1977,7 +1978,7 @@ public sealed partial class EditorView
         selectionScaleSide = 0;
         objectDragStart = null;
         EndObjectDragSnap();
-        dragFruits.Clear(); dragTracks.Clear(); dragBananas.Clear();
+        dragGrids = []; dragFruits.Clear(); dragTracks.Clear(); dragBananas.Clear();
         objectDragPrepared = false;
         draftTrack = Guid.Empty;
         legacyDraft = null; legacyPreviewVertices = null; legacyDragStart = null;
@@ -2224,7 +2225,7 @@ public sealed partial class EditorView
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
         ClearNudgeSnap();
-        if (DrawingStroke || drag == DragKind.Aspire) { if (button == 2) CancelInteraction(); return; }
+        if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
         if (MediaRefinementVisible && !ErrorVisible) { MediaRefinementPointerDown(x, y, button); return; }
         timingContextRequest++;
         if (preparingError) return;
@@ -2251,6 +2252,7 @@ public sealed partial class EditorView
         if (SettingsOwnsInput) { SettingsPointerMove(x, y); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) { mouseX = x; mouseY = y; return; }
         var document = Document;
+        if (drag == DragKind.DtbPath) { MoveDtbPath(x, y); return; }
         if (drag == DragKind.Aspire) { MoveAspirePlacement(x, y); return; }
         try { PointerMoveCore(x, y, shift, ctrl); }
         finally { if (ReferenceEquals(document, Document)) CommitLiveDockEdits(); else InvalidateLiveDocks(); }
@@ -2264,6 +2266,7 @@ public sealed partial class EditorView
         if (SettingsOwnsInput) { SettingsPointerUp(x, y, button); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) return;
         var document = Document;
+        if (drag == DragKind.DtbPath) { if (button == 0) FinishDtbPath(x, y); return; }
         if (drag == DragKind.Aspire) { if (button == 0) FinishAspirePlacement(x, y); return; }
         try { PointerUpCore(x, y, button, shift); }
         finally { if (ReferenceEquals(document, Document)) CommitLiveDockEdits(); else InvalidateLiveDocks(); SaveDockLayoutIfChanged(); }
@@ -2273,7 +2276,7 @@ public sealed partial class EditorView
         ClearNudgeSnap();
         if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
             SetDrawingControlKey(true);
-        if (drag == DragKind.Aspire) { if (virtualKey == 27) CancelInteraction(); return; }
+        if (drag is DragKind.Aspire or DragKind.DtbPath) { if (virtualKey == 27) CancelInteraction(); return; }
         if (DrawingStroke && virtualKey != 27)
         {
             if (!ctrl && !shift && !altHeld && virtualKey is 189 or 187)

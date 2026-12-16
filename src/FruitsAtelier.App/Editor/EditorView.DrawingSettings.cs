@@ -32,7 +32,8 @@ public sealed partial class EditorView
         bool idle = draftTrack == Guid.Empty && draftBanana == Guid.Empty;
         void Mode(int row, string label, bool active, Action change)
         {
-            Button(c, new(x, y + row * 34, 170, 32), L.Get(label), () =>
+            float rowHeight = height / 3;
+            Button(c, new(x, y + row * rowHeight, 170, rowHeight - 2), L.Get(label), () =>
             {
                 change();
                 if (FreehandPlacement || DodgeActive) { Select(Guid.Empty); ChangeTool(Tool.Slider); }
@@ -44,7 +45,6 @@ public sealed partial class EditorView
         Mode(2, "pencil.free", FreehandPlacement, SetFreehandPlacement);
         if (!DodgeActive) return;
         c.Line(x + 171, y + 5, x + 171, area.Bottom - 5, Grid);
-        c.Text(L.Get("aspire.walls"), x + 9, y + 110, 12, Accent, 148, true);
         for (int i = 0; i < 4; i++)
         {
             var side = (DtbSides)i;

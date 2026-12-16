@@ -221,6 +221,7 @@ public sealed partial class EditorView
         BeginPointerDrag(x, y);
     }
 
+    private (DtbGrid Source, DtbGrid Target)[] dragGrids = [];
     private Dictionary<Guid, Fruit> dragFruits = [];
     private Dictionary<Guid, CurveTrack> dragTracks = [];
     private Dictionary<Guid, BananaShower> dragBananas = [];
@@ -248,6 +249,12 @@ public sealed partial class EditorView
                         foreach (double extent in extents)
                             if (extent > 0) selectionScaleMaximum = Math.Min(selectionScaleMaximum, 512 / extent);
                     }
+                dragGrids = [];
+                if (Document.DtbGrids.Count > 0)
+                {
+                    var groups = Document.Fruits.Where(f => objectSelection.Contains(f.Id)).Select(f => f.Dtb?.Group).ToHashSet();
+                    dragGrids = objectDragStart.DtbGrids.Zip(Document.DtbGrids).Where(p => groups.Contains(p.First.Group)).ToArray();
+                }
                 dragFruits = Document.Fruits.ToDictionary(item => item.Id);
                 dragTracks = Document.Tracks.ToDictionary(item => item.Id);
                 dragBananas = Document.BananaShowers.ToDictionary(item => item.Id);
@@ -301,6 +308,12 @@ public sealed partial class EditorView
             IncludeTime(ImportedSliderConverter.EndTimeMs(objectDragStart, slider));
         }
 
+        foreach (var (grid, _) in dragGrids)
+        {
+            foreach (var f in grid.Hidden) { IncludeTime(f.TimeMs); IncludeX(f.X); }
+            foreach (var cut in grid.Cuts)
+                if (cut.BrushScale == 0) IncludeTime(cut.Path.Nodes[0].TimeMs);
+        }
         bool ownSnap = objectSelection.Count == 1 && EndpointSnap(objectSelection.First()) is not null;
         if ((snap || ownSnap) && !(objectDragTimeline && shift && !ownSnap) && double.IsFinite(minTime) && Math.Abs(deltaTime) > .001)
             deltaTime = (ownSnap ? SnapSliderEndpoint(objectSelection.First(), minTime + deltaTime, false)
@@ -318,6 +331,8 @@ public sealed partial class EditorView
             deltaX = ClampVisibleX(SnapX(firstTrack.Nodes[0].X + deltaX) - firstTrack.Nodes[0].X);
         else deltaX = 0;
 
+        foreach (var (source, target) in dragGrids)
+            target.TransformFrom(source, t => t + deltaTime, v => v + deltaX);
         foreach (var source in objectDragStart.Fruits.Where(item => objectSelection.Contains(item.Id)))
         {
             var target = dragFruits[source.Id];

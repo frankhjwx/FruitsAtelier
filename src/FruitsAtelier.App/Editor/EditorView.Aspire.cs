@@ -22,6 +22,7 @@ public sealed partial class EditorView
         corridorScreen = [];
         wallOffsets.Clear();
         fillOverflow = false;
+        if (drag == DragKind.DtbPath) EndDtbPathDrag();
         if (drag == DragKind.Aspire) drag = DragKind.None;
     }
 
@@ -179,8 +180,8 @@ public sealed partial class EditorView
         {
             if (gridTool == GridTool.Curve && corridor is not null && replacement is null)
             {
-                PreviewCutCurve(corridor);
-                CommitCut();
+                PreviewCutCurve(corridor, Gap);
+                CommitCut(corridor);
                 return;
             }
             if (corridor is not null) BuildDodgeRow(Point(corridor.Nodes[0]), corridor, replacement);
@@ -234,6 +235,8 @@ public sealed partial class EditorView
                     }
                     Document.DurationMs = Math.Max(Document.DurationMs, fruits[^1].point.TimeMs);
                 }
+                if (element is { Kind: DtbKind.Grid })
+                    Document.DtbGrids.Add(new() { Group = element.Group, Start = aspireStroke[0], End = aspireStroke[^1] });
                 if (corridor is not null) AddDodgeWalls(corridor, element!, previousWalls);
             }))
             { nextFruitNewCombo = previousCombo; return; }
@@ -251,22 +254,31 @@ public sealed partial class EditorView
         var walls = new List<CurveTrack>();
         foreach (double offset in wallOffsets)
         {
-            var track = previous.FirstOrDefault(t => Math.Sign(t.Dtb!.OffsetX) == Math.Sign(offset));
-            if (track is null)
+            var old = previous.FirstOrDefault(t => Math.Sign(t.Dtb!.OffsetX) == Math.Sign(offset));
+            var track = old?.DeepClone() ?? corridor.DeepClone();
+            if (old is null)
             {
-                track = corridor.DeepClone();
                 track.Id = Guid.NewGuid();
                 track.DropletMode = SliderDropletMode.Derandomize;
                 track.Name = L.Get("editor.track.defaultName", Document.Tracks.Count + 1);
-                foreach (var node in track.Nodes)
-                {
-                    node.Id = Guid.NewGuid();
-                    if (node.OutgoingCurve is { } curve)
-                        foreach (var control in curve.Controls) control.Id = Guid.NewGuid();
-                }
             }
-            double dx = offset - (track.Dtb?.OffsetX ?? 0);
-            foreach (var node in track.Nodes) node.X += dx;
+            else
+            {
+                track.Kind = corridor.Kind;
+                track.Nodes.Clear();
+                track.Nodes.AddRange(corridor.DeepClone().Nodes);
+            }
+            // The walls share geometry but each owns its parent, anchor and control IDs.
+            for (int i = 0; i < track.Nodes.Count; i++)
+            {
+                var node = track.Nodes[i];
+                var original = old?.Nodes.ElementAtOrDefault(i);
+                node.X += offset;
+                node.Id = original?.Id ?? Guid.NewGuid();
+                if (node.OutgoingCurve is { } curve)
+                    for (int j = 0; j < curve.Controls.Count; j++)
+                        curve.Controls[j].Id = original?.OutgoingCurve?.Controls.ElementAtOrDefault(j)?.Id ?? Guid.NewGuid();
+            }
             track.Dtb = element with { OffsetX = offset };
             track.SliderVelocityMultiplier = null;
             Document.Tracks.Add(track);

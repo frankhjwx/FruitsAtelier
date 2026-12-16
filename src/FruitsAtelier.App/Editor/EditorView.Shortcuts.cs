@@ -105,6 +105,7 @@ public sealed partial class EditorView
         if (ids.Count == 0 || notesLocked || !ClipboardInteractionReady) return;
         bool moved = EditSliderRepresentation(L.Get("editor.command.moveObjects"), () =>
         {
+            foreach (var grid in GridsFor(ids)) grid.TransformFrom(grid, t => t + time, v => v + x);
             foreach (var fruit in Document.Fruits.Where(f => ids.Contains(f.Id))) { fruit.TimeMs += time; fruit.X += x; }
             foreach (var track in Document.Tracks.Where(t => ids.Contains(t.Id)))
                 foreach (var node in track.Nodes) { node.TimeMs += time; node.X += x; }
@@ -130,9 +131,15 @@ public sealed partial class EditorView
         {
             foreach (var slider in Document.ImportedSliders.Where(s => ids.Contains(s.Id)))
                 TransformLegacyObject(slider, 0, 0, mirror: true);
-            foreach (var fruit in Document.Fruits.Where(f => ids.Contains(f.Id))) fruit.X = 512 - fruit.X;
+            foreach (var grid in GridsFor(ids)) grid.TransformFrom(grid, t => t, x => 512 - x);
+            foreach (var fruit in Document.Fruits.Where(f => ids.Contains(f.Id)))
+            {
+                fruit.X = 512 - fruit.X;
+                if (fruit.Dtb is { } element) fruit.Dtb = MirrorDtb(element);
+            }
             foreach (var track in Document.Tracks.Where(t => ids.Contains(t.Id)))
             {
+                if (track.Dtb is { } wall) track.Dtb = MirrorDtb(wall);
                 if (track.Stack is { } stack)
                 {
                     stack.StartLeft = !stack.StartLeft;
@@ -150,6 +157,12 @@ public sealed partial class EditorView
             }
         });
     }
+
+    private static DtbElement MirrorDtb(DtbElement element) => element with
+    {
+        OffsetX = -element.OffsetX,
+        Sides = element.Sides switch { DtbSides.Left => DtbSides.Right, DtbSides.Right => DtbSides.Left, _ => element.Sides }
+    };
 
     private static void TransformLegacyObject(ImportedSlider slider, double time, double x, bool mirror = false)
     {

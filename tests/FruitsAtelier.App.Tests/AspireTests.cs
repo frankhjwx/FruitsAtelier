@@ -60,6 +60,10 @@ internal static class AspireTests
                 ui.View.PointerUp(tail.X, tail.Y, 2);
                 Measure("first paint after corridor", 1, _ => ui.Paint());
                 Check(ui.View.Document.Tracks.Count == 2, "Benchmark corridor " + ui.View.StatusMessage);
+                ui.Key('1'); ui.DownMap(2000, 220);
+                for (int i = 0; i < 10; i++) ui.MoveMap(2000, 240 + i);
+                Measure("corridor drag + paint", 100, i => ui.MoveMap(2000, 240 + i % 10));
+                ui.Key(27);
                 ui.Key('Z', ctrl: true);
                 Check(ui.View.Document.ContentEquals(initial), "Benchmark corridor undo");
             }
@@ -148,6 +152,19 @@ internal static class AspireTests
                 ui.ClickMap(3000, 210); ui.Key(13);
                 CheckWalls("Pen", 2000, 3000);
                 Check(CurveMath.PositionAtTime(view.Document.Tracks[0], 2500) > 165, "Pen handles bend the walls");
+                var pen = view.Document.DeepClone();
+                var penHead = pen.Tracks[0].Nodes[0];
+                double handleTime = penHead.TimeMs + penHead.HandleOut.TimeMs;
+                double handleX = penHead.X - pen.Tracks[0].Dtb!.OffsetX + penHead.HandleOut.X;
+                ui.Key('1'); ui.ClickMap(penHead.TimeMs, penHead.X);
+                ui.DownMap(handleTime, handleX); ui.MoveMap(handleTime, 120);
+                Check(view.Document.ContentEquals(pen), "Pen control drag is a detached preview");
+                ui.UpMap(handleTime, 120);
+                Check(view.Document.Tracks.All(w => w.Nodes[0].HandleOut.X < -60)
+                    && view.Document.Tracks.Select(t => t.Id).SequenceEqual(pen.Tracks.Select(t => t.Id)), "Rebend both walls " + view.StatusMessage);
+                ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(pen), "Undo wall handles");
+                ui.Key('B');
                 ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(map), "Walls and row undo together");
                 ui.ClickMap(2000, 4); ui.ClickMap(2500, 140); ui.Key(13);
                 Check(view.Document.Tracks.Count == 1 && view.Document.Tracks[0].Nodes[0].X > 50
@@ -166,9 +183,18 @@ internal static class AspireTests
                 view.PointerDown(end.X, end.Y, 2, false, false); view.PointerUp(end.X, end.Y, 2); ui.Paint();
                 CheckWalls("Legacy", 2000, 3000);
                 Check(view.Document.Tracks.All(t => t.Nodes[0].OutgoingCurve is not null), "Keep Legacy controls");
+                var legacy = view.Document.DeepClone();
+                ui.Key('1'); ui.ClickMap(2000, 200);
+                ui.DownMap(2500, 240); ui.MoveMap(2500, 166); ui.UpMap(2500, 166);
+                Check(view.Document.Tracks.All(w => w.Nodes[0].OutgoingCurve!.Controls[0].Offset.X < -20),
+                    "Rebend Legacy controls " + view.StatusMessage);
+                ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(legacy), "Undo Legacy controls");
                 ui.Key('Z', ctrl: true);
                 var button = view.ToolButtonBounds[2];
                 view.PointerMove(button.X + 8, button.Y + 8, false, false); ui.Paint();
+                Check(!ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.walls") && t.X > button.Right),
+                    "The corridor flyout only lists drawing modes and side fills");
                 ui.ClickText(L.Get("pencil.free"));
                 Check(view.FreehandPlacement && view.DodgeActive, "Corridor drawing flyout");
                 ui.DownMap(2000, 240); ui.MoveMap(2250, 265); ui.MoveMap(2500, 280);
@@ -295,6 +321,13 @@ internal static class AspireTests
                     "Multi-difficulty DTB round trip");
                 ui.Key('1'); ui.ClickMap(1500, 384);
                 Check(view.SelectedObjectIds.Count == 56, "Select from side fruit");
+                ui.DownMap(2000, 256); ui.MoveMap(2000, 320); ui.UpMap(2000, 320);
+                Check(view.Document.Tracks.All(t => Math.Abs(t.Nodes[^1].X - t.Dtb!.OffsetX - 320) < .1)
+                    && view.Document.Fruits.Any(f => f.TimeMs == 2000 && f.X == 192)
+                    && view.Document.Fruits.All(f => f.TimeMs != 2000 || f.X != 384), "Corridor endpoint regenerates both fills");
+                ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(copy), "Undo corridor endpoint");
+                ui.ClickMap(1500, 384);
                 ui.ClickText(L.Get("dtb.both"));
                 Check(view.Document.Tracks.Count == 2 && view.Document.Fruits.Count == 1, "Hollow both sides after placement");
                 SetDimension("dtb.gap", 160);
@@ -318,15 +351,94 @@ internal static class AspireTests
         var carved = view.Document.DeepClone();
         Check(carved.Tracks.Count == 0 && carved.Fruits.Count < grid.Fruits.Count &&
             carved.Fruits.All(f => f.Dtb is null || f.TimeMs != 1500 || f.X != 192), "Curved cut " + view.StatusMessage);
+        Check(carved.DtbGrids.Single().Cuts.Count == 1, "Cut path persists");
+        ui.ClickMap(875, 64); ui.ClickMap(2125, 320); ui.Key(13);
+        var crossed = view.Document.DeepClone();
+        Check(crossed.DtbGrids.Single().Cuts.Count == 2, "Second path spans the frame");
+        Check(ProjectSerializer.Read(ProjectSerializer.Serialize(crossed)).ContentEquals(crossed)
+            && ProjectSerializer.ReadProject(ProjectSerializer.Serialize(BeatmapProject.FromDocuments([crossed])))
+                .Difficulties.Single().Document.ContentEquals(crossed), "Grid and hidden fruits round trip");
+        ui.Key('1');
+        ui.DownMap(1500, 160); ui.MoveMap(1500, 384);
+        Check(view.Document.ContentEquals(crossed), "Detached grid edit");
+        ui.Key(27); ui.UpMap(1500, 384);
+        Check(view.Document.ContentEquals(crossed), "Cancel grid edit");
+        ui.DownMap(1500, 160); ui.MoveMap(1500, 384); ui.UpMap(1500, 384);
+        var changed = view.Document.DeepClone();
+        var cells = changed.DtbGrids.Single();
+        Check(Math.Abs(cells.Cuts[0].Path.Nodes[1].X - 384) < .1, "Reposition cut anchor " + view.StatusMessage);
+        Check(changed.Fruits.Any(f => f.TimeMs == 1500 && f.X == 128) &&
+            changed.Fruits.All(f => f.TimeMs != 1500 || f.X != 192 && f.X != 384)
+            && changed.Fruits.Any(f => f.Id == map.Fruits[0].Id), "Restore old hole except crossing and cut new lane");
+        Check(changed.Fruits.Concat(cells.Hidden).Select(f => f.Id).ToHashSet().SetEquals(grid.Fruits.Select(f => f.Id))
+            && changed.Fruits.Count + cells.Hidden.Count == grid.Fruits.Count, "Exactly one copy of each cell");
+        ui.Key('H', ctrl: true);
+        var mirrored = view.Document.DtbGrids.Single();
+        Check(mirrored.Start.X == 512 - cells.Start.X && Math.Abs(mirrored.Cuts[0].Path.Nodes[1].X - 128) < .1
+            && mirrored.Hidden.Select(f => f.X).SequenceEqual(cells.Hidden.Select(f => 512 - f.X)), "Mirror paths, bounds and hidden cells");
+        ui.Key('Z', ctrl: true);
+        ui.ClickMap(1500, 384);
+        ui.DownMap(1750, 448); ui.MoveMap(1875, 448); ui.UpMap(1875, 448);
+        var shifted = view.Document.DtbGrids.Single();
+        Check(shifted.Start.TimeMs == 1125 && shifted.Cuts[0].Path.Nodes[1].TimeMs == 1625
+            && shifted.Hidden.Select(f => f.TimeMs).SequenceEqual(cells.Hidden.Select(f => f.TimeMs + 125)), "Move paths, bounds and hidden cells");
+        ui.Key('Z', ctrl: true);
+        ui.ClickMap(1500, 384);
+        Check(view.CopySelection(), "Copy editable grid");
+        view.UpdateTransport(3000, 10000, true, false, false, null, "fixture.wav");
+        Check(view.PasteSelection(), "Paste editable grid " + view.StatusMessage); ui.Paint();
+        var pasted = view.Document.DtbGrids.Last();
+        Check(pasted.Group != cells.Group && pasted.Start.TimeMs == 3000 && Math.Abs(pasted.Cuts[0].Path.Nodes[1].TimeMs - 3500) < .01
+            && pasted.Hidden.All(f => f.Dtb?.Group == pasted.Group && f.TimeMs >= 3000), "Detached shifted paths");
+        ui.Key(46);
+        Check(view.Document.ContentEquals(changed), "Delete pasted grid");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        view.UpdateTransport(0, 10000, true, false, false, null, "fixture.wav"); ui.Paint();
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(crossed), "Undo editable path");
+        ui.Key('Y', ctrl: true);
+        Check(view.Document.ContentEquals(changed), "Redo editable path");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(carved), "Remove second cut");
         Mode(3, "dtb.brush");
         ui.DownMap(1000, 384); ui.MoveMap(2000, 384); ui.Key(27); ui.UpMap(2000, 384);
         Check(view.Document.ContentEquals(carved), "Cancel brush");
         ui.DownMap(1000, 384); ui.MoveMap(2000, 384); ui.UpMap(2000, 384);
         Check(view.Document.Fruits.Count < carved.Fruits.Count && view.Document.Fruits.All(f => f.X != 384)
             && view.Document.Fruits.Any(f => f.Id == map.Fruits[0].Id), "Second lane keeps unrelated fruit");
+        var painted = view.Document.DeepClone();
+        ui.Key('1'); ui.DownMap(2000, 384); ui.MoveMap(2000, 130); ui.UpMap(2000, 130);
+        Check(view.Document.Fruits.Any(f => f.TimeMs == 2000 && f.X == 384)
+            && view.Document.Fruits.All(f => f.TimeMs != 2000 || f.X != 128), "Move brush endpoint across cut");
+        ui.ClickText(L.Get("dtb.break"));
+        Check(view.Document.DtbGrids.Count == 0 && view.Document.Fruits.All(f => f.Dtb is null), "Break clears hidden content");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(painted), "Undo brush edit");
         ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(carved), "Undo brush");
         ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(grid), "Undo cut");
         ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(map), "Undo grid");
+
+        Mode(3, "dtb.rect");
+        ui.DownMap(1000, 112); ui.MoveMap(2000, 144); ui.UpMap(2000, 144);
+        Mode(3, "dtb.carve");
+        ui.ClickMap(1000, 128); ui.ClickMap(2000, 128); ui.Key(13);
+        Check(view.Document.Fruits.Count == 1 && view.Document.DtbGrids.Single().Hidden.Count == 9, "Empty rectangle retains cells");
+        ui.ClickMap(1000, 120); ui.ClickMap(2000, 120); ui.Key(13);
+        Check(view.Document.DtbGrids.Single().Cuts.Count == 2, "Retain fully overlapping cuts");
+        var empty = ProjectSerializer.Read(ProjectSerializer.Serialize(view.Document));
+        ui.LoadDocument(empty);
+        if (!view.AspireActive) ui.ClickText(L.Get("aspire.mode"));
+        if (!view.DodgeActive) ui.ClickText(L.Get("aspire.dtb"));
+        ui.Key('1');
+        ui.DownMap(2000, 128); ui.MoveMap(2000, 352); ui.UpMap(2000, 352);
+        Check(view.Document.DtbGrids.Single().Cuts[0].Path.Nodes[^1].X > 340 && view.Document.Fruits.Count == 1,
+            "Reopen and move a fully overlapped lane");
+        ui.DownMap(2000, 120); ui.MoveMap(2000, 320); ui.UpMap(2000, 320);
+        Check(view.Document.Fruits.Any(f => f.X == 128 && f.TimeMs == 2000), "Moving both lanes restores cells");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(empty), "Undo both lanes");
+        ui.ClickMap(2000, 128); ui.Key(46);
+        Check(view.Document.DtbGrids.Count == 0, "Delete empty grid");
 
         var variable = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
         variable.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 500 });

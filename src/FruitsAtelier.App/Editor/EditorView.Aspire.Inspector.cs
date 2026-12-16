@@ -10,22 +10,60 @@ public sealed partial class EditorView
     private long dtbRevision;
     private readonly Dictionary<Guid, DtbElement> dtbParents = [];
     private readonly Dictionary<Guid, List<Guid>> dtbMembers = [];
+    private readonly Dictionary<Guid, DtbGrid> dtbFrames = [];
+    private readonly Dictionary<Guid, CurveTrack> dtbWalls = [];
     private bool dtbInspectorCollapsed;
+    private Guid emptyGridSelection;
+
+    private DtbElement? SelectedDtb()
+    {
+        if (objectSelection.Count > 0)
+            return DtbOf(selection) is { } value && dtbMembers[value.Group].Count == objectSelection.Count ? value : null;
+        if (emptyGridSelection == Guid.Empty) return null;
+        EnsureDtbIndex();
+        return !dtbMembers.ContainsKey(emptyGridSelection) && dtbFrames.TryGetValue(emptyGridSelection, out var grid)
+            ? grid.Hidden.FirstOrDefault()?.Dtb : null;
+    }
 
     private DtbElement? DtbOf(Guid id)
     {
         if (id == Guid.Empty) return null;
+        EnsureDtbIndex();
+        return dtbParents.GetValueOrDefault(id);
+    }
+
+    private void EnsureDtbIndex()
+    {
         if (!ReferenceEquals(dtbDocument, Document) || dtbRevision != history.ContentRevision)
         {
             dtbDocument = Document;
             dtbRevision = history.ContentRevision;
             dtbParents.Clear(); dtbMembers.Clear();
+            dtbFrames.Clear(); dtbWalls.Clear();
+            foreach (var grid in Document.DtbGrids) dtbFrames[grid.Group] = grid;
+            var persisted = dtbFrames.Keys.ToHashSet();
             foreach (var fruit in Document.Fruits)
-                if (fruit.Dtb is { } row) Index(fruit.Id, row);
+            {
+                if (fruit.Dtb is not { } row) continue;
+                Index(fruit.Id, row);
+                if (row.Kind != DtbKind.Grid) continue;
+                // Older projects only retain the surviving cells. Derive a frame
+                // without adding project content until the next cut.
+                if (!dtbFrames.TryGetValue(row.Group, out var grid))
+                    dtbFrames[row.Group] = new() { Group = row.Group, Start = new(fruit.TimeMs, fruit.X), End = new(fruit.TimeMs, fruit.X) };
+                else if (!persisted.Contains(row.Group))
+                {
+                    grid.Start = new(Math.Min(grid.Start.TimeMs, fruit.TimeMs), Math.Min(grid.Start.X, fruit.X));
+                    grid.End = new(Math.Max(grid.End.TimeMs, fruit.TimeMs), Math.Max(grid.End.X, fruit.X));
+                }
+            }
             foreach (var track in Document.Tracks)
-                if (track.Dtb is { } wall) Index(track.Id, wall);
+                if (track.Dtb is { } wall)
+                {
+                    Index(track.Id, wall);
+                    dtbWalls.TryAdd(wall.Group, track);
+                }
         }
-        return dtbParents.GetValueOrDefault(id);
 
         void Index(Guid parent, DtbElement element)
         {
@@ -46,12 +84,28 @@ public sealed partial class EditorView
         }
     }
 
+    private IEnumerable<DtbGrid> GridsFor(IEnumerable<Guid> ids)
+    {
+        if (Document.DtbGrids.Count == 0) return [];
+        var groups = ids.Select(id => DtbOf(id)?.Group).ToHashSet();
+        return Document.DtbGrids.Where(g => groups.Contains(g.Group));
+    }
+
+    private void RemoveDtbGrids(HashSet<Guid> ids)
+    {
+        foreach (var grid in GridsFor(ids).ToArray()) Document.DtbGrids.Remove(grid);
+    }
+
     private void SelectDtbGroup(Guid group)
     {
         Guid primary = Document.Tracks.FirstOrDefault(t => t.Dtb?.Group == group)?.Id
             ?? Document.Fruits.FirstOrDefault(f => f.Dtb?.Group == group)?.Id ?? Guid.Empty;
         if (primary != Guid.Empty) SelectObjects([primary]);
-        else Select(Guid.Empty);
+        else
+        {
+            Select(Guid.Empty);
+            if (Document.DtbGrids.Any(g => g.Group == group)) emptyGridSelection = group;
+        }
     }
 
     private static string SidesLabel(DtbSides side) => L.Get(side switch
@@ -70,11 +124,7 @@ public sealed partial class EditorView
         }
         else if (value.Kind == DtbKind.Corridor && Document.Tracks.FirstOrDefault(t => t.Dtb?.Group == value.Group) is { } wall)
         {
-            var centre = wall.DeepClone();
-            foreach (var node in centre.Nodes) node.X -= wall.Dtb!.OffsetX;
-            centre.Dtb = null;
-            centre.SliderVelocityMultiplier = null;
-            CommitAspirePlacement(centre, value);
+            CommitAspirePlacement(CorridorCentre(wall), value);
         }
     }
 
@@ -83,6 +133,7 @@ public sealed partial class EditorView
         if (notesLocked || LegacyDropletRefreshBusy || history.HasActiveTransaction) return;
         if (Edit(L.Get("dtb.break"), () =>
         {
+            Document.DtbGrids.RemoveAll(g => g.Group == group);
             foreach (var fruit in Document.Fruits)
                 if (fruit.Dtb?.Group == group) fruit.Dtb = null;
             foreach (var track in Document.Tracks)
@@ -96,9 +147,7 @@ public sealed partial class EditorView
 
     private void DrawDtbInspector(ICanvas c)
     {
-        if (tool != Tool.Select || GridActive || FillingShape || objectSelection.Count == 0
-            || DtbOf(selection) is not { } element || dtbMembers[element.Group].Count != objectSelection.Count
-            || !dtbMembers[element.Group].All(objectSelection.Contains)) return;
+        if (tool != Tool.Select || GridActive || FillingShape || SelectedDtb() is not { } element) return;
         bool corridor = element.Kind == DtbKind.Corridor;
         bool grid = element.Kind == DtbKind.Grid;
         bool enabled = !notesLocked && drag == DragKind.None && !LegacyDropletRefreshBusy;

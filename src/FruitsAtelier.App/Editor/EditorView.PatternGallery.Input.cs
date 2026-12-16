@@ -455,6 +455,7 @@ public sealed partial class EditorView
 
     private static void AppendGalleryObjects(MapDocument target, MapDocument inserted)
     {
+        target.DtbGrids.AddRange(inserted.DtbGrids);
         target.Fruits.AddRange(inserted.Fruits);
         target.Tracks.AddRange(inserted.Tracks);
         target.ImportedSliders.AddRange(inserted.ImportedSliders);

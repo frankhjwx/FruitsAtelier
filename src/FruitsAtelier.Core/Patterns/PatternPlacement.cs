@@ -41,6 +41,7 @@ public sealed class PreparedPatternPlacement
             fruit.OriginalLine = PatternPlacement.UpdateLine(fruit.OriginalLine, (0, fruit.X), (2, fruit.TimeMs));
         }
         DtbElement.RemapGroups(result);
+        foreach (var grid in result.DtbGrids) grid.TransformFrom(grid, t => t, x => x + offsetX);
         foreach (var track in result.Tracks) RemapTrack(track, ids[track.Id].NewId, ids[track.Id].Order);
         foreach (var slider in result.ImportedSliders) RemapSlider(slider, ids[slider.Id].NewId, ids[slider.Id].Order);
         foreach (var shower in result.BananaShowers)
@@ -106,6 +107,7 @@ public static class PatternPlacement
             fruit.TimeMs = MapTime(fruit.TimeMs); fruit.X = ScaleX(fruit.X);
             fruit.OriginalLine = UpdateLine(fruit.OriginalLine, (0, fruit.X), (2, fruit.TimeMs));
         }
+        foreach (var grid in result.DtbGrids) grid.TransformFrom(grid, MapTime, ScaleX, xScale);
         foreach (var track in result.Tracks) TransformTrack(track);
         for (int i = 0; i < result.ImportedSliders.Count; i++)
         {

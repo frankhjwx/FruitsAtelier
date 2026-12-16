@@ -456,8 +456,11 @@ screen path while editing and retain the full curve geometry on commit.
 Corridor sides, grid rectangles and snapped shapes reuse a beat-grid
 buffer from the current timing lookup. Cut previews use a snapshot of
 the target grid and evaluate a curve once per occupied time. Brush moves
-test the latest stroke segment. Element selection expands parent IDs using
-an index keyed by document identity and content revision.
+test the latest stroke segment. A control drag snapshots the other cuts'
+combined coverage once. The preview evaluates only the moving curve or
+the brush segments touching the moving point. It uses detached geometry
+until pointer release. The element, frame and wall index uses document
+identity and content revision.
 Shape gestures reuse scan-line and point buffers. Image masks decode on
 a worker and retire with the brush. A pair of DTB sliders shares one SV and
 validates export at commit. The write cache retains the validated result for

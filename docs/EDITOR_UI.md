@@ -2512,6 +2512,11 @@ divisor. **Break apart** releases individual fruits and wall sliders in one
 undo step. Project files retain grouping. Exported `.osu` files contain
 the resulting circles and sliders.
 
+In **Select**, click a corridor or its centre line. Drag a diamond to
+move an anchor or a round handle to bend the curve. A straight segment
+has a midpoint handle. Both slider walls and the enabled side fills
+follow the centre line. The gap and beat subdivision stay fixed.
+
 Hover over **Fill rect** in the fourth DTB tool slot. Drag a rectangle to
 fill the current beat subdivisions with columns spaced by **Step**.
 **Cut path** follows a slider centre line and **Brush** follows a painted
@@ -2520,6 +2525,16 @@ preview marks affected fruits with crosses. Repeat on the same grid for
 multiple routes. Each cut has its own undo step. Cuts only affect the
 most recently created or selected rectangular grid. To change targets,
 use **Select** to click a fruit in another grid before choosing a cut tool.
+
+The corner marks outline the authored rectangle. The highlighted part
+of a cut lies inside the frame. Dim extensions keep the endpoints
+accessible. In **Select**, click a route to expose its controls, then
+drag anchors or handles as for a corridor. Brush strokes have movable
+points. Crosses mark fruits to remove and teal dots show fruits to
+restore. Intersecting paths keep every cell covered by any route empty.
+Release to apply the edit, or press Escape to cancel it. Even an empty
+grid retains its frame and paths. Select a path and press Delete to
+remove an empty grid.
 
 While DTB is active, the Catch preview and lazer canvas plan a route through
 the playable events. The catcher starts at the centre and can travel up to

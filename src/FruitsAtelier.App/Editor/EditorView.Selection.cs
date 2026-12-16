@@ -35,14 +35,14 @@ public sealed partial class EditorView
             return direction > 0 && playhead < TimelineDurationMs || direction < 0 && playhead > 0;
         }
     }
-    private bool ViewportFrozenByDrag => drag == DragKind.Objects && selectionScaleSide != 0
+    private bool ViewportFrozenByDrag => drag == DragKind.DtbPath || drag == DragKind.Objects && selectionScaleSide != 0
         || !AudioPlaying && (drag is DragKind.Objects or DragKind.SliderObject or DragKind.BananaStart or DragKind.BananaEnd
             || NavigationDuringDrag || drag == DragKind.Marquee);
     private sealed record SelectionSnapshot(Guid[] Objects, Guid[] Anchors, Guid Primary, Guid Track, DragKind Part);
     public IReadOnlyCollection<Guid> SelectedObjectIds => objectSelection.ToArray();
     public IReadOnlyCollection<Guid> SelectedAnchorIds => anchorSelection.ToArray();
     private bool SliderControlsActive => (tool == Tool.Select || draftTrack != Guid.Empty)
-        && objectSelection.Count <= 1 && SelectedTrack is not null;
+        && objectSelection.Count <= 1 && SelectedTrack is { Dtb: null };
     private bool IsObjectSelected(Guid id) => objectSelection.Contains(id) || selectedTrack == id;
 
     private bool ObjectExists(Guid id) => Document.Fruits.Any(f => f.Id == id)
@@ -51,6 +51,7 @@ public sealed partial class EditorView
 
     private void SelectObjects(IEnumerable<Guid> ids, Guid primary = default)
     {
+        emptyGridSelection = Guid.Empty;
         hitsoundingHighlightedNotes.Clear();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
         var selected = ExpandDtbSelection(ids).Where(CanSelectSlider).Distinct().ToArray();
@@ -245,9 +246,14 @@ public sealed partial class EditorView
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty) return;
         var ids = objectSelection.ToHashSet();
         if (ids.Count == 0 && SelectedTrack is { } track) ids.Add(track.Id);
-        if (ids.Count == 0) return;
+        if (ids.Count == 0)
+        {
+            if (SelectedDtb() is { Kind: DtbKind.Grid } grid) BreakDtb(grid.Group);
+            return;
+        }
         if (!Edit(L.Get("editor.command.deleteObjects"), () =>
         {
+            RemoveDtbGrids(ids);
             Document.Fruits.RemoveAll(f => ids.Contains(f.Id));
             Document.Tracks.RemoveAll(t => ids.Contains(t.Id));
             Document.ImportedSliders.RemoveAll(s => ids.Contains(s.Id));

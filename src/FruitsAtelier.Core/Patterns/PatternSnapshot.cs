@@ -62,6 +62,11 @@ public sealed class PatternSnapshot
             Metadata("Creator"), parents[indices[0]].TimeMs, MetadataId("BeatmapID", 0), MetadataId("BeatmapSetID", -1));
         var copy = document.DeepClone();
         copy.Fruits.RemoveAll(f => !selected.Contains(f.Id));
+        if (copy.DtbGrids.Count > 0)
+        {
+            var groups = copy.Fruits.Select(f => f.Dtb?.Group).ToHashSet();
+            copy.DtbGrids.RemoveAll(g => !groups.Contains(g.Group));
+        }
         copy.Tracks.RemoveAll(t => !selected.Contains(t.Id));
         copy.ImportedSliders.RemoveAll(s => !selected.Contains(s.Id));
         copy.BananaShowers.RemoveAll(s => !selected.Contains(s.Id));

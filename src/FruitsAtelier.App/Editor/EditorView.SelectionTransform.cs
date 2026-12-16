@@ -27,6 +27,8 @@ public sealed partial class EditorView
                 return default;
             RefreshSelectionBounds();
             if (selectionMapBounds is not { } bounds) return default;
+            if (SelectedDtb() is { Kind: DtbKind.Grid } grid)
+                return GridFrame(dtbFrames[grid.Group]);
             var a = Screen(new(bounds.Start, bounds.Left));
             var b = Screen(new(bounds.End, bounds.Right));
             float left = a.X, right = b.X;
@@ -103,7 +105,7 @@ public sealed partial class EditorView
         var bounds = SelectionTransformBounds;
         if (bounds.Width <= 0) return;
         if (background) { c.Fill(bounds, SelectionTransformColour, opacity: .10f); return; }
-        c.Stroke(bounds, SelectionTransformColour, 1.5f);
+        if (SelectedDtb()?.Kind != DtbKind.Grid) c.Stroke(bounds, SelectionTransformColour, 1.5f);
         for (int side = -1; side <= 1; side += 2)
         {
             var handle = new Rect((side < 0 ? bounds.X : bounds.Right) - 4, bounds.Y + bounds.Height / 2 - 4, 8, 8);
@@ -145,6 +147,12 @@ public sealed partial class EditorView
         if (side != 0 && selectionMapBounds is { } original)
         {
             selectionScaleLeft = original.Left; selectionScaleRight = original.Right;
+            if (SelectedDtb() is { Kind: DtbKind.Grid } grid)
+            {
+                var frame = dtbFrames[grid.Group];
+                selectionScaleLeft = Math.Min(frame.Start.X, frame.End.X);
+                selectionScaleRight = Math.Max(frame.Start.X, frame.End.X);
+            }
             selectionScalePointerX = Transform.ToMap(x, y).X;
         }
         return true;
@@ -161,6 +169,8 @@ public sealed partial class EditorView
         factor = Math.Min(factor, selectionScaleMaximum);
         double Position(double value) => fixedX + (value - fixedX) * factor;
         MapPoint Offset(MapPoint value) => new(value.TimeMs, value.X * factor);
+        foreach (var (source, target) in dragGrids)
+            target.TransformFrom(source, t => t, Position, factor);
         foreach (var source in objectDragStart!.Fruits.Where(f => objectSelection.Contains(f.Id)))
             dragFruits[source.Id].X = Position(source.X);
         foreach (var source in objectDragStart.Tracks.Where(t => objectSelection.Contains(t.Id)))
