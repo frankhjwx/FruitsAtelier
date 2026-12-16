@@ -8,6 +8,14 @@ if (args.Contains("--romanised-metadata-check")) { AudioProjectTests.Run(); Song
 if (args.Contains("--library-exit-check")) { LibraryExitTests.ExitConfirmation(); LibraryNavigationTests.Run(); Console.WriteLine("PASS Library exit confirmation and navigation"); return 0; }
 if (args.Contains("--media-panel-check")) { MediaPanelTests.Run(); return 0; }
 if (args.Contains("--media-panel-performance")) { MediaPanelTests.Performance(); return 0; }
+if (args.Contains("--testplay-latency-check"))
+{
+    TestplayTests.Latency(); TestplayTests.OutputBufferLead(); TestplayTests.InputBetweenFrames();
+    TestplayTests.OpeningPreparation(); TestplayTests.EditorLifecycle(); TestplayStartupDelayTests.IndependentSpeed();
+    TestplayPresentationTests.ControlsAndBackground(); TestplayTests.LivePlate();
+    Console.WriteLine("PASS Testplay latency, compatibility and session regressions");
+    return 0;
+}
 if (args.Contains("--testplay-mods-check")) { TestplayModTests.Run(); PreviewSidebarTests.Sidebar(); TestplayStartupDelayTests.IndependentSpeed(); DockPersistenceTests.Run(); InspectorPanelsTests.Run(); TestplayTests.LivePlate(); DockingTests.Run(); PreviewSidebarTests.DisplayModesAndOverscan(); return 0; }
 if (args.Contains("--selection-gap-performance")) { SelectionGapTests.Performance(); return 0; }
 if (args.Contains("--selection-gap-check")) { SelectionGapTests.Run(); FruitStackSettingsTests.Run(); TestplayTests.LivePlate(); Console.WriteLine("PASS selection gaps and fruit stack preferences"); return 0; }
@@ -577,6 +585,7 @@ var tests = new (string Name, Action Run)[]
     ("Testplay skip, pause menu, background and break dim", TestplayPresentationTests.ControlsAndBackground),
     ("Testplay caught stacks share preview effects and outlive final judgement", TestplayTests.LivePlate),
     ("Testplay input isolation and transport lifecycle", TestplayTests.EditorLifecycle),
+    ("Testplay latency modes, device clock and fallback", TestplayTests.Latency),
     ("Testplay compensates output buffer lead without shifting resume", TestplayTests.OutputBufferLead),
     ("Testplay subframe input and interpolated audio clock", TestplayTests.InputBetweenFrames),
     ("Missed testplay notes continue falling after judgement", TestplayTests.MissedObjectsFall),

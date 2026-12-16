@@ -94,6 +94,21 @@ interactions with native rendering in English and Chinese, two window sizes and
 96/144/192 DPI. F6 row navigation is covered by `--timing-feedback-check` and the
 native `--timing-clipboard-render-check`.
 
+## Windows testplay latency
+
+- `App.Tests --testplay-latency-check` covers device-time judgement, buffer
+  compensation, speed, pause, resume, settings, output fallback and input timing.
+- `Audio.Tests --hitsound-check` exercises period bounds and stereo resampling.
+  `Audio.Tests --live-testplay-check` starts a silent music stream and tests live
+  endpoint callbacks or reports why the device requires compatibility.
+- `FruitsAtelier.App.exe --render-check --testplay-latency-check` opens a temporary
+  silent synthetic testplay window. The native message pump cycles through the
+  five modes and returns to Compatibility. Compare successful submissions per
+  second and P50/P95/P99 intervals in `artifacts/logs/editor.log`. Run with the
+  window visible. The counts exclude rejected frames and do not measure scanout.
+  Repeat with the target monitor, resolution and driver. For actual music and
+  input traces see [audio diagnostics](AUDIO-DIAGNOSTICS.txt).
+
 ## Artifact lifetime
 
 Keep task-generated outputs under ignored `artifacts/`. After a feature is

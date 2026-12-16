@@ -203,12 +203,15 @@ judgements on slow frames. Hyperdash activates only after catching its departure
 object. Fruits and droplets build or break combo; bananas and tiny droplets do not.
 Only caught objects trigger testplay hitsounds; preview lookahead scheduling is
 disabled during testplay. On Windows the transport reports how far its submitted
-PCM is ahead of the device position. Testplay advances judgement by that measured
+PCM is ahead of the device position. Compatibility advances judgement by that measured
 lead plus 25 ms of output time for polling and the next buffer callback, then
 schedules each caught sample at its original map timestamp in the music stream.
 The margin scales with playback speed. If an input arrives after that frame has
 already been submitted, its complete sample starts in the next writable buffer.
-The editor's return position remains on the device clock. Mac continues to use
+Low-latency sessions use the device position directly for both the initial
+clock and subsequent samples. Their real-time mix starts after a successful catch.
+Pause, retry and exit clear live voices. See [Testplay modes](EDITOR_UI.md#testplay)
+for output fallback. The editor's return position remains on the device clock. Mac continues to use
 its live hitsound mixer. First-note judgement waits for the audio device to advance.
 
 Tab toggles autoplay without seeking or resetting combo. It uses the same cached

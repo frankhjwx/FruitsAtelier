@@ -9,6 +9,7 @@ public sealed partial class EditorView
     private CatchTestplaySession? testplay;
     private readonly HashSet<int> heldEditorKeys = [];
     private CatchTestplayFrame? testplayFrame;
+    internal CatchTestplayFrame? DisplayedTestplayFrame => testplayFrame;
     private IDisposable? testplayDriver;
     private bool testplayEscapeConsumed;
     private bool testplayTabHeld;
@@ -38,6 +39,11 @@ public sealed partial class EditorView
     public Rect TestplayButtonBounds { get; private set; }
     public Action? RequestPausePlayback { get; set; }
     public Func<CatchTestplaySession, IDisposable>? RequestRunTestplay { get; set; }
+
+    internal Func<bool>? RequestBeginLiveOutput { get; set; }
+    internal Action<Hitsound>? RequestLiveHitsound { get; set; }
+    internal Action? RequestEndLiveOutput { get; set; }
+    internal TestplayLatencyMode ActiveTestplayLatency { get; private set; }
 
     public void StartTestplay()
     {
@@ -111,13 +117,18 @@ public sealed partial class EditorView
         int nextSpinnerEnd = 0;
         var sounds = PreviewObjects().Concat(spinnerEnds).ToDictionary(item => (item.SourceId, item.EventIndex), resolver.Resolve);
         foreach (var sound in sounds.Values.SelectMany(s => s).Distinct()) RequestPrepareHitsound?.Invoke(sound);
-        var playSound = RequestHitsound;
-        var scheduleSound = OperatingSystem.IsWindows() && AudioReady ? RequestScheduleHitsound : null;
+        ActiveTestplayLatency = OperatingSystem.IsWindows() ? LibrarySettings.TestplayLatency : TestplayLatencyMode.Compatibility;
+        if (ActiveTestplayLatency != TestplayLatencyMode.Compatibility && AudioReady &&
+            (RequestLiveHitsound is null || RequestBeginLiveOutput?.Invoke() != true))
+            ActiveTestplayLatency = TestplayLatencyMode.Compatibility;
+        bool live = ActiveTestplayLatency != TestplayLatencyMode.Compatibility && AudioReady;
+        var playSound = live ? RequestLiveHitsound : RequestHitsound;
+        var scheduleSound = !live && OperatingSystem.IsWindows() && AudioReady ? RequestScheduleHitsound : null;
         double? lastBananaTime = null;
         double now = TestplayRealtime;
         double clockStart = audioAlreadyPlaying ? Math.Min(AudioDurationMs,
             transportSamplePosition + Math.Max(0, now - transportSampleAt) * PlaybackSpeed
-            + CatchTestplaySession.LiveHitsoundLead(transportSampleLeadMs, PlaybackSpeed)) : testplayStart;
+            + (live ? 0 : CatchTestplaySession.LiveHitsoundLead(transportSampleLeadMs, PlaybackSpeed))) : testplayStart;
         var clock = new CatchTestplayClock(clockStart, PlaybackSpeed, now, startPaused || AudioReady && !audioAlreadyPlaying);
         if (AudioReady) clock.Synchronize(clockStart, now, now);
         testplay = new(session, clock, testplayStart, AudioReady, audioAlreadyPlaying, LibrarySettings.TestplayLeftKey,
@@ -142,7 +153,7 @@ public sealed partial class EditorView
                         else playSound?.Invoke(sound);
                     }
                 }
-            });
+            }) { UseDeviceTime = live };
         if (startPaused) testplay.TogglePause();
         ConfigureTestplayShortcuts(testplay);
         if (RequestRunTestplay is null)
@@ -167,6 +178,8 @@ public sealed partial class EditorView
         double returnTime = atCurrentPosition && testplay is not null ? testplay.TransportPosition : testplayReturnPosition;
         testplay?.Cancel();
         testplayDriver?.Dispose(); testplayDriver = null;
+        RequestEndLiveOutput?.Invoke();
+        ActiveTestplayLatency = TestplayLatencyMode.Compatibility;
         testplay = null; testplayFrame = null; storyboardTestplay = null; storyboardTriggerVersion = -1; storyboardFrameTime = double.NaN;
         testplayQuickRetryHeld = false;
         testplayResumeAt = null;
@@ -452,7 +465,31 @@ public sealed partial class EditorView
         219 => "[", 220 => "\\", 221 => "]", 222 => "'", 223 => "OEM 8", 226 => "OEM 102",
         _ => ((char)key).ToString()
     };
-    private const float TestplaySettingsContentHeight = 408;
+    private static float TestplaySettingsContentHeight => OperatingSystem.IsWindows() ? 456 : 408;
+    private float LatencyLabelWidth => Math.Clamp(SettingsContentWidth - 260, 100, 270);
+    internal Rect TestplayLatencyBounds => new(SettingsContentX + LatencyLabelWidth, TestplaySettingsTop + 528,
+        Math.Min(648, SettingsContentWidth) - LatencyLabelWidth, SettingsControlHeight);
+
+    private static string LatencyLabel(TestplayLatencyMode mode) => L.Get(mode switch
+    {
+        TestplayLatencyMode.Optimal => "testplay.optimal",
+        TestplayLatencyMode.PowerSaving => "testplay.powerSaving",
+        TestplayLatencyMode.Unlimited => "testplay.unlimited",
+        TestplayLatencyMode.VSync => "testplay.vsync",
+        _ => "testplay.compatibility"
+    });
+
+    private void OpenLatencyMenu()
+    {
+        languageMenuOpen = false; menu = -1; contextItems.Clear();
+        libraryField = bindingCapture = -1;
+        foreach (var mode in Enum.GetValues<TestplayLatencyMode>())
+            contextItems.Add(new((draftTestplayLatency == mode ? "✓ " : "") + LatencyLabel(mode),
+                () => draftTestplayLatency = mode));
+        float menuHeight = 12 + contextItems.Count * 32;
+        var bounds = TestplayLatencyBounds;
+        contextBounds = new(bounds.X, Math.Clamp(bounds.Bottom + 4, 0, Math.Max(0, height - menuHeight)), bounds.Width, menuHeight);
+    }
     private float TestplaySettingsTop => SettingsTop - workspaceScroll;
     private float TestplaySettingsCellWidth => Math.Min(220, SettingsContentWidth / 3);
     internal Rect TestplayBindingBounds(int index) => new(SettingsContentX + index * TestplaySettingsCellWidth,
@@ -507,6 +544,12 @@ public sealed partial class EditorView
             L.Get("settings.forceBackgroundDim"), draftForceBackgroundDim, () => draftForceBackgroundDim = !draftForceBackgroundDim);
         DrawTestplayCheckbox(c, new(SettingsContentX, TestplaySettingsTop + 432, SettingsContentWidth, SettingsControlHeight),
             L.Get("settings.enableVideoStoryboard"), draftEnableVideoStoryboard, () => draftEnableVideoStoryboard = !draftEnableVideoStoryboard);
+        if (OperatingSystem.IsWindows())
+        {
+            c.Text(L.Get("testplay.latency"), SettingsContentX, TestplayLatencyBounds.Y + 7,
+                SettingsTextSize, Foreground, LatencyLabelWidth - 8, true);
+            SettingsButton(c, TestplayLatencyBounds, LatencyLabel(draftTestplayLatency) + " ▾", OpenLatencyMenu);
+        }
         string[] labels = ["testplay.left", "testplay.right", "testplay.dash"];
         for (int i = 0; i < 3; i++)
         {

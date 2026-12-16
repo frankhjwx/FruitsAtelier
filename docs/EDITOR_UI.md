@@ -1297,7 +1297,7 @@ current draft choice, offering **Vertical sync (default)** and
 delay or sound/picture mismatch. **Apply** saves the preference and switches
 presentation immediately, including paused editing and Library; no diagnostic
 launcher or restart is needed. Closing without applying discards the draft.
-Testplay retains its low-latency presentation. Diagnostic display launchers
+Testplay uses its [own display and audio setting](#testplay). Diagnostic display launchers
 override this preference for their run. macOS does not expose this Windows setting.
 
 **General → Fullscreen**, below Display mode on Windows, toggles fullscreen on
@@ -1334,6 +1334,27 @@ The top-bar **Settings** button is available in both Library and Editor. Setting
 **Appearance → Movement indicator colours** provides separate Stand, Walk, Dash, and HDash swatches. Click a swatch to drag within a saturation/value palette and hue bar, or enter an exact six-digit HEX value, as in Song Setup → Colors. The selected colour appears beside the HEX field. Done keeps the choice in the settings draft; Cancel or Esc restores the colour from before the picker opened. These preferences colour Movement Analysis connections, the floating movement indicator, and Distance Snap reference regions; they do not change skin rendering or beatmap content. **Reset colours** restores the original silver, green, amber, and rose drafts. **Apply** saves the colours across launches; leaving Settings before applying discards draft changes.
 
 ## Testplay
+
+On Windows, choose **Settings > Testplay > Testplay latency** and click **Apply**
+before starting F5. **Compatibility** is the default and restores the original
+buffer-compensated judgement, music-stream hitsounds and uncapped DXGI submission.
+Choose it if live audio breaks up or a graphics driver behaves unexpectedly.
+This setting leaves editor playback, Catch Preview and macOS unchanged.
+
+All four low-latency choices follow the music device clock and play caught samples
+on a separate shared output. Start with **Optimal**. If the live output cannot
+start, this session uses Compatibility and keeps your saved choice for the next
+attempt. If the output fails during play, subsequent sounds use the music mixer
+without moving the judgement clock mid-song.
+
+| Low latency option | Display behaviour |
+| --- | --- |
+| Optimal | Targets eight times the window monitor's refresh rate, up to 960 FPS. |
+| Power saving | Targets twice the refresh rate, up to 960 FPS. |
+| Unlimited | Removes the software frame limit. GPU and CPU use can increase. |
+| VSync | Synchronizes presentation to the display to avoid tearing. |
+
+The first three choices allow tearing on supported displays. Frame targets apply to the average cadence. Actual presentation depends on the driver, window and workload.
 
 **Settings > Testplay > Testplay speed** sets an independent starting speed from
 10% to 150% in 5% steps (default 100%). Apply saves it across launches. F5 uses this

@@ -323,10 +323,24 @@ The worker sleeps until 0.2 ms before each deadline, then keeps checking message
 through the remaining bounded interval. This trades additional CPU time during
 testplay for lower timer wake-up delay; it does not change device polling rates.
 The UI draws detached session snapshots without holding the simulation lock.
-DXGI frame readiness directly wakes the UI message loop instead of being polled
-on a separate frame timer. The wait also wakes for window input and preserves a
-consumed frame-ready signal for WM_PAINT. Rendering submits with `Present(0,
-DoNotWait)` and a one-frame queue. GPU backpressure skips a draw. Mac processes key
+Immediate modes wait on DXGI readiness and window messages, preserving a consumed
+frame-ready signal for WM_PAINT. Capped modes add an interruptible deadline and
+refresh the target when changing monitors. Immediate submission uses a one-frame
+queue and `Present(0, DoNotWait)`. Only accelerated immediate modes request
+`AllowTearing` after a capability check. The swap chain is recreated when this
+flag changes, retaining device caches. Capability or driver rejection falls back
+to ordinary submission. VSync uses sync interval one.
+
+Windows [low-latency testplay](EDITOR_UI.md#testplay) signals the transport worker
+from music reads with a timeout for stalled playback. A separate shared
+`IAudioClient3` stream uses the endpoint's float mono or stereo mix format.
+The worker selects a supported integral period near 5 ms, at most 10 ms, checks
+buffer capacity and waits for a real callback before enabling device-time
+judgement. It resamples prepared voices at the output rate and aims to queue one
+period plus 2 ms. The audio worker owns its COM objects and stays independent of
+the UI and the music decoder.
+
+Mac processes key
 transitions on its UI thread and requests testplay redraws through Avalonia's
 display animation callback. Drawing frequency does not define input sampling.
 

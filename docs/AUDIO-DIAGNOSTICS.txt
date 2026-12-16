@@ -18,7 +18,14 @@ The existing music/hitsound volume controls can isolate either signal.
 Optional frame timing logs and the F/QPC/MAP overlay correlate rendering with
 audio snapshots. They follow General > Display mode; compare Default and Low
 latency there to investigate sound leading the image. Frame recording does not
-force a presentation mode. Testplay retains its own low-latency presentation.
+force a presentation mode. Testplay uses Settings > Testplay > Testplay latency.
+With frame timing enabled, testplayInput correlates the latest key transition in
+a submitted snapshot with its capture and submission (inputToSnapshotMs and
+inputToSubmitMs). The interval begins at Raw Input dispatch. Multiple transitions
+can share one frame. displayFrame reports testplayLeadMs relative to the projected
+device clock. Live testplayMix entries report the first queued sound's wait for
+mixing and the output padding at that callback. These measurements exclude physical
+keyboard, display scanout and speaker delay.
 
 Press Ctrl+Shift+F8 when a delay occurs to mark it without pausing playback.
 You can also return to Settings > Audio and mark the recent issue.

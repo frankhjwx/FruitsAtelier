@@ -39,6 +39,7 @@ internal sealed partial class EditorWindow
             {
                 view.LibrarySettings.AudioDiagnostics, view.LibrarySettings.AudioDiagnosticProfile,
                 view.LibrarySettings.AudioDiagnosticFrames, view.LibrarySettings.LowLatencyDisplay,
+                view.LibrarySettings.TestplayLatency, view.ActiveTestplayLatency,
                 view.LibrarySettings.MasterVolume, view.LibrarySettings.SongVolume, view.LibrarySettings.HitsoundVolume,
                 audio.PlaybackSpeed, audio.PositionMs, audio.IsPlaying,
                 editorLogDropped = AppLog.Dropped, editorLogFailed = AppLog.Failed,
@@ -258,6 +259,7 @@ internal sealed partial class EditorWindow
         view.UpdateTransport(state.PositionMs, state.DurationMs, state.CanPlay, state.IsPlaying, state.IsLoading,
             error, state.FilePath, state.PositionTimestampMs, state.OutputBufferAheadMs);
         displayedAudioState = state;
-        Invalidate();
+        // A new WM_PAINT here would bypass the interruptible frame wait.
+        if (!painting || view.ActiveTestplayLatency == TestplayLatencyMode.Compatibility) Invalidate();
     }
 }

@@ -7,6 +7,8 @@ public sealed record CatchTestplayFrame(double TimeMs, double X, int Combo, bool
     CatchComboChange[] ComboChanges, CatchPlateSprite[] Plate, bool Autoplay = false, bool Dashing = false,
     int Hit300 = 0, int Hit100 = 0, int Hit50 = 0, int Misses = 0)
 {
+    public long InputTimestamp { get; init; }
+    public long SnapshotTimestamp { get; init; }
     public CatchLightingEvent[] Lighting { get; init; } = [];
 }
 
@@ -34,12 +36,14 @@ public sealed class CatchTestplaySession
     private bool waitingForDeviceProgress;
     private double resumePosition;
     private double outputLead;
+    private long inputTimestamp;
     private readonly Action<double>? advanced;
     public bool Paused { get { lock (gate) return paused; } }
     public bool Autoplay { get { lock (gate) return autoplay; } }
     private Exception? error;
     private double time;
     public bool WithAudio { get; }
+    public bool UseDeviceTime { get; init; }
     public bool Ended { get { lock (gate) return ended; } }
     public double X { get { lock (gate) return game.X; } }
     public int Combo { get { lock (gate) return game.Combo; } }
@@ -122,7 +126,7 @@ public sealed class CatchTestplaySession
             }
             if (playing)
             {
-                outputLead = LiveHitsoundLead(outputBufferAheadMs, clock.Rate);
+                outputLead = UseDeviceTime ? 0 : LiveHitsoundLead(outputBufferAheadMs, clock.Rate);
                 clock.Synchronize(position + outputLead, sampledAt, Realtime);
             }
             Advance();
@@ -183,7 +187,9 @@ public sealed class CatchTestplaySession
             if (!ended) autoplay = !autoplay;
         }
     }
-    public void SetKey(int key, bool down)
+    public void SetKey(int key, bool down) => SetKey(key, down, 0);
+
+    public void SetKey(int key, bool down, long receivedAt)
     {
         key = ShortcutBinding.Normalize(key);
         if (!UsesKey(key)) return;
@@ -192,6 +198,7 @@ public sealed class CatchTestplaySession
             if (ended) return;
             // Continue needs current held keys even while gameplay or the audio clock is paused.
             Advance();
+            if (receivedAt != 0 && keys.Contains(key) != down) inputTimestamp = receivedAt;
             if (down)
             {
                 keys.Add(key);
@@ -225,7 +232,10 @@ public sealed class CatchTestplaySession
             var frame = new CatchTestplayFrame(time, game.X, game.Combo, game.FacingLeft, game.HyperDashing,
                 ended, error, game.JudgedCount, game.MissedObjects.ToArray(), game.Trails.ToArray(), comboChanges.ToArray(),
                 plate.At(time, game.X).ToArray(), autoplay, MovementHeld(2, dash), game.Hit300, game.Hit100, game.Hit50, game.Misses)
-            { Lighting = lighting.ToArray() };
+            {
+                Lighting = lighting.ToArray(), InputTimestamp = inputTimestamp,
+                SnapshotTimestamp = inputTimestamp == 0 ? 0 : timeProvider.GetTimestamp()
+            };
             comboChanges.Clear();
             return frame;
         }

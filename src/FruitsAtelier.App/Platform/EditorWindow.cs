@@ -19,7 +19,9 @@ internal sealed partial class EditorWindow : IDisposable
     private bool failed, disposed, painting, recoveringRenderer;
     private bool framePending;
     private bool testplayCursorMode;
-    private bool ImmediatePresentation => view.IsTestplaying ||
+    private bool ImmediatePresentation => view.IsTestplaying
+        ? view.ActiveTestplayLatency != Core.TestplayLatencyMode.VSync
+        :
         (canvas?.DiagnosticImmediatePresentation ?? view.LibrarySettings.LowLatencyDisplay);
     private string lastTitle = "";
     private int frames;
@@ -139,6 +141,10 @@ internal sealed partial class EditorWindow : IDisposable
         if (renderCheck && Environment.GetCommandLineArgs().Contains("--browser-render-check"))
         {
             Diagnostics.BrowserRenderCheck.Run(canvas); Native.DestroyWindow(hwnd); return 0;
+        }
+        if (renderCheck && Environment.GetCommandLineArgs().Contains("--testplay-latency-check"))
+        {
+            CheckTestplayLatency(); Native.DestroyWindow(hwnd); return 0;
         }
         if (renderCheck && Environment.GetCommandLineArgs().Contains("--audio-shutdown-check"))
         {
@@ -368,11 +374,20 @@ internal sealed partial class EditorWindow : IDisposable
         RestoreWindowPreferences();
         SetFullscreen(view.LibrarySettings.Fullscreen);
         UpdateTitle();
+        view.RequestBeginLiveOutput = () => audio.LiveTestplay = hitsounds.BeginLiveOutput();
+        view.RequestLiveHitsound = hitsounds.PlayLive;
+        view.RequestEndLiveOutput = () => { audio.LiveTestplay = false; hitsounds.EndLiveOutput(); };
         view.RequestRunTestplay = session => new TestplayInputThread(hwnd, session, () => audio.State);
         Native.SetTimer(hwnd, 1, 16, 0);
         Native.ShowWindow(hwnd, 5);
         Native.UpdateWindow(hwnd);
-        while (true)
+        PumpMessages();
+        return 0;
+    }
+
+    private void PumpMessages(long until = 0)
+    {
+        while (until == 0 || Stopwatch.GetTimestamp() < until)
         {
             Native.Message msg;
             bool activeWait = (view.IsTestplaying || audio.IsPlaying) && !Native.IsIconic(hwnd) && !NativeModalScope.Active;
@@ -384,7 +399,16 @@ internal sealed partial class EditorWindow : IDisposable
                     if (activeWait) view.Performance.End(EditorPerformanceStage.MessageWait, messageWait);
                     long frameWait = view.Performance.Start();
                     bool ready;
-                    try { ready = WaitForPendingFrame(); }
+                    try
+                    {
+                        if (view.IsTestplaying && testplayPacer is { FrameDue: false })
+                        {
+                            try { testplayPacer.Wait(); }
+                            catch (Exception error) { FallBackPresentation(error); }
+                            continue;
+                        }
+                        ready = WaitForPendingFrame();
+                    }
                     finally { view.Performance.End(EditorPerformanceStage.FrameWait, frameWait); }
                     if (ready) Invalidate();
                     continue;
@@ -414,7 +438,6 @@ internal sealed partial class EditorWindow : IDisposable
                 FlushPerformance();
             }
         }
-        return 0;
     }
 
     private void ConfirmDiscard(Action continuation)
@@ -487,6 +510,8 @@ internal sealed partial class EditorWindow : IDisposable
                     {
                         RefreshUiScale(window);
                         RefreshTitleBarTheme();
+                        ConfigureTestplayPresentation();
+                        if (testplayPacer is { FrameDue: false }) { framePending = true; return 0; }
                         RecordFrameGap();
                         // Continuous repainting can starve WM_TIMER, including update status polling.
                         renderTimer.Restart();
@@ -500,6 +525,7 @@ internal sealed partial class EditorWindow : IDisposable
                         // Keep that repaint pending so a paused editor also retries when the slot is ready.
                         framePending = true;
                         if (immediatePresentation && !canvas.TryAcquireFrame()) return 0;
+                        testplayPacer?.FrameStarted(maintainCadence: true);
                         canvas.Begin();
                         view.Performance.End(EditorPerformanceStage.PrepareFrame, phase);
                         phase = view.Performance.Start();
@@ -511,14 +537,20 @@ internal sealed partial class EditorWindow : IDisposable
                             if (Native.GetCursorPos(out var pointer) && Native.WindowFromPoint(pointer) == hwnd)
                                 Native.SetCursor(testplayCursorMode ? 0 : Native.LoadCursor(0, (nint)32512));
                         }
-                        canvas.DrawDisplayDiagnostics(view.PlayheadMs, displayedAudioState ?? audio.State);
+                        canvas.DrawDisplayDiagnostics(view.PlayheadMs, displayedAudioState ?? audio.State,
+                            view.DisplayedTestplayFrame, view.PlaybackSpeed);
                         view.Performance.End(EditorPerformanceStage.ViewRender, phase);
                         phase = view.Performance.Start();
-                        framePending = !canvas.End(lowLatency: immediatePresentation, capture: screenshotPending ? CopyScreenshot : null);
+                        framePending = !canvas.End(lowLatency: immediatePresentation, capture: screenshotPending ? CopyScreenshot : null,
+                            allowTearing: allowTestplayTearing && view.IsTestplaying);
                         UpdateBrowserViewport();
                         view.Performance.End(EditorPerformanceStage.Submit, phase);
                         view.Performance.Record(EditorPerformanceStage.Frame, renderTimer.Elapsed.TotalMilliseconds);
-                        if (!framePending) RecordInputSubmission();
+                        if (!framePending)
+                        {
+                            checkSubmissions?.Add(Stopwatch.GetTimestamp());
+                            RecordInputSubmission();
+                        }
                         if (!view.RecoveryActive) recoveringRenderer = false;
                         RecordPlaybackRate(immediatePresentation);
                         renderTimer.Stop();
@@ -536,7 +568,7 @@ internal sealed partial class EditorWindow : IDisposable
                     if (ownsPaint) painting = false;
                 }
                 // DXGI readiness wakes immediate-mode drawing; window messages can interrupt that wait.
-                if (audio.IsPlaying && !ImmediatePresentation && !Native.IsIconic(window)) Invalidate();
+                if ((audio.IsPlaying || view.IsTestplaying) && !ImmediatePresentation && !Native.IsIconic(window)) Invalidate();
                 return 0;
             case 0x0014: return 1; // WM_ERASEBKGND
             case 0x0113: // WM_TIMER
@@ -557,6 +589,8 @@ internal sealed partial class EditorWindow : IDisposable
                     || view.LazerPresentationNeedsRedraw || view.CanvasBackgroundDimNeedsRedraw || view.BookmarkToolbarNeedsRedraw || view.VolumePopoverNeedsRedraw || view.WaveformNeedsRedraw || view.PatternGalleryNeedsRedraw || view.DiscussionNeedsRedraw || view.MapsetVerifierNeedsRedraw || view.ConversionNeedsRedraw || view.SynchronizationNeedsRedraw
                     || view.MediaNeedsRedraw || canvas?.MediaNeedsRedraw == true || canvas?.SliderRasterNeedsRedraw == true) && !Native.IsIconic(window)) Invalidate();
                 return 0;
+            case 0x007E: // WM_DISPLAYCHANGE
+                refreshDisplay = true; Invalidate(); return 0;
             case 0x0005: // WM_SIZE
                 libraryMusic?.SetMinimized(wParam == 1); // SIZE_MINIMIZED
                 RefreshUiScale(window); Invalidate(); return 0;
@@ -716,6 +750,7 @@ internal sealed partial class EditorWindow : IDisposable
         fileDropTarget?.Dispose(); fileDropTarget = null;
         // Browser shutdown and cache writes can wait for seconds; release playback before those waits.
         view.StopTestplay();
+        testplayPacer?.Dispose();
         audio.Dispose();
         setupAudio?.Dispose();
         hitsounds.Dispose(); libraryAudition.Dispose(); libraryMusic?.Dispose();

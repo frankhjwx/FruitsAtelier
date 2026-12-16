@@ -13,6 +13,7 @@ internal sealed class TestplayInputThread : IDisposable
     private readonly CatchTestplaySession session;
     private readonly Func<AudioState> audio;
     private readonly bool diagnostic;
+    private readonly bool traceInput = AudioDiagnosticLog.Requested;
     private readonly double updatesPerSecond;
     private readonly Thread thread;
     private readonly ManualResetEventSlim ready = new();
@@ -91,6 +92,7 @@ internal sealed class TestplayInputThread : IDisposable
         {
             if (message == 0x00FF && Native.GetForegroundWindow() == owner)
             {
+                long receivedAt = traceInput ? Stopwatch.GetTimestamp() : 0;
                 RawKeyboardInput input = default;
                 uint size = (uint)sizeof(RawKeyboardInput);
                 if (GetRawInputData(lParam, 0x10000003, &input, ref size, (uint)sizeof(RawHeader)) == uint.MaxValue)
@@ -106,7 +108,7 @@ internal sealed class TestplayInputThread : IDisposable
                     if (session.HasChordBindings)
                     {
                         if (down) pressed.TryAdd(physical, key); else pressed.Remove(physical);
-                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key));
+                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key), receivedAt);
                         return Native.DefWindowProc(hwnd, message, wParam, lParam);
                     }
                     if (key == 0x11)
@@ -138,7 +140,7 @@ internal sealed class TestplayInputThread : IDisposable
                             || IsTestplayShortcut(key)) pressed.Remove(physical);
                         else if (down) pressed.TryAdd(physical, key);
                         else pressed.Remove(physical);
-                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key));
+                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key), receivedAt);
                     }
                 }
             }

@@ -30,6 +30,7 @@ public sealed partial class EditorView
     private bool draftDerandomizeDroplets;
     private bool draftDerandomizeNewProjects;
     public bool SupportsDisplayMode { get; set; }
+    private TestplayLatencyMode draftTestplayLatency;
     private bool draftLowLatencyDisplay;
     private int draftUiScalePercent;
     private readonly record struct SeasonalEvent(DateOnly Today, DateOnly Holiday)
@@ -163,6 +164,7 @@ public sealed partial class EditorView
         draftFreehand = LibrarySettings.Freehand;
         drawingControl = -1;
         trialPoints.Clear();
+        draftTestplayLatency = LibrarySettings.TestplayLatency;
         draftLowLatencyDisplay = LibrarySettings.LowLatencyDisplay;
         draftUiScalePercent = LibrarySettings.UiScalePercent;
         draftEditorTheme = CurrentEditorTheme;
@@ -208,6 +210,7 @@ public sealed partial class EditorView
         draftConfirmCompensatedImports != LibrarySettings.ConfirmCompensatedImports ||
         FirstRunSetupVisible && (draftDerandomizeDroplets != LibrarySettings.DerandomizeDroplets ||
             draftDerandomizeNewProjects != LibrarySettings.DerandomizeNewProjects) ||
+        draftTestplayLatency != LibrarySettings.TestplayLatency ||
         draftLowLatencyDisplay != LibrarySettings.LowLatencyDisplay ||
         draftUiScalePercent != LibrarySettings.UiScalePercent ||
         draftEditorTheme != CurrentEditorTheme ||
@@ -551,6 +554,7 @@ public sealed partial class EditorView
             settings.DefaultDropletHardRock = LibrarySettings.DefaultDropletHardRock;
             settings.DefaultDropletStrength = LibrarySettings.DefaultDropletStrength;
             settings.DefaultDropletSeed = LibrarySettings.DefaultDropletSeed;
+            settings.TestplayLatency = draftTestplayLatency;
             settings.LowLatencyDisplay = draftLowLatencyDisplay;
             settings.UiScalePercent = draftUiScalePercent;
             if (draftEditorTheme is { } theme) settings.EditorTheme = theme;

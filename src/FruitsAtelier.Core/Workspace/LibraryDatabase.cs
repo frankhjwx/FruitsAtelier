@@ -5,6 +5,7 @@ using L = FruitsAtelier.Localization.Strings;
 
 namespace FruitsAtelier.Core;
 
+public enum TestplayLatencyMode { Compatibility, Optimal, PowerSaving, Unlimited, VSync }
 public enum CatchHitLightingMode { FollowMode, On, Off }
 public enum ImportSliderConversionMode { Ask, KeepLegacy, ConvertToFSlider }
 
@@ -128,6 +129,12 @@ public sealed class LibrarySettings
     {
         get => osuSliderDefaultSv;
         set => osuSliderDefaultSv = double.IsFinite(value) ? Math.Clamp(value, .1, 10) : 1;
+    }
+    private TestplayLatencyMode testplayLatency;
+    public TestplayLatencyMode TestplayLatency
+    {
+        get => testplayLatency;
+        set => testplayLatency = Enum.IsDefined(value) ? value : TestplayLatencyMode.Compatibility;
     }
     public bool LowLatencyDisplay { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

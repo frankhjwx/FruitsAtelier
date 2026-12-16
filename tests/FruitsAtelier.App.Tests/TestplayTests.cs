@@ -644,6 +644,82 @@ internal static class TestplayTests
         ui.View.StopTestplay(); Near(0, ui.View.PlayheadMs);
     }
 
+    public static void Latency()
+    {
+        foreach (double rate in new[] { .75, 1, 1.5 })
+        {
+            var timer = new ManualTime();
+            var note = new ConvertedCatchObject(Guid.NewGuid(), 0, CatchObjectKind.Fruit, 1100, 256, 256, 256, 0);
+            var game = new CatchTestplay([note, note with { SourceId = Guid.NewGuid(), TimeMs = 2000 }], 5, 1000);
+            int caught = 0;
+            var session = new CatchTestplaySession(game, new CatchTestplayClock(1000, rate, 0, false),
+                1000, true, true, 37, 39, 16, timer, 5, [], _ => caught++) { UseDeviceTime = true };
+            timer.Advance(50);
+            session.UpdateAudio(1000 + 50 * rate, 50, 3000, true, true, false, false, 80);
+            Near(1000 + 50 * rate, session.Capture().TimeMs);
+            Check(caught == 0, "Future note was judged while buffering music.");
+            double paused = session.TogglePause();
+            timer.Advance(500); session.TogglePause();
+            session.UpdateAudio(paused, 550, 3000, true, true, false, false, 90);
+            Near(paused, session.Capture().TimeMs);
+            timer.Advance(100);
+            session.UpdateAudio(paused + 100 * rate, 650, 3000, true, true, false, false, 10);
+            Near(paused + 100 * rate, session.TransportPosition);
+            Check(caught == 1, "Resume must judge the note once.");
+        }
+#if WINDOWS
+        static int Limit(TestplayLatencyMode mode, int hz) => FruitsAtelier.App.Platform.EditorWindow.FrameLimit(mode, hz);
+        Check(Limit(TestplayLatencyMode.Optimal, 60) == 480 && Limit(TestplayLatencyMode.Optimal, 240) == 960 &&
+            Limit(TestplayLatencyMode.Optimal, 0) == 480 && Limit(TestplayLatencyMode.PowerSaving, 144) == 288 &&
+            Limit(TestplayLatencyMode.Unlimited, 120) == 0 && Limit(TestplayLatencyMode.Compatibility, 60) == 0,
+            "Refresh-aware Testplay limits");
+        var ui = new Ui();
+        ui.View.LibrarySettings.TestplayLatency = (TestplayLatencyMode)99;
+        ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.testplay");
+        var bounds = ui.View.TestplayLatencyBounds;
+        ui.Click(bounds.X + 8, bounds.Y + 10); ui.ClickText(L.Get("testplay.optimal"));
+        Check(ui.View.LibrarySettings.TestplayLatency == TestplayLatencyMode.Compatibility, "Latency draft leaked.");
+        string path = Path.GetFullPath("artifacts/tests/testplay-latency-settings.json");
+        ui.View.ApplySettings(path);
+        Check(LibrarySettings.Load(path).TestplayLatency == TestplayLatencyMode.Optimal, "Latency setting not persisted.");
+        ui.Paint();
+        ui.Click(bounds.X + 8, bounds.Y + 10); ui.ClickText(L.Get("testplay.compatibility"));
+        ui.View.ApplySettings(path);
+        Check(LibrarySettings.Load(path).TestplayLatency == TestplayLatencyMode.Compatibility, "Compatibility restore failed.");
+        foreach (bool supported in new[] { true, false })
+        {
+            var timer = new ManualTime();
+            var test = new Ui(timeProvider: timer);
+            var map = new MapDocument { DurationMs = 10000 };
+            map.Fruits.AddRange([new() { TimeMs = 3000, X = 256 }, new() { TimeMs = 5000, X = 256 }]);
+            test.LoadDocument(map);
+            var view = test.View;
+            int live = 0, scheduled = 0, opens = 0;
+            view.LibrarySettings.TestplayLatency = TestplayLatencyMode.Optimal;
+            view.RequestBeginLiveOutput = () => { opens++; return supported; };
+            view.RequestLiveHitsound = _ => live++;
+            view.RequestScheduleHitsound = (_, _) => scheduled++;
+            view.UpdateTransport(2950, 10000, true, true, false, null, null, 0, 40);
+            scheduled = 0;
+            view.StartTestplay();
+            timer.Advance(10);
+            view.UpdateTransport(2960, 10000, true, true, false, null, null, 10, 40);
+            test.Paint();
+            Near(supported ? 2960 : 3025, view.PlayheadMs);
+            timer.Advance(41);
+            view.UpdateTransport(3001, 10000, true, true, false, null, null, 51, 40);
+            test.Paint();
+            Check(supported ? live > 0 && scheduled == 0 : live == 0 && scheduled > 0, "Wrong catch output.");
+            view.StopTestplay(true);
+            Check(view.LibrarySettings.TestplayLatency == TestplayLatencyMode.Optimal, "Fallback rewrote user settings.");
+            view.LibrarySettings.TestplayLatency = TestplayLatencyMode.Compatibility;
+            view.StartTestplay();
+            Check(opens == 1 && view.ActiveTestplayLatency == TestplayLatencyMode.Compatibility, "Compatibility opened live audio.");
+            view.StopTestplay();
+        }
+#endif
+    }
+
     public static void OutputBufferLead()
     {
         var clock = new ManualTime();
