@@ -76,7 +76,7 @@ internal static class OsuMappingPresentationTests
                 var pointer = ui.View.OsuCanvasScreen(184, y);
                 ui.View.PointerMove(pointer.X, pointer.Y, false, false); ui.Paint();
                 var marker = ((Guid Id, double Start, double End, uint Colour))timeline.Invoke(ui.View, null)!;
-                Check((key == '4' || ((MapPoint)ghost.Invoke(ui.View, null)!).TimeMs == 1000)
+                Check((key == '4' || ((MapPoint)ghost.Invoke(ui.View, [Type.Missing])!).TimeMs == 1000)
                     && marker.Start == 1000 && marker.End == 1000,
                     "osu placement and timeline previews must use playhead time independently of geometric Y.");
             }
