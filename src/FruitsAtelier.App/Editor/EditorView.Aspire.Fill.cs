@@ -85,18 +85,14 @@ public sealed partial class EditorView
             left += dx; right -= dx; start += dt; end -= dt;
         }
         double step = fillStep * msPerUnit * (triangular ? Math.Sqrt(3) / 2 : 1);
-        double rowCount = Math.Max(1, Math.Round((end - start) / step));
+        if (fillSnapped) SnapTiming().FillGrid(start, end, divisor, aspireGrid);
+        double rowCount = fillSnapped ? aspireGrid.Count : Math.Max(1, Math.Round((end - start) / step));
         if (rowCount > FillLimit) { fillOverflow = true; return; }
         double first = (start + end - (rowCount - 1) * step) / 2;
-        var timing = fillSnapped && snap ? SnapTiming() : null;
-        double lastTime = double.NegativeInfinity;
         int row = 0;
         for (int i = 0; i < rowCount; i++)
         {
-            double t = first + i * step;
-            if (timing is not null) t = timing.Snap(t, divisor);
-            if (t < start || t > end || t == lastTime) continue;
-            lastTime = t;
+            double t = fillSnapped ? aspireGrid[i].TimeMs : first + i * step;
             if (aspireImage is null)
             {
                 // Even-odd scan lines also handle concave and self-crossing outlines.
@@ -114,7 +110,7 @@ public sealed partial class EditorView
             int crossing = 0;
             for (double x = origin - Math.Floor((origin - left) / fillStep) * fillStep; x <= right; x += fillStep)
             {
-                double px = fillSnapped ? SnapX(x) : x;
+                double px = fillSnapped ? Math.Round(x / gridSize, MidpointRounding.AwayFromZero) * gridSize : x;
                 if (px < left || px > right) continue;
                 if (aspireImage is { } image)
                 {

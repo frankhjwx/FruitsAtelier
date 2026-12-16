@@ -323,7 +323,9 @@ public sealed partial class EditorView
             return;
         }
         if (!plot.Contains(x, y)) return;
-        if (FillingShape || DodgeActive && tool == Tool.Fruit) { BeginAspirePlacement(x, y); return; }
+        if (GridActive && gridTool != GridTool.Rect && draftTrack == Guid.Empty && !ResolveGridTarget(x, y)) return;
+        if (FillingShape || GridActive && gridTool != GridTool.Curve || DodgeActive && tool == Tool.Fruit)
+        { BeginAspirePlacement(x, y); return; }
         if (DodgeActive && tool == Tool.Slider && draftTrack == Guid.Empty)
         {
             if (notesLocked) { StatusMessage = L.Get("assist.locked"); return; }
@@ -988,7 +990,7 @@ public sealed partial class EditorView
             OsuDoubleClick(x, y, shift);
             return;
         }
-        if (FillingShape || ctrl || tool == Tool.Fruit) { PointerDown(x, y, 0, shift, ctrl); return; }
+        if (FillingShape || GridActive && gridTool != GridTool.Curve || ctrl || tool == Tool.Fruit) { PointerDown(x, y, 0, shift, ctrl); return; }
         if (!LegacyMode && draftTrack != Guid.Empty && SelectedTrack is { } draft && Near(Point(draft.Nodes[^1]), x, y, 8))
         { draft.Nodes[^1].HandleOut = default; draftStraight = true; return; }
         if (menu < 0 && contextItems.Count == 0 && editField < 0 && LegacyDoubleClick(x, y)) return;
@@ -1881,6 +1883,9 @@ public sealed partial class EditorView
     public void CancelInteraction(bool preserveTestplay = false)
     {
         ClearAspireGesture();
+        cutSource = [];
+        cutIds.Clear();
+        gridFlyoutOpen = false;
         sliderModeFlyoutOpen = false;
         drawingControl = -1;
         CancelHitsoundingTimingPointer();

@@ -90,6 +90,7 @@ internal static class AspireTests
                 var map = new MapDocument { DurationMs = 10000, CircleSize = 5, BeatLengthMs = 500 };
                 map.Fruits.Add(new() { TimeMs = 1000, X = 25 });
                 ui.LoadDocument(map.DeepClone());
+                CheckElements();
                 ui.ClickText(L.Get("aspire.mode"));
                 Check(view.AspireActive && view.Document.ContentEquals(map), "Aspire is a view setting");
                 ui.ClickText(L.Get("aspire.dtb"));
@@ -101,31 +102,31 @@ internal static class AspireTests
                 ui.ClickMap(1000, 256);
                 ui.Click(whistle.X + 8, whistle.Y + 8);
                 var fruits = view.Document.Fruits.Skip(1).ToArray();
-                Check(fruits.Length == 10 && fruits.All(f => f.TimeMs == 1000 && Math.Abs(f.X - 256) >= 58.99)
+                Check(fruits.Length == 8 && fruits.All(f => f.TimeMs == 1000 && Math.Abs(f.X - 256) >= 63.99)
                     && fruits.Min(f => f.X) == 0 && fruits.Max(f => f.X) == 512, "Default gap and row extents");
                 Check(fruits.All(f => ObjectFlags.Sounds(view.Document, f.Id).Single() == 2)
                     && ObjectFlags.Sounds(view.Document, map.Fruits[0].Id).Single() == 0, "Apply sounds only to new notes");
                 Check(OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches, "DTB row round trip");
                 ui.Key('Z', ctrl: true);
                 Check(view.Document.ContentEquals(map), "Whole row undo");
-                ui.Key('Y', ctrl: true); Check(view.Document.Fruits.Count == 11, "Whole row redo");
+                ui.Key('Y', ctrl: true); Check(view.Document.Fruits.Count == 9, "Whole row redo");
                 ui.Key('Z', ctrl: true);
-                ui.ClickMap(1500, 315);
+                ui.ClickMap(1500, 313);
                 var row = view.Document.Fruits.Skip(1).Select(f => (int)Math.Round(f.X)).Order().ToArray();
-                Check(row.SequenceEqual(new[] { 0, 64, 128, 192, 256, 374, 438, 502, 512 }),
+                Check(row.SequenceEqual(new[] { 0, 57, 121, 185, 249, 377, 441, 505, 512 }),
                     "Same pitch on both sides, one extra fruit at a partial edge: " + string.Join(",", row));
                 ui.Key('Z', ctrl: true);
-                Adjust("aspire.gap", 118, true);
+                Adjust("aspire.gap", 128, true);
                 Adjust("aspire.pitch", 64, false);
                 ui.Key('B'); ui.ClickMap(1500, 280); ui.ClickMap(2000, 310); ui.Key(13);
-                row = view.Document.Fruits.Skip(1).Select(f => (int)Math.Round(f.X)).Order().ToArray();
-                Check(row.SequenceEqual(new[] { 0, 49, 105, 161, 399, 455, 511, 512 }),
+                row = view.Document.Fruits.Where(f => f.TimeMs == 1500).Select(f => (int)Math.Round(f.X)).Order().ToArray();
+                Check(row.SequenceEqual(new[] { 0, 44, 100, 156, 404, 460, 512 }),
                     "Corridor side fruits use the configured step from each wall: " + string.Join(",", row));
                 ui.Key('Z', ctrl: true); ui.Key('F');
                 ui.ClickText(L.Get("aspire.even"));
                 ui.ClickMap(1500, 256);
                 var right = view.Document.Fruits.Where(f => f.X > 256).OrderBy(f => f.X).ToArray();
-                Check(Math.Abs(right[0].X - 319) < .01 && right[1].X - right[0].X < right[^1].X - right[^2].X,
+                Check(Math.Abs(right[0].X - 324) < .01 && right[1].X - right[0].X < right[^1].X - right[^2].X,
                     "Wider gap and inner distribution");
                 ui.Key('Z', ctrl: true);
                 ui.ClickText(L.Get("aspire.inner"));
@@ -133,7 +134,7 @@ internal static class AspireTests
                 right = view.Document.Fruits.Where(f => f.X > 256).OrderBy(f => f.X).ToArray();
                 Check(right[1].X - right[0].X > right[^1].X - right[^2].X, "Outer distribution");
                 ui.Key('Z', ctrl: true);
-                var gap = ui.Canvas.Texts.Single(t => t.Value == L.Get("aspire.gap", 126));
+                var gap = ui.Canvas.Texts.Single(t => t.Value == L.Get("aspire.gap", 136));
                 ui.Click(gap.X + 5, gap.Y + 5);
                 ui.Key('A', ctrl: true); ui.Type("103"); ui.Key(13);
                 Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.gap", 103)) && view.Document.ContentEquals(map),
@@ -199,11 +200,14 @@ internal static class AspireTests
                 ui.Key('Z', ctrl: true);
                 Check(view.Document.ContentEquals(map), "Undo shape");
                 ui.ClickText(L.Get("aspire.triangles")); ui.ClickText(L.Get("aspire.free"));
+                var snap = typeof(EditorView).GetField("snap", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                snap.SetValue(view, false);
                 Outline();
                 fill = view.Document.Fruits.Skip(1).ToArray();
-                Check(fill.Length > 10 && fill.All(f => f.TimeMs % 125 == 0)
+                Check(fill.Select(f => f.TimeMs).Distinct().Count() >= 15 && fill.All(f => f.TimeMs % 125 == 0 && f.X % 4 == 0)
                     && fill.GroupBy(f => f.TimeMs).Select(g => g.Min(f => f.X)).Distinct().Count() == 1, "Snapped square grid");
                 ui.Key('Z', ctrl: true);
+                snap.SetValue(view, true);
 
                 view.RequestMediaFile = (_, answer) => answer("mask.png");
                 view.DecodePaletteImage = _ => new(2, 2, [255,255,255,255, 0,0,0,0, 0,0,0,0, 0,0,0,0]);
@@ -241,6 +245,126 @@ internal static class AspireTests
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void CheckElements()
+    {
+        var ui = new Ui(false);
+        var view = ui.View;
+        var map = new MapDocument { DurationMs = 10000, CircleSize = 5, BeatLengthMs = 500 };
+        map.Fruits.Add(new() { TimeMs = 1500, X = 130 });
+        ui.LoadDocument(map);
+        ui.ClickText(L.Get("aspire.mode"));
+        ui.ClickText(L.Get("aspire.dtb"));
+        ui.ClickMap(1000, 256);
+        Check(view.Document.Fruits.Skip(1).All(f => f.Dtb is { Gap: 128, Step: 64 } && Math.Abs(f.X / 16 - Math.Round(f.X / 16)) < .001),
+            "Default dimensions align to Medium");
+        ui.Key('1'); ui.ClickMap(1000, 192);
+        Check(view.SelectedObjectIds.Count == 8, "Select entire row " + view.StatusMessage);
+        SetDimension("dtb.step", 32);
+        Check(view.SelectedObjectIds.Count == 14 && view.Document.Fruits.Count == 15, "Change row pitch");
+        SetDimension("dtb.gap", 192);
+        Check(view.Document.Fruits.Skip(1).All(f => Math.Abs(f.X - 256) >= 95.99), "Resize gap");
+        var edited = view.Document.DeepClone();
+        ui.ClickText(L.Get("dtb.break"));
+        Check(view.Document.Fruits.All(f => f.Dtb is null), "Break row");
+        ui.ClickMap(1000, 160);
+        Check(view.SelectedObjectIds.Count == 1, "Individual fruit after break");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(edited), "Undo break");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(map), "Undo element creation");
+        foreach (var (key, side) in new[] { ("dtb.neither", DtbSides.None), ("dtb.left", DtbSides.Left),
+            ("dtb.right", DtbSides.Right), ("dtb.both", DtbSides.Both) })
+        {
+            Mode(2, key);
+            ui.ClickMap(1000, 256); ui.ClickMap(2000, 256); ui.Key(13);
+            var group = view.Document.Tracks;
+            Check(group.Count == 2 && group.All(t => t.Dtb?.Sides == side), key + " walls " + view.StatusMessage);
+            var fruits = view.Document.Fruits.Where(f => f.Dtb is not null).ToArray();
+            Check(fruits.Length == (side == DtbSides.None ? 0 : side == DtbSides.Both ? 54 : 27)
+                && fruits.All(f => f.TimeMs % 125 == 0 && (f.X < 192 && side.HasFlag(DtbSides.Left)
+                    || f.X > 320 && side.HasFlag(DtbSides.Right))), key + " subdivisions " + fruits.Length);
+            Check(OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches, "Corridor output");
+            if (side == DtbSides.Both)
+            {
+                var copy = ProjectSerializer.Read(ProjectSerializer.Serialize(view.Document));
+                Check(view.Document.ContentEquals(copy), "DTB project round trip");
+                var project = BeatmapProject.FromDocuments([copy]);
+                Check(ProjectSerializer.ReadProject(ProjectSerializer.Serialize(project)).Difficulties[0].Document.ContentEquals(copy),
+                    "Multi-difficulty DTB round trip");
+                ui.Key('1'); ui.ClickMap(1500, 384);
+                Check(view.SelectedObjectIds.Count == 56, "Select from side fruit");
+                ui.ClickText(L.Get("dtb.both"));
+                Check(view.Document.Tracks.Count == 2 && view.Document.Fruits.Count == 1, "Hollow both sides after placement");
+                SetDimension("dtb.gap", 160);
+                Check(Math.Abs(view.Document.Tracks[0].Nodes[0].X - 176) < .01, "Resize corridor");
+                ui.ClickText(L.Get("dtb.break"));
+                Check(view.Document.Tracks.Count == 2 && view.Document.Tracks.All(t => t.Dtb == null), "Break corridor");
+                ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(copy), "Undo inspector");
+            }
+            ui.Key('Z', ctrl: true);
+            Check(view.Document.ContentEquals(map), "Whole corridor undo");
+        }
+
+        Mode(3, "dtb.rect");
+        ui.DownMap(1000, 20); ui.MoveMap(2000, 490); ui.UpMap(2000, 490);
+        var grid = view.Document.DeepClone();
+        Check(grid.Fruits.Count == 64 && grid.Fruits.Skip(1).All(f => f.Dtb?.Kind == DtbKind.Grid),
+            "Grid rows and columns " + grid.Fruits.Count);
+        Mode(3, "dtb.carve");
+        ui.ClickMap(1000, 128); ui.ClickMap(1500, 160); ui.ClickMap(2000, 128); ui.Key(13);
+        var carved = view.Document.DeepClone();
+        Check(carved.Tracks.Count == 0 && carved.Fruits.Count < grid.Fruits.Count &&
+            carved.Fruits.All(f => f.Dtb is null || f.TimeMs != 1500 || f.X != 192), "Curved cut " + view.StatusMessage);
+        Mode(3, "dtb.brush");
+        ui.DownMap(1000, 384); ui.MoveMap(2000, 384); ui.Key(27); ui.UpMap(2000, 384);
+        Check(view.Document.ContentEquals(carved), "Cancel brush");
+        ui.DownMap(1000, 384); ui.MoveMap(2000, 384); ui.UpMap(2000, 384);
+        Check(view.Document.Fruits.Count < carved.Fruits.Count && view.Document.Fruits.All(f => f.X != 384)
+            && view.Document.Fruits.Any(f => f.Id == map.Fruits[0].Id), "Second lane keeps unrelated fruit");
+        ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(carved), "Undo brush");
+        ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(grid), "Undo cut");
+        ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(map), "Undo grid");
+
+        var variable = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
+        variable.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 500 });
+        variable.TimingPoints.Add(new() { TimeMs = 1500, BeatLengthMs = 400 });
+        ui.LoadDocument(variable);
+        if (!view.AspireActive) ui.ClickText(L.Get("aspire.mode"));
+        if (!view.DodgeActive) ui.ClickText(L.Get("aspire.dtb"));
+        ui.SetSnapDivisor(2);
+        Mode(2, "dtb.both");
+        ui.ClickMap(1000, 256); ui.ClickMap(2100, 256); ui.Key(13);
+        var times = new double[] { 1000, 1250, 1500, 1700, 1900, 2100 };
+        Check(view.Document.Fruits.Select(f => f.TimeMs).Distinct().SequenceEqual(times), "Corridor follows red lines at 1/2");
+        ui.SetSnapDivisor(4); ui.Key('1'); ui.ClickMap(1000, 192);
+        Check(view.SelectedObjectIds.Count == 38, "Select via slider head");
+        SetDimension("dtb.step", 48);
+        Check(view.Document.Fruits.Select(f => f.TimeMs).Distinct().SequenceEqual(times), "Inspector retains authored subdivision");
+        var original = view.Document.DeepClone();
+        Check(view.CopySelection(), "Copy DTB");
+        view.UpdateTransport(2500, 10000, true, false, false, null, "fixture.wav");
+        Check(view.PasteSelection(), "Paste DTB " + view.StatusMessage); ui.Paint();
+        Check(view.SelectedObjectIds.Count == original.Fruits.Count + 2 &&
+            view.Document.Tracks.Select(t => t.Dtb?.Group).Distinct().Count() == 2, "Independent paste group");
+        ui.Key(46);
+        Check(view.Document.ContentEquals(original), "Delete pasted element without the original");
+
+        void Mode(int index, string key)
+        {
+            var button = view.ToolButtonBounds[index];
+            view.PointerMove(button.X + 8, button.Y + 8, false, false); ui.Paint();
+            var label = ui.Canvas.Texts.Last(t => t.Value == L.Get(key) && t.X > button.X + 60);
+            ui.Click(label.X + 3, label.Y + 4);
+        }
+
+        void SetDimension(string key, int value)
+        {
+            var label = ui.Canvas.Texts.Single(t => t.Value == L.Get(key));
+            ui.Click(label.X + 90, label.Y + 4); ui.Key('A', ctrl: true); ui.Type(value.ToString()); ui.Key(13);
+        }
     }
 
     private static void CheckDodge()

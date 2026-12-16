@@ -18,7 +18,10 @@ public sealed partial class EditorView
 
     private void DrawDrawingFlyout(ICanvas c, Rect slider)
     {
-        var area = new Rect(slider.Right, Math.Min(slider.Y, plot.Bottom - 102), 172, 102);
+        float height = DodgeActive ? 136 : 102;
+        var area = new Rect(slider.Right, Math.Min(slider.Y, plot.Bottom - height), DodgeActive ? 346 : 172, height);
+        if (DodgeActive && toolButtons[3].Y == slider.Y)
+            area = area with { X = slider.X, Y = slider.Y - height };
         DrawingFlyoutBounds = area;
         sliderModeFlyoutOpen = drag == DragKind.None && menu < 0 && contextItems.Count == 0
             && (slider.Contains(mouseX, mouseY) || sliderModeFlyoutOpen && area.Contains(mouseX, mouseY));
@@ -29,16 +32,29 @@ public sealed partial class EditorView
         bool idle = draftTrack == Guid.Empty && draftBanana == Guid.Empty;
         void Mode(int row, string label, bool active, Action change)
         {
-            Button(c, new(x, y + row * 34, area.Width - 2, 32), L.Get(label), () =>
+            Button(c, new(x, y + row * 34, 170, 32), L.Get(label), () =>
             {
                 change();
-                if (FreehandPlacement) { Select(Guid.Empty); ChangeTool(Tool.Slider); }
+                if (FreehandPlacement || DodgeActive) { Select(Guid.Empty); ChangeTool(Tool.Slider); }
                 sliderModeFlyoutOpen = false;
             }, active, idle);
         }
         Mode(0, "ui.osuLegacyMode", LegacyMode, () => SetSliderEditingMode(SliderEditingMode.OsuLegacy));
         Mode(1, "ui.penToolMode", !LegacyMode && !FreehandPlacement, () => SetSliderEditingMode(SliderEditingMode.PenTool));
         Mode(2, "pencil.free", FreehandPlacement, SetFreehandPlacement);
+        if (!DodgeActive) return;
+        c.Line(x + 171, y + 5, x + 171, area.Bottom - 5, Grid);
+        c.Text(L.Get("aspire.walls"), x + 9, y + 110, 12, Accent, 148, true);
+        for (int i = 0; i < 4; i++)
+        {
+            var side = (DtbSides)i;
+            Button(c, new(x + 174, y + i * 34, 170, 32), SidesLabel(side), () =>
+            {
+                corridorSides = side;
+                ChangeTool(Tool.Slider);
+                sliderModeFlyoutOpen = false;
+            }, corridorSides == side, idle, 11);
+        }
     }
 
     private void DrawFreehandSettings(ICanvas c, Rect r)

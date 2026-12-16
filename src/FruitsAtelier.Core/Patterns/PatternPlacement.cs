@@ -40,6 +40,7 @@ public sealed class PreparedPatternPlacement
             var id = ids[fruit.Id]; fruit.Id = id.NewId; fruit.SourceOrder = id.Order; fruit.X += offsetX;
             fruit.OriginalLine = PatternPlacement.UpdateLine(fruit.OriginalLine, (0, fruit.X), (2, fruit.TimeMs));
         }
+        DtbElement.RemapGroups(result);
         foreach (var track in result.Tracks) RemapTrack(track, ids[track.Id].NewId, ids[track.Id].Order);
         foreach (var slider in result.ImportedSliders) RemapSlider(slider, ids[slider.Id].NewId, ids[slider.Id].Order);
         foreach (var shower in result.BananaShowers)

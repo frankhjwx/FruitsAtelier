@@ -16,8 +16,10 @@ public sealed class Fruit : IJsonOnDeserialized
 {
     private double y = 192;
     private bool hasY;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DtbElement? Dtb { get; set; }
     internal Fruit DeepClone() => (Fruit)MemberwiseClone();
-    internal bool ContentEquals(Fruit other) => Id == other.Id && TimeMs == other.TimeMs && X == other.X && Y == other.Y
+    internal bool ContentEquals(Fruit other) => Dtb == other.Dtb && Id == other.Id && TimeMs == other.TimeMs && X == other.X && Y == other.Y
         && SourceOrder == other.SourceOrder && OriginalLine == other.OriginalLine;
     public Guid Id { get; set; } = Guid.NewGuid();
     public double TimeMs { get; set; }
@@ -55,10 +57,12 @@ public enum SliderDropletMode { FollowMap, Derandomize, Randomize }
 
 public sealed class CurveTrack
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DtbElement? Dtb { get; set; }
     internal bool ContentEquals(CurveTrack other)
     {
         var a = this; var b = other;
-        if (a.Id != b.Id || a.Name != b.Name || a.Kind != b.Kind || a.SourceOrder != b.SourceOrder || a.Nodes.Count != b.Nodes.Count
+        if (a.Dtb != b.Dtb || a.Id != b.Id || a.Name != b.Name || a.Kind != b.Kind || a.SourceOrder != b.SourceOrder || a.Nodes.Count != b.Nodes.Count
             || a.DropletMode != b.DropletMode || a.SpanCount != b.SpanCount || a.OriginalLine != b.OriginalLine || a.CompensateTinyDroplets != b.CompensateTinyDroplets
             || a.BpmMultiplier != b.BpmMultiplier || a.SliderVelocityMultiplier != b.SliderVelocityMultiplier || a.MinimumSliderVelocityMultiplier != b.MinimumSliderVelocityMultiplier
             || a.EndpointSnap != b.EndpointSnap || a.StreamSnapDivisor != b.StreamSnapDivisor || !StackEnvelope.Equal(a.Stack, b.Stack)

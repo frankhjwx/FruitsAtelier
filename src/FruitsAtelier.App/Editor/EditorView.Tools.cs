@@ -48,7 +48,13 @@ public sealed partial class EditorView
                 ? new Rect(leftPanel.Right + 6 + i % 2 * 48, top + i / 2 * size, size, size)
                 : new Rect(leftPanel.Right + (108 - size) / 2, top + i * size, size, size);
             toolButtons.Add(bounds);
-            bool active = mode == tool && !FillingShape;
+            bool active = mode == tool && !FillingShape && !GridActive;
+            if (DodgeActive && mode == Tool.Banana)
+            {
+                DrawGridTool(c, bounds);
+                hits.Add(new(bounds, () => SetGridTool(GridTool.Rect), draftTrack == Guid.Empty));
+                continue;
+            }
             if (DodgeActive && mode is Tool.Fruit or Tool.Slider)
             {
                 DrawDodgeTool(c, bounds, mode == Tool.Slider, active);
@@ -80,10 +86,15 @@ public sealed partial class EditorView
 
     private void DrawToolFlyouts(ICanvas c)
     {
-        if (!IsOsuCanvas) DrawAspireTooltip(c);
-        if (!IsOsuCanvas) DrawDrawingFlyout(c, toolButtons[2]);
+        if (!IsOsuCanvas)
+        {
+            DrawDtbInspector(c);
+            DrawAspireTooltip(c);
+            DrawDrawingFlyout(c, toolButtons[2]);
+            if (DodgeActive) DrawGridFlyout(c, toolButtons[3]);
+        }
         for (int i = 0; i < toolButtons.Count; i++)
-            if (toolButtons[i].Contains(mouseX, mouseY))
+            if (toolButtons[i].Contains(mouseX, mouseY) && !(DodgeActive && i == 3))
                 DrawPaletteTooltip(c, ShortcutHint(L.Get(IsOsuCanvas ? i switch
                 {
                     0 => "osu.hint.select", 1 => "osu.hint.circle", 2 => "osu.sliderDraft", _ => "osu.hint.spinner"

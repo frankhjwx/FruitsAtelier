@@ -405,6 +405,7 @@ public sealed partial class EditorView
     private void Select(Guid id, Guid track = default)
     {
         if (!CanSelectSlider(track != Guid.Empty ? track : id)) { id = Guid.Empty; track = Guid.Empty; }
+        if (track == Guid.Empty && id != Guid.Empty && DtbOf(id) is not null) { SelectObjects([id], id); return; }
         if (id != temporarySnapSource || track != Guid.Empty) RestoreTemporarySnap();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
         objectSelection.Clear(); anchorSelection.Clear();
@@ -431,6 +432,7 @@ public sealed partial class EditorView
         if (draftTrack != Guid.Empty) FinishCurve();
         if (draftTrack != Guid.Empty) CancelInteraction();
         if (FillingShape) ClearAspireBrush();
+        gridTool = GridTool.None;
         tool = next;
         legacyDragStart = null;
         if (next != Tool.Select) Select(Guid.Empty);

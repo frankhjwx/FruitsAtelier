@@ -1891,8 +1891,10 @@ window and exercises cancellation at its supported sizes and DPI scales.
 ## Aspire BPM multiplier checks
 
 `App.Tests --aspire-check` covers the Catch palette, DTB gap, distribution,
-fixed spacing and edge fills, Pen, Legacy and Freehand corridors, simultaneous
-slider export, dodge routing, gesture cancellation, free and snapped fills,
+Medium defaults, fixed spacing, Pen, Legacy and Freehand corridors, four side
+fills across red lines, grouped selection, inspector edits, break, copy,
+project persistence, rectangle cuts, simultaneous slider export, dodge
+routing, gesture cancellation, free and snapped fills with canvas snap off,
 image masks, history and exported red timing in English and Chinese.
 `--aspire-performance` compares regular placement, DTB rows and curved
 corridors on a mixed map with preview open. It measures cold load, route
@@ -1912,7 +1914,8 @@ with the feature disabled/enabled, reporting cold preparation and warm pointer
 plus recording-canvas frame CPU time and allocation. Native presentation is excluded.
 `FruitsAtelier.App --render-check --slider-bpm-render-check` launches the native
 Windows renderer, exercises the Aspire palette and default multiplier input,
-and captures DTB rows and curved corridors, freehand and image fills, settings,
+and captures DTB rows, corridors, inspector, grid tools, brush previews,
+freehand and image fills, settings,
 menus and inspector at narrow and ordinary window sizes under
 `artifacts/tests/slider-bpm/native`.
 

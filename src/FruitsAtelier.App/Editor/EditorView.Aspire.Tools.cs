@@ -7,24 +7,31 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private enum AspireBrush { None, Dodge, Draw, Image }
-    private enum Distribution { Even, Inner, Outer }
+    private DtbSides corridorSides = DtbSides.Both;
     private bool aspireMode, fillSnapped, invertMask;
     private bool triangular = true;
     private AspireBrush aspireBrush;
-    private Distribution distribution;
+    private DtbDistribution distribution;
     private int? customGap, customPitch;
     private int fillStep = 32;
-    private int Gap => customGap ?? (int)Math.Ceiling(CatchSize.CatchWidth(Document.CircleSize)) + 32;
-    private int Pitch => customPitch ?? (int)Math.Round(CatchSize.FruitDiameter(Document.CircleSize));
+    private const int MediumGrid = 16;
+    private int Gap => customGap ?? (int)Math.Ceiling(CatchSize.CatchWidth(Document.CircleSize) / (2d * MediumGrid) + 1) * (2 * MediumGrid);
+    private int Pitch => customPitch ?? Math.Max(1, (int)Math.Round(CatchSize.FruitDiameter(Document.CircleSize) / (double)MediumGrid)) * MediumGrid;
     internal bool AspireActive => aspireMode && !IsOsuCanvas && !TimingPageVisible && !HitsoundingPageVisible;
     internal bool DodgeActive => AspireActive && aspireBrush == AspireBrush.Dodge;
     private bool FillingShape => AspireActive && aspireBrush is AspireBrush.Draw or AspireBrush.Image;
-    private bool AspirePlacement => FillingShape || DodgeActive && tool is Tool.Fruit or Tool.Slider;
+    private bool GridActive => DodgeActive && gridTool != GridTool.None;
+    private bool AspirePlacement => FillingShape || GridActive || DodgeActive && tool is Tool.Fruit or Tool.Slider;
     private (Rect Box, string Text)? aspireTooltip;
 
     private void ClearAspireBrush()
     {
         ClearAspireGesture();
+        gridTool = GridTool.None;
+        gridTarget = Guid.Empty;
+        dtbDocument = null;
+        cutSource = [];
+        gridFlyoutOpen = false;
         aspireBrush = AspireBrush.None;
         aspireImage = null;
         aspireImageTask = null;
@@ -91,10 +98,10 @@ public sealed partial class EditorView
         {
             Tile(new(x, y, 96, 25), distribution switch
             {
-                Distribution.Inner => "aspire.inner", Distribution.Outer => "aspire.outer", _ => "aspire.even"
-            }, "aspire.distribution", false, () => distribution = (Distribution)(((int)distribution + 1) % 3), 24);
+                DtbDistribution.Inner => "aspire.inner", DtbDistribution.Outer => "aspire.outer", _ => "aspire.even"
+            }, "aspire.distribution", false, () => distribution = (DtbDistribution)(((int)distribution + 1) % 3), 24);
             for (int i = 0; i < 3; i++)
-                c.Circle(x + 6 + (i == 1 ? distribution switch { Distribution.Inner => 3, Distribution.Outer => 7, _ => 5 } : i * 5), y + 12, 1.4f, Accent);
+                c.Circle(x + 6 + (i == 1 ? distribution switch { DtbDistribution.Inner => 3, DtbDistribution.Outer => 7, _ => 5 } : i * 5), y + 12, 1.4f, Accent);
             Stepper(y + 29, "aspire.gap", Gap, 4, 480, v => customGap = v);
             Stepper(y + 58, "aspire.pitch", Pitch, 8, 192, v => customPitch = v);
         }
@@ -107,7 +114,11 @@ public sealed partial class EditorView
                 c.Circle(x + 7 + col * 5 + (triangular && row == 1 ? 2.5f : 0), y + 7 + row * 5, 1.4f, Accent);
             Stepper(y + 29, "aspire.pitch", fillStep, 8, 128, v => fillStep = v);
             Tile(new(x, y + 58, image ? 46 : 96, 25), fillSnapped ? "aspire.snap" : "aspire.free", "aspire.snapHint",
-                fillSnapped, () => fillSnapped = !fillSnapped, 6);
+                fillSnapped, () =>
+                {
+                    fillSnapped = !fillSnapped;
+                    StatusMessage = fillSnapped ? L.Get("aspire.snapActive", divisor, gridSize) : L.Get("aspire.freeActive", fillStep);
+                }, 6);
             if (image) Tile(new(x + 50, y + 58, 46, 25), "aspire.invert", "aspire.invert", invertMask, () => invertMask = !invertMask, 6);
         }
 

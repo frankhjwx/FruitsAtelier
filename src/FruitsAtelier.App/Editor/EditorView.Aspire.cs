@@ -12,6 +12,7 @@ public sealed partial class EditorView
     private readonly List<Vector2> corridorPath = [];
     private Vector2[] corridorScreen = [];
     private readonly List<double> wallOffsets = [];
+    private readonly List<BeatGridLine> aspireGrid = [];
 
     private void ClearAspireGesture()
     {
@@ -26,7 +27,7 @@ public sealed partial class EditorView
 
     private MapPoint AspirePoint(float x, float y)
     {
-        if (DodgeActive) return MapAt(x, y, true);
+        if (DodgeActive && gridTool != GridTool.Brush) return MapAt(x, y, true);
         var point = Transform.ToMap(x, y);
         return new(Math.Clamp(point.TimeMs, 0, EditableDurationMs), Math.Clamp(point.X, 0, 512));
     }
@@ -38,7 +39,7 @@ public sealed partial class EditorView
         ClearAspireGesture();
         drag = DragKind.Aspire;
         aspireStroke.Add(AspirePoint(x, y));
-        if (DodgeActive)
+        if (DodgeActive && gridTool == GridTool.None)
         {
             BuildDodgeRow(aspireStroke[0]);
             CommitAspirePlacement();
@@ -50,7 +51,12 @@ public sealed partial class EditorView
     {
         mouseX = x; mouseY = y;
         var point = AspirePoint(x, y);
-        if (aspireBrush == AspireBrush.Draw)
+        if (gridTool == GridTool.Brush && aspireStroke.Count == 1 && point == aspireStroke[0])
+        {
+            PreviewBrush();
+            return;
+        }
+        if (aspireBrush == AspireBrush.Draw || gridTool == GridTool.Brush)
         {
             var last = Screen(aspireStroke[^1]);
             if (Math.Abs(last.X - x) + Math.Abs(last.Y - y) < 2) return;
@@ -64,11 +70,19 @@ public sealed partial class EditorView
         else if (aspireStroke.Count == 1) aspireStroke.Add(point);
         else aspireStroke[1] = point;
         aspireFruits.Clear();
-        FillAspireShape();
+        if (gridTool == GridTool.Rect) BuildDtbGrid(aspireStroke[0], point);
+        else if (gridTool == GridTool.Brush) PreviewBrush();
+        else FillAspireShape();
     }
 
-    private void BuildDodgeRow(MapPoint head, CurveTrack? corridor = null)
+    private void BuildDodgeRow(MapPoint head, CurveTrack? corridor = null, DtbElement? settings = null)
     {
+        bool walls = settings is not null ? settings.Kind == DtbKind.Corridor : tool == Tool.Slider;
+        int gap = settings?.Gap ?? Gap;
+        int pitch = settings?.Step ?? Pitch;
+        var density = settings?.Distribution ?? distribution;
+        var sides = walls ? settings?.Sides ?? corridorSides : DtbSides.Both;
+        fillOverflow = false;
         aspireFruits.Clear();
         wallOffsets.Clear();
         corridorPath.Clear();
@@ -91,106 +105,172 @@ public sealed partial class EditorView
             }
         }
 
-        int first = tool == Tool.Slider ? 1 : 0;
-        int pitch = Pitch;
-        for (int sign = -1; sign <= 1; sign += 2)
+        if (walls)
         {
-            double offset = sign * Gap / 2d;
-            double inner = head.X + offset;
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                double offset = sign * gap / 2d;
+                if (left + offset >= 0 && right + offset <= 512) wallOffsets.Add(offset);
+            }
+            if (wallOffsets.Count == 0 || sides == DtbSides.None) return;
+        }
+
+        AddLine(head);
+        if (corridor is not { Nodes.Count: >= 2 }) return;
+        var tail = Point(corridor.Nodes[^1]);
+        SnapTiming().FillGrid(head.TimeMs, tail.TimeMs, settings?.Divisor ?? divisor, aspireGrid);
+        double previous = OsuBeatmapWriter.QuantizeTime(head.TimeMs);
+        double last = OsuBeatmapWriter.QuantizeTime(tail.TimeMs);
+        foreach (var line in aspireGrid)
+        {
+            double time = OsuBeatmapWriter.QuantizeTime(line.TimeMs);
+            if (time <= previous || time >= last) continue;
+            AddLine(new(line.TimeMs, CurveMath.PositionAtTime(corridor, line.TimeMs)));
+            if (fillOverflow) return;
+            previous = time;
+        }
+        if (last > previous) AddLine(tail);
+
+        void AddLine(MapPoint centre)
+        {
+            if ((sides & DtbSides.Left) != 0) AddSide(centre, -1);
+            if ((sides & DtbSides.Right) != 0) AddSide(centre, 1);
+            if (aspireFruits.Count <= FillLimit) return;
+            fillOverflow = true;
+            aspireFruits.Clear();
+        }
+
+        void AddSide(MapPoint centre, int sign)
+        {
+            int first = walls ? 1 : 0;
+            double inner = centre.X + sign * gap / 2d;
             double outer = sign < 0 ? 0 : 512;
-            if (inner is < 0 or > 512) continue;
-            if (tool == Tool.Slider && left + offset >= 0 && right + offset <= 512)
-                wallOffsets.Add(offset);
+            if (inner is < 0 or > 512) return;
             double span = Math.Abs(outer - inner);
-            if (distribution == Distribution.Even)
+            if (density == DtbDistribution.Even)
             {
                 int steps = (int)(span / pitch);
                 for (int i = first; i <= steps; i++)
-                    aspireFruits.Add(new(head.TimeMs, inner + sign * i * pitch));
+                    aspireFruits.Add(new(centre.TimeMs, inner + sign * i * pitch));
                 if (Math.Round(inner + sign * steps * pitch, MidpointRounding.AwayFromZero) != outer)
-                    aspireFruits.Add(new(head.TimeMs, outer));
-                continue;
+                    aspireFruits.Add(new(centre.TimeMs, outer));
+                return;
             }
             int intervals = (int)Math.Round(span / pitch, MidpointRounding.AwayFromZero);
-            double bias = distribution == Distribution.Inner ? -.55 : .55;
+            double bias = density == DtbDistribution.Inner ? -.55 : .55;
             for (int i = first; i <= intervals; i++)
             {
                 double u = intervals == 0 ? 0 : (double)i / intervals;
-                aspireFruits.Add(new(head.TimeMs, inner + sign * span * (u + bias * u * (1 - u))));
+                aspireFruits.Add(new(centre.TimeMs, inner + sign * span * (u + bias * u * (1 - u))));
             }
         }
-        if (corridor is not null && wallOffsets.Count == 0) aspireFruits.Clear();
     }
 
     private void FinishAspirePlacement(float x, float y)
     {
         MoveAspirePlacement(x, y);
+        if (gridTool == GridTool.Brush) { CommitCut(); return; }
         CommitAspirePlacement();
     }
 
-    private void CommitAspirePlacement(CurveTrack? corridor = null)
+    private void CommitAspirePlacement(CurveTrack? corridor = null, DtbElement? replacement = null, MapPoint? row = null)
     {
         try
         {
-            if (corridor is not null) BuildDodgeRow(Point(corridor.Nodes[0]), corridor);
+            if (gridTool == GridTool.Curve && corridor is not null && replacement is null)
+            {
+                PreviewCutCurve(corridor);
+                CommitCut();
+                return;
+            }
+            if (corridor is not null) BuildDodgeRow(Point(corridor.Nodes[0]), corridor, replacement);
+            else if (row.HasValue) BuildDodgeRow(row.Value, settings: replacement);
             if (fillOverflow) { StatusMessage = L.Get("aspire.limit"); return; }
             if (corridor is null ? aspireFruits.Count == 0 : wallOffsets.Count == 0)
             { StatusMessage = L.Get("aspire.empty"); return; }
             drag = DragKind.None;
-            var occupied = Document.Fruits.Select(f => (OsuBeatmapWriter.QuantizeTime(f.TimeMs),
-                Math.Round(f.X, MidpointRounding.AwayFromZero))).ToHashSet();
+            var kind = corridor is not null ? DtbKind.Corridor : gridTool == GridTool.Rect ? DtbKind.Grid : DtbKind.Row;
+            var element = replacement ?? (DodgeActive
+                ? new DtbElement(Guid.NewGuid(), kind, Gap, Pitch, distribution, corridorSides, divisor) : null);
+            var previous = replacement is null ? [] : Document.Fruits.Where(f => f.Dtb?.Group == replacement.Group).ToArray();
+            var previousWalls = replacement is null ? [] : Document.Tracks.Where(t => t.Dtb?.Group == replacement.Group).ToArray();
+            var occupied = Document.Fruits.Where(f => replacement is null || f.Dtb?.Group != replacement.Group)
+                .Select(f => (OsuBeatmapWriter.QuantizeTime(f.TimeMs), Math.Round(f.X, MidpointRounding.AwayFromZero))).ToHashSet();
             var fruits = aspireFruits.Where(p => occupied.Add((OsuBeatmapWriter.QuantizeTime(p.TimeMs),
-                Math.Round(p.X, MidpointRounding.AwayFromZero)))).Select(p => new Fruit { TimeMs = p.TimeMs, X = p.X }).ToArray();
-            if (fruits.Length == 0 && corridor is null) return;
+                Math.Round(p.X, MidpointRounding.AwayFromZero)))).Select((p, i) =>
+                {
+                    var fruit = i < previous.Length ? previous[i] : new Fruit();
+                    return (fruit, point: p);
+                }).ToArray();
+            if (fruits.Length == 0 && corridor is null) { StatusMessage = L.Get("aspire.empty"); return; }
             bool previousCombo = nextFruitNewCombo;
-            string label = L.Get(DodgeActive ? "aspire.dtb" : aspireBrush == AspireBrush.Draw ? "aspire.draw" : "aspire.image");
+            string label = L.Get(element is not null ? "aspire.dtb" : aspireBrush == AspireBrush.Draw ? "aspire.draw" : "aspire.image");
             if (!Edit(label, () =>
             {
+                if (replacement is not null)
+                {
+                    Document.Fruits.RemoveAll(f => f.Dtb?.Group == replacement.Group);
+                    Document.Tracks.RemoveAll(t => t.Dtb?.Group == replacement.Group);
+                }
                 if (fruits.Length > 0)
                 {
                     // ObjectFlags resolves IDs by scanning its document. Keep each
                     // lookup local even for a dense fill on an imported difficulty.
-                    if (nextNormalBank != 0 || nextAdditionBank != 0 || nextSounds != 0 || nextFruitNewCombo)
+                    var local = replacement is null && (nextNormalBank != 0 || nextAdditionBank != 0 || nextSounds != 0 || nextFruitNewCombo)
+                        ? new MapDocument() : null;
+                    foreach (var (fruit, point) in fruits)
                     {
-                        var local = new MapDocument();
-                        foreach (var fruit in fruits)
+                        fruit.TimeMs = point.TimeMs;
+                        fruit.X = point.X;
+                        fruit.Dtb = element is { Kind: DtbKind.Row }
+                            ? element with { OffsetX = point.X - (row ?? aspireStroke[0]).X } : element;
+                        if (local is not null)
                         {
                             local.Fruits.Add(fruit);
                             ApplyPlacementFlags(fruit.Id, local);
                             local.Fruits.Clear();
                         }
+                        Document.Fruits.Add(fruit);
                     }
-                    Document.Fruits.AddRange(fruits);
-                    Document.DurationMs = Math.Max(Document.DurationMs, fruits[^1].TimeMs);
+                    Document.DurationMs = Math.Max(Document.DurationMs, fruits[^1].point.TimeMs);
                 }
-                if (corridor is not null) AddDodgeWalls(corridor);
+                if (corridor is not null) AddDodgeWalls(corridor, element!, previousWalls);
             }))
             { nextFruitNewCombo = previousCombo; return; }
-            Select(Guid.Empty);
+            if (replacement is not null) SelectDtbGroup(replacement.Group);
+            else Select(Guid.Empty);
+            if (element is { Kind: DtbKind.Grid }) gridTarget = element.Group;
             StatusMessage = L.Get("aspire.placed", fruits.Length, wallOffsets.Count);
         }
         finally { ClearAspireGesture(); }
     }
 
-    private void AddDodgeWalls(CurveTrack corridor)
+    private void AddDodgeWalls(CurveTrack corridor, DtbElement element, CurveTrack[] previous)
     {
         Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(corridor));
         var walls = new List<CurveTrack>();
         foreach (double offset in wallOffsets)
         {
-            var track = corridor.DeepClone();
-            track.Id = Guid.NewGuid();
-            track.DropletMode = SliderDropletMode.Derandomize;
-            track.Name = L.Get("editor.track.defaultName", Document.Tracks.Count + 1);
-            foreach (var node in track.Nodes)
+            var track = previous.FirstOrDefault(t => Math.Sign(t.Dtb!.OffsetX) == Math.Sign(offset));
+            if (track is null)
             {
-                node.Id = Guid.NewGuid();
-                node.X += offset;
-                if (node.OutgoingCurve is { } curve)
-                    foreach (var control in curve.Controls) control.Id = Guid.NewGuid();
+                track = corridor.DeepClone();
+                track.Id = Guid.NewGuid();
+                track.DropletMode = SliderDropletMode.Derandomize;
+                track.Name = L.Get("editor.track.defaultName", Document.Tracks.Count + 1);
+                foreach (var node in track.Nodes)
+                {
+                    node.Id = Guid.NewGuid();
+                    if (node.OutgoingCurve is { } curve)
+                        foreach (var control in curve.Controls) control.Id = Guid.NewGuid();
+                }
             }
+            double dx = offset - (track.Dtb?.OffsetX ?? 0);
+            foreach (var node in track.Nodes) node.X += dx;
+            track.Dtb = element with { OffsetX = offset };
+            track.SliderVelocityMultiplier = null;
             Document.Tracks.Add(track);
-            ApplyPlacementFlags(track.Id);
+            if (previous.Length == 0) ApplyPlacementFlags(track.Id);
             walls.Add(track);
         }
 
@@ -212,7 +292,12 @@ public sealed partial class EditorView
     private void DrawAspirePlacement(ICanvas c)
     {
         float radius = CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512;
-        if (DodgeActive)
+        if (GridActive && gridTool == GridTool.Brush)
+        {
+            DrawGridCut(c, null, radius);
+            return;
+        }
+        if (DodgeActive && gridTool != GridTool.Rect)
         {
             MapPoint centre;
             if (draftTrack != Guid.Empty && SelectedTrack is { } draft)
@@ -224,12 +309,14 @@ public sealed partial class EditorView
                     if (AppendDraftAnchor(draft, next, StraightPointPlacement) is not null)
                         AssistPen(draft, StraightPointPlacement);
                 }
+                if (gridTool == GridTool.Curve) { DrawGridCut(c, draft, radius); return; }
                 BuildDodgeRow(centre, draft);
             }
             else
             {
                 if (!FruitPlacementContains(mouseX, mouseY) || drag != DragKind.None || notesLocked
                     || menu >= 0 || contextItems.Count > 0 || editField >= 0 || PointerOverCanvasBackgroundDim) return;
+                if (gridTool == GridTool.Curve) { DrawGridCut(c, null, radius); return; }
                 centre = tool == Tool.Slider && PlacementGhostPoint(corridor: true) is { } start
                     ? start : AspirePoint(mouseX, mouseY);
                 BuildDodgeRow(centre);
@@ -259,7 +346,7 @@ public sealed partial class EditorView
         else if (aspireStroke.Count > 1)
         {
             var last = Screen(aspireStroke[^1]);
-            if (aspireImage is not null)
+            if (aspireImage is not null || gridTool == GridTool.Rect)
             {
                 var a = Screen(aspireStroke[0]);
                 c.Stroke(new(Math.Min(a.X, last.X), Math.Min(a.Y, last.Y), Math.Abs(a.X - last.X), Math.Abs(a.Y - last.Y)), Gold);

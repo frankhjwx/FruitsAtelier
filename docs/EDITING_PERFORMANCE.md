@@ -453,6 +453,11 @@ movement.
 Aspire row, corridor and shape previews use local candidates. A corridor
 uses the FSlider draft as a centre guide. Both walls share one sampled
 screen path while editing and retain the full curve geometry on commit.
+Corridor sides, grid rectangles and snapped shapes reuse a beat-grid
+buffer from the current timing lookup. Cut previews use a snapshot of
+the target grid and evaluate a curve once per occupied time. Brush moves
+test the latest stroke segment. Element selection expands parent IDs using
+an index keyed by document identity and content revision.
 Shape gestures reuse scan-line and point buffers. Image masks decode on
 a worker and retire with the brush. A pair of DTB sliders shares one SV and
 validates export at commit. The write cache retains the validated result for

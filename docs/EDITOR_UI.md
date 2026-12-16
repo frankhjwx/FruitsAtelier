@@ -2485,18 +2485,41 @@ Hover over **Corridor** to choose a [drawing mode](#fsliders). Draw the
 centre of the gap with Legacy control points, Pen anchors and handles, or
 a Freehand stroke. Finish with Enter or a right-click away from placed
 points, or release the Freehand stroke. Both walls follow the curve at the
-same horizontal distance from the centre. Finishing places independent
-FSliders and fills the rest of the starting row with fruits. A wall that
-leaves the playfield is omitted. If neither fits, the map stays unchanged.
+same horizontal distance from the centre. The right column of the flyout
+chooses the fill outside those walls. Fill both sides (the default), only
+the left, only the right, or neither. Fruits follow the curve at the head,
+each beat subdivision and the tail, including across timing changes. The
+passage stays open. A wall that leaves the playfield is omitted. If neither
+fits, the map stays unchanged.
 
 **Gap** is the distance between the innermost note centres, in playfield
-pixels. It defaults to the rounded-up catch range plus 32 px. In **Even**
+pixels. The default gap adds 32 px to catch width, then rounds each half
+up to the Medium grid (16 px). The default **Step** rounds the fruit
+diameter to the nearest Medium grid interval. At CS5 the defaults are
+128 px and 64 px. In **Even**
 mode, fruits start at each side of the gap and continue outwards by the
 same **Step** on both sides. If a step falls short of the edge and the
 next would overshoot, one extra fruit fills the edge. Click **Even** to
 cycle to denser spacing near the gap or near the edges. Click a number to
 enter a value, or use the minus and plus buttons for 8 px steps (Shift for 1 px).
 A gap narrower than the catch range can force a catch.
+
+Use **Select** to click any member of a row or corridor. The whole
+element moves, copies and deletes together. In the **DTB Element Inspector**,
+type a new gap or step and press Enter. Click the distribution or corridor
+fill button to cycle the choices. The element keeps its original beat
+divisor. **Break apart** releases individual fruits and wall sliders in one
+undo step. Project files retain grouping. Exported `.osu` files contain
+the resulting circles and sliders.
+
+Hover over **Fill rect** in the fourth DTB tool slot. Drag a rectangle to
+fill the current beat subdivisions with columns spaced by **Step**.
+**Cut path** follows a slider centre line and **Brush** follows a painted
+stroke in any direction. **Gap** controls the width of both tools. The
+preview marks affected fruits with crosses. Repeat on the same grid for
+multiple routes. Each cut has its own undo step. Cuts only affect the
+most recently created or selected rectangular grid. To change targets,
+use **Select** to click a fruit in another grid before choosing a cut tool.
 
 While DTB is active, the Catch preview and lazer canvas plan a route through
 the playable events. The catcher starts at the centre and can travel up to
@@ -2516,7 +2539,9 @@ does not replace the background or become a project resource.
 Click **Triangles** to switch between staggered triangular rows and a square
 **Grid**. **Step** sets the spacing in playfield pixels at the current canvas
 scale. **Free** ignores both beat and horizontal snapping. Click it to use
-**Snap** with the current canvas settings. A fill can contain up to 4,096 fruits.
+**Snap** for subsequent fills. Snap samples every current beat subdivision
+and aligns X to the chosen grid size even when the canvas snap switches
+are off. A fill can contain up to 4,096 fruits.
 
 ## Aspire slider BPM multipliers
 

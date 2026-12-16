@@ -53,19 +53,21 @@ public sealed partial class EditorView
     {
         hitsoundingHighlightedNotes.Clear();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
-        var selected = ids.Where(CanSelectSlider).Distinct().ToArray();
+        var selected = ExpandDtbSelection(ids).Where(CanSelectSlider).Distinct().ToArray();
         if (temporarySnapSource != Guid.Empty && (selected.Length != 1 || selected[0] != temporarySnapSource)) RestoreTemporarySnap();
         objectSelection.Clear(); objectSelection.UnionWith(selected);
         anchorSelection.Clear();
         selection = objectSelection.Contains(primary) ? primary : selected.FirstOrDefault();
         selectedTrack = Document.Tracks.Any(t => t.Id == selection) ? selection : Guid.Empty;
         selectedPart = DragKind.None;
+        if (DtbOf(selection) is { Kind: DtbKind.Grid } grid) gridTarget = grid.Group;
         editField = -1; fieldError = "";
     }
 
     private void SelectAnchors(CurveTrack track, IEnumerable<Guid> ids, Guid primary = default)
     {
         if (!CanSelectCollaborationObject(track.Id)) { Select(Guid.Empty); return; }
+        if (track.Dtb is not null && draftTrack == Guid.Empty) { SelectObjects([track.Id]); return; }
         if (draftTrack == Guid.Empty) tool = Tool.Select;
         RestoreTemporarySnap();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
@@ -83,7 +85,11 @@ public sealed partial class EditorView
         if (toggle)
         {
             var ids = objectSelection.ToHashSet();
-            if (!ids.Add(id)) ids.Remove(id);
+            if (!ids.Add(id))
+            {
+                if (DtbOf(id) is { } element) ids.ExceptWith(dtbMembers[element.Group]);
+                else ids.Remove(id);
+            }
             SelectObjects(ids, id);
         }
         else if (!objectSelection.Contains(id)) SelectObjects([id], id);

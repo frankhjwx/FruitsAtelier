@@ -26,6 +26,16 @@ It preserves stable's rounded event times across reloads without fixing the user
 SV: later edits can still require a higher automatic value. Explicit SV takes
 precedence. Older documents omit the floor and keep their original fitting behavior.
 
+DTB elements use schema 55 (single difficulty) or 56 (multiple difficulties).
+`Fruit.Dtb` and `CurveTrack.Dtb` store an immutable group ID, kind, spacing,
+distribution, filled sides, beat divisor and horizontal offset. A row fruit
+or surviving corridor wall retains the relative position needed to recover
+the centre after moving the group. A rectangular grid stores its remaining
+fruits after each cut. Clipboard and pattern placement remap group IDs.
+Breaking clears this membership and keeps the authored parents. Older
+projects without DTB membership retain independent objects and need no
+migration. See [Dodge the Beat](EDITOR_UI.md#dodge-the-beat).
+
 Horizontal slider-event edits retain event times and the supported 10x SV ceiling.
 The remaining time to the next event therefore limits horizontal movement, including
 the last droplet's distance to the tail. A fractional head snap can change that

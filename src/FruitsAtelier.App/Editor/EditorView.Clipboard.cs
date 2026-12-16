@@ -162,6 +162,9 @@ public sealed partial class EditorView
             StatusMessage = ClipboardInteractionReady ? L.Get("editor.error.clipboardEmpty") : L.Get("editor.status.finishBeforePaste");
             return false;
         }
+        // A paste can be the first action after switching difficulties. The
+        // validation worker needs a committed canvas to display until it finishes.
+        if (renderedTiming is null) EnsureConversion();
         Guid[] pastedIds = [];
         if (!Edit(L.Get("editor.command.pasteObjects"), () =>
         {
@@ -186,6 +189,7 @@ public sealed partial class EditorView
                     if (replacements.TryGetValue(manual.Id, out var replacement))
                         target.Manual.Add(manual with { Id = replacement.NewId });
             }
+            DtbElement.RemapGroups(pasted);
             double end = playhead;
             foreach (var fruit in pasted.Fruits)
             {
