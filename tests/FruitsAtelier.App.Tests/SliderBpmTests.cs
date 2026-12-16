@@ -16,6 +16,7 @@ internal static class SliderBpmTests
                 map.Tracks.Add(track);
             }
             var ui = new Ui(false);
+            ui.View.LibrarySettings.ExperimentalAspireMapping = aspire;
             var timer = System.Diagnostics.Stopwatch.StartNew(); ui.LoadDocument(map);
             double cold = timer.Elapsed.TotalMilliseconds;
             for (int i = 0; i < 4; i++) ui.Paint();
@@ -41,6 +42,9 @@ internal static class SliderBpmTests
                 var ui = new Ui(false); ui.LoadDocument(map);
                 ui.View.ShowSongDock();
                 typeof(FruitsAtelier.App.Editor.EditorView).GetField("songTab", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(ui.View, 4);
+                ui.Paint();
+                Check(!ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.category")), "Aspire disabled in FA Settings by default");
+                ui.View.LibrarySettings.ExperimentalAspireMapping = true;
                 ui.Paint();
                 var category = ui.Canvas.Texts.Single(t => t.Value == L.Get("aspire.category"));
                 ui.Click(ui.View.SongDockViewport.Right - 20, category.Y + 47);
@@ -81,6 +85,22 @@ internal static class SliderBpmTests
                 var before = ui.View.Document.DeepClone();
                 ui.Resize(980, 620); ui.Paint(); ui.Paint();
                 Check(ui.View.Document.ContentEquals(before), "Repaint modified content");
+                ui.View.OpenSettings(); ui.Paint();
+                var experimental = ui.View.ExperimentalSettingsBounds;
+                ui.Click(experimental.X + 8, experimental.Y + 8);
+                var toggle = ui.View.AspireMappingToggleBounds;
+                ui.Click(toggle.X + 8, toggle.Y + 8);
+                ui.View.ApplySettings(persist: false); ui.Key(27);
+                Check(ui.View.BpmMultiplierBounds.Width == 0 && !ui.View.DisplayedTiming.Any(p => p.Uninherited && p.TimeMs == 1000)
+                    && ui.Canvas.Texts.All(t => !t.Value.StartsWith(L.Get("aspire.multiplier")) && t.Value != L.Get("aspire.custom"))
+                    && ui.View.Document.ContentEquals(before), "Opt-out hides the toolbar, inspector and generated red lines without changing the map");
+                var standard = new Ui(false);
+                standard.LoadDocument(before.DeepClone());
+                standard.Key('B'); standard.ClickMap(5000, 150); standard.ClickMap(6000, 250); standard.Key(13);
+                Check(standard.View.Document.Tracks.Count == before.Tracks.Count + 1 && standard.View.Document.Tracks.Last().BpmMultiplier == 1
+                    && standard.View.Document.DefaultSliderBpmMultiplier == 4, "Hidden multiplier does not affect new sliders");
+                standard.Key('Z', ctrl: true);
+                Check(standard.View.Document.ContentEquals(before), "Saved Aspire timing survives standard editing");
 
                 RecordingCanvas.Label FindControl()
                 {

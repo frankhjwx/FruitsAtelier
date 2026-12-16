@@ -10,7 +10,9 @@ public sealed partial class EditorView
     private bool customDefaultBpm;
     internal Rect BpmMultiplierBounds { get; private set; }
 
-    private bool ShowSliderBpm => Document.EnableSliderBpmMultiplier || AspireActive;
+    private bool UseAspireBpm => AspireEnabled && Document.EnableSliderBpmMultiplier;
+    private bool ShowSliderBpm => UseAspireBpm || AspireActive;
+    private double PlacementBpmMultiplier => UseAspireBpm ? Document.DefaultSliderBpmMultiplier : 1;
     private double BpmValue(Guid? target) => !Document.EnableSliderBpmMultiplier ? 1 : target is null ? Document.DefaultSliderBpmMultiplier
         : Document.Tracks.FirstOrDefault(t => t.Id == target)?.BpmMultiplier
             ?? Document.ImportedSliders.First(s => s.Id == target).BpmMultiplier;

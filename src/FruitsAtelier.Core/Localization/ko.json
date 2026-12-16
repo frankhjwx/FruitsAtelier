@@ -1588,6 +1588,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "난이도 고정",
   "project.unpinDifficulty": "난이도 고정 해제",
+  "settings.aspireMapping": "Aspire 매핑 모드: {0}",
   "settings.lazerEditing": "Lazer 편집: {0}",
   "skin.hitLightingFollowMode": "캐치 발광: 모드 따르기",
   "skin.hitLightingOn": "캐치 발광: 켜기",

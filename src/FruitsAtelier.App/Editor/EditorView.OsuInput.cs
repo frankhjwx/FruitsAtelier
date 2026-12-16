@@ -206,7 +206,7 @@ public sealed partial class EditorView
         }
         if (tool == Tool.Slider)
         {
-            osuDraftSlider ??= new ImportedSlider { TimeMs = OsuPlacementTime, X = point.X, Y = point.Y, PreserveNativeGeometry = true, BpmMultiplier = Document.EnableSliderBpmMultiplier ? Document.DefaultSliderBpmMultiplier : 1, SliderVelocityMultiplier = LibrarySettings.OsuSliderDefaultSv };
+            osuDraftSlider ??= new ImportedSlider { TimeMs = OsuPlacementTime, X = point.X, Y = point.Y, PreserveNativeGeometry = true, BpmMultiplier = PlacementBpmMultiplier, SliderVelocityMultiplier = LibrarySettings.OsuSliderDefaultSv };
             osuDraftSlider.ControlPoints.Add(new(point.X, point.Y));
             osuDraftPointer = point;
             StatusMessage = L.Get("osu.sliderDraft"); return true;

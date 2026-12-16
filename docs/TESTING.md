@@ -1918,8 +1918,11 @@ window and exercises cancellation at its supported sizes and DPI scales.
 
 ## Aspire BPM multiplier checks
 
-`App.Tests --aspire-check` covers the Catch palette, DTB gap, distribution,
-Medium defaults, fixed spacing, Pen, Legacy and Freehand corridors, four side
+`App.Tests --experimental-snap-check` verifies that Aspire defaults to off
+and its saved state survives reloading settings. `App.Tests --aspire-check`
+covers applying and cancelling the preference with existing DTB paths,
+the Catch palette, DTB gap, distribution, Medium defaults, fixed spacing,
+Pen, Legacy and Freehand corridors, four side
 fills across red lines, grouped selection, inspector edits, break, copy,
 project persistence, corridor handles, control insertion, red segment
 boundaries, intersecting cuts, restored cells, empty rectangles,
@@ -1942,13 +1945,15 @@ coalescing, red/green public properties including hitsound overrides, export
 read-back, cache invalidation, conflicting heads, schema 47/48 persistence,
 representation conversion, undo and invalid or unreachable multipliers.
 `App.Tests --slider-bpm-check` covers English/Chinese preset and Custom input,
-creation defaults, inspector changes, undo/redo and red-line visibility with SV
-hidden. Both checks also run in their full suites.
+creation defaults, inspector changes, undo/redo, red-line visibility with SV
+hidden and standard editing on a difficulty with saved multipliers.
+Both checks also run in their full suites.
 `App.Tests --slider-bpm-performance` compares small and 1,000-slider documents
 with the feature disabled/enabled, reporting cold preparation and warm pointer
 plus recording-canvas frame CPU time and allocation. Native presentation is excluded.
 `FruitsAtelier.App --render-check --slider-bpm-render-check` launches the native
-Windows renderer, exercises the Aspire palette and default multiplier input,
+Windows renderer, checks the standard palette before opt-in, enables Aspire
+in Experimental settings, exercises the palette and default multiplier input,
 and captures DTB rows, corridors, inspector, grid tools, cut controls,
 pasted paths, whole-path and brush previews, freehand and image fills,
 settings and menus at narrow and ordinary window sizes under

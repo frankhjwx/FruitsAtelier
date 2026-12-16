@@ -1588,6 +1588,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "Закрепить сложность",
   "project.unpinDifficulty": "Открепить сложность",
+  "settings.aspireMapping": "Режим маппинга Aspire: {0}",
   "settings.lazerEditing": "Редактирование Lazer: {0}",
   "skin.hitLightingFollowMode": "Подсветка ловли: по режиму",
   "skin.hitLightingOn": "Подсветка ловли: вкл.",

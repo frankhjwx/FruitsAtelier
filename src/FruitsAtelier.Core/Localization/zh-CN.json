@@ -1617,6 +1617,7 @@
   "aimod.firstTimingKiai": "首个非继承时间点开启了 Kiai。",
   "project.pinDifficulty": "置顶难度",
   "project.unpinDifficulty": "取消置顶难度",
+  "settings.aspireMapping": "Aspire 作图模式：{0}",
   "settings.lazerEditing": "Lazer 编辑：{0}",
   "skin.hitLightingFollowMode": "接盘闪光：跟随模式",
   "skin.hitLightingOn": "接盘闪光：开启",

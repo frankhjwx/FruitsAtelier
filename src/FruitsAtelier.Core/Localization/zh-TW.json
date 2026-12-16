@@ -1588,6 +1588,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "釘選難度",
   "project.unpinDifficulty": "取消釘選難度",
+  "settings.aspireMapping": "Aspire 作圖模式：{0}",
   "settings.lazerEditing": "Lazer 編輯：{0}",
   "skin.hitLightingFollowMode": "接盤閃光：跟隨模式",
   "skin.hitLightingOn": "接盤閃光：開啟",

@@ -1617,6 +1617,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "Pin difficulty",
   "project.unpinDifficulty": "Unpin difficulty",
+  "settings.aspireMapping": "Aspire mapping mode: {0}",
   "settings.lazerEditing": "Lazer editing: {0}",
   "skin.hitLightingFollowMode": "Hit lighting: Follow mode",
   "skin.hitLightingOn": "Hit lighting: On",

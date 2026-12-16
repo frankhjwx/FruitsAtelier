@@ -22,6 +22,7 @@ internal static class AspireTests
         foreach (bool dodge in new[] { false, true })
         {
             var ui = new Ui(false);
+            ui.View.LibrarySettings.ExperimentalAspireMapping = true;
             Measure("cold load", 1, _ => ui.LoadDocument(map.DeepClone()));
             var initial = ui.View.Document.DeepClone();
             Measure("route", 1, _ => GC.KeepAlive(dodge ? CatchAutoPreview.Dodge(objects, 5) : new CatchAutoPreview(objects, 5)));
@@ -116,6 +117,7 @@ internal static class AspireTests
                 L.SetLanguage(locale);
                 var ui = new Ui(false);
                 var view = ui.View;
+                view.LibrarySettings.ExperimentalAspireMapping = true;
                 var map = new MapDocument { DurationMs = 10000, CircleSize = 5, BeatLengthMs = 500 };
                 map.Fruits.Add(new() { TimeMs = 1000, X = 25 });
                 ui.LoadDocument(map.DeepClone());
@@ -302,6 +304,7 @@ internal static class AspireTests
     {
         var ui = new Ui(false);
         var view = ui.View;
+        view.LibrarySettings.ExperimentalAspireMapping = true;
         var map = new MapDocument { DurationMs = 10000, CircleSize = 5, BeatLengthMs = 500 };
         map.Fruits.Add(new() { TimeMs = 1500, X = 130 });
         ui.LoadDocument(map);
@@ -433,6 +436,7 @@ internal static class AspireTests
         ui.ClickMap(875, 64); ui.ClickMap(2125, 320); ui.Key(13);
         var crossed = view.Document.DeepClone();
         Check(crossed.DtbGrids.Single().Cuts.Count == 2, "Second path spans the frame");
+        CheckExperimentalSetting(crossed);
         Check(ProjectSerializer.Read(ProjectSerializer.Serialize(crossed)).ContentEquals(crossed)
             && ProjectSerializer.ReadProject(ProjectSerializer.Serialize(BeatmapProject.FromDocuments([crossed])))
                 .Difficulties.Single().Document.ContentEquals(crossed), "Grid and hidden fruits round trip");
@@ -744,6 +748,48 @@ internal static class AspireTests
         }
     }
 
+    private static void CheckExperimentalSetting(MapDocument original)
+    {
+        var ui = new Ui(false);
+        var view = ui.View;
+        ui.LoadDocument(original.DeepClone());
+        ui.Key('1');
+        bool Visible(string key) => ui.Canvas.Texts.Any(t => t.Value == L.Get(key));
+        void Toggle(bool apply)
+        {
+            view.OpenSettings(); ui.Paint();
+            var tab = view.ExperimentalSettingsBounds;
+            ui.Click(tab.X + 8, tab.Y + 8);
+            var toggle = view.AspireMappingToggleBounds;
+            ui.Click(toggle.X + 8, toggle.Y + 8);
+            if (apply) view.ApplySettings(persist: false);
+            ui.Key(27);
+            Check(!view.IsDirty && view.Document.ContentEquals(original), "Aspire visibility preserves existing grid data");
+        }
+
+        ui.ClickMap(1750, 448);
+        Check(!Visible("aspire.mode") && !Visible("dtb.inspector") && !view.AspireActive
+            && view.SamplesetBounds.Y == view.MappingCanvasSelectorBounds.Y + 64, "Standard Catch palette on existing Aspire map");
+        ui.MoveMap(2000, 490);
+        Check(view.DiagonalResizeCursor == 0, "Hidden grid has no resize handles");
+        Toggle(false);
+        Check(!Visible("aspire.mode"), "Cancelling an opt-in leaves the palette hidden");
+        Toggle(true);
+        Check(Visible("aspire.mode") && !view.AspireActive, "Opt-in exposes the Aspire button");
+        ui.ClickText(L.Get("aspire.mode")); ui.ClickText(L.Get("aspire.dtb"));
+        ui.Key('1'); ui.ClickMap(1500, 160); ui.Key('C', ctrl: true);
+        Check(view.DodgeActive && Visible("dtb.deletePath") && view.CanPasteSelection, "Select and copy an existing path");
+        Toggle(false);
+        Check(view.DodgeActive && Visible("dtb.deletePath"), "Cancelling opt-out keeps the active tools");
+        Toggle(true);
+        Check(!view.AspireActive && !view.DodgeActive && !view.CanPasteSelection && !Visible("aspire.mode")
+            && !Visible("dtb.inspector") && view.SamplesetBounds.Width > 0, "Opt-out closes all Aspire controls");
+        ui.ClickMap(1750, 448); ui.ClickMap(1500, 160);
+        Check(!Visible("dtb.inspector") && !Visible("dtb.deletePath"), "Existing cuts cannot be picked when disabled");
+        Toggle(true);
+        Check(Visible("aspire.mode") && !view.AspireActive && !view.DodgeActive, "Re-enabling starts with the standard tools");
+    }
+
     private static void CheckDodge()
     {
         ConvertedCatchObject Note(double time, double x) => new(Guid.NewGuid(), 0, CatchObjectKind.Fruit, time, x, x, x, 0, true);
@@ -755,6 +801,7 @@ internal static class AspireTests
         var ends = new HashSet<(Guid, int)>();
         Check(!new CatchPlatePreview(notes, route, 5, ends, true).At(515, route.At(515).X).Any(), "No avoided notes stacked");
         var ui = new Ui(false);
+        ui.View.LibrarySettings.ExperimentalAspireMapping = true;
         var map = new MapDocument { DurationMs = 10000, CircleSize = 5 };
         map.Fruits.Add(new() { TimeMs = 1000, X = 256 });
         ui.LoadDocument(map); ui.OpenPreview();

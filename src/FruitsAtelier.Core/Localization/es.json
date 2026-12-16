@@ -1588,6 +1588,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "Fijar dificultad",
   "project.unpinDifficulty": "Desfijar dificultad",
+  "settings.aspireMapping": "Modo de mapeo Aspire: {0}",
   "settings.lazerEditing": "Edición Lazer: {0}",
   "skin.hitLightingFollowMode": "Destello al atrapar: según el modo",
   "skin.hitLightingOn": "Destello al atrapar: activado",

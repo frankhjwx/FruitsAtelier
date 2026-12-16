@@ -1588,6 +1588,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "Épingler la difficulté",
   "project.unpinDifficulty": "Désépingler la difficulté",
+  "settings.aspireMapping": "Mode de mapping Aspire : {0}",
   "settings.lazerEditing": "Édition Lazer : {0}",
   "skin.hitLightingFollowMode": "Éclat de capture : selon le mode",
   "skin.hitLightingOn": "Éclat de capture : activé",

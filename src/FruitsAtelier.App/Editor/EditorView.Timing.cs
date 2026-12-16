@@ -72,6 +72,7 @@ public sealed partial class EditorView
     private bool timingSetupFocused, timingWindowDragging;
     private TimingPoint[] timingSetupSource = [];
     private double timingSetupSourceSv, timingSetupSourceEffectiveSv;
+    private bool timingSetupUsesExport;
     private (float X, float Y)? timingWindowPosition;
     private (float X, float Y) timingWindowGrab;
     private int timingHitStart, timingHitEnd;
@@ -96,6 +97,8 @@ public sealed partial class EditorView
         timingSetupSourceSv = Document.SliderMultiplier; timingSetupSourceEffectiveSv = Document.EffectiveSliderMultiplier;
         timingEntries.Clear(); timingSelected.Clear(); timingUndo.Clear(); timingRedo.Clear();
         timingNextId = 0; timingTab = timingFilter = timingScroll = timingSort = 0; timingShiftMs = 0;
+        // The experimental preference can change while this timing draft is open.
+        timingSetupUsesExport = showTimingSv || UseAspireBpm;
         RefreshDisplayedTiming();
         var sourceRows = Document.TimingPoints.Select((p, i) => (Point: p, Index: i))
             .GroupBy(item => (Time: item.Point.TimeMs, item.Point.Uninherited))
@@ -244,7 +247,7 @@ public sealed partial class EditorView
         var pairs = timingEntries.Where(e => e.Original is not null).Select(e => (e.Original!, e.Point)).ToArray();
         if (!Edit(L.Get("timing.edit"), () =>
         {
-            if (showTimingSv || Document.EnableSliderBpmMultiplier) ApplyDisplayedTiming();
+            if (timingSetupUsesExport) ApplyDisplayedTiming();
             else
             {
                 foreach (var e in timingEntries.Where(e => !e.Point.Uninherited && e.Baseline is not null && e.Point.BeatLengthMs != e.Baseline.BeatLengthMs))

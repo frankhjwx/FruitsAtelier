@@ -1588,6 +1588,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "ปักหมุดระดับความยาก",
   "project.unpinDifficulty": "เลิกปักหมุดระดับความยาก",
+  "settings.aspireMapping": "โหมดสร้างบีตแมป Aspire: {0}",
   "settings.lazerEditing": "การแก้ไขแบบ Lazer: {0}",
   "skin.hitLightingFollowMode": "แสงเมื่อรับผลไม้: ตามโหมด",
   "skin.hitLightingOn": "แสงเมื่อรับผลไม้: เปิด",

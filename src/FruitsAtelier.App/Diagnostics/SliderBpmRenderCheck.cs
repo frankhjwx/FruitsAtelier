@@ -29,6 +29,18 @@ internal static class SliderBpmRenderCheck
                 editor.LoadDocument(map.DeepClone());
                 canvas.Resize(size.Item1, size.Item2, 96); Paint();
                 for (int i = 0; editor.LibraryOpening && i < 1000; i++) { Thread.Sleep(5); Paint(); }
+                Paint("aspire-off");
+                if (editor.BpmMultiplierBounds.Width > 0 || editor.DisplayedTiming.Any(p => p.Uninherited && p.TimeMs == 1000))
+                    throw new InvalidOperationException("Disabled Aspire controls on a multiplier map");
+                editor.OpenSettings(); Paint();
+                var experimental = editor.ExperimentalSettingsBounds;
+                Click(experimental.X + 8, experimental.Y + 8);
+                var aspire = editor.AspireMappingToggleBounds;
+                Click(aspire.X + 10, aspire.Y + 10); Paint("experimental");
+                editor.ApplySettings(persist: false); editor.KeyDown(27, false, false); Paint();
+                if (editor.BpmMultiplierBounds.Width <= 0 || !editor.DisplayedTiming.Any(p => p.Uninherited && p.TimeMs == 1000)
+                    || editor.IsDirty || !editor.Document.ContentEquals(map))
+                    throw new InvalidOperationException("Opt-in must reveal existing multipliers without editing the difficulty");
                 var selector = editor.MappingCanvasSelectorBounds;
                 float tabY = selector.Bottom + 15;
                 Click(selector.X + 40, tabY);

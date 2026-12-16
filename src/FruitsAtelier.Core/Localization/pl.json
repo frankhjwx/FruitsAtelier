@@ -1588,6 +1588,7 @@
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
   "project.pinDifficulty": "Przypnij poziom trudności",
   "project.unpinDifficulty": "Odepnij poziom trudności",
+  "settings.aspireMapping": "Tryb mapowania Aspire: {0}",
   "settings.lazerEditing": "Edycja Lazer: {0}",
   "skin.hitLightingFollowMode": "Błysk przy łapaniu: według trybu",
   "skin.hitLightingOn": "Błysk przy łapaniu: włączony",

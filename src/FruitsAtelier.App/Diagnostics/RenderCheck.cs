@@ -1184,8 +1184,9 @@ internal static class RenderCheck
                     }
                     Paint(); editor.OpenSettings(); Paint();
                     var r = editor.SettingsBounds;
-                    editor.PointerDown(r.X + 40, r.Y + 96 + 6 * 48, 0, false, false);
-                    editor.PointerUp(r.X + 40, r.Y + 96 + 6 * 48, 0); Paint("off");
+                    var experimental = editor.ExperimentalSettingsBounds;
+                    editor.PointerDown(experimental.X + 8, experimental.Y + 8, 0, false, false);
+                    editor.PointerUp(experimental.X + 8, experimental.Y + 8, 0); Paint("off");
                     editor.PointerDown(r.X + 250, r.Y + 175, 0, false, false);
                     editor.PointerUp(r.X + 250, r.Y + 175, 0); Paint("on");
                     var preserve = editor.PreserveSameTimeObjectsToggleBounds;

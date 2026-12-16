@@ -53,8 +53,7 @@ public sealed partial class EditorView
         displayedTiming = []; timelineBpmPoints = []; timelineBpmTooltip = null; svOnlyTiming.Clear();
         hitsoundingBpmBoxes.Clear(); hitsoundingTimingTooltip = null;
         hitsoundingTimingRuns = []; hitsoundingRunSource = null; hitsoundingRunLanguage = null;
-        aspireMode = false; ClearAspireBrush();
-        customBpmTarget = null; customDefaultBpm = false; BpmMultiplierBounds = default;
+        ResetAspireTools();
         CloseTimingSetup();
         timingEntries.Clear(); timingUndo.Clear(); timingRedo.Clear(); timingDisplayOriginals.Clear();
         renderedTiming = snapTiming = null;

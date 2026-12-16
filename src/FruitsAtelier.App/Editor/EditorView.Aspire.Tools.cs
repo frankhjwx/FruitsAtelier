@@ -17,12 +17,24 @@ public sealed partial class EditorView
     private const int MediumGrid = 16;
     private int Gap => customGap ?? (int)Math.Ceiling(CatchSize.CatchWidth(Document.CircleSize) / (2d * MediumGrid) + 1) * (2 * MediumGrid);
     private int Pitch => customPitch ?? Math.Max(1, (int)Math.Round(CatchSize.FruitDiameter(Document.CircleSize) / (double)MediumGrid)) * MediumGrid;
-    internal bool AspireActive => aspireMode && !IsOsuCanvas && !TimingPageVisible && !HitsoundingPageVisible;
+    private bool AspireEnabled => LibrarySettings.ExperimentalAspireMapping;
+    internal bool AspireActive => AspireEnabled && aspireMode && !IsOsuCanvas && !TimingPageVisible && !HitsoundingPageVisible;
     internal bool DodgeActive => AspireActive && aspireBrush == AspireBrush.Dodge;
     private bool FillingShape => AspireActive && aspireBrush is AspireBrush.Draw or AspireBrush.Image;
     private bool GridActive => DodgeActive && gridTool != GridTool.None;
     private bool AspirePlacement => FillingShape || GridActive || DodgeActive && tool is Tool.Fruit or Tool.Slider;
     private (Rect Box, string Text)? aspireTooltip;
+
+    private void ResetAspireTools()
+    {
+        aspireMode = false;
+        aspireTooltip = null;
+        emptyGridSelection = Guid.Empty;
+        ClearAspireBrush();
+        customBpmTarget = null;
+        customDefaultBpm = false;
+        BpmMultiplierBounds = default;
+    }
 
     private void ClearAspireBrush()
     {

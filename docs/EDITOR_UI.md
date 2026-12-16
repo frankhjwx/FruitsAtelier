@@ -2492,6 +2492,12 @@ issues with grouped check titles and clickable timestamps. See
 
 ## Aspire mapping
 
+Turn on **Settings → Experimental → Aspire mapping mode** and click
+**Apply**. This application preference is off by default. Turning it off
+closes the palette and hides Aspire tools, DTB paths, grid handles, the
+DTB Element Inspector and slider BPM controls. Existing groups, cuts and
+slider timing are preserved for playback, export and later editing.
+
 Click **Aspire** below the Catch canvas selector. The left palette replaces
 the sample bank controls with **DTB**, **Draw** and **Image**. Click **Aspire**
 again to return to the regular palette. Tool choices and spacing are session
@@ -2610,14 +2616,14 @@ are off. A fill can contain up to 4,096 fruits.
 
 ## Aspire slider BPM multipliers
 
-On the Catch canvas, click [**Aspire**](#aspire-mapping) to expose the BPM
-controls. Applying a multiplier enables the difficulty's saved multipliers
-in the same undo step. Closing the palette keeps the timing in effect.
+With [Aspire mapping](#aspire-mapping) enabled, click **Aspire** on the
+Catch canvas to expose the BPM controls. Applying a multiplier enables the
+difficulty's saved multipliers in the same undo step. Closing the palette
+keeps the timing in effect.
 The setting is also available under **Song Setup → FA Settings → Aspire
 Features → Enable BPM multiplier to modify slider behaviours**.
-The upper-right **BPM
-Multiplier** control sets the multiplier for newly drawn FSliders and native
-sliders. Changing it leaves existing sliders unchanged. Select a single slider
+The upper-right **BPM Multiplier** control sets the multiplier for newly
+drawn FSliders and native sliders. Changing it leaves existing sliders unchanged. Select a single slider
 in Slider Inspector to change its own multiplier. Both controls offer 0.125,
 0.25, 0.5, 1, 2, 4 and 8, followed by **Custom**, which reveals a numeric input.
 Custom values must be finite and greater than zero.
@@ -2632,10 +2638,14 @@ Export inserts a red timing point when a slider needs another BPM, together
 with a green point at the same timestamp. Their meter, sample bank, sample index,
 volume and effects match, including hitsound overrides. Subsequent sliders use
 their own starting BPM; matching effective BPMs can share a red point. The final
-slider restores authored BPM at its end. Generated red points are visible even
-with **Show SV** disabled. Their BPM/offset are derived from the slider and are
-read-only in Timing setup. Disabling the feature retains saved multipliers but
-uses the original BPM for conversion and export.
+slider restores authored BPM at its end. **Show SV** displays the exported
+timing. With Aspire mapping enabled, generated red points also appear when
+**Show SV** is off. Their BPM and offset are read-only in Timing setup.
+
+Turning off **Aspire mapping mode** leaves the difficulty's multipliers
+intact and uses 1× for new sliders. To use the original BPM for conversion
+and export, disable the multiplier in **Song Setup → FA Settings** while
+Aspire mapping is enabled. This keeps the stored values for later use.
 
 ## Hitsounding Panel
 

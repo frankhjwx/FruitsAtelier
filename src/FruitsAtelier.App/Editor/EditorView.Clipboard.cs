@@ -118,7 +118,7 @@ public sealed partial class EditorView
         }
     }
 
-    public bool CanPasteSelection => ClipboardInteractionReady && (objectClipboard is not null || copiedCut is not null);
+    public bool CanPasteSelection => ClipboardInteractionReady && (objectClipboard is not null || AspireEnabled && copiedCut is not null);
 
     private bool CanCopyTimestamp => ClipboardInteractionReady && tool == Tool.Select
         && ClipboardSelectedParentIds().Count == 0;

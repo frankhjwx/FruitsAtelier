@@ -19,10 +19,11 @@ public sealed partial class EditorView
     {
         toolButtons.Clear();
         float paletteHeight = plot.Height + PatternEditingBannerHeight;
-        float reserved = IsOsuCanvas ? 164 : 178;
+        bool showAspire = AspireEnabled && !IsOsuCanvas;
+        float reserved = showAspire ? 178 : 164;
         float size = Math.Min(96, Math.Max(0, paletteHeight - reserved) / 4);
         float top = plot.Y - PatternEditingBannerHeight + (paletteHeight - size * 4 + reserved) / 2;
-        float selectorsHeight = IsOsuCanvas ? 157 : 171;
+        float selectorsHeight = showAspire ? 171 : 157;
         float toolbarBottom = canvas.Y + 38;
         float selectorsTop = toolbarBottom + (top - toolbarBottom - selectorsHeight) / 2 + 20;
         bool paired = false;
@@ -37,8 +38,8 @@ public sealed partial class EditorView
             top = selectorsTop + controlsHeight;
         }
         DrawMappingCanvasSelector(c, selectorsTop);
-        if (IsOsuCanvas) DrawSampleBankSelectors(c, selectorsTop + 64);
-        else DrawAspireTools(c, selectorsTop + 48);
+        if (showAspire) DrawAspireTools(c, selectorsTop + 48);
+        else DrawSampleBankSelectors(c, selectorsTop + 64);
         for (int i = 0; i < 4; i++)
         {
             var mode = (Tool)i;

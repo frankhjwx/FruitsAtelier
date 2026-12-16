@@ -17,7 +17,7 @@ public sealed partial class EditorView
 
     private DtbGrid? SelectedCutGrid()
     {
-        if (focusedCut == Guid.Empty || tool != Tool.Select || IsOsuCanvas || GridActive || FillingShape) return null;
+        if (!AspireEnabled || focusedCut == Guid.Empty || tool != Tool.Select || IsOsuCanvas || GridActive || FillingShape) return null;
         EnsureDtbIndex();
         return dtbFrames.TryGetValue(gridTarget, out var grid) && FocusedPath(grid) is not null ? grid : null;
     }
@@ -34,6 +34,7 @@ public sealed partial class EditorView
 
     private DtbElement? SelectedDtb()
     {
+        if (!AspireEnabled) return null;
         if (SelectedCutGrid() is { } cutGrid) return GridElement(cutGrid);
         if (objectSelection.Count > 0)
             return DtbOf(selection) is { } value && dtbMembers[value.Group].Count == objectSelection.Count ? value : null;
