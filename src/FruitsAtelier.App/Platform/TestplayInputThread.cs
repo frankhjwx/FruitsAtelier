@@ -13,7 +13,6 @@ internal sealed class TestplayInputThread : IDisposable
     private readonly CatchTestplaySession session;
     private readonly Func<AudioState> audio;
     private readonly bool diagnostic;
-    private readonly bool traceInput = AudioDiagnosticLog.Requested;
     private readonly double updatesPerSecond;
     private readonly Thread thread;
     private readonly ManualResetEventSlim ready = new();
@@ -90,9 +89,9 @@ internal sealed class TestplayInputThread : IDisposable
     {
         try
         {
-            if (message == 0x00FF && Native.GetForegroundWindow() == owner)
+            if (!diagnostic && message == 0x00FF && Native.GetForegroundWindow() == owner)
             {
-                long receivedAt = traceInput ? Stopwatch.GetTimestamp() : 0;
+                long receivedAt = Stopwatch.GetTimestamp();
                 RawKeyboardInput input = default;
                 uint size = (uint)sizeof(RawKeyboardInput);
                 if (GetRawInputData(lParam, 0x10000003, &input, ref size, (uint)sizeof(RawHeader)) == uint.MaxValue)
@@ -146,7 +145,7 @@ internal sealed class TestplayInputThread : IDisposable
             }
             else if (diagnostic && message == checkKeyMessage)
             {
-                UpdateAudio(); session.SetKey((int)(wParam & 255), (wParam & 256) == 0);
+                UpdateAudio(); session.SetKey((int)(wParam & 255), (wParam & 256) == 0, (long)lParam);
                 CheckKeyProcessed?.Invoke((Stopwatch.GetTimestamp() - (long)lParam) * 1000d / Stopwatch.Frequency);
             }
         }

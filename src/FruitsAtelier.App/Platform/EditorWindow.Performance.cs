@@ -14,6 +14,7 @@ internal sealed partial class EditorWindow
     private double slowestMessageMs;
     private bool slowestMessageTestplay;
     private long previousFrame;
+    private bool minimized;
     private bool previousFrameActive, previousFrameTestplay;
     private double longestFrameGapMs;
     private bool frameGapFromTestplay, frameGapToTestplay;
@@ -39,8 +40,19 @@ internal sealed partial class EditorWindow
         if (elapsed > slowestInputMs) { slowestInputMs = elapsed; slowestInputMessage = message; }
     }
 
+    private long submittedTestplayInput;
+
     private void RecordInputSubmission()
     {
+        // Movement uses a separate raw-input thread. The main message queue cannot time it.
+        if (view.DisplayedTestplayFrame is { InputTimestamp: > 0 } frame && frame.InputTimestamp != submittedTestplayInput)
+        {
+            submittedTestplayInput = frame.InputTimestamp;
+            double elapsed = Stopwatch.GetElapsedTime(frame.InputTimestamp).TotalMilliseconds;
+            view.Performance.Record(frame.InputReleased ? EditorPerformanceStage.TestplayReleaseToSubmit
+                : EditorPerformanceStage.TestplayPressToSubmit, elapsed);
+            checkInputTimes?.Add((frame.InputReleased, elapsed));
+        }
         if (pendingInput == 0) return;
         view.Performance.Record(EditorPerformanceStage.InputToSubmit,
             pendingInputQueue + Stopwatch.GetElapsedTime(pendingInput).TotalMilliseconds);
@@ -53,6 +65,15 @@ internal sealed partial class EditorWindow
         view.Performance.Record(EditorPerformanceStage.MessageDispatch, elapsed);
         if (elapsed > slowestMessageMs)
         { slowestMessageMs = elapsed; slowestMessage = message; slowestMessageTestplay = testplay; }
+    }
+
+    private void RecordMinimized(bool value)
+    {
+        if (minimized == value) return;
+        minimized = value;
+        pendingInput = 0;
+        previousFrameActive = false;
+        AppLog.Write($"Window minimized={minimized} testplay={view.IsTestplaying}");
     }
 
     private void RecordFrameGap()
@@ -76,7 +97,7 @@ internal sealed partial class EditorWindow
         int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
         if (summary is not null)
         {
-            string context = $"slowestInput=0x{slowestInputMessage:X4}; slowestMessage=0x{slowestMessage:X4}; slowestMessageTestplay={slowestMessageTestplay}; frameGapTestplay={frameGapFromTestplay}/{frameGapToTestplay}; GC={gen0 - performanceGen0}/{gen1 - performanceGen1}/{gen2 - performanceGen2}; {view.PerformanceContext}";
+            string context = $"slowestInput=0x{slowestInputMessage:X4}; slowestMessage=0x{slowestMessage:X4}; slowestMessageTestplay={slowestMessageTestplay}; frameGapTestplay={frameGapFromTestplay}/{frameGapToTestplay}; GC={gen0 - performanceGen0}/{gen1 - performanceGen1}/{gen2 - performanceGen2}; foreground={Native.GetForegroundWindow() == hwnd}; minimized={minimized}; {view.PerformanceContext}";
             // The summary's own LogWrite sample belongs to the next interval.
             AppLog.Write($"{summary} {context}");
         }

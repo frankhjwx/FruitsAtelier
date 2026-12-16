@@ -19,6 +19,11 @@ Optional frame timing logs and the F/QPC/MAP overlay correlate rendering with
 audio snapshots. They follow General > Display mode; compare Vertical sync and Low
 latency there to investigate sound leading the image. Frame recording does not
 force a presentation mode. Testplay uses Settings > Testplay > Testplay latency.
+For delayed catcher movement, compare TestplayPressToSubmit and
+TestplayReleaseToSubmit in editor.log before and after restoring the window.
+These aggregate measurements require no diagnostic restart. They measure
+Raw Input dispatch to application submission, excluding keyboard hardware,
+OS queue delay, desktop composition and display scanout.
 With frame timing enabled, testplayInput correlates the latest key transition in
 a submitted snapshot with its capture and submission (inputToSnapshotMs and
 inputToSubmitMs). The interval begins at Raw Input dispatch. Multiple transitions

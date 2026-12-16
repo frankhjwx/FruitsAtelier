@@ -114,6 +114,13 @@ native `--timing-clipboard-render-check`.
   window visible. The counts exclude rejected frames and do not measure scanout.
   Repeat with the target monitor, resolution and driver. For actual music and
   input traces see [audio diagnostics](AUDIO-DIAGNOSTICS.txt).
+- `FruitsAtelier.App.exe --render-check --testplay-restore-check` runs Optimal
+  before and after minimizing the editor and after sending it behind other
+  windows. It posts 40 alternating movement presses and releases per phase
+  to the testplay thread, checks movement and stopping, and logs processing
+  and submission times. This synthetic check excludes physical input, audio,
+  desktop composition and display scanout. Window stacking alone does not
+  guarantee that other windows fully cover the editor.
 
 ## Artifact lifetime
 
@@ -1403,8 +1410,8 @@ edit workload; it does not reproduce wall-clock aging, device scheduling or GPU 
 
 Windows builds automatically aggregate UI performance into `editor.log`. Every
 five seconds with processed window messages, an interval containing a sample of
-at least 16 ms is written; fast-only intervals are discarded. Shutdown flushes the
-remaining interval. Counters use fixed storage and do not write per input or frame.
+at least 16 ms or a submitted testplay input transition is written. Shutdown
+flushes the remaining interval. Counters use fixed storage and do not write per input or frame.
 Logs live in `artifacts/logs` for repository builds and
 `%LOCALAPPDATA%/FruitsAtelier/logs` for distributed builds.
 
@@ -1421,6 +1428,14 @@ an application-side latency estimate, not physical input-to-display latency.
 Queue ages use the coarse Win32 message clock; coalesced mouse messages and modal
 dialogs can affect these measurements. Native modal message loops are not sampled
 by the main input-dispatch counter.
+
+`TestplayPressToSubmit` and `TestplayReleaseToSubmit` start at Raw Input dispatch
+on the gameplay thread and end at the first successful application submission
+carrying the transition. Only the latest transition in a snapshot is counted.
+These counters exclude hardware and OS input queue delay, desktop composition
+and physical scanout. The first snapshot may precede visible movement.
+Window minimize/restore events are logged separately. The foreground and
+minimized fields describe the window at report time.
 
 Each report includes the slowest dispatched input message ID, process-wide GC
 collection deltas, and the editor state/object counts **at report time**. Startup

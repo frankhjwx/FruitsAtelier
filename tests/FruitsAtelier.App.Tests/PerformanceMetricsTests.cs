@@ -11,6 +11,11 @@ internal static class PerformanceMetricsTests
         metrics.Enabled = true;
         metrics.Record(EditorPerformanceStage.InputDispatch, 2);
         if (metrics.Drain() is not null) throw new Exception("Fast-only interval generated a log.");
+        metrics.Record(EditorPerformanceStage.TestplayPressToSubmit, .5);
+        metrics.Record(EditorPerformanceStage.TestplayReleaseToSubmit, 1);
+        string testplay = metrics.Drain() ?? throw new Exception("Fast testplay baseline was lost.");
+        if (!testplay.Contains("TestplayPressToSubmit=1/0.50/0.50/0;") ||
+            !testplay.Contains("TestplayReleaseToSubmit=1/1.00/1.00/0;")) throw new Exception(testplay);
         var culture = CultureInfo.CurrentCulture;
         try
         {

@@ -143,7 +143,8 @@ internal sealed partial class EditorWindow : IDisposable
         {
             Diagnostics.BrowserRenderCheck.Run(canvas); Native.DestroyWindow(hwnd); return 0;
         }
-        if (renderCheck && Environment.GetCommandLineArgs().Contains("--testplay-latency-check"))
+        if (renderCheck && (Environment.GetCommandLineArgs().Contains("--testplay-latency-check") ||
+            Environment.GetCommandLineArgs().Contains("--testplay-restore-check")))
         {
             CheckTestplayLatency(); Native.DestroyWindow(hwnd); return 0;
         }
@@ -593,7 +594,8 @@ internal sealed partial class EditorWindow : IDisposable
             case 0x007E: // WM_DISPLAYCHANGE
                 refreshDisplay = true; Invalidate(); return 0;
             case 0x0005: // WM_SIZE
-                libraryMusic?.SetMinimized(wParam == 1); // SIZE_MINIMIZED
+                RecordMinimized(wParam == 1); // SIZE_MINIMIZED
+                libraryMusic?.SetMinimized(wParam == 1);
                 RefreshUiScale(window); Invalidate(); return 0;
             case 0x02E4: // WM_GETDPISCALEDSIZE
                 var pendingSize = Marshal.PtrToStructure<Native.Point>(lParam);

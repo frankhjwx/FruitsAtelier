@@ -8,6 +8,7 @@ public sealed record CatchTestplayFrame(double TimeMs, double X, int Combo, bool
     int Hit300 = 0, int Hit100 = 0, int Hit50 = 0, int Misses = 0)
 {
     public long InputTimestamp { get; init; }
+    public bool InputReleased { get; init; }
     public long SnapshotTimestamp { get; init; }
     public CatchLightingEvent[] Lighting { get; init; } = [];
 }
@@ -37,6 +38,7 @@ public sealed class CatchTestplaySession
     private double resumePosition;
     private double outputLead;
     private long inputTimestamp;
+    private bool inputReleased;
     private readonly Action<double>? advanced;
     public bool Paused { get { lock (gate) return paused; } }
     public bool Autoplay { get { lock (gate) return autoplay; } }
@@ -198,7 +200,11 @@ public sealed class CatchTestplaySession
             if (ended) return;
             // Continue needs current held keys even while gameplay or the audio clock is paused.
             Advance();
-            if (receivedAt != 0 && keys.Contains(key) != down) inputTimestamp = receivedAt;
+            if (receivedAt != 0 && keys.Contains(key) != down)
+            {
+                inputTimestamp = receivedAt;
+                inputReleased = !down;
+            }
             if (down)
             {
                 keys.Add(key);
@@ -233,7 +239,7 @@ public sealed class CatchTestplaySession
                 ended, error, game.JudgedCount, game.MissedObjects.ToArray(), game.Trails.ToArray(), comboChanges.ToArray(),
                 plate.At(time, game.X).ToArray(), autoplay, MovementHeld(2, dash), game.Hit300, game.Hit100, game.Hit50, game.Misses)
             {
-                Lighting = lighting.ToArray(), InputTimestamp = inputTimestamp,
+                Lighting = lighting.ToArray(), InputTimestamp = inputTimestamp, InputReleased = inputReleased,
                 SnapshotTimestamp = inputTimestamp == 0 ? 0 : timeProvider.GetTimestamp()
             };
             comboChanges.Clear();
