@@ -159,21 +159,25 @@ Parent start times and source order across the whole map determine RNG consumpti
 
 Hyperdash uses stably time-sorted Fruits / Droplets, excluding TinyDroplets and Bananas. It truncates each time to an integer and uses the `1000f / 60f / 4` time allowance, full catcher half-width, previous direction, and remaining movement. A negative allowance marks the current departure object. Sources: [CatchBeatmapProcessor.cs](https://github.com/ppy/osu/blob/48c4800e3ae4ee752452cdff83bd3787ccf3105f/osu.Game.Rulesets.Catch/Beatmaps/CatchBeatmapProcessor.cs) and [CatchBeatmap.cs](https://github.com/ppy/osu/blob/48c4800e3ae4ee752452cdff83bd3787ccf3105f/osu.Game.Rulesets.Catch/Beatmaps/CatchBeatmap.cs).
 
-Fruit and droplet bases use combo colours, while overlays remain white. Beatmap
-`[Colours]` takes precedence over skin colours and honours combo-skip offsets;
-Catch skin colours advance once per parent element using its zero-based map index
-plus one, independently of NC flags and skip offsets. The upper object timeline
-continues to use NC-group colours for its tracks and `hitcircle`/`hitcircleoverlay`
-for all endpoint markers. Gameplay `SliderTrackOverride` and slider start/end
-textures do not replace these timeline markers. Nested slider
-objects inherit their parent colour. Bananas use the three deterministic yellow
-tints from `Banana.cs`. Without a palette or skin, ordinary geometric objects stay white.
+The Catch canvas, preview and testplay advance one colour per circle or slider
+in beatmap order, independently of New Combo (NC) flags and skip offsets. Each
+Stream or Stack circle counts separately. All fruits and droplets of a slider
+share its colour. Beatmap `[Colours]` takes precedence over the skin palette.
+Overlays stay white. Bananas use the three deterministic yellow tints from
+`Banana.cs`. Without a palette or skin, ordinary geometric objects stay white.
+
+The upper object timeline and Hitsounding Notes use NC groups, including skip
+offsets for beatmap colours. Both use `hitcircle`/`hitcircleoverlay` for all
+endpoint markers. Gameplay `SliderTrackOverride` and slider start/end textures
+do not replace these timeline markers.
 
 Colour lookup references at osu!lazer revision
 [`325c8f5c68413ca3085e4faa7dbf28c237c19ae7`](https://github.com/ppy/osu/tree/325c8f5c68413ca3085e4faa7dbf28c237c19ae7):
-`PalpableCatchHitObject.GetComboColour` selects `IndexInBeatmap + 1`,
-`CatchBeatmapProcessor.PostProcess` shares the index with nested objects, and
-`LegacyBeatmapSkin.GetComboColour` overrides it with `ComboIndexWithOffsets`.
+`PalpableCatchHitObject.GetComboColour` selects `IndexInBeatmap + 1` and
+`CatchBeatmapProcessor.PostProcess` shares the index with nested objects.
+Fruits Atelier applies this index to both Catch palettes. The timeline and
+Hitsounding use `LegacyBeatmapSkin.GetComboColour`'s `ComboIndexWithOffsets`
+rule for beatmap colours.
 
 Hyperdash draws only the base texture as a 1.2× additive underlay at 70% opacity,
 tinted with `HyperDashFruit` (falling back to `HyperDash` / red), followed by the

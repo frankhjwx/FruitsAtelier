@@ -8,6 +8,7 @@ internal static class ObjectTimelineTests
         foreach (bool stack in new[] { false, true })
         {
             var map = new MapDocument { DurationMs = 6000, BeatLengthMs = 500 };
+            map.OriginalSections.Add(new() { Name = "Colours", Lines = { "Combo1:255,0,0", "Combo2:0,255,0", "Combo3:0,0,255" } });
             var track = new CurveTrack { Kind = CurveKind.Linear, StreamSnapDivisor = 2, Stack = stack ? new() : null };
             track.Nodes.AddRange([new() { TimeMs = 1000, X = 100 }, new() { TimeMs = 2000, X = 200 }]);
             map.Tracks.Add(track);
@@ -20,6 +21,14 @@ internal static class ObjectTimelineTests
             var cache = new OsuWriteCache(); _ = OsuBeatmapWriter.Serialize(ui.View.Document, cache: cache);
             ui.Click(X(1500), r.Y + 27); var conversion = ui.View.Conversion; ui.Key('Q');
             var pattern = ui.View.Document.DeepClone();
+            uint[] canvasColours = [0x99FF99, 0x9999FF, 0xFF9999, 0x99FF99, 0x9999FF];
+            foreach (var fruit in ui.View.Conversion.Objects)
+            {
+                var point = ui.ScreenAt(fruit.TimeMs, fruit.X);
+                if (!ui.Canvas.Circles.Any(c => c.Filled && c.Color == canvasColours[fruit.EventIndex]
+                    && Math.Abs(c.X - point.X) < .01f && Math.Abs(c.Y - point.Y) < .01f))
+                    throw new Exception("Each exported Stream or Stack circle must advance the Catch colour regardless of NC.");
+            }
             if (!Numbers().SequenceEqual(new[] { "1", "2", "1", "2", "3" })
                 || !ReferenceEquals(conversion, ui.View.Conversion)
                 || ObjectFlags.NewCombo(ui.View.Document, track.Id)

@@ -17,6 +17,7 @@ internal static class ObjectTimelineRenderCheck
         foreach (bool stack in new[] { false, true })
         {
             var map = new MapDocument { IsDemo = false, DurationMs = 10000, BeatLengthMs = 500 };
+            map.OriginalSections.Add(new() { Name = "Colours", Lines = { "Combo1:255,96,96", "Combo2:64,210,120", "Combo3:64,128,255" } });
             var track = new CurveTrack { Kind = CurveKind.Linear, StreamSnapDivisor = 1, Stack = stack ? new() : null };
             track.Nodes.AddRange([new() { TimeMs = 1000, X = 100 }, new() { TimeMs = 4000, X = 300 }]);
             map.Tracks.Add(track);

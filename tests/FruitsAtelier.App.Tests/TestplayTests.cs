@@ -402,7 +402,7 @@ internal static class TestplayTests
         var clock = new ManualTime(); var ui = new Ui(timeProvider: clock);
         var map = new MapDocument();
         map.Fruits.AddRange([new Fruit { TimeMs = 1000, X = 256 }, new Fruit { TimeMs = 2000, X = 256 },
-            new Fruit { TimeMs = 3000, X = 256, OriginalLine = "256,192,3000,21,0" }, new Fruit { TimeMs = 10000, X = 256 }]);
+            new Fruit { TimeMs = 3000, X = 256, OriginalLine = "256,192,3000,37,0" }, new Fruit { TimeMs = 10000, X = 256 }]);
         var colours = new OsuSection { Name = "Colours" };
         colours.Lines.Add("Combo1 : 255,0,0"); colours.Lines.Add("Combo2 : 0,255,0"); colours.Lines.Add("Combo3 : 0,0,255");
         map.OriginalSections.Add(colours);
@@ -410,9 +410,10 @@ internal static class TestplayTests
         clock.Advance(2000); ui.Paint();
         Check(ui.Canvas.Circles.Any(c => c.Color == 0x99FF99 && c.Filled), "first combo keeps the beatmap hue in the brighter fallback palette");
         clock.Advance(1000); ui.Paint();
-        Check(ui.Canvas.Circles.Count(c => c.Color == 0x99FF99 && c.Filled) >= 2, "objects in one combo retain their colour on the plate");
+        Check(ui.Canvas.Circles.Any(c => c.Color == 0x99FF99 && c.Filled)
+            && ui.Canvas.Circles.Any(c => c.Color == 0x9999FF && c.Filled), "successive fruits in one combo retain distinct colours on the plate");
         clock.Advance(1000); ui.Paint();
-        Check(ui.Canvas.Circles.Any(c => c.Color == 0xFF9999 && c.Filled), "new combo applies the stable colour skip offset");
+        Check(ui.Canvas.Circles.Any(c => c.Color == 0xFF9999 && c.Filled), "Catch cycles the palette independently of the NC skip");
         ui.View.StopTestplay();
         string folder = Path.GetFullPath("artifacts/tests/visual-rotation-skin"); Directory.CreateDirectory(folder);
         byte[] header = new byte[24]; new byte[] {137, 80, 78, 71, 13, 10, 26, 10}.CopyTo(header, 0);
@@ -430,19 +431,24 @@ internal static class TestplayTests
         Check(ui.Canvas.Sprites.Any(s => s.Rotation != 0), "F5 playtest applies the same fruit rotation");
         ui.View.StopTestplay();
         var catchMap = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1\nSliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n100,192,1000,1,0\n200,192,1100,1,0\n160,192,1200,22,0,L|300:192,1,140\n300,192,2000,1,0\n");
-        ui.LoadDocument(catchMap);
-        uint[] expected = [0x00CA00, 0x127CFF, 0xF21839, 0xFFC000];
         var parents = new[] { catchMap.Fruits[0].Id, catchMap.Fruits[1].Id,
             catchMap.ImportedSliders[0].Id, catchMap.Fruits[2].Id };
         var colourMethod = typeof(FruitsAtelier.App.Editor.EditorView).GetMethod("ObjectColour",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        for (int i = 0; i < parents.Length; i++)
+        CheckColours([0x00CA00, 0x127CFF, 0xF21839, 0xFFC000]);
+        catchMap.OriginalSections.Add(colours);
+        CheckColours([0x00FF00, 0x0000FF, 0xFF0000, 0x00FF00]);
+        void CheckColours(uint[] expected)
         {
-            var children = ui.View.Conversion.Objects.Where(o => o.SourceId == parents[i]).ToArray();
-            Check(children.Length > 0, "colour fixture has converted children");
-            foreach (var child in children)
-                Check((uint)colourMethod.Invoke(ui.View, [child])! == expected[i],
-                    "Catch skin colours advance per parent, including all slider children, independently of NC skips");
+            ui.LoadDocument(catchMap);
+            for (int i = 0; i < parents.Length; i++)
+            {
+                var children = ui.View.Conversion.Objects.Where(o => o.SourceId == parents[i]).ToArray();
+                Check(children.Length > 0, "colour fixture has converted children");
+                foreach (var child in children)
+                    Check((uint)colourMethod.Invoke(ui.View, [child])! == expected[i],
+                        "Catch colours advance once per circle or slider, independently of NC skips");
+            }
         }
         Check(ui.View.Conversion.Objects.Any(o => o.Kind == CatchObjectKind.Droplet)
             && ui.View.Conversion.Objects.Any(o => o.Kind == CatchObjectKind.TinyDroplet),
