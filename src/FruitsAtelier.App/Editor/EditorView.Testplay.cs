@@ -43,7 +43,7 @@ public sealed partial class EditorView
     {
         bool mediaCanDefer = mediaOpening && libraryOpenTask is null && !AudioProjectCreating && workspaceSaveTask is null && syncCommitTask is null;
         if (IsTestplaying || !HasEditorProject || LibraryVisible || ExportVisible || ErrorVisible ||
-            ContentConfirmationVisible || SynchronizationBlocksInput && !mediaCanDefer || SliderDialogVisible || (RotationVisible || TimeJumpVisible) || BananaEditVisible || StreamDialogVisible || MergeDialogVisible || VolumeDialogVisible || DistanceSnapDialogVisible || IsEditingText ||
+            ContentConfirmationVisible || SynchronizationBlocksInput && !mediaCanDefer || SliderDialogVisible || (RotationVisible || TimeJumpVisible) || BananaEditVisible || StreamDialogVisible || MergeDialogVisible || VolumeDialogVisible || ComboDialogVisible || DistanceSnapDialogVisible || IsEditingText ||
             drag != DragKind.None || draftTrack != Guid.Empty || draftBanana != Guid.Empty || AudioLoading) return;
         EnsureConversion();
         if (deferredConversion)

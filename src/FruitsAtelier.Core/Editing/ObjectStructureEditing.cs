@@ -61,6 +61,14 @@ public static class ObjectStructureEditing
         }
         catch (CatchConversionException ex) { throw new InvalidOperationException(ex.Message, ex); }
         var expanded = fruits.GroupBy(p=>p.ParentOrder).ToDictionary(g=>g.Key,g=>g.Select(p=>p.Fruit).ToArray());
+        if (document.AutoCombo is { } state)
+            foreach (var track in tracks.Where(t => state.Managed.Contains(t.Id)))
+                foreach (var fruit in expanded[parentOrder[track.Id]])
+                {
+                    state.Managed.Add(fruit.Id);
+                    if (!state.Automatic(track.Id, fruit.TimeMs - track.Nodes[0].TimeMs))
+                        state.Manual.Add(new(fruit.Id, 0));
+                }
         var removed = tracks.Select(t=>t.Id).ToHashSet();
         var transferred = new List<EventHitsound>();
         foreach(var sample in document.HitsoundOverrides.Where(s=>removed.Contains(s.SourceId)))

@@ -39,9 +39,9 @@ public sealed partial class EditorView
             {
                 var result = SliderRepresentationEditing.RefreshLegacyDroplets(candidate, compensation, before, cache);
                 if (!result.Success) return new LegacyDropletPrepared(candidate, cache, null, null, result.Diagnostics);
-                bool breaksChanged = EditorHistory.PrepareDetachedCommit(before, candidate);
+                bool outputChanged = EditorHistory.PrepareDetachedCommit(before, candidate);
                 var conversion = cache.Convert(candidate, compensation);
-                var exported = !breaksChanged && result.ValidatedOutput is { } output
+                var exported = !outputChanged && result.ValidatedOutput is { } output
                     ? output : OsuBeatmapWriter.Serialize(candidate, compensation, cache);
                 if (!conversion.Success || !exported.ObjectSequenceMatches)
                     return new LegacyDropletPrepared(candidate, cache, null, null, exported.Diagnostics);

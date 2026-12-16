@@ -113,6 +113,7 @@ public sealed partial class EditorView
     {
         if (!IsOsuCanvas || TimingPageVisible || !plot.Contains(x, y) && !OsuSpacingBounds.Contains(x, y) && !OsuDefaultSvBounds.Contains(x, y)) return false;
         if (notesLockFlyout && notesLockFlyoutBounds.Contains(x, y)) return false;
+        if (comboFlyout && comboFlyoutBounds.Contains(x, y)) return false;
         if (distanceSnapFlyout && distanceSnapFlyoutBounds.Contains(x, y)) return false;
         if (menu >= 0) return false;
         if (contextItems.Count > 0)

@@ -1788,6 +1788,39 @@ Lock Notes prevents moving, reshaping or deleting existing objects, including ti
 
 The four left tool buttons show multiline operation hints. FSlider's hint follows the current editing mode. FSlider and Distance Snap display their hints above their hover buttons so the controls remain accessible.
 
+### Automatic New Combo
+
+Hover **New Combo (Q)** and click **Configure NC…**. The button and Q still
+toggle NC. **Enable Auto NC for this difficulty** starts managing new notes.
+Existing notes and their beat intervals stay protected. Turning Auto NC off
+leaves the current flags in place.
+
+The interval defaults to one beat. Choose a preset, follow the current meter
+with **1 measure**, or enter 0.0625–64 beats. Each red timing point starts
+a fresh grid, independent of Beat Snap and SV. The first note in a nonempty
+interval starts a combo, including when it falls between grid lines. Positions
+within 2 ms of a boundary count as on it. The first note in the map and the
+first one after a banana shower already start combos.
+
+- **Join previous combo** groups a slider by its head. **Join next combo**
+  moves a crossed boundary to the head. A slider ending on a boundary stays
+  on its earlier side. The final repeat determines the end. Stream and Stack
+  fruits participate individually.
+- Placing an earlier note, moving notes or deleting an automatic start updates
+  grouping in the same undo step. Q on a selected note takes manual control
+  of its NC, even if pressed twice. Turning off the first note's NC leaves
+  that interval without an automatic start. Deleting a manual start leaves
+  its interval suppressed.
+- To include existing notes, select them and choose **Selection** to retain
+  manual choices, or **Restore Auto** to clear overrides on the selection.
+  The dialog shows how many NC flags would be added and removed. Apply
+  commits the change in one step. Cancel or Escape discards it.
+
+The two **NC label colours** are global display preferences. Choose a swatch,
+enter six hexadecimal digits, or reset either row independently. Manual labels
+default to gold and automatic labels to mint. Apply saves the colours without
+changing beatmap combo colours or adding an undo step.
+
 ## Fruits and beats
 
 The toolbar above the object timeline groups Zoom, curve visibility and beat Snap, with Snap at the right. Beat snapping offers 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, and 16 subdivisions using the active red point's BPM and offset. Holding the left mouse button stationary on a fruit for 300 ms identifies its nearest beat position, including slider heads, tails and repeats. If the enabled current Snap already matches within 2 ms, it stays unchanged. Otherwise the status shows the original time and nearest beat position and temporarily selects the nearest Snap subdivision while the parent remains selected. Continue dragging without releasing to use that subdivision. Releasing early, moving at least 2 DIP before activation, a key press or focus loss cancels recognition. Recognition uses the active red point and prefers the smaller divisor when grids are equally close. Automatic Snap uses at least 1/4 for whole/half beats and 1/6 for third beats; the displayed beat fraction remains reduced (for example, 2/3 with Snap 1/6). Finer subdivisions and matching manually chosen Snap values remain unchanged. A nearest-grid offset of at most 2 ms matches; larger offsets show as off-grid and restore any temporary Snap. Inspection preserves the original timestamp; vertical dragging snaps to the selected subdivision. Changing Snap manually keeps the chosen value. Horizontal dragging preserves the fruit's original time. In Select mode, a single click on empty canvas clears selection without seeking. Object selection, control-point interaction, and box drags preserve the playhead, including object selection in the timeline. Clicks on the upper object timeline ruler preserve the playhead. Changing snap settings does not move existing objects.

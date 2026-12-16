@@ -17,6 +17,13 @@ if (args.Contains("--timing-presentation-check")) { TimingPresentationTests.Run(
 if (args.Contains("--placement-bounds-check")) { FeedbackBugTests.PlacementBounds(); return 0; }
 if (args.Contains("--hidden-path-double-click-check")) { FeedbackBugTests.HiddenPathDoubleClick(); return 0; }
 if (args.Contains("--timeline-edge-drag-check")) { FeedbackBugTests.TimelineEdges(); return 0; }
+if (args.Contains("--auto-nc-check"))
+{
+    AutoComboTests.Run(); ComboGroupingTests.Run(); ToolPaletteTests.ComboLabels(); ToolPaletteTests.FruitCombo();
+    ToolPaletteTests.SliderCombo(); ObjectTimelineTests.PatternNewCombo();
+    Console.WriteLine("PASS Auto NC, manual overrides, labels and project export");
+    return 0;
+}
 if (args.Contains("--bookmark-panel-check")) { BookmarkPanelTests.Run(); return 0; }
 if (args.Contains("--hitsounding-mute-check")) { HitsoundingMuteTests.Run(); Console.WriteLine("PASS Hitsounding track mutes, transport, Mapping and Testplay isolation"); return 0; }
 if (args.Contains("--hitsound-library-files-check")) { HitsoundLibraryFileTests.Run(); Console.WriteLine("PASS hitsound library selection, file operations, context menus and hover navigation"); return 0; }
@@ -497,6 +504,7 @@ var tests = new (string Name, Action Run)[]
     ("Testplay Alt arrows show volume controls without moving the catcher", VolumePopoverTests.TestplayShortcuts),
     ("Testplay bound arrows control gameplay and movement preserves volume fading", VolumePopoverTests.GameplayBindingsAndFade),
     ("Testplay volume bars accept clicks and drags after keyboard and wheel shortcuts", VolumePopoverTests.TestplayPointer),
+    ("Automatic NC follows beat intervals, slider crossings and manual overrides", AutoComboTests.Run),
     ("New Combo grouping refreshes on first edit and undo/redo", ComboGroupingTests.Run),
     ("Completing an FSlider replaces same-time fruits across coordinates and undoes atomically", SliderHeadReplacementTests.OnCompletion),
     ("Final stream fruit accepts lower-half hit and box movement translates the stream", StreamFruitDragTests.Run),

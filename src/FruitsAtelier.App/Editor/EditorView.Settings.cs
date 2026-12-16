@@ -563,6 +563,8 @@ public sealed partial class EditorView
             settings.MappingSpeedDistanceSnap = LibrarySettings.MappingSpeedDistanceSnap;
             settings.LazerSpeedDistanceSnap = LibrarySettings.LazerSpeedDistanceSnap;
             settings.LazerDistanceCustomSpeeds = LibrarySettings.LazerDistanceCustomSpeeds;
+            settings.ManualComboColour = LibrarySettings.ManualComboColour;
+            settings.AutoComboColour = LibrarySettings.AutoComboColour;
             settings.LazerDistanceGuidesVisible = LibrarySettings.LazerDistanceGuidesVisible;
             settings.RotationSelectionCentre = LibrarySettings.RotationSelectionCentre;
             settings.RotationClockwise = LibrarySettings.RotationClockwise;

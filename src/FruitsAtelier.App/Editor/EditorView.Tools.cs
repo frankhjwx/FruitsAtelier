@@ -321,8 +321,16 @@ public sealed partial class EditorView
             bool snapped = point == target;
             c.Circle(guide.X, guide.Y, snapped ? diameter / 2 + 3 : 5, Gold, false, 1.5f, snapped ? .95f : .7f);
         }
-        if (tool == Tool.Fruit && nextFruitNewCombo)
-            c.Text(L.Get("tools.newComboAbbreviation"), p.X + diameter / 2 + 6, p.Y - 8, 11, Gold, 120);
+        var draft = draftTrack == Guid.Empty ? null : placementDraftTrack ?? SelectedTrack;
+        double head = draft?.Nodes[0].TimeMs ?? point.TimeMs;
+        bool manual = draft is null ? nextFruitNewCombo : SliderFruitStream.IsNewCombo(draft, 0, head);
+        if (manual || comboPreview?.Preview(head, draft is { Nodes.Count: >= 2 } ? CurveMath.EndTimeMs(draft) : point.TimeMs,
+            !LibrarySettings.PreserveSameTimeObjects) == true)
+        {
+            var at = draft is null ? p : Screen(Point(draft.Nodes[0]));
+            c.Text(L.Get("tools.newComboAbbreviation"), at.X + diameter / 2 + 6, at.Y - 8, 11,
+                manual ? LibrarySettings.ManualComboColour : LibrarySettings.AutoComboColour, 120);
+        }
     }
 
     private bool FruitPlacementContains(float x, float y)

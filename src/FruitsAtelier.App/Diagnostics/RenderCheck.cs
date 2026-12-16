@@ -120,9 +120,10 @@ internal static class RenderCheck
                 throw new InvalidOperationException("Animated text retained unbounded native layouts.");
         }
         canvas.Begin();
-        canvas.Text("NC", 10, 10, 11, 0xFFFFFF, 64);
+        string nc = FruitsAtelier.Localization.Strings.Get("tools.newComboAbbreviation");
+        canvas.Text(nc, 10, 10, 11, 0xFFFFFF, 64);
         int builds = canvas.TextLayoutBuildCount;
-        for (int i = 0; i < 512; i++) canvas.TextOpacity("NC", 10 + i % 16, 10 + i / 16, 11, (uint)i, 64, false, .5f);
+        for (int i = 0; i < 512; i++) canvas.TextOpacity(nc, 10 + i % 16, 10 + i / 16, 11, (uint)i, 64, false, .5f);
         canvas.End();
         if (canvas.TextLayoutBuildCount != builds)
             throw new InvalidOperationException("Dense labels rebuilt text layouts when only position, colour or opacity changed.");
@@ -1215,6 +1216,39 @@ internal static class RenderCheck
                 CheckTimingSetup(canvas, view, size.Item1, size.Item2);
             }
             AppLog.Write("SV/DPB controls passed at all sizes, DPI values and languages.");
+            return;
+        }
+        if (Environment.GetCommandLineArgs().Contains("--auto-nc-render-check"))
+        {
+            string directory = Path.GetFullPath("artifacts/tests/auto-nc/native");
+            Directory.CreateDirectory(directory);
+            foreach (var locale in new[] { "en", "zh-CN" })
+            foreach (int dpi in new[] { 96, 144, 192 })
+            {
+                FruitsAtelier.Localization.Strings.SetLanguage(locale);
+                var editor = new EditorView(false);
+                editor.LoadDocument(new MapDocument()); editor.CloseLibrary();
+                canvas.Resize(980 * dpi / 96, 620 * dpi / 96, dpi);
+                void Paint() { canvas.Begin(); editor.Render(canvas, 980, 620); canvas.End(); }
+                void Click(float x, float y)
+                {
+                    editor.PointerMove(x, y, false, false); Paint();
+                    editor.PointerDown(x, y, 0, false, false);
+                    editor.PointerUp(x, y, 0); Paint();
+                }
+                Paint();
+                var button = editor.AssistButtonBounds[0];
+                editor.PointerMove(button.X + 10, button.Y + 10, false, false); Paint();
+                Click(button.X - 50, button.Y + 16);
+                if (!editor.ComboDialogVisible) throw new InvalidOperationException("NC configuration did not open.");
+                var dialog = editor.ComboDialogBounds;
+                Click(dialog.Right - 54, dialog.Y + 70);
+                TestplayRenderCheck.Capture(canvas, editor, 980, 620, Path.Combine(directory, $"{locale}-{dpi}.bmp"));
+                Click(dialog.Right - 72, dialog.Bottom - 26);
+                if (editor.ComboDialogVisible || editor.Document.AutoCombo?.Enabled != true)
+                    throw new InvalidOperationException("Auto NC was not enabled.");
+            }
+            AppLog.Write("Auto NC configuration passed.");
             return;
         }
         if (Environment.GetCommandLineArgs().Contains("--bookmark-panel-render-check"))

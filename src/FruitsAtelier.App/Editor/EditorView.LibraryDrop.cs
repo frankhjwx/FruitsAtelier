@@ -7,7 +7,7 @@ public sealed partial class EditorView
     public bool CanDropAudio => !MediaRefinementVisible && !collectionDialogOpen && !OsuLinkFallbackRequired && !AcknowledgementsVisible && !librarySettingsOpen && !resourcePage && !updatesPage && !IsTestplaying
         && !ExportVisible && !ErrorVisible && !DiscardConfirmationVisible && !SongSetupVisible
         && !SliderDialogVisible && !SynchronizationVisible && !VersionHistoryVisible && !TimingModal
-        && !DistanceSnapDialogVisible && !VolumeDialogVisible && !BananaEditVisible && !StreamDialogVisible
+        && !ComboDialogVisible && !DistanceSnapDialogVisible && !VolumeDialogVisible && !BananaEditVisible && !StreamDialogVisible
         && !MergeDialogVisible && !SynchronizationBlocksInput;
     public bool CanDropLibraryFiles => !MediaRefinementVisible && !collectionDialogOpen && !AcknowledgementsVisible && LibraryVisible && !librarySettingsOpen && !resourcePage && !updatesPage
         && !ExportVisible && !ErrorVisible && !DiscardConfirmationVisible && !SliderDialogVisible && !SongSetupVisible;

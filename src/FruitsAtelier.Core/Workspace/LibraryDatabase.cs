@@ -31,6 +31,10 @@ public sealed class LibrarySettings
         get => FirstRunSetupVersion >= CurrentFirstRunSetupVersion;
         set => FirstRunSetupVersion = value ? CurrentFirstRunSetupVersion : 0;
     }
+    public const uint DefaultManualComboColour = 0xF2C66D;
+    public const uint DefaultAutoComboColour = 0x69DDB5;
+    public uint ManualComboColour { get; set; } = DefaultManualComboColour;
+    public uint AutoComboColour { get; set; } = DefaultAutoComboColour;
     public const uint DefaultCanvasGridColour = 0x8F8F8F;
     public const uint DefaultSelectionHighlightColour = 0x59D3C3;
     private uint selectionHighlightColour = DefaultSelectionHighlightColour;

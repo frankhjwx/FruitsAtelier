@@ -8,6 +8,8 @@ public sealed partial class EditorView
     private readonly Dictionary<Guid, (int Skin, int Beatmap)> comboIndices = [];
     private readonly Dictionary<(Guid Id, int EventIndex), (int Skin, int Beatmap)> comboEventIndices = [];
     private readonly HashSet<(Guid Id, int EventIndex)> newComboEvents = [];
+    private AutoComboResolver? comboPreview;
+    private readonly HashSet<(Guid Id, int EventIndex)> automaticLabels = [];
     private uint[] beatmapColours = [];
 
     private void BuildComboColours()
@@ -15,13 +17,22 @@ public sealed partial class EditorView
         comboIndices.Clear();
         comboEventIndices.Clear();
         newComboEvents.Clear();
+        automaticLabels.Clear();
+        if (draftTrack == Guid.Empty && !contentDragPreview)
+            comboPreview = Document.AutoCombo is { Enabled: true } && conversion is { Success: true }
+                ? new AutoComboResolver(Document, conversion) : null;
         comboEntries = BuildComboEntries().ToArray();
         int index = 0, offsets = 0;
         bool first = true, afterSpinner = false;
         foreach (var parent in ComboEntries())
         {
             int flags = parent.Flags;
-            if ((flags & 4) != 0) newComboEvents.Add((parent.Id, parent.EventIndex));
+            if ((flags & 4) != 0)
+            {
+                newComboEvents.Add((parent.Id, parent.EventIndex));
+                if (Document.AutoCombo?.Automatic(parent.Id, parent.Offset) == true)
+                    automaticLabels.Add((parent.Id, parent.EventIndex));
+            }
             bool spinner = parent.IsBanana;
             if (!spinner && (first || afterSpinner || (flags & 4) != 0))
             { index++; offsets += 1 + ((flags >> 4) & 7); }

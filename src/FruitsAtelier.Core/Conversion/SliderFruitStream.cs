@@ -11,6 +11,32 @@ public static class SliderFruitStream
 
     public static IReadOnlyList<ConvertedCatchObject> Convert(MapDocument document, CurveTrack track, TimingMap.Lookup timing)
     {
+        var samples = Sampling(track, timing);
+        var result = new List<ConvertedCatchObject>();
+        for (int index = 0; index <= samples.Last; index++)
+        {
+            double time = samples.Time(index);
+            double target = CurveMath.PositionAtTime(track, time);
+            if (track.Stack is { } stack)
+            {
+                double progress = samples.End > samples.Start ? (time - samples.Start) / (samples.End - samples.Start) : 0;
+                target += ((index % 2 == 0) == stack.StartLeft ? -1 : 1) * stack.DistanceAt(progress);
+                target = Math.Clamp(target, 0, 512) + stack.AdjustmentAt(progress);
+            }
+            target = Math.Clamp(target, 0, 512);
+            float x = (float)target;
+            result.Add(new(track.Id, index, CatchObjectKind.Fruit, time, x, target, x, 0, true));
+        }
+        return result;
+    }
+
+    internal readonly record struct Samples(double Start, double End, double BeatLength, int Divisor, int Last)
+    {
+        internal double Time(int index) => Math.Min(End, Start + index * BeatLength / Divisor);
+    }
+
+    internal static Samples Sampling(CurveTrack track, TimingMap.Lookup timing)
+    {
         if (track.StreamSnapDivisor is not (>= 1 and <= 16 or 24 or 32 or 48))
             throw new CatchConversionException(L.Get("stream.invalidSnap"));
         if (track.Stack is { IsValid: false }) throw new CatchConversionException(L.Get("stack.invalid"));
@@ -20,22 +46,7 @@ public static class SliderFruitStream
         double intervals = (end - start) / step;
         if (!double.IsFinite(intervals) || intervals < 0 || intervals >= LegacyCatchRules.MaximumNestedObjects)
             throw new CatchConversionException(L.Get("stream.tooMany"));
-        var result = new List<ConvertedCatchObject>();
-        for (int index = 0; index <= Math.Floor(intervals + 1e-8); index++)
-        {
-            double time = Math.Min(end, start + index * beatLength / track.StreamSnapDivisor.Value);
-            double target = CurveMath.PositionAtTime(track, time);
-            if (track.Stack is { } stack)
-            {
-                double progress = end > start ? (time - start) / (end - start) : 0;
-                target += ((index % 2 == 0) == stack.StartLeft ? -1 : 1) * stack.DistanceAt(progress);
-                target = Math.Clamp(target, 0, 512) + stack.AdjustmentAt(progress);
-            }
-            target = Math.Clamp(target, 0, 512);
-            float x = (float)target;
-            result.Add(new(track.Id, index, CatchObjectKind.Fruit, time, x, target, x, 0, true));
-        }
-        return result;
+        return new(start, end, beatLength, track.StreamSnapDivisor.Value, (int)Math.Floor(intervals + 1e-8));
     }
 
     public static bool IsNewCombo(CurveTrack track, int index, double timeMs)

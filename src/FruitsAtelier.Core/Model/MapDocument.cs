@@ -245,6 +245,8 @@ public sealed class BananaShower
 
 public sealed partial class MapDocument
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AutoComboState? AutoCombo { get; set; }
     public string Name { get; set; } = L.Get("core.names.untitled");
     public double DurationMs { get; set; } = 30_000;
     public double BeatLengthMs { get; set; } = 500;
@@ -296,6 +298,7 @@ public sealed partial class MapDocument
     {
         var copy = new MapDocument
         {
+            AutoCombo = AutoCombo?.DeepClone(),
             EnableSliderBpmMultiplier = EnableSliderBpmMultiplier, DefaultSliderBpmMultiplier = DefaultSliderBpmMultiplier,
             Name = Name, DurationMs = DurationMs, CollaborationReferences = CollaborationReferences?.ToList(),
             CollaborationEditableRanges = CollaborationEditableRanges?.ToList(),
@@ -350,6 +353,7 @@ public sealed partial class MapDocument
     {
         // Audio registrations retain undo/save resources; event paths identify the audible content.
         if (EnableSliderBpmMultiplier != other.EnableSliderBpmMultiplier || DefaultSliderBpmMultiplier != other.DefaultSliderBpmMultiplier
+            || !AutoComboState.Equal(AutoCombo, other.AutoCombo)
             || BookmarkAppearances.Count != other.BookmarkAppearances.Count
             || BookmarkAppearances.Any(pair => !other.BookmarkAppearances.TryGetValue(pair.Key, out var value) || pair.Value != value)
             || !CollaborationReferencesEqual(other)

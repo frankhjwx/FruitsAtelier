@@ -44,14 +44,16 @@ public sealed class EditorHistory
         if (!HasActiveTransaction || version != transactionVersion || !Document.ContentEquals(expected)) return false;
         if (CollaborationSectionEditing.ChangesLockedContent(transactionStart!, prepared)) { Cancel(); return false; }
         Document = prepared;
-        Commit(reconcileBreaks: false);
+        Commit(reconcileContent: false);
         return true;
     }
     public static bool PrepareDetachedCommit(MapDocument before, MapDocument prepared)
     {
         var breaks = OsuTimeline.Breaks(prepared);
-        OsuTimeline.ReconcileBreaks(before, prepared, new ImportedSliderLengthCache());
-        return !breaks.SequenceEqual(OsuTimeline.Breaks(prepared));
+        var lengths = new ImportedSliderLengthCache();
+        bool flagsChanged = AutoComboResolver.Reconcile(before, prepared, lengths);
+        OsuTimeline.ReconcileBreaks(before, prepared, lengths);
+        return flagsChanged || !breaks.SequenceEqual(OsuTimeline.Breaks(prepared));
     }
     public bool TransactionNeedsLegacyDropletRefresh => transactionStart is not null
         && SliderRepresentationEditing.NeedsLegacyDropletRefresh(transactionStart, Document);
@@ -139,15 +141,16 @@ public sealed class EditorHistory
         transactionRelated = restoreRelated;
     }
 
-    public void Commit() => Commit(reconcileBreaks: true);
+    public void Commit() => Commit(reconcileContent: true);
 
-    private void Commit(bool reconcileBreaks)
+    private void Commit(bool reconcileContent)
     {
         LastCommitBlockedBySectionLock = false;
         if (transactionStart is null) return;
+        if (reconcileContent) AutoComboResolver.Reconcile(transactionStart, Document, breakSliderLengths);
         if (RejectLockedSectionEdit()) { LastCommitBlockedBySectionLock = true; return; }
         // Break changes belong to the same undo step as the notes that occupy them.
-        if (reconcileBreaks) OsuTimeline.ReconcileBreaks(transactionStart, Document, breakSliderLengths);
+        if (reconcileContent) OsuTimeline.ReconcileBreaks(transactionStart, Document, breakSliderLengths);
         breakSliderLengths.Retain(Document);
         if (!Document.ContentEquals(transactionStart))
         {

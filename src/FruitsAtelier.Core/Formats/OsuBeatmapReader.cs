@@ -203,6 +203,11 @@ public static class OsuBeatmapReader
     public static void Validate(MapDocument document)
     {
         if (!Enum.IsDefined(document.SliderImportState)) throw new InvalidDataException(L.Get("core.project.schema"));
+        if (document.AutoCombo is { } combo && (!double.IsFinite(combo.Beats)
+            || combo.Beats != 0 && combo.Beats is < .0625 or > 64
+            || combo.Manual.Any(t => !double.IsFinite(t.OffsetMs) || t.OffsetMs < 0)
+            || combo.Suppressed.Any(time => !double.IsFinite(time))))
+            throw new InvalidDataException(L.Get("core.project.schema"));
         document.ValidateCollaborationReferences();
         if (document.StoryboardAudio.Count > 4096 || document.StoryboardAudio.Any(p => !StoryboardAudio.ValidRelativePath(p.Key)
             || p.Value is null || string.IsNullOrWhiteSpace(p.Value.SourcePath)

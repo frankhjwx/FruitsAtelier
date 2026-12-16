@@ -1285,6 +1285,14 @@ switches, control insertion/deletion and undo through editor input.
 
 After changing input or drawing, manually check affected operations, language switching, window resizing, and file dialogs. Additional coverage is still needed for physical Windows window/audio behavior, Intel Mac, cross-display DPI, Mac MP3, and stable-client comparisons.
 
+## Automatic New Combo
+
+Run `App.Tests --auto-nc-check` for interval grouping, slider boundaries,
+Stream offsets, selection changes, Q overrides, colour preferences, undo/redo
+and project and .osu roundtrips. On Windows, run
+`FruitsAtelier.App.exe --render-check --auto-nc-render-check` for the NC flyout
+and dialog in English and Chinese at 96, 144 and 192 DPI.
+
 ## Editing performance benchmark
 
 `App.Tests --imported-curve-range-check` compares imported-body line commands with

@@ -173,7 +173,7 @@ public sealed partial class EditorView
         if (drag == DragKind.Marquee && dragMoved) MoveBox(mouseX, mouseY);
         var pointer = (X: mouseX, Y: mouseY);
         // Covered controls render as if the pointer were outside the window.
-        if (MediaRefinementVisible || librarySettingsOpen || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
+        if (ComboDialogVisible || MediaRefinementVisible || librarySettingsOpen || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
         try
         {
             c.Fill(new(0, 0, width, height), Background);
@@ -259,6 +259,7 @@ public sealed partial class EditorView
             DrawHitsoundCopier(c);
         }
         finally { mouseX = pointer.X; mouseY = pointer.Y; }
+        if (ComboDialogVisible) { DrawComboDialog(c); return; }
         DrawSettings(c);
         if (librarySettingsOpen)
         {
@@ -584,7 +585,7 @@ public sealed partial class EditorView
         RefreshSliderSnapLabels();
         if (IsLazerEditing) EnsureLazerCanvasVisuals();
         var playfield = Playfield;
-        const string comboLabel = "NC";
+        string comboLabel = L.Get("tools.newComboAbbreviation");
         float comboLabelWidth = 0;
         double margin = CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512 * 1.5 / pixelsPerMs;
         foreach (var item in PatternCanvasObjects(PresentationViewStart - margin, PresentationViewStart + plot.Height / pixelsPerMs + margin))
@@ -611,7 +612,9 @@ public sealed partial class EditorView
                 float right = p.X + radius + 6;
                 float left = p.X - radius - 6 - comboLabelWidth;
                 float x = right + comboLabelWidth <= plot.Right || left < plot.X ? right : left;
-                c.Text(comboLabel, x, p.Y - 7, 11, Gold, Math.Max(0, plot.Right - x));
+                uint colour = automaticLabels.Contains((item.SourceId, item.EventIndex))
+                    ? LibrarySettings.AutoComboColour : LibrarySettings.ManualComboColour;
+                c.Text(comboLabel, x, p.Y - 7, 11, colour, Math.Max(0, plot.Right - x));
             }
             if (item.Kind == CatchObjectKind.Fruit && IsObjectSelected(item.SourceId)
                 && sliderSnapLabels.TryGetValue(item.SourceId, out var snapLabels))

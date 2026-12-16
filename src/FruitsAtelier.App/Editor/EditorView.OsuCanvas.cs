@@ -420,7 +420,10 @@ public sealed partial class EditorView
         }
         if (low == 0) return (OsuComboColour(0), 1);
         var previous = osuCanvasObjects[low - 1];
-        bool newCombo = nextFruitNewCombo || previous.Spinner;
+        double end = comboPreview is not null && osuDraftCandidate is { ControlPoints.Count: >= 2 } draft && draft.TimeMs == time
+            ? time + ImportedSliderConverter.DurationMs(Document, draft, SnapTiming()) : time;
+        bool newCombo = nextFruitNewCombo || previous.Spinner
+            || comboPreview?.Preview(time, end, !LibrarySettings.PreserveSameTimeObjects) == true;
         return (OsuComboColour(previous.Colour + (newCombo ? 1 : 0)), newCombo ? 1 : previous.Number + 1);
     }
 

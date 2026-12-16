@@ -493,6 +493,16 @@ The setting and creation default belong to each difficulty. Older schemas
 remain readable. See [Aspire controls](EDITOR_UI.md#aspire-slider-bpm-multipliers).
 
 
+## Automatic New Combo
+
+Schemas 53 (single difficulty) and 54 (multi-difficulty) store optional
+`AutoCombo` settings, managed parent IDs, manual overrides and suppressed
+intervals. A manual target identifies the parent and the fruit's offset in
+milliseconds, with zero for the head. The actual NC flag remains in
+`OriginalLine` or `StreamNewComboOffsets`. Documents without this state use
+their existing schema. An imported .osu file preserves flags and has no
+automatic ownership. See [Automatic New Combo](EDITOR_UI.md#automatic-new-combo).
+
 ## Imported storyboard audio
 
 Schemas 51 (single difficulty) and 52 (multi-difficulty) add `StoryboardAudio`,

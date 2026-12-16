@@ -10,7 +10,7 @@ public sealed partial class EditorView
     private Guid? clipboardDifficulty;
     public Action<string>? RequestCopyText { get; set; }
     public string ObjectClipboardText { get; private set; } = "";
-    private (Guid Id, int EventIndex, int Flags, bool IsBanana)[] comboEntries = [];
+    private (Guid Id, int EventIndex, int Flags, bool IsBanana, double Offset)[] comboEntries = [];
 
     private void StoreClipboard(MapDocument snapshot, string text)
     {
@@ -58,9 +58,9 @@ public sealed partial class EditorView
         return result;
     }
 
-    private IReadOnlyList<(Guid Id, int EventIndex, int Flags, bool IsBanana)> ComboEntries() => comboEntries;
+    private IReadOnlyList<(Guid Id, int EventIndex, int Flags, bool IsBanana, double Offset)> ComboEntries() => comboEntries;
 
-    private IEnumerable<(Guid Id, int EventIndex, int Flags, bool IsBanana)> BuildComboEntries()
+    private IEnumerable<(Guid Id, int EventIndex, int Flags, bool IsBanana, double Offset)> BuildComboEntries()
     {
         var lines = Document.Fruits.Select(f => (f.Id, f.OriginalLine))
             .Concat(Document.Tracks.Select(t => (t.Id, t.OriginalLine)))
@@ -74,7 +74,7 @@ public sealed partial class EditorView
             {
                 var parts = lines[parent.Id]?.Split(',');
                 int flags = parts is { Length: > 3 } && int.TryParse(parts[3], out int value) ? value : 0;
-                yield return (parent.Id, 0, flags, spinners.Contains(parent.Id));
+                yield return (parent.Id, 0, flags, spinners.Contains(parent.Id), 0);
             }
             yield break;
         }
@@ -96,7 +96,8 @@ public sealed partial class EditorView
                 var parts = lines[parent.Id]?.Split(',');
                 flags = parts is { Length: > 3 } && int.TryParse(parts[3], out int value) ? value : 0;
             }
-            yield return (parent.Id, parent.EventIndex, flags, spinners.Contains(parent.Id));
+            double offset = parent.EventIndex > 0 && streams.TryGetValue(parent.Id, out var track) ? parent.TimeMs - track.Nodes[0].TimeMs : 0;
+            yield return (parent.Id, parent.EventIndex, flags, spinners.Contains(parent.Id), offset);
         }
     }
 
@@ -177,6 +178,14 @@ public sealed partial class EditorView
             var replacements = parents.Select((parent, index) => (parent.Id, NewId: Guid.NewGuid(), Order: firstOrder + index))
                 .ToDictionary(p => p.Id);
             pastedIds = parents.Select(p => replacements[p.Id].NewId).ToArray();
+            if (Document.AutoCombo is { Enabled: true } target && pasted.AutoCombo is { } sourceCombos)
+            {
+                foreach (var (id, replacement) in replacements)
+                    if (sourceCombos.Managed.Contains(id)) target.Managed.Add(replacement.NewId);
+                foreach (var manual in sourceCombos.Manual)
+                    if (replacements.TryGetValue(manual.Id, out var replacement))
+                        target.Manual.Add(manual with { Id = replacement.NewId });
+            }
             double end = playhead;
             foreach (var fruit in pasted.Fruits)
             {
@@ -314,6 +323,12 @@ public sealed partial class EditorView
             LegacySliderTicks = Document.LegacySliderTicks, SliderTickRate = Document.SliderTickRate
         };
         var ids = ClipboardSelectedParentIds();
+        if (Document.AutoCombo is { } state)
+        {
+            selected.AutoCombo = new();
+            selected.AutoCombo.Managed.UnionWith(ids.Where(state.Managed.Contains));
+            selected.AutoCombo.Manual.UnionWith(state.Manual.Where(t => ids.Contains(t.Id)));
+        }
         selected.Fruits.AddRange(Document.Fruits.Where(f => ids.Contains(f.Id)));
         selected.Tracks.AddRange(Document.Tracks.Where(t => ids.Contains(t.Id)));
         selected.ImportedSliders.AddRange(Document.ImportedSliders.Where(s => ids.Contains(s.Id)));

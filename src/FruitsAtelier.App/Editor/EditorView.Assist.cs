@@ -158,8 +158,16 @@ public sealed partial class EditorView
             && !contentDragPreview;
         if (Edit(L.Get("assist.comboChange"), () =>
         {
-            if (fruit is not null) ObjectFlags.SetStreamNewCombo(Document, fruit.SourceId, fruit.EventIndex, fruit.TimeMs, enabled);
-            else foreach (var id in ids) ObjectFlags.SetNewCombo(Document, id, enabled);
+            if (fruit is not null)
+            {
+                ObjectFlags.SetStreamNewCombo(Document, fruit.SourceId, fruit.EventIndex, fruit.TimeMs, enabled);
+                MarkManualCombo(fruit.SourceId, fruit.TimeMs - Document.Tracks.First(t => t.Id == fruit.SourceId).Nodes[0].TimeMs);
+            }
+            else foreach (var id in ids)
+            {
+                ObjectFlags.SetNewCombo(Document, id, enabled);
+                MarkManualCombo(id);
+            }
         })
             && conversionCurrent && !IsOsuCanvas)
         {
@@ -169,6 +177,12 @@ public sealed partial class EditorView
             timelineConversion = null;
             previewSource = null;
         }
+    }
+
+    private void MarkManualCombo(Guid id, double offset = 0)
+    {
+        if (Document.AutoCombo is { } state && Document.BananaShowers.All(b => b.Id != id))
+            state.Manual.Add(AutoComboState.Target(id, offset));
     }
 
     private void ToggleSound(int flag)
@@ -323,16 +337,22 @@ public sealed partial class EditorView
             float thumbHeight = availableHeight * availableHeight / (7 * size);
             c.Fill(new(assistPalette.Right + 2, assistPalette.Y + (availableHeight - thumbHeight) * assistScroll / assistScrollLimit, 3, thumbHeight), Muted, 1);
         }
+        DrawComboFlyout(c);
         DrawDistanceSnapFlyout(c);
         DrawNotesLockFlyout(c);
         if (hovered >= 0)
         {
             string tip = hovered is >= 1 and <= 3 && !placement && soundEdge is { } edge && ids.Length == 1
                 ? L.Get("assist.edge", edge.Edge + 1) : L.Get(hints[hovered]);
+            if (hovered == 0 && !placement && !combo && ids.Length == 1 && Document.AutoCombo is { } state)
+            {
+                double offset = selectedFruit is null ? 0 : selectedFruit.TimeMs - Document.Tracks.First(t => t.Id == selectedFruit.SourceId).Nodes[0].TimeMs;
+                if (state.Manual.Contains(AutoComboState.Target(ids[0], offset))) tip += " · " + L.Get("nc.manualOff");
+            }
             if (UsesSpeedDistanceSnap && hovered is 4 or 5)
                 tip = L.Get(hovered == 4 ? "assist.lazerGridHint" : "assist.lazerDistanceHint");
             tip = ShortcutHint(tip, hovered switch { 0 => "combo", 1 => "whistle", 2 => "finishSound", 3 => "clap", 4 => "grid", 5 => "distance", _ => "lock" }, ShortcutScope.Compose);
-            DrawPaletteTooltip(c, tip, assistButtons[hovered], left: true, above: hovered is 5 or 6);
+            DrawPaletteTooltip(c, tip, assistButtons[hovered], left: true, above: hovered is 0 or 5 or 6);
         }
         uint Dim(uint color, float opacity)
         {

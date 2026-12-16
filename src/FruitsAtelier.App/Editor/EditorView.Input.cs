@@ -882,6 +882,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
+        if (ComboDialogVisible) return;
         if (DrawingStroke) return;
         if (syncModePrompt && SynchronizationVisible) return;
         if (libraryExitConfirmation) return;
@@ -1010,6 +1011,7 @@ public sealed partial class EditorView
 
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)
     {
+        if (ComboDialogVisible) return;
         if (libraryExitConfirmation) return;
         if (DrawingStroke)
         {
@@ -2220,6 +2222,7 @@ public sealed partial class EditorView
                 if (hits[i].Bounds.Contains(x, y)) { if (hits[i].Enabled) hits[i].Action(); break; }
             return;
         }
+        if (ComboDialogVisible) { ComboPointerDown(x, y, button); return; }
         if (SettingsOwnsInput) { SettingsPointerDown(x, y, button); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) { PointerDownCore(x, y, button, shift, ctrl); return; }
         var document = Document;
@@ -2231,6 +2234,7 @@ public sealed partial class EditorView
         if (libraryExitConfirmation) { mouseX = x; mouseY = y; return; }
         if (MediaRefinementVisible && !ErrorVisible) { mouseX = x; mouseY = y; if (mediaPickDragging) PickMediaColour(x, y); return; }
         if (ErrorVisible) { mouseX = x; mouseY = y; return; }
+        if (ComboDialogVisible) { mouseX = x; mouseY = y; return; }
         if (SettingsOwnsInput) { SettingsPointerMove(x, y); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) { mouseX = x; mouseY = y; return; }
         var document = Document;
@@ -2242,6 +2246,7 @@ public sealed partial class EditorView
         if (libraryExitConfirmation) return;
         if (MediaRefinementVisible) { if (button == 0) mediaPickDragging = false; return; }
         if (ErrorVisible) return;
+        if (ComboDialogVisible) return;
         if (SettingsOwnsInput) { SettingsPointerUp(x, y, button); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) return;
         var document = Document;
@@ -2286,6 +2291,7 @@ public sealed partial class EditorView
         }
         if (CapturingShortcut) { CaptureShortcut(virtualKey, ctrl, shift); return; }
         if (shortcutResetMode) return;
+        if (ComboDialogVisible) { ComboKey(virtualKey, ctrl, shift); return; }
         if (SettingsOwnsInput) { SettingsKeyDown(virtualKey, ctrl, shift); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) { KeyDownCore(virtualKey, ctrl, shift); return; }
         if (IsTestplaying && testplayDriver is null && testplay!.HasChordBindings)
@@ -2308,6 +2314,7 @@ public sealed partial class EditorView
     {
         if (libraryExitConfirmation) return;
         if (MediaRefinementVisible) return;
+        if (ComboDialogVisible) { if (!char.IsControl(value)) InsertComboText(value.ToString()); return; }
         if (SettingsOwnsInput)
         {
             if (!CapturingShortcut && !shortcutResetMode && !CapturingTestplayKey && !languageMenuOpen && libraryField >= 0 && !char.IsControl(value))
