@@ -412,6 +412,66 @@ internal static class AspireTests
             && ProjectSerializer.ReadProject(ProjectSerializer.Serialize(BeatmapProject.FromDocuments([crossed])))
                 .Difficulties.Single().Document.ContentEquals(crossed), "Grid and hidden fruits round trip");
         ui.Key('1');
+        ui.ClickMap(1500, 160);
+        Check(view.SelectedObjectIds.Count == 0 && ui.Canvas.Texts.Any(t => t.Value == "1 / 2")
+            && view.Document.ContentEquals(crossed), "Independently select a path");
+        var indexLabel = ui.Canvas.Texts.Single(t => t.Value == "1 / 2");
+        void CyclePath(string arrow)
+        {
+            var button = ui.Canvas.Texts.Where(t => t.Value == arrow).OrderBy(t => Math.Abs(t.Y - indexLabel.Y)).First();
+            ui.Click(button.X + 2, button.Y + 4);
+        }
+        CyclePath("›");
+        Check(ui.Canvas.Texts.Any(t => t.Value == "2 / 2"), "Cycle overlapping paths");
+        CyclePath("‹");
+        SetDimension("dtb.gap", 32);
+        Check(view.Document.DtbGrids.Single().Cuts.Select(c => c.Gap).SequenceEqual([32d, 128d])
+            && view.Document.Fruits.Any(f => f.X == 128 && f.TimeMs == 1500)
+            && view.Document.Fruits.All(f => f.TimeMs != 1500 || f.X != 192), "Narrow one path and preserve intersection");
+        SetDimension("dtb.gap", 240);
+        Check(view.Document.Fruits.All(f => f.X != 256 || f.TimeMs != 1500), "Widen current path");
+        ui.ClickText(L.Get("dtb.deletePath"));
+        Check(view.Document.DtbGrids.Single().Cuts.Single().Path.Id == crossed.DtbGrids.Single().Cuts[1].Path.Id
+            && view.Document.Fruits.Any(f => f.X == 128 && f.TimeMs == 1500)
+            && view.Document.Fruits.All(f => f.TimeMs != 1500 || f.X != 192)
+            && view.Document.Fruits.Any(f => f.Id == map.Fruits[0].Id), "Delete one path and restore only free cells");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(crossed), "Undo path deletion and widths");
+        ui.ClickMap(1750, CurveMath.PositionAtTime(crossed.DtbGrids.Single().Cuts[1].Path, 1750));
+        ui.Key(46);
+        Check(view.Document.DtbGrids.Single().Cuts.Single().Path.Id == carved.DtbGrids.Single().Cuts[0].Path.Id
+            && view.Document.Fruits.Select(f => f.Id).ToHashSet().SetEquals(carved.Fruits.Select(f => f.Id)), "Delete key removes only selected path");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(crossed), "Undo path keyboard deletion");
+        ui.SetSnapDivisor(2);
+        foreach (var (time, x, newTime, newX) in new[] { (2000, 20, 2200, 100), (2000, 490, 2210, 420),
+            (1000, 20, 810, 48), (1000, 490, 795, 360) })
+        {
+            var before = crossed.DtbGrids.Single();
+            ui.MoveMap(time, x);
+            Check(view.DiagonalResizeCursor != 0, "Grid resize cursor");
+            ui.DownMap(time, x); ui.MoveMap(newTime, newX);
+            Check(view.Document.ContentEquals(crossed), "Corner preview leaves the project unchanged");
+            ui.UpMap(newTime, newX);
+            var resized = view.Document.DtbGrids.Single();
+            Check(Math.Abs((time == 2000 ? resized.End.TimeMs : resized.Start.TimeMs) - newTime) < .01
+                && Math.Abs((x == 20 ? resized.Start.X : resized.End.X) - newX) < .01, "Move a single grid corner");
+            Check(resized.Cuts.Select(c => (c.Gap, ProjectSerializer.Serialize(new MapDocument { Tracks = { c.Path } })))
+                .SequenceEqual(before.Cuts.Select(c => (c.Gap, ProjectSerializer.Serialize(new MapDocument { Tracks = { c.Path } })))),
+                "Resizing preserves every curve and width");
+            double extra = time == 2000 ? 2125 : 875;
+            Check(resized.Hidden.Any(f => f.TimeMs == extra && f.X == (time == 2000 ? 320 : 64))
+                && view.Document.Fruits.Any(f => f.TimeMs == extra && f.X == 256)
+                && view.Document.Fruits.Any(f => f.Id == map.Fruits[0].Id), $"Reapply cuts in added rows using original divisor at {time}, {x}");
+            Check(view.Document.Fruits.Where(f => f.Dtb is not null).Concat(resized.Hidden)
+                .All(f => f.X >= resized.Start.X && f.X <= resized.End.X && f.TimeMs >= resized.Start.TimeMs && f.TimeMs <= resized.End.TimeMs),
+                "Trim visible and hidden cells");
+            ui.Key('Z', ctrl: true);
+            Check(view.Document.ContentEquals(crossed), "Undo corner resize");
+        }
+        ui.SetSnapDivisor(4);
+        ui.DownMap(1000, 20); ui.MoveMap(1110, 162); ui.Key(27); ui.UpMap(1110, 162);
+        Check(view.Document.ContentEquals(crossed), "Cancel resize");
         ui.DownMap(1500, 160); ui.MoveMap(1500, 384);
         Check(view.Document.ContentEquals(crossed), "Detached grid edit");
         ui.Key(27); ui.UpMap(1500, 384);
@@ -425,18 +485,20 @@ internal static class AspireTests
             && changed.Fruits.Any(f => f.Id == map.Fruits[0].Id), "Restore old hole except crossing and cut new lane");
         Check(changed.Fruits.Concat(cells.Hidden).Select(f => f.Id).ToHashSet().SetEquals(grid.Fruits.Select(f => f.Id))
             && changed.Fruits.Count + cells.Hidden.Count == grid.Fruits.Count, "Exactly one copy of each cell");
+        Check(view.SelectedObjectIds.Count == 0, "Cut selection excludes grid fruits");
+        ui.ClickText(L.Get("dtb.selectGrid"));
         ui.Key('H', ctrl: true);
         var mirrored = view.Document.DtbGrids.Single();
         Check(mirrored.Start.X == 512 - cells.Start.X && Math.Abs(mirrored.Cuts[0].Path.Nodes[1].X - 128) < .1
             && mirrored.Hidden.Select(f => f.X).SequenceEqual(cells.Hidden.Select(f => 512 - f.X)), "Mirror paths, bounds and hidden cells");
         ui.Key('Z', ctrl: true);
-        ui.ClickMap(1500, 384);
+        ui.ClickMap(1750, 448);
         ui.DownMap(1750, 448); ui.MoveMap(1875, 448); ui.UpMap(1875, 448);
         var shifted = view.Document.DtbGrids.Single();
         Check(shifted.Start.TimeMs == 1125 && shifted.Cuts[0].Path.Nodes[1].TimeMs == 1625
             && shifted.Hidden.Select(f => f.TimeMs).SequenceEqual(cells.Hidden.Select(f => f.TimeMs + 125)), "Move paths, bounds and hidden cells");
         ui.Key('Z', ctrl: true);
-        ui.ClickMap(1500, 384);
+        ui.ClickMap(1750, 448);
         Check(view.CopySelection(), "Copy editable grid");
         view.UpdateTransport(3000, 10000, true, false, false, null, "fixture.wav");
         Check(view.PasteSelection(), "Paste editable grid " + view.StatusMessage); ui.Paint();
@@ -460,9 +522,20 @@ internal static class AspireTests
         Check(view.Document.Fruits.Count < carved.Fruits.Count && view.Document.Fruits.All(f => f.X != 384)
             && view.Document.Fruits.Any(f => f.Id == map.Fruits[0].Id), "Second lane keeps unrelated fruit");
         var painted = view.Document.DeepClone();
-        ui.Key('1'); ui.DownMap(2000, 384); ui.MoveMap(2000, 130); ui.UpMap(2000, 130);
+        ui.Key('1');
+        ui.ClickMap(1500, 384);
+        SetDimension("dtb.gap", 180);
+        Check(view.Document.DtbGrids.Single().Cuts[1].Gap == 180
+            && view.Document.Fruits.All(f => f.TimeMs != 1500 || f.X != 320), "Edit brush width from the stroke");
+        ui.Key(46);
+        Check(view.Document.Fruits.Select(f => f.Id).ToHashSet().SetEquals(carved.Fruits.Select(f => f.Id)),
+            "Delete a brush without releasing the curve");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(painted), "Undo brush deletion and width");
+        ui.DownMap(2000, 384); ui.MoveMap(2000, 130); ui.UpMap(2000, 130);
         Check(view.Document.Fruits.Any(f => f.TimeMs == 2000 && f.X == 384)
             && view.Document.Fruits.All(f => f.TimeMs != 2000 || f.X != 128), "Move brush endpoint across cut");
+        ui.ClickText(L.Get("dtb.selectGrid"));
         ui.ClickText(L.Get("dtb.break"));
         Check(view.Document.DtbGrids.Count == 0 && view.Document.Fruits.All(f => f.Dtb is null), "Break clears hidden content");
         ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
@@ -491,7 +564,29 @@ internal static class AspireTests
         ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
         Check(view.Document.ContentEquals(empty), "Undo both lanes");
         ui.ClickMap(2000, 128); ui.Key(46);
+        Check(view.Document.Fruits.Count == 1 && view.Document.DtbGrids.Single().Cuts.Count == 1,
+            "A fully overlapping lane keeps all cells hidden after deletion");
+        ui.Key('Z', ctrl: true);
+        ui.ClickMap(2000, 128); ui.ClickText(L.Get("dtb.selectGrid")); ui.Key(46);
         Check(view.Document.DtbGrids.Count == 0, "Delete empty grid");
+
+        var withLegacy = crossed.DeepClone();
+        withLegacy.DerandomizeDroplets = true;
+        var imported = new ImportedSlider { X = 128, Y = 192, TimeMs = 4000, PathType = 'L', PixelLength = 128 };
+        imported.ControlPoints.AddRange([new(128, 192), new(256, 192)]);
+        withLegacy.ImportedSliders.Add(imported);
+        ui.LoadDocument(withLegacy);
+        if (!view.AspireActive) ui.ClickText(L.Get("aspire.mode"));
+        if (!view.DodgeActive) ui.ClickText(L.Get("aspire.dtb"));
+        ui.Key('1');
+        ui.DownMap(1500, 160); ui.MoveMap(1500, 384); ui.UpMap(1500, 384);
+        Check(view.Document.Fruits.All(f => f.TimeMs != 1500 || f.X != 384) && !view.ErrorVisible,
+            "Assist palette survives a recut while legacy droplets refresh");
+        ui.DownMap(2000, 490); ui.MoveMap(1800, 360); ui.UpMap(1800, 360);
+        Check(view.SelectedObjectIds.Count > 0 && view.SelectedObjectIds.All(id => view.Document.Fruits.Any(f => f.Id == id))
+            && !view.ErrorVisible && view.PrepareFileOperation(), "Deferred grid refresh selects only live parents");
+        Check(ProjectSerializer.ReadProject(ProjectSerializer.Serialize(view.CaptureProject())).Difficulties[0].Document.ContentEquals(view.Document),
+            "Project saves after recutting and resizing with imported sliders");
 
         var variable = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
         variable.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 500 });

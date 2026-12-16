@@ -23,6 +23,11 @@ public sealed partial class EditorView
     private Rect GridFrame(DtbGrid grid)
     {
         var a = Screen(grid.Start); var b = Screen(grid.End);
+        if (gridResize is { } resize && resize.Grid == grid)
+        {
+            a = Screen(resize.Fixed);
+            b = Screen(resize.Moving);
+        }
         float w = Math.Abs(a.X - b.X), h = Math.Abs(a.Y - b.Y);
         return new(Math.Min(a.X, b.X) - Math.Max(0, 5 - w / 2), Math.Min(a.Y, b.Y) - Math.Max(0, 5 - h / 2),
             Math.Max(10, w), Math.Max(10, h));
@@ -87,7 +92,8 @@ public sealed partial class EditorView
         var selected = SelectedDtb();
         if (!DodgeActive && selected is null || notesLocked || LegacyDropletRefreshBusy || history.HasActiveTransaction) return false;
         EnsureDtbIndex();
-        Guid focus = default;
+        Guid focus = default, focusPath = default;
+        float lineDistance = 6;
         float best = 7;
         DtbGrid? target = null;
         DtbDrag? hit = null;
@@ -117,27 +123,33 @@ public sealed partial class EditorView
                 bool brush = cut.BrushScale > 0;
                 var controls = PathControls(cut.Path, brush);
                 Test(cut.Path, controls, null, grid, cut, 0, selectedCut == cut);
-                if (!brush && NearCurve(cut.Path, point))
+                float distance = CutDistance(cut, x, y);
+                if (distance < lineDistance)
                 {
+                    lineDistance = distance;
                     focus = grid.Group;
-                    if (hit is null) focusedCut = cut.Path.Id;
+                    focusPath = cut.Path.Id;
                 }
             }
             if (!active && focus == Guid.Empty && frame.Contains(x, y) && HitCatchObject(x, y) is null
                 && Math.Min(Math.Min(x - frame.X, frame.Right - x), Math.Min(y - frame.Y, frame.Bottom - y)) < 5)
                 focus = grid.Group;
         }
+        if (GridCornerAt(x, y) is { } corner && (hit is null ||
+            selected?.Group == corner.Grid.Group && FocusedPath(corner.Grid) is null))
+        {
+            BeginGridResize(corner.Grid, corner.Corner, x, y);
+            return true;
+        }
         if (hit is null && focus == Guid.Empty) return false;
         var id = hit?.Corridor?.Group ?? target?.Group ?? focus;
-        SelectDtbGroup(id);
-        if (dtbMembers.ContainsKey(id) && DtbOf(selection)?.Group != id) return true;
+        if (dtbMembers.TryGetValue(id, out var parents) && !CanSelectCollaborationObject(parents[0])) return true;
+        var pathId = hit is null ? focusPath : hit.Cut?.Path.Id ?? Guid.Empty;
+        if (pathId != Guid.Empty) SelectCut(dtbFrames[id], pathId);
+        else SelectDtbGroup(id);
         if (dtbFrames.ContainsKey(id)) gridTarget = id;
         if (hit is null) return true;
-        if (target is not null && hit.Cut is { } moving)
-        {
-            focusedCut = moving.Path.Id;
-            PrepareCut(target, moving, hit.Index);
-        }
+        if (target is not null && hit.Cut is { } moving) PrepareCut(target, moving, hit.Index);
         pathDrag = hit;
         dragStartX = x; dragStartY = y;
         drag = DragKind.DtbPath;
@@ -167,9 +179,33 @@ public sealed partial class EditorView
         }
     }
 
+    private float CutDistance(DtbCut cut, float x, float y)
+    {
+        float best = float.MaxValue;
+        var path = cut.Path;
+        var a = Screen(Point(path.Nodes[0]));
+        for (int i = 0; i + 1 < path.Nodes.Count; i++)
+        {
+            var end = Screen(Point(path.Nodes[i + 1]));
+            if (y + 6 < Math.Min(a.Y, end.Y) || y - 6 > Math.Max(a.Y, end.Y)) { a = end; continue; }
+            int steps = cut.BrushScale > 0 || CurveMath.SegmentKind(path, i) == CurveKind.Linear ? 1 : 40;
+            for (int j = 1; j <= steps; j++)
+            {
+                var b = j == steps ? end : Screen(CurveMath.Evaluate(path, i, (double)j / steps));
+                float dx = b.X - a.X, dy = b.Y - a.Y;
+                float u = Math.Clamp(((x - a.X) * dx + (y - a.Y) * dy) / Math.Max(.001f, dx * dx + dy * dy), 0, 1);
+                float ex = x - a.X - u * dx, ey = y - a.Y - u * dy;
+                best = Math.Min(best, ex * ex + ey * ey);
+                a = b;
+            }
+        }
+        return MathF.Sqrt(best);
+    }
+
     private void MoveDtbPath(float x, float y)
     {
         mouseX = x; mouseY = y;
+        if (gridResize is { } resize) { MoveGridResize(resize, x, y); return; }
         if (pathDrag is not { } edit) return;
         pathPreview = null;
         if (Math.Abs(x - dragStartX) + Math.Abs(y - dragStartY) < 2) return;
@@ -217,6 +253,7 @@ public sealed partial class EditorView
     private void EndDtbPathDrag()
     {
         drag = DragKind.None;
+        gridResize = null;
         pathDrag = null;
         pathPreview = null;
         cutSource = [];
@@ -225,6 +262,12 @@ public sealed partial class EditorView
     private void FinishDtbPath(float x, float y)
     {
         MoveDtbPath(x, y);
+        if (gridResize is { } resize)
+        {
+            try { CommitGridResize(resize); }
+            finally { ClearAspireGesture(); }
+            return;
+        }
         var edit = pathDrag;
         var path = pathPreview;
         if (edit is null || path is null) { ClearAspireGesture(); return; }

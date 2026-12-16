@@ -28,7 +28,7 @@ public sealed partial class EditorView
     {
         ClearAspireGesture();
         gridTool = GridTool.None;
-        gridTarget = Guid.Empty;
+        gridTarget = focusedCut = Guid.Empty;
         dtbDocument = null;
         cutSource = [];
         gridFlyoutOpen = false;

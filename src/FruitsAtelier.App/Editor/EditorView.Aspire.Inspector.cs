@@ -15,8 +15,26 @@ public sealed partial class EditorView
     private bool dtbInspectorCollapsed;
     private Guid emptyGridSelection;
 
+    private DtbGrid? SelectedCutGrid()
+    {
+        if (focusedCut == Guid.Empty || tool != Tool.Select || IsOsuCanvas || GridActive || FillingShape) return null;
+        EnsureDtbIndex();
+        return dtbFrames.TryGetValue(gridTarget, out var grid) && FocusedPath(grid) is not null ? grid : null;
+    }
+
+    private void SelectCut(DtbGrid grid, Guid path)
+    {
+        Select(Guid.Empty);
+        gridTarget = grid.Group;
+        focusedCut = path;
+    }
+
+    private DtbElement? GridElement(DtbGrid grid) =>
+        dtbMembers.TryGetValue(grid.Group, out var members) ? dtbParents[members[0]] : grid.Hidden.FirstOrDefault()?.Dtb;
+
     private DtbElement? SelectedDtb()
     {
+        if (SelectedCutGrid() is { } cutGrid) return GridElement(cutGrid);
         if (objectSelection.Count > 0)
             return DtbOf(selection) is { } value && dtbMembers[value.Group].Count == objectSelection.Count ? value : null;
         if (emptyGridSelection == Guid.Empty) return null;
@@ -149,10 +167,12 @@ public sealed partial class EditorView
     {
         if (tool != Tool.Select || GridActive || FillingShape || SelectedDtb() is not { } element) return;
         bool corridor = element.Kind == DtbKind.Corridor;
-        bool grid = element.Kind == DtbKind.Grid;
+        var grid = element.Kind == DtbKind.Grid ? dtbFrames[element.Group] : null;
+        var cut = grid is null ? null : FocusedPath(grid);
         bool enabled = !notesLocked && drag == DragKind.None && !LegacyDropletRefreshBusy;
         float width = Math.Clamp(Playfield.X - plot.X - 12, 152, 204);
-        var bounds = new Rect(plot.X + 6, plot.Y + 8, width, dtbInspectorCollapsed ? 30 : grid ? 98 : corridor ? 232 : 198);
+        int height = cut is not null ? 180 : grid is not null ? grid.Cuts.Count == 0 ? 98 : 132 : corridor ? 232 : 198;
+        var bounds = new Rect(plot.X + 6, plot.Y + 8, width, dtbInspectorCollapsed ? 30 : height);
         c.Fill(bounds, Panel, 6);
         c.Stroke(bounds, Grid, radius: 6);
         hits.Add(new(bounds, () => { }, true));
@@ -161,13 +181,31 @@ public sealed partial class EditorView
             () => dtbInspectorCollapsed = !dtbInspectorCollapsed, true, fontSize: width < 180 ? 11 : 12, textRightPadding: 20);
         c.Text(dtbInspectorCollapsed ? "+" : "−", bounds.Right - 17, bounds.Y + 7, 12, Accent, 16);
         if (dtbInspectorCollapsed) return;
-        c.Text(L.Get(grid ? "dtb.rect" : corridor ? "aspire.walls" : "aspire.row"), x, y, 12, Accent, w - 70, true);
+        if (grid is not null && cut is not null)
+        {
+            int index = grid.Cuts.IndexOf(cut), count = grid.Cuts.Count;
+            Button(c, new(x, y, 24, 28), "‹", () => Cycle(-1), enabled: enabled && count > 1);
+            Button(c, new(x + w - 24, y, 24, 28), "›", () => Cycle(1), enabled: enabled && count > 1);
+            string title = L.Get(cut.BrushScale > 0 ? "dtb.brush" : "dtb.carve");
+            c.Text(title, x + 29, y + 1, 11, Accent, w - 58, true);
+            c.Text($"{index + 1} / {count}", x + 29, y + 14, 10, Muted, w - 58);
+            y += 34;
+            NumberBox("dtb.gap", cut.Gap, 4, 480, v => ChangeCut(grid, v));
+            Choice(L.Get("dtb.deletePath"), () => ChangeCut(grid, null));
+            Choice(L.Get("dtb.selectGrid"), () => SelectDtbGroup(grid.Group));
+            return;
+
+            void Cycle(int delta) => SelectCut(grid, grid.Cuts[(index + delta + count) % count].Path.Id);
+        }
+        c.Text(L.Get(grid is not null ? "dtb.rect" : corridor ? "aspire.walls" : "aspire.row"), x, y, 12, Accent, w - 70, true);
         c.Text(L.Get("dtb.count", objectSelection.Count), x + w - 70, y, 11, Muted, 70);
         y += 22;
-        if (!grid)
+        if (grid is { Cuts.Count: > 0 })
+            Choice(L.Get("dtb.selectPath"), () => SelectCut(grid, grid.Cuts[0].Path.Id));
+        if (grid is null)
         {
-            NumberBox("dtb.gap", element.Gap, 4, 480, v => element with { Gap = v });
-            NumberBox("dtb.step", element.Step, 8, 192, v => element with { Step = v });
+            NumberBox("dtb.gap", element.Gap, 4, 480, v => ChangeDtb(element with { Gap = v }));
+            NumberBox("dtb.step", element.Step, 8, 192, v => ChangeDtb(element with { Step = v }));
             Choice(L.Get(element.Distribution switch
             {
                 DtbDistribution.Inner => "aspire.inner", DtbDistribution.Outer => "aspire.outer", _ => "aspire.even"
@@ -184,13 +222,14 @@ public sealed partial class EditorView
             y += 34;
         }
 
-        void NumberBox(string key, int value, int min, int max, Func<int, DtbElement> change)
+        void NumberBox(string key, double value, int min, int max, Action<int> change)
         {
             int index = fields.Count;
             Field(c, x, ref y, w, L.Get(key), value, v =>
             {
+                if (v == value) return;
                 if (v < min || v > max || v != Math.Truncate(v)) throw new ArgumentException(L.Get("aspire.range", min, max));
-                ChangeDtb(change((int)v));
+                change((int)v);
             }, 70);
             // Regenerating the whole element owns the edit transaction.
             fields[index] = fields[index] with { Preference = true };

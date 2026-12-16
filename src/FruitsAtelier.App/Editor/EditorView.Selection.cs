@@ -51,7 +51,7 @@ public sealed partial class EditorView
 
     private void SelectObjects(IEnumerable<Guid> ids, Guid primary = default)
     {
-        emptyGridSelection = Guid.Empty;
+        emptyGridSelection = focusedCut = Guid.Empty;
         hitsoundingHighlightedNotes.Clear();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
         var selected = ExpandDtbSelection(ids).Where(CanSelectSlider).Distinct().ToArray();
@@ -67,6 +67,7 @@ public sealed partial class EditorView
 
     private void SelectAnchors(CurveTrack track, IEnumerable<Guid> ids, Guid primary = default)
     {
+        focusedCut = Guid.Empty;
         if (!CanSelectCollaborationObject(track.Id)) { Select(Guid.Empty); return; }
         if (track.Dtb is not null && draftTrack == Guid.Empty) { SelectObjects([track.Id]); return; }
         if (draftTrack == Guid.Empty) tool = Tool.Select;

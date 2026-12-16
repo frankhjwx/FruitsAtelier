@@ -597,6 +597,7 @@ public sealed partial class EditorView
         {
             float opacity = IsLazerEditing ? LazerCanvasObjectOpacity(item) : 1;
             if (opacity <= 0) continue;
+            if (gridResize is { } resize && resize.Removed.Contains(item.SourceId)) continue;
             if (ReplacingCorridor(item.SourceId) || gridTool == GridTool.Curve && item.SourceId == draftTrack) continue;
             if (StreamDialogVisible && streamTargets.Contains(item.SourceId)) continue;
             var p = Screen(new(item.TimeMs, item.X));

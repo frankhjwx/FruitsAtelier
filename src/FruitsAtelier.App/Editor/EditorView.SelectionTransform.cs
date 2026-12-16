@@ -94,7 +94,7 @@ public sealed partial class EditorView
     private static Rect SelectionScaleHandle(Rect bounds, int side)
         => new((side < 0 ? bounds.X : bounds.Right) - 9, bounds.Y + bounds.Height / 2 - 12, 18, 24);
 
-    public bool SelectionScaleCursor => !notesLocked && !LibraryVisible && !ExportVisible && !ErrorVisible
+    public bool SelectionScaleCursor => !notesLocked && SelectedDtb()?.Kind != DtbKind.Grid && !LibraryVisible && !ExportVisible && !ErrorVisible
         && !DiscardConfirmationVisible && !SliderDialogVisible && !TimeJumpVisible && menu < 0
         && (drag == DragKind.Objects && selectionScaleSide != 0
             || drag == DragKind.None && plot.Contains(mouseX, mouseY) && SelectionTransformBounds is { Width: > 0 } bounds
@@ -105,7 +105,8 @@ public sealed partial class EditorView
         var bounds = SelectionTransformBounds;
         if (bounds.Width <= 0) return;
         if (background) { c.Fill(bounds, SelectionTransformColour, opacity: .10f); return; }
-        if (SelectedDtb()?.Kind != DtbKind.Grid) c.Stroke(bounds, SelectionTransformColour, 1.5f);
+        if (SelectedDtb()?.Kind == DtbKind.Grid) return;
+        c.Stroke(bounds, SelectionTransformColour, 1.5f);
         for (int side = -1; side <= 1; side += 2)
         {
             var handle = new Rect((side < 0 ? bounds.X : bounds.Right) - 4, bounds.Y + bounds.Height / 2 - 4, 8, 8);
@@ -134,7 +135,7 @@ public sealed partial class EditorView
         if (notesLocked) return false;
         var bounds = SelectionTransformBounds;
         if (bounds.Width <= 0) return false;
-        int side = SelectionScaleHandle(bounds, -1).Contains(x, y) ? -1
+        int side = SelectedDtb()?.Kind == DtbKind.Grid ? 0 : SelectionScaleHandle(bounds, -1).Contains(x, y) ? -1
             : SelectionScaleHandle(bounds, 1).Contains(x, y) ? 1 : 0;
         if (side == 0 && TryBeginSelectedSliderObjectDrag(x, y, requireSelectedFruit: true)) return true;
         if (HitSelectedSliderControl(x, y)) return false;
@@ -147,12 +148,6 @@ public sealed partial class EditorView
         if (side != 0 && selectionMapBounds is { } original)
         {
             selectionScaleLeft = original.Left; selectionScaleRight = original.Right;
-            if (SelectedDtb() is { Kind: DtbKind.Grid } grid)
-            {
-                var frame = dtbFrames[grid.Group];
-                selectionScaleLeft = Math.Min(frame.Start.X, frame.End.X);
-                selectionScaleRight = Math.Max(frame.Start.X, frame.End.X);
-            }
             selectionScalePointerX = Transform.ToMap(x, y).X;
         }
         return true;

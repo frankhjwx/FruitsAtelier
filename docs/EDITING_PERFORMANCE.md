@@ -459,8 +459,11 @@ the target grid and evaluate a curve once per occupied time. Brush moves
 test the latest stroke segment. A control drag snapshots the other cuts'
 combined coverage once. The preview evaluates only the moving curve or
 the brush segments touching the moving point. It uses detached geometry
-until pointer release. The element, frame and wall index uses document
-identity and content revision.
+until pointer release. A grid corner drag retains existing cells and tests
+only newly exposed candidates against all cuts. The element, frame and
+wall index uses document identity and content revision. A pending droplet
+refresh also invalidates this index because the edited parents are visible
+to the selection and sound controls before the history revision advances.
 Shape gestures reuse scan-line and point buffers. Image masks decode on
 a worker and retire with the brush. A pair of DTB sliders shares one SV and
 validates export at commit. The write cache retains the validated result for

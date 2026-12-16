@@ -59,14 +59,15 @@ public sealed partial class EditorView
                 () => SetGridTool(next), gridTool == next, draftTrack == Guid.Empty && draftBanana == Guid.Empty);
     }
 
-    private void BuildDtbGrid(MapPoint a, MapPoint b)
+    private void BuildDtbGrid(MapPoint a, MapPoint b, DtbElement? settings = null, double origin = 0)
     {
         fillOverflow = false;
         double left = Math.Min(a.X, b.X), right = Math.Max(a.X, b.X);
-        int pitch = Pitch;
-        SnapTiming().FillGrid(Math.Min(a.TimeMs, b.TimeMs), Math.Max(a.TimeMs, b.TimeMs), divisor, aspireGrid);
+        int pitch = settings?.Step ?? Pitch;
+        SnapTiming().FillGrid(Math.Min(a.TimeMs, b.TimeMs), Math.Max(a.TimeMs, b.TimeMs), settings?.Divisor ?? divisor, aspireGrid);
+        double first = origin + Math.Ceiling((left - origin) / pitch) * pitch;
         foreach (var line in aspireGrid)
-        for (double x = Math.Ceiling(left / pitch) * pitch; x <= right; x += pitch)
+        for (double x = first; x <= right; x += pitch)
         {
             if (aspireFruits.Count >= FillLimit) { fillOverflow = true; aspireFruits.Clear(); return; }
             aspireFruits.Add(new(line.TimeMs, x));
@@ -102,21 +103,24 @@ public sealed partial class EditorView
         previouslyHidden.Clear();
         foreach (var f in grid.Hidden) previouslyHidden.Add(f.Id);
         otherCuts.Clear();
-        // Only the moving path changes during the drag. Retain the union of every
-        // other lane, including strokes that overlap the moving one completely.
+        // A cell stays hidden until the last path covering it moves or is removed.
         if (moving is null) otherCuts.UnionWith(previouslyHidden);
         else
         {
             foreach (var other in grid.Cuts)
+            {
                 if (other != moving) AddCut(other, otherCuts);
-                else if (other.BrushScale > 0) AddCut(other, otherCuts, movingIndex);
-            var occupied = Document.Fruits.Where(f => f.Dtb?.Group != grid.Group).Select(Cell).ToHashSet();
+                else if (other.BrushScale > 0 && movingIndex >= 0) AddCut(other, otherCuts, movingIndex);
+            }
+            var occupied = Document.Fruits.Where(f => f.Dtb?.Group != grid.Group).Select(f => GridCell(new(f.TimeMs, f.X))).ToHashSet();
             foreach (var f in grid.Hidden)
-                if (occupied.Contains(Cell(f))) otherCuts.Add(f.Id);
+                if (occupied.Contains(GridCell(new(f.TimeMs, f.X)))) otherCuts.Add(f.Id);
         }
         cutIds.Clear();
-        static (double, double) Cell(Fruit f) => (OsuBeatmapWriter.QuantizeTime(f.TimeMs), Math.Round(f.X, MidpointRounding.AwayFromZero));
     }
+
+    private static (double, double) GridCell(MapPoint point) =>
+        (OsuBeatmapWriter.QuantizeTime(point.TimeMs), Math.Round(point.X, MidpointRounding.AwayFromZero));
 
     private void AddCut(DtbCut cut, HashSet<Guid> mask, int? exclude = null)
     {
@@ -194,6 +198,16 @@ public sealed partial class EditorView
         }
     }
 
+    private void ChangeCut(DtbGrid grid, int? gap)
+    {
+        if (notesLocked || LegacyDropletRefreshBusy || history.HasActiveTransaction
+            || FocusedPath(grid) is not { } cut || cut.Gap == gap) return;
+        PrepareCut(grid, cut);
+        var replacement = gap is { } width ? cut with { Gap = width } : null;
+        if (replacement is not null) AddCut(replacement, cutIds);
+        ApplyCut(cut, replacement);
+    }
+
     private void CommitCut(CurveTrack? curve = null, DtbCut? moving = null)
     {
         var path = curve ?? new CurveTrack();
@@ -206,9 +220,14 @@ public sealed partial class EditorView
             cutIds.Clear();
             AddCut(cut, cutIds);
         }
+        ApplyCut(moving, cut);
+    }
+
+    private void ApplyCut(DtbCut? moving, DtbCut? cut)
+    {
         int count = cutIds.Count(id => !previouslyHidden.Contains(id));
         if (moving is null && cutIds.Count == 0) StatusMessage = L.Get("dtb.noCut");
-        else if (Edit(L.Get("dtb.carve"), () =>
+        else if (Edit(L.Get(cut is null ? "dtb.deletePath" : "dtb.carve"), () =>
         {
             var grid = Document.DtbGrids.Find(g => g.Group == gridTarget);
             if (grid is null)
@@ -216,8 +235,13 @@ public sealed partial class EditorView
                 grid = dtbFrames[gridTarget].DeepClone();
                 Document.DtbGrids.Add(grid);
             }
-            if (moving is null) grid.Cuts.Add(cut);
-            else grid.Cuts[grid.Cuts.FindIndex(c => c.Path.Id == path.Id)] = cut;
+            if (moving is null) grid.Cuts.Add(cut!);
+            else
+            {
+                int index = grid.Cuts.FindIndex(c => c.Path.Id == moving.Path.Id);
+                if (cut is null) grid.Cuts.RemoveAt(index);
+                else grid.Cuts[index] = cut;
+            }
             cutIds.UnionWith(otherCuts);
             var restored = grid.Hidden.Where(f => !cutIds.Contains(f.Id)).ToArray();
             grid.Hidden.RemoveAll(f => !cutIds.Contains(f.Id));
@@ -226,9 +250,8 @@ public sealed partial class EditorView
             Document.Fruits.AddRange(restored);
         }))
         {
-            focusedCut = path.Id;
             if (moving is null) { StatusMessage = L.Get("dtb.cut", count); Select(Guid.Empty); }
-            else SelectDtbGroup(gridTarget);
+            else if (cut is null) { Select(Guid.Empty); StatusMessage = L.Get("dtb.deletePath"); }
         }
         cutSource = [];
         cutIds.Clear();

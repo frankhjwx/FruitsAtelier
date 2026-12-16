@@ -1723,6 +1723,7 @@ public sealed partial class EditorView
             if (contextItems.Count > 0) { contextItems.Clear(); return; }
             if (drag != DragKind.None || draftTrack != Guid.Empty || draftBanana != Guid.Empty) CancelInteraction();
             else if (menu >= 0) menu = -1;
+            else if (SelectedCutGrid() is { } grid) SelectDtbGroup(grid.Group);
             else ShowLibrary();
             return;
         }

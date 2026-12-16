@@ -2532,13 +2532,22 @@ use **Select** to click a fruit in another grid before choosing a cut tool.
 
 The corner marks outline the authored rectangle. The highlighted part
 of a cut lies inside the frame. Dim extensions keep the endpoints
-accessible. In **Select**, click a route to expose its controls, then
-drag anchors or handles as for a corridor. Brush strokes have movable
-points. Crosses mark fruits to remove and teal dots show fruits to
-restore. Intersecting paths keep every cell covered by any route empty.
-Release to apply the edit, or press Escape to cancel it. Even an empty
-grid retains its frame and paths. Select a path and press Delete to
-remove an empty grid.
+accessible. In **Select**, click a route to edit that path independently.
+Use the arrows in **DTB Element Inspector** to switch between overlapping
+paths. Edit **Gap** and press Enter to change the selected width. Use
+**Delete path** or Delete to remove just that route. Each edit restores
+fruits only where no other path or brush stroke covers the cell.
+
+Drag anchors or handles as for a corridor. Brush strokes have movable
+points. Crosses mark fruits to remove and teal dots show fruits to restore.
+Click **Select grid** or press Escape to return to the rectangle. Its
+**Select path** button also reaches paths outside the current frame.
+Drag any corner to change the bounds freely while keeping the opposite
+corner and all paths fixed. The original Step and beat divisor determine
+new columns and rows. Shrinking crops cells, and expanding reuses the
+paths in the newly exposed area. Release to apply the edit or press
+Escape during a drag to cancel. Even a fully carved grid retains its
+frame. Select the grid and press Delete to remove the entire rectangle.
 
 While DTB is active, the Catch preview and lazer canvas plan a route through
 the playable events. The catcher starts at the centre and can travel up to

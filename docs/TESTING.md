@@ -1897,7 +1897,9 @@ Medium defaults, fixed spacing, Pen, Legacy and Freehand corridors, four side
 fills across red lines, grouped selection, inspector edits, break, copy,
 project persistence, corridor handles, control insertion, red segment
 boundaries, intersecting cuts, restored cells,
-empty rectangles, brush edits, simultaneous slider export, dodge
+empty rectangles, independent cut selection, path widths and deletion,
+grid corner resizing, brush edits, grid membership during asynchronous
+droplet refresh, simultaneous slider export, dodge
 routing, gesture cancellation, free and snapped fills with canvas snap off,
 image masks, history and exported red timing in English and Chinese.
 `--aspire-performance` compares regular placement, DTB rows and curved

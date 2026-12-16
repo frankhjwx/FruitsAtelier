@@ -9,7 +9,7 @@ public sealed partial class EditorView
         && DtbOf(id)?.Group == moving.Group;
 
     private DtbCut? FocusedPath(DtbGrid grid) =>
-        grid.Cuts.Find(cut => cut.Path.Id == focusedCut) ?? grid.Cuts.LastOrDefault();
+        focusedCut == Guid.Empty || grid.Group != gridTarget ? null : grid.Cuts.Find(cut => cut.Path.Id == focusedCut);
 
     private void DrawDtbPaths(ICanvas c)
     {
@@ -18,6 +18,7 @@ public sealed partial class EditorView
         EnsureDtbIndex();
         float radius = CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512;
         bool select = tool == Tool.Select && !AspirePlacement;
+        var hover = select && drag == DragKind.None ? GridCornerAt(mouseX, mouseY) : null;
         foreach (var grid in dtbFrames.Values)
         {
             bool active = select && selected?.Group == grid.Group;
@@ -39,8 +40,24 @@ public sealed partial class EditorView
                     float x = i % 2 == 0 ? frame.X : frame.Right, y = i < 2 ? frame.Y : frame.Bottom;
                     c.Line(x, y, x + (i % 2 == 0 ? tick : -tick), y, colour, 3);
                     c.Line(x, y, x, y + (i < 2 ? tick : -tick), colour, 3);
+                    bool hot = hover == (grid, i + 1) || gridResize is { } r && r.Grid == grid && r.Corner == i + 1;
+                    if (select && (active || hot))
+                    {
+                        var handle = new Rect(x - 4, y - 4, 8, 8);
+                        c.Fill(handle, hot ? Gold : Background, 1);
+                        c.Stroke(handle, hot ? Foreground : colour, 1.5f, 1);
+                    }
                 }
             }
+            if (gridResize is { } resize && resize.Grid == grid)
+                foreach (var fruit in resize.Added)
+                {
+                    if (cutIds.Contains(fruit.Id)) continue;
+                    var p = Screen(new(fruit.TimeMs, fruit.X));
+                    if (p.Y < plot.Y - radius || p.Y > plot.Bottom + radius) continue;
+                    c.Circle(p.X, p.Y, radius, Accent, opacity: .55f);
+                    c.Circle(p.X, p.Y, 3, Foreground);
+                }
             if (!select && !target) continue;
             var focus = active ? FocusedPath(grid) : null;
             foreach (var cut in grid.Cuts)

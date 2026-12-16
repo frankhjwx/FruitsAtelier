@@ -50,6 +50,9 @@ public sealed partial class EditorView
             catch (Exception error)
             { return new LegacyDropletPrepared(candidate, cache, null, null, [error.Message]); }
         });
+        // The edited parents are already visible to selection and the sound palette,
+        // but the history revision advances only when the worker commits.
+        dtbDocument = null;
         legacyDropletJob = new(owner, version, expected, compensation, language, task);
         StatusMessage = L.Get("osu.updatingDroplets");
     }

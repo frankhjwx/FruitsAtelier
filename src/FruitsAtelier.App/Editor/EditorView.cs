@@ -404,7 +404,7 @@ public sealed partial class EditorView
 
     private void Select(Guid id, Guid track = default)
     {
-        emptyGridSelection = Guid.Empty;
+        emptyGridSelection = focusedCut = Guid.Empty;
         if (!CanSelectSlider(track != Guid.Empty ? track : id)) { id = Guid.Empty; track = Guid.Empty; }
         if (track == Guid.Empty && id != Guid.Empty && DtbOf(id) is not null) { SelectObjects([id], id); return; }
         if (id != temporarySnapSource || track != Guid.Empty) RestoreTemporarySnap();
@@ -434,6 +434,7 @@ public sealed partial class EditorView
         if (draftTrack != Guid.Empty) CancelInteraction();
         if (FillingShape) ClearAspireBrush();
         gridTool = GridTool.None;
+        focusedCut = Guid.Empty;
         tool = next;
         legacyDragStart = null;
         if (next != Tool.Select) Select(Guid.Empty);
@@ -507,6 +508,7 @@ public sealed partial class EditorView
 
     private void DeleteSelection()
     {
+        if (SelectedCutGrid() is { } grid) { ChangeCut(grid, null); return; }
         if (LegacyMode && anchorSelection.Count > 0) { DeleteLegacyPoints(); return; }
         if (anchorSelection.Count > 0) DeleteSelectedAnchors();
         else DeleteSelectedObjects();

@@ -98,6 +98,14 @@ internal static class SliderBpmRenderCheck
                 float ay = field.Bottom - (float)((anchor.TimeMs - editor.ViewStartMs) * editor.PixelsPerMs);
                 editor.PointerDown(ax, ay, 0, false, false); Paint("cut-controls");
                 editor.PointerMove(midX - field.Width * .2f, ay, false, false); Paint("cut-move");
+                editor.KeyDown(27, false, false); Paint();
+                Click(ax, ay); Paint("path-inspector");
+                var frame = editor.Document.DtbGrids.Single();
+                float cornerX = field.X + field.Width * (float)frame.End.X / 512;
+                float cornerY = field.Bottom - (float)((frame.End.TimeMs - editor.ViewStartMs) * editor.PixelsPerMs);
+                editor.PointerMove(cornerX, cornerY, false, false); Paint();
+                editor.PointerDown(cornerX, cornerY, 0, false, false);
+                editor.PointerMove(cornerX - field.Width * .15f, cornerY + 25, false, false); Paint("grid-resize");
                 editor.KeyDown(27, false, false);
                 editor.KeyDown('Z', true, false); editor.KeyDown('Z', true, false); Paint();
                 if (!editor.Document.ContentEquals(map)) throw new InvalidOperationException("Cancel grid cut");
