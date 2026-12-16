@@ -65,7 +65,9 @@ internal static class TimingFeedbackTests
                     precise.Click(bounds.X + 8, bounds.Y + 8); precise.Key('A', ctrl: true); precise.Type(value); precise.Key(13);
                 }
 
-                var tappedMap = Map(); var tap = new Ui(false, new Clock()); tap.LoadDocument(tappedMap); tap.Key(114);
+                var tappedMap = Map(); var tap = new Ui(false, new Clock());
+                tap.View.LoadProject(BeatmapProject.FromDocuments([tappedMap, tappedMap.DeepClone()]));
+                tap.Paint(); tap.Key(114); tap.ClickText(L.Get("timing.applyAll"));
                 for (int i = 0; i < 10; i++)
                 {
                     tap.View.UpdateTransport(1000.6 + i * 500.4, 20000, true, true, false, null, null);
@@ -73,6 +75,7 @@ internal static class TimingFeedbackTests
                     if (i < 9) Check(tap.View.Document.ContentEquals(tappedMap), "Taps applied before ten distinct presses.");
                 }
                 CheckTiming(tap, 1001, 119.90);
+                Check(tap.View.CaptureProject().Difficulties[1].Document.ContentEquals(tap.View.Document), "Tap timing did not reach a matching difficulty.");
                 var firstResult = tap.View.Document.DeepClone();
                 tap.View.UpdateTransport(6014.6, 20000, true, true, false, null, null); tap.Key('T'); tap.View.KeyUp('T');
                 CheckTiming(tap, 999, 119.80);

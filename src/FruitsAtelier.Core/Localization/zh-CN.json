@@ -1226,6 +1226,8 @@
   "timing.meter3": "拍号：3/4",
   "timing.metronome": "节拍器",
   "timing.moveMarkers": "随偏移移动本段绿线和书签",
+  "timing.applyAll": "将 BPM / 偏移更改应用到所有难度",
+  "timing.appliedAll": "已更新红线匹配的 {0} 个难度，共 {1} 个难度。",
   "timing.shiftSelected": "平移所选时间点（毫秒）",
   "timing.shiftApply": "应用",
   "timing.moveNotes": "随 BPM / 偏移移动物件",

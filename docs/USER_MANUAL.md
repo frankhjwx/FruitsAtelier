@@ -839,6 +839,8 @@ In Timing Panel, click a red line on the waveform to select its section. Edit **
 
 **Move notes with offset / BPM changes** keeps objects at their beat positions in the edited section. **Move greens / bookmarks with offset** separately moves inherited points and bookmarks by the offset change; it does not move them for BPM changes.
 
+To retime several difficulties together, check **Apply BPM/Offset changes to all diffs** before editing an existing red line. FA updates difficulties with [matching red lines](EDITOR_UI.md#timing-editing) and reports the count in the status bar. To shift the notes, green lines and bookmarks with the music, check both movement options as well.
+
 ### Tap timing and metronome
 
 Play the music and press **T** or click **Tap Here** on the beat. The tenth tap applies a fitted BPM and offset; subsequent taps refine them. **Apply timing** can apply a shorter measurement with at least two taps. **Reset taps** clears the measurement.

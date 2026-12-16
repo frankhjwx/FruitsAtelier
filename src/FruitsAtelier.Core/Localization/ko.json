@@ -1197,6 +1197,8 @@
   "timing.meter3": "박자표: 3/4",
   "timing.metronome": "메트로놈 클릭",
   "timing.moveMarkers": "오프셋을 사용하여 녹색/북마크 이동",
+  "timing.applyAll": "BPM / 오프셋 변경을 모든 난이도에 적용",
+  "timing.appliedAll": "전체 난이도 {1}개 중 빨간 선이 일치하는 {0}개의 타이밍을 변경했습니다.",
   "timing.shiftSelected": "Shift 선택 포인트(ms)",
   "timing.shiftApply": "적용",
   "timing.moveNotes": "BPM/오프셋으로 노트 이동",

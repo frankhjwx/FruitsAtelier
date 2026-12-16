@@ -67,7 +67,7 @@ public sealed partial class EditorView
         CloseMapsetVerifier();
         CloseHitsoundCopier();
         CloseSongSetup();
-        CloseTimingSetup(); TimingPageVisible = false;
+        CloseTimingSetup(); TimingPageVisible = false; timingApplyAll = false; timingBatch = null;
         collaborationField = collaborationError = "";
         collaborationSyncObjectSounds = true;
         CloseCollaborationReport();

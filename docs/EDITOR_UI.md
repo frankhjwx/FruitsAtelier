@@ -973,6 +973,17 @@ section, including its start and excluding the next red point. BPM changes do no
 move these markers; the audio preview point stays fixed. The option starts off.
 Offset buttons step by 2 ms, Ctrl by 1 ms and Shift by 10 ms.
 
+**Apply BPM/Offset changes to all diffs** starts off when a project opens.
+For an existing red section, the fields, arrows and tap timing compare the
+entire red-line sequence before each edit. Difficulties must match in offset,
+beat length and meter at every red line. Green lines, sample settings and Kiai
+may differ. Each matching difficulty, including FA-only difficulties, edits its
+own corresponding section using the two movement options. Difficulties awaiting
+conflict resolution are skipped. The status bar reports how many were updated.
+Undo and redo follow the same edit across difficulties where it is still the
+next history entry. A later local edit takes precedence. Timing Setup (F6)
+continues to edit the current difficulty independently.
+
 Below Slider Tick Rate, the single **Slider Velocity** row has an **Adjust**
 button that opens **Configure DS…**. Its upper section edits the difficulty's base SV and DPB
 through one numeric field. Select the visible **SV** or **DPB** buttons beside the field to switch units; DPB equals

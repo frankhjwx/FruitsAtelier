@@ -1197,6 +1197,8 @@
   "timing.meter3": "ลายเซ็นเวลา: 3/4",
   "timing.metronome": "เสียงเครื่องเคาะจังหวะ",
   "timing.moveMarkers": "ย้ายกรีน / บุ๊กมาร์กด้วยการชดเชย",
+  "timing.applyAll": "ใช้ BPM และออฟเซ็ตกับทุกระดับความยาก",
+  "timing.appliedAll": "อัปเดตไทมิงของระดับที่มีเส้นสีแดงตรงกัน {0} จาก {1} ระดับแล้ว",
   "timing.shiftSelected": "จุดที่เลือก Shift (มิลลิวินาที)",
   "timing.shiftApply": "สมัคร",
   "timing.moveNotes": "ย้ายบันทึกด้วย BPM / offset",

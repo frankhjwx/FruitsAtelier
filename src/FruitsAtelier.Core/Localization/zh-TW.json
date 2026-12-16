@@ -1197,6 +1197,8 @@
   "timing.meter3": "拍號：3/4",
   "timing.metronome": "節拍器",
   "timing.moveMarkers": "移動果嶺/書籤並進行偏移",
+  "timing.applyAll": "將 BPM / 偏移變更套用到所有難度",
+  "timing.appliedAll": "已更新紅線相符的 {0} 個難度，共 {1} 個難度。",
   "timing.shiftSelected": "Shift 選定點（毫秒）",
   "timing.shiftApply": "申請",
   "timing.moveNotes": "使用 BPM / 偏移量移動音符",

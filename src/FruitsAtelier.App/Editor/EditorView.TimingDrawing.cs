@@ -322,7 +322,7 @@ public sealed partial class EditorView
         timingFields.Clear();
         var r = new Rect(rightPanel.X + 14, rightPanel.Y + 46, rightPanel.Width - 28, rightPanel.Height - 52);
         bool compact = r.Height < 670;
-        float y = r.Y, gap = compact ? 4 : 12, row = compact ? 25 : 34;
+        float y = r.Y, gap = compact ? 4 : 12, row = compact ? Math.Clamp((r.Height - 16) / 14 - gap, 20, 25) : 34;
         var state = SnapTiming().At(playhead);
         if (timingResetPoint is not null && !ReferenceEquals(timingResetDocument, Document)) timingResetPoint = null;
         int count = Math.Min(16, state.Meter);
@@ -348,10 +348,16 @@ public sealed partial class EditorView
                 TimingN(TimingPageValue(key, value)), apply, enabled: enabled);
             void Step(int direction)
             {
+                double step = key == "bpm" ? placementCtrl ? .25 : timingPointerShift ? 5 : 1 : key == "offset" ? placementCtrl ? 1 : timingPointerShift ? 10 : 2 : 1;
+                // The same click can commit a typed value and press an arrow. Step from the validated value.
+                if (timingBatch is not null) timingBatch.StepAfterCommit = () => Adjust(direction * step);
+                else Adjust(direction * step);
+            }
+            void Adjust(double delta)
+            {
                 var current = SnapTiming().At(playhead);
                 double number = key == "bpm" ? 60000 / TimingMap.EffectiveBeatLength(timingResetPoint?.BeatLengthMs ?? current.BeatLengthMs) : key == "offset" ? timingResetPoint?.TimeMs ?? current.OffsetMs : Document.SliderTickRate;
-                double step = key == "bpm" ? placementCtrl ? .25 : timingPointerShift ? 5 : 1 : key == "offset" ? placementCtrl ? 1 : timingPointerShift ? 10 : 2 : 1;
-                double next = TimingPageValue(key, number) + direction * step;
+                double next = TimingPageValue(key, number) + delta;
                 try { apply(next); } catch (ArgumentException ex) { timingError = ex.Message; }
             }
             TimingButton(c, new(input.X, y, 24, row), "‹", () => Step(-1), enabled: enabled);
@@ -362,6 +368,9 @@ public sealed partial class EditorView
         Number("offset", timingResetPoint?.TimeMs ?? state.OffsetMs, v => ChangeCurrentRed("offset", v));
         TimingCheck(c, new(r.X, y, r.Width, row), "timing.moveNotes", timingMoveNotes, () => timingMoveNotes = !timingMoveNotes); y += row + gap;
         TimingCheck(c, new(r.X, y, r.Width, row), "timing.moveMarkers", timingMoveMarkers, () => timingMoveMarkers = !timingMoveMarkers); y += row + gap;
+        TimingApplyAllBounds = new(r.X, y, r.Width, row);
+        TimingCheck(c, TimingApplyAllBounds, "timing.applyAll", timingApplyAll && DifficultyCount > 1,
+            () => timingApplyAll = !timingApplyAll, enabled: DifficultyCount > 1); y += row + gap;
         Number("tickRate", Document.SliderTickRate, v => { if (v < .5 || v > 8) throw new ArgumentException(L.Get("timing.range")); Edit(L.Get("timing.edit"), () => Document.SliderTickRate = v); });
         c.Text(L.Get("timing.sliderVelocity"), r.X, y + 7, 12, Foreground, 95);
         TimingSliderVelocityLinkBounds = new(r.X + 100, y, r.Width - 100, row);

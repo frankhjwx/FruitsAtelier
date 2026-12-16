@@ -1197,6 +1197,8 @@
   "timing.meter3": "Firma de tiempo: 3/4",
   "timing.metronome": "Clics del metrónomo",
   "timing.moveMarkers": "Mover verdes/marcadores con desplazamiento",
+  "timing.applyAll": "Aplicar BPM y offset a todas las dificultades",
+  "timing.appliedAll": "Se actualizó el timing de {0} de {1} dificultades con líneas rojas coincidentes.",
   "timing.shiftSelected": "Shift puntos seleccionados (ms)",
   "timing.shiftApply": "Aplicar",
   "timing.moveNotes": "Mover notas con BPM / offset",

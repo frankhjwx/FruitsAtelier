@@ -1197,6 +1197,8 @@
   "timing.meter3": "Размер: 3/4",
   "timing.metronome": "Звук метронома",
   "timing.moveMarkers": "Переместить зелень/закладки со смещением",
+  "timing.applyAll": "Применить BPM и смещение ко всем сложностям",
+  "timing.appliedAll": "Тайминг обновлён для {0} из {1} сложностей с совпадающими красными линиями.",
   "timing.shiftSelected": "Shift выбранные точки (мс)",
   "timing.shiftApply": "Применить",
   "timing.moveNotes": "Перемещение нот с помощью BPM/смещение",

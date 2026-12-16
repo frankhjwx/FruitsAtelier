@@ -1197,6 +1197,8 @@
   "timing.meter3": "Signature rythmique : 3/4",
   "timing.metronome": "Métronome",
   "timing.moveMarkers": "Déplacer les greens/signets avec décalage",
+  "timing.applyAll": "Appliquer BPM et décalage à toutes les difficultés",
+  "timing.appliedAll": "Timing mis à jour pour {0} difficultés sur {1} dont les lignes rouges correspondent.",
   "timing.shiftSelected": "Points sélectionnés Shift (ms)",
   "timing.shiftApply": "Postuler",
   "timing.moveNotes": "Déplacer les notes avec BPM / offset",

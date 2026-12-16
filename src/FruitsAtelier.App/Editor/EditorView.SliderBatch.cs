@@ -16,7 +16,7 @@ public sealed partial class EditorView
     private string[] sliderErrorLines = [];
     private readonly List<HitArea> sliderDialogHits = [];
     public bool SliderImportPromptVisible => sliderImportTargets.Length > 0;
-    public bool SliderConversionBusy => sliderBatchTask is not null || sliderImportTask is not null || LegacyDropletRefreshBusy;
+    public bool SliderConversionBusy => sliderBatchTask is not null || sliderImportTask is not null || timingBatch is not null || LegacyDropletRefreshBusy;
     private bool SliderDialogVisible => !LibraryVisible && (VerifierFixPromptVisible || TimingAlignmentPromptVisible || SliderImportPromptVisible || SliderImportSourcePromptVisible || SliderConversionBusy || sliderBatchErrors.Length > 0);
     private bool rememberSliderImportChoice;
 
@@ -50,6 +50,7 @@ public sealed partial class EditorView
     }
     public void CancelSliderConversion()
     {
+        if (timingBatch is not null) { timingBatch = null; SetNotice(L.Get("editor.status.editCancelled")); }
         sliderBatchCancellation?.Cancel();
         CancelLegacyDropletRefresh();
     }
@@ -73,6 +74,7 @@ public sealed partial class EditorView
     }
     private void PumpSliderBatch()
     {
+        PumpTimingBatch();
         PumpSliderImport();
         if (sliderBatchTask is not { IsCompleted: true } task) return;
         sliderBatchTask = null;
@@ -113,7 +115,7 @@ public sealed partial class EditorView
     private void DrawSliderDialog(ICanvas c)
     {
         PumpTimingAlignment();
-        if (!SliderDialogVisible || LegacyDropletRefreshBusy) return;
+        if (!SliderDialogVisible || LegacyDropletRefreshBusy || timingBatch is not null) return;
         hits.Clear(); sliderDialogHits.Clear(); contextItems.Clear(); menu = -1;
         var rect = new Rect((width - Math.Min(700, width - 40)) / 2, (height - 300) / 2, Math.Min(700, width - 40), 300);
         c.Fill(new(rect.X - 4, rect.Y - 4, rect.Width + 8, rect.Height + 8), Background, 10);

@@ -172,6 +172,44 @@ public sealed class EditorHistory
         transactionRelated = null;
     }
 
+    // Each prepared document is detached and transfers to its history after every target passes validation.
+    public static void CommitPreparedVersions(string label, IReadOnlyList<(EditorHistory History, MapDocument Document)> versions)
+    {
+        foreach (var (history, document) in versions)
+        {
+            if (history.HasActiveTransaction) throw new InvalidOperationException(L.Get("core.history.activeEdit"));
+            OsuBeatmapReader.Validate(document);
+            if (CollaborationSectionEditing.ChangesLockedContent(history.Document, document))
+                throw new InvalidOperationException(L.Get("collab.locked"));
+        }
+
+        var owners = versions.Select(v => new WeakReference<EditorHistory>(v.History)).ToArray();
+        bool restoring = false;
+        void Follow(bool forward, MapDocument _, MapDocument __)
+        {
+            if (restoring) return;
+            restoring = true;
+            try
+            {
+                // Only follow this edit at the top of a sibling's stack. Later local edits take precedence.
+                foreach (var owner in owners)
+                {
+                    if (!owner.TryGetTarget(out var history) || history.HasActiveTransaction) continue;
+                    var stack = forward ? history.redo : history.undo;
+                    if (!stack.TryPeek(out var next) || next.RestoreRelated != Follow) continue;
+                    if (forward) history.Redo(); else history.Undo();
+                }
+            }
+            finally { restoring = false; }
+        }
+        foreach (var (history, document) in versions)
+        {
+            history.Begin(label, Follow);
+            history.Document = document;
+            history.Commit(reconcileContent: false);
+        }
+    }
+
     public void RestoreVersion(string label, MapDocument document, Action<bool, MapDocument, MapDocument>? restoreRelated = null)
     {
         OsuBeatmapReader.Validate(document);
