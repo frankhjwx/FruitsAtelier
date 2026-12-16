@@ -81,6 +81,12 @@ internal static class LibraryOrganizationRenderCheck
                     Paint(); Capture("osu-collection");
                     view.PointerDown(40, 244, 0, false, false); view.PointerUp(40, 244, 0); Wait(2); Capture("recent");
                     Invoke("SwitchLibraryCategory", true, false, false, null!); Wait(2); Capture("my-maps");
+                    view.PointerDown(320, size.Item1 < 1188 ? 222 : 190, 2, false, false);
+                    Capture("source-menu"); view.KeyDown(27, false, false);
+                    Invoke("ConfirmLibrarySetDeletion", map); Wait(2);
+                    if (!view.DiscardConfirmationVisible || view.ErrorVisible) throw new InvalidOperationException("Source deletion prompt did not open.");
+                    Capture("delete-set"); view.KeyDown(27, false, false);
+                    if (view.DiscardConfirmationVisible || !File.Exists(map.Path)) throw new InvalidOperationException("Cancelling source deletion changed the set.");
                     if (dpi == 96 && size.Item1 == 1440)
                     {
                         Invoke("SwitchLibraryCategory", false, true, false, null!); Wait(0);

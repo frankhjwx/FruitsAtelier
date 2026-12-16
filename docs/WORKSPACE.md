@@ -108,7 +108,18 @@ associations. The index follows catalog updates and deletions. Search input is
 coalesced for 25 ms; discarding an obsolete result preserves the latest input's
 scheduled deadline.
 
-Right-click a set card for grouped actions separated by divider lines: enter editing; open, delete or create an FA workspace project; open the osu! Songs folder; export or import maps. Export includes all Catch difficulties in an `.osz`. Deleting a local project moves its local files, version history and unreferenced managed resources to the system Recycle Bin / Trash by default; selecting **Keep a recovery backup** retains a restorable copy. The source set is kept; opening the source again creates a new project. See [Synchronization](SYNCHRONIZATION.md#missing-files-and-deletion) for deletion behavior.
+Right-click a set card to edit, manage a project, open the source folder, import
+or export. Export includes all Catch difficulties in an `.osz`.
+
+- For a set without a linked project, **Delete beatmap set…** shows the title,
+  source directory and file count. Confirm to move all indexed `.osu` files in
+  that directory to the system Recycle Bin or Trash, including difficulties
+  hidden by the current search or collection. Audio, backgrounds, archives,
+  subfolders and other files stay in place. Esc or Enter cancels. To restore
+  the set, recover the files to their original directory and press F5.
+- For a linked project, **Delete local project…** keeps the source maps.
+  See [Synchronization](SYNCHRONIZATION.md#missing-files-and-deletion) for
+  project backups and recovery.
 
 Difficulty-tab menus group local `.catchdiff` and workspace-folder actions first, followed by `.osu` and Songs-folder actions, synchronization review, and deletion on both sides.
 

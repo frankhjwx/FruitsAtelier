@@ -232,6 +232,8 @@ public sealed partial class EditorView
                 contextItems.Add(new(L.Get("library.new"), () => RequestNewProject?.Invoke()));
                 AddContextSeparator();
                 contextItems.Add(new(L.Get("project.openSongsFolder"), () => RequestOpenExternalPath?.Invoke(songsFolder!), Directory.Exists(songsFolder)));
+                if (project is null)
+                    contextItems.Add(new(L.Get("library.deleteSet"), () => ConfirmLibrarySetDeletion(map)));
                 AddContextSeparator();
                 contextItems.Add(new(L.Get("library.exportOsz"), () => RequestLibraryOszExport?.Invoke(map)));
                 contextItems.Add(new(L.Get("faz.export"), () => ShowFazExportChoice(map)));

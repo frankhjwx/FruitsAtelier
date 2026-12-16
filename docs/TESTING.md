@@ -554,10 +554,12 @@ and initial page preparation time and managed allocations against a catalog copy
 `App.Tests --library-organization-check` checks field sorting, collapsed group
 paging, historical source-file dates, collection creation/rename/removal, membership drafts,
 restart restoration, content isolation web-link click isolation, compact default-collapsed groups, cached reordering and successful-open visit recording in English
-and Chinese at compact and wide sizes. It also runs the favourites regression.
+and Chinese at compact and wide sizes. It also checks favourites and source set
+deletion, including filtered difficulty counts, cancellation, changed files,
+new project associations, recycling failures and scoped index refresh.
 `FruitsAtelier.App.exe --render-check --library-organization-render-check` opens
-native windows and captures grouping, sorting, collection membership and recent
-visits at 980×620 and 1440×900 with 96/144/192 DPI in both languages under
+native windows and captures grouping, sorting, collection membership, recent
+visits and the source deletion prompt at 980×620 and 1440×900 with 96/144/192 DPI in both languages under
 `artifacts/tests/library-organization-native`.
 
 `App.Tests --my-maps-check` checks exact case-sensitive mapper filtering, multiple

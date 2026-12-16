@@ -397,6 +397,37 @@ public sealed class LibraryDatabase
         command.Parameters.AddWithValue("$s", Path.GetFullPath(directory));
         return command.ExecuteScalar() as string;
     }
+
+    public LibrarySetDeletion PrepareSetDeletion(LibraryMap map)
+    {
+        if ((map.ProjectPath ?? ProjectForSource(map.Directory)) is { } project)
+            throw new InvalidOperationException(L.Get("library.sourceAlreadyLinked", project));
+
+        // A search or collection may show only a subset of the indexed difficulties.
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT path,root,stamp,size FROM maps WHERE json_extract(data,'$.Directory') COLLATE NOCASE=$directory "
+            + "AND (root=$songs OR root IN (SELECT path FROM external_sources)) ORDER BY path";
+        command.Parameters.AddWithValue("$directory", map.Directory);
+        command.Parameters.AddWithValue("$songs", songs);
+        var files = new List<(string Path, string Hash)>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var file = new FileInfo(reader.GetString(0));
+            if (file.DirectoryName != map.Directory || !WorkspaceProject.Within(reader.GetString(1), file.FullName)
+                || !file.Extension.Equals(".osu", StringComparison.OrdinalIgnoreCase))
+                throw new IOException(L.Get("library.setChanged"));
+            WorkspaceProject.RejectLinks(file.FullName);
+            if (!file.Exists || file.LastWriteTimeUtc.Ticks != reader.GetInt64(2) || file.Length != reader.GetInt64(3))
+                throw new IOException(L.Get("library.setChanged"));
+            files.Add((file.FullName, WorkspaceProject.Hash(file.FullName)));
+        }
+        if (!files.Any(f => f.Path == map.Path) || ReadMetadata(map.Path) != map)
+            throw new IOException(L.Get("library.setChanged"));
+        return new LibrarySetDeletion(this, workspace, map, files);
+    }
+
     public static string Normalize(string value) => value.Normalize(NormalizationForm.FormKC).ToUpperInvariant();
     public LibraryScan Scan(CancellationToken cancellation = default, Action<LibraryScanProgress>? progress = null)
         => ScanDirectories(null, cancellation, progress);
