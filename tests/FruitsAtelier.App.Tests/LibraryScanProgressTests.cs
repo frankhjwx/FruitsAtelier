@@ -38,6 +38,17 @@ internal static class LibraryScanProgressTests
             if (scan.Count != 0 || scan.Errors.Count != 1 || progress[^1] != new LibraryScanProgress(2, 0, 1)
                 || db.Search("").Count != 0)
                 throw new Exception("Deleted cached maps must be removed even when another map is unreadable");
+
+            string set = Path.Combine(songs, "Old set");
+            Directory.CreateDirectory(set);
+            for (int i = 0; i < 4; i++)
+                File.WriteAllText(Path.Combine(set, $"{i}.osu"), $"[General]\nMode:2\n[Metadata]\nTitle:Old set\nVersion:{i}\n");
+            db.Scan();
+            if (db.Search("Old set").Count != 4) throw new Exception("Expected the complete set in the index");
+            Directory.Move(set, Path.Combine(root, "Elsewhere"));
+            scan = db.Scan();
+            if (scan.Errors.Count != 1 || db.Search("Old set").Count != 0)
+                throw new Exception("An unreadable map elsewhere must not retain an absent set directory");
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }

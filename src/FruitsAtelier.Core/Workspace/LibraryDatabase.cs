@@ -419,11 +419,13 @@ public sealed class LibraryDatabase
                 || !file.Extension.Equals(".osu", StringComparison.OrdinalIgnoreCase))
                 throw new IOException(L.Get("library.setChanged"));
             WorkspaceProject.RejectLinks(file.FullName);
-            if (!file.Exists || file.LastWriteTimeUtc.Ticks != reader.GetInt64(2) || file.Length != reader.GetInt64(3))
+            if (file.Length != reader.GetInt64(3) || file.LastWriteTimeUtc.Ticks != reader.GetInt64(2))
                 throw new IOException(L.Get("library.setChanged"));
             files.Add((file.FullName, WorkspaceProject.Hash(file.FullName)));
         }
-        if (!files.Any(f => f.Path == map.Path) || ReadMetadata(map.Path) != map)
+        if (!files.Any(f => f.Path == map.Path))
+            throw new FileNotFoundException(L.Get("library.setChanged"), map.Path);
+        if (ReadMetadata(map.Path) != map)
             throw new IOException(L.Get("library.setChanged"));
         return new LibrarySetDeletion(this, workspace, map, files);
     }
@@ -475,7 +477,7 @@ public sealed class LibraryDatabase
         using var db = Open();
         int count = 0;
         var errors = new List<string>(); var seen = new HashSet<string>(StringComparer.Ordinal);
-        var scannedDirectories = new HashSet<string>(StringComparer.Ordinal);
+        var unreadableDirectories = new List<string>();
         var cached = new Dictionary<string, (long Stamp, long Size)>();
         using (var command = db.CreateCommand())
         {
@@ -511,8 +513,7 @@ public sealed class LibraryDatabase
             transaction.Commit(); Interlocked.Add(ref revision, pending.Count); pending.Clear();
         }
         var directories = new Stack<string>();
-        if (Directory.Exists(scope)) directories.Push(scope);
-        else scannedDirectories.Add(scope);
+        directories.Push(scope);
         while (directories.TryPop(out string? directory))
         {
             cancellation.ThrowIfCancellationRequested();
@@ -524,9 +525,14 @@ public sealed class LibraryDatabase
                 foreach (var child in folder.EnumerateDirectories().OrderBy(child => priorityDirectory is not null && WorkspaceProject.Within(child.FullName, priorityDirectory) ? 1 : 0))
                     if ((child.Attributes & FileAttributes.ReparsePoint) == 0) directories.Push(child.FullName);
                 files = folder.EnumerateFiles().Where(p => p.Extension.Equals(".osu", StringComparison.OrdinalIgnoreCase)).ToArray();
-                scannedDirectories.Add(directory);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { errors.Add(directory + ": " + e.Message); continue; }
+            catch (DirectoryNotFoundException) when (!Directory.Exists(directory)) { continue; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                unreadableDirectories.Add(directory);
+                errors.Add(directory + ": " + e.Message);
+                continue;
+            }
             if (files.Length > 0)
             {
                 using var dates = db.CreateCommand();
@@ -558,9 +564,9 @@ public sealed class LibraryDatabase
             }
             if (priorityDirectory is not null && WorkspaceSynchronization.Paths.Equals(directory, priorityDirectory)) Flush();
         }
-        // Errors in another set must not retain deleted files in directories enumerated successfully.
+        // A removed folder is never visited. Only failed subtrees can still contain unseen maps.
         foreach (var path in cached.Keys.Where(p => !seen.Contains(p)))
-            if (errors.Count == 0 || scannedDirectories.Contains(Path.GetDirectoryName(path)!))
+            if (!unreadableDirectories.Any(directory => WorkspaceProject.Within(directory, path)))
             {
                 pending.Add((path, 0, 0, null));
                 if (pending.Count >= 128) Flush();

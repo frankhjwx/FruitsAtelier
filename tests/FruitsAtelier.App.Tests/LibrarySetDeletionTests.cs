@@ -75,9 +75,7 @@ internal static class LibrarySetDeletionTests
             Directory.Move(Path.GetDirectoryName(nested)!, Path.Combine(root, "Moved"));
             view.PointerDown(320, 222, 2, false, false); Paint();
             Click("library.deleteSet");
-            Wait(() => view.ErrorVisible);
-            view.KeyDown(27, false, false);
-            Wait(() => view.LibrarySetTotal == 0);
+            Wait(() => !view.ErrorVisible && !view.DiscardConfirmationVisible && view.LibrarySetTotal == 0);
             Check(calls == 1 && File.Exists(Path.Combine(root, "Moved", "Cup.osu")), "missing folders refresh without recycling another copy");
         }
         finally { view.StopFileMonitoring(); view.CompleteLibraryCacheWrites(); view.CloseLibrary(); }

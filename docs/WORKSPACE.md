@@ -14,7 +14,7 @@ The application opens in the Library and supports osu!stable's Songs directory. 
 
 For a project with no existing associated source or export file in the configured Songs directory, File → Save / Ctrl+S first saves the workspace project, then offers to export the current difficulty to Songs once per project. Subsequent saves skip this offer, including after reopening the project. File → Export .osu / Ctrl+Alt+E remains available for manual export. **Keep in workspace** or Esc leaves the workspace save intact and does not write to Songs. For an unassociated local difficulty, **Export to osu! Songs** immediately exports with its current name and links the existing local difficulty; no difficulty-name prompt is shown. Without a configured Songs directory, Save writes only the workspace project. The first Save on an imported Songs difficulty opens export choices before saving or starting synchronization. This choice remains required until a Songs export has been explicitly confirmed for that difficulty. Cancelling preserves its source `.osu` and unsaved edits; background synchronization cannot publish those edits before confirmation. Older projects without a recorded confirmation require this choice again, even if an export target already exists. Once a difficulty has been explicitly exported to Songs, including an overwrite or a newly created difficulty, Save / Ctrl+S updates all modified linked difficulties directly against the unchanged resolved `.osu` version as described in [Synchronization](SYNCHRONIZATION.md#baselines-and-conflicts). Opening, resuming and checking synchronization leave linked `.osu` files unchanged; publishing requires Save, export or applying a conflict resolution. Cancelling the manual export panel leaves linked files unchanged. Ctrl+Alt+E exports an unassociated local difficulty directly when Songs is configured; associated difficulties open the manual export panel. Export associations and per-difficulty confirmations persist in the workspace manifest.
 
-Library scans count successfully indexed maps, including unchanged cached maps; unreadable files count only as errors. Scan progress includes every examined `.osu` file. Deleted map records are removed from directories enumerated successfully, even when another map cannot be read. Unreadable maps and inaccessible subdirectories retain their cached records.
+Library scans count successfully indexed maps, including unchanged cached maps; unreadable files count only as errors. Scan progress includes every examined `.osu` file. Deleted maps and missing set folders leave the index even when another map cannot be read. Unreadable maps and inaccessible subdirectories retain their cached records.
 
 ## File structure
 
@@ -115,7 +115,8 @@ or export. Export includes all Catch difficulties in an `.osz`.
   source directory and file count. Confirm to move all indexed `.osu` files in
   that directory to the system Recycle Bin or Trash, including difficulties
   hidden by the current search or collection. Audio, backgrounds, archives,
-  subfolders and other files stay in place. Esc or Enter cancels. To restore
+  subfolders and other files stay in place. If a source has already disappeared,
+  the card refreshes without recycling files. Esc or Enter cancels. To restore
   the set, recover the files to their original directory and press F5.
 - For a linked project, **Delete local project…** keeps the source maps.
   See [Synchronization](SYNCHRONIZATION.md#missing-files-and-deletion) for

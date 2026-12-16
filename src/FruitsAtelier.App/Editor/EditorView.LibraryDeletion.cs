@@ -33,7 +33,9 @@ public sealed partial class EditorView
         if (libraryDeleteCheck is { IsFaulted: true } check)
         {
             AnswerDiscard(2);
-            ShowError(L.Reformat(check.Exception!.InnerException!.Message));
+            // A cached card can outlive its source. Reconcile it before offering any file operation.
+            var error = check.Exception!.InnerException!;
+            if (error is not (FileNotFoundException or DirectoryNotFoundException)) ShowError(L.Reformat(error.Message));
         }
         else if (libraryRecycleTask is { IsCompleted: true } task)
         {
