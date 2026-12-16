@@ -450,6 +450,14 @@ Timing presentation never starts an export or conversion from painting or pointe
 movement.
 
 
+Aspire row and shape previews use local candidates. Shape gestures reuse
+scan-line and point buffers. Image masks decode on a worker and retire with
+the brush. A simultaneous pair of DTB sliders determines its common SV and
+validates export at commit. The write cache retains the validated result for
+the next unchanged frame. Dodge routes depend on the playable snapshot,
+modded CS and preview mode. Each row uses two sliding minima over positions
+2 px apart. Playback and seeks query retained frames.
+
 Aspire BPM multipliers participate in each parent's conversion-cache identity.
 Timing export includes effective beat length and duration in its cache key;
 red-point restoration depends on the final slider end. Creation defaults do not

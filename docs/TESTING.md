@@ -1890,6 +1890,13 @@ window and exercises cancellation at its supported sizes and DPI scales.
 
 ## Aspire BPM multiplier checks
 
+`App.Tests --aspire-check` covers the Catch palette, DTB gap, distribution,
+simultaneous and edge sliders, dodge routing, gesture cancellation, free
+and snapped fills, image masks, history and exported red timing in English
+and Chinese. `--aspire-performance` compares regular and DTB placement on a
+mixed map with preview open. It measures cold load, route preparation, warm
+pointer and recording-canvas work, commit and the first following paint.
+
 `Core.Tests --slider-bpm-check` checks presets and custom multipliers, unchanged
 FSlider targets and native geometry, independent neighbour timing, equal-BPM
 coalescing, red/green public properties including hitsound overrides, export
@@ -1902,8 +1909,8 @@ hidden. Both checks also run in their full suites.
 with the feature disabled/enabled, reporting cold preparation and warm pointer
 plus recording-canvas frame CPU time and allocation. Native presentation is excluded.
 `FruitsAtelier.App --render-check --slider-bpm-render-check` launches the native
-Windows renderer, operates the default multiplier input and captures settings,
-menus and inspector at narrow and ordinary window sizes under
+Windows renderer, exercises the Aspire palette and default multiplier input,
+and captures DTB, freehand and image fills, settings, menus and inspector at narrow and ordinary window sizes under
 `artifacts/tests/slider-bpm/native`.
 
 `App.Tests --library-cold-existing-check` scans the currently selected Songs directory into a new temporary index, pauses the full scan before completion, and verifies names and drawing, including a cards-only startup preview. It reads source files without modifying them.

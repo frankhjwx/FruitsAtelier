@@ -323,6 +323,7 @@ public sealed partial class EditorView
             return;
         }
         if (!plot.Contains(x, y)) return;
+        if (AspirePlacement) { BeginAspirePlacement(x, y); return; }
         if (!IsOsuCanvas && tool is Tool.Fruit or Tool.Slider or Tool.Banana
             && Document.CollaborationEditableRanges is { } allowedSections
             && !CollaborationSectionEditing.Contains(allowedSections, MapAt(x, y, true).TimeMs, MapAt(x, y, true).TimeMs))
@@ -883,7 +884,7 @@ public sealed partial class EditorView
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
         if (ComboDialogVisible) return;
-        if (DrawingStroke) return;
+        if (DrawingStroke || drag == DragKind.Aspire) return;
         if (syncModePrompt && SynchronizationVisible) return;
         if (libraryExitConfirmation) return;
         if (MediaRefinementVisible) return;
@@ -982,7 +983,7 @@ public sealed partial class EditorView
             OsuDoubleClick(x, y, shift);
             return;
         }
-        if (ctrl || tool == Tool.Fruit) { PointerDown(x, y, 0, shift, ctrl); return; }
+        if (AspirePlacement || ctrl || tool == Tool.Fruit) { PointerDown(x, y, 0, shift, ctrl); return; }
         if (!LegacyMode && draftTrack != Guid.Empty && SelectedTrack is { } draft && Near(Point(draft.Nodes[^1]), x, y, 8))
         { draft.Nodes[^1].HandleOut = default; draftStraight = true; return; }
         if (menu < 0 && contextItems.Count == 0 && editField < 0 && LegacyDoubleClick(x, y)) return;
@@ -1013,6 +1014,7 @@ public sealed partial class EditorView
     {
         if (ComboDialogVisible) return;
         if (libraryExitConfirmation) return;
+        if (drag == DragKind.Aspire) return;
         if (DrawingStroke)
         {
             if (!ctrl && !ErrorVisible && plot.Contains(x, y))
@@ -1873,6 +1875,7 @@ public sealed partial class EditorView
 
     public void CancelInteraction(bool preserveTestplay = false)
     {
+        ClearAspireGesture();
         sliderModeFlyoutOpen = false;
         drawingControl = -1;
         CancelHitsoundingTimingPointer();
@@ -2211,7 +2214,7 @@ public sealed partial class EditorView
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
         ClearNudgeSnap();
-        if (DrawingStroke) { if (button == 2) CancelInteraction(); return; }
+        if (DrawingStroke || drag == DragKind.Aspire) { if (button == 2) CancelInteraction(); return; }
         if (MediaRefinementVisible && !ErrorVisible) { MediaRefinementPointerDown(x, y, button); return; }
         timingContextRequest++;
         if (preparingError) return;
@@ -2238,6 +2241,7 @@ public sealed partial class EditorView
         if (SettingsOwnsInput) { SettingsPointerMove(x, y); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) { mouseX = x; mouseY = y; return; }
         var document = Document;
+        if (drag == DragKind.Aspire) { MoveAspirePlacement(x, y); return; }
         try { PointerMoveCore(x, y, shift, ctrl); }
         finally { if (ReferenceEquals(document, Document)) CommitLiveDockEdits(); else InvalidateLiveDocks(); }
     }
@@ -2250,6 +2254,7 @@ public sealed partial class EditorView
         if (SettingsOwnsInput) { SettingsPointerUp(x, y, button); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) return;
         var document = Document;
+        if (drag == DragKind.Aspire) { if (button == 0) FinishAspirePlacement(x, y); return; }
         try { PointerUpCore(x, y, button, shift); }
         finally { if (ReferenceEquals(document, Document)) CommitLiveDockEdits(); else InvalidateLiveDocks(); SaveDockLayoutIfChanged(); }
     }
@@ -2258,6 +2263,7 @@ public sealed partial class EditorView
         ClearNudgeSnap();
         if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
             SetDrawingControlKey(true);
+        if (drag == DragKind.Aspire) { if (virtualKey == 27) CancelInteraction(); return; }
         if (DrawingStroke && virtualKey != 27)
         {
             if (!ctrl && !shift && !altHeld && virtualKey is 189 or 187)

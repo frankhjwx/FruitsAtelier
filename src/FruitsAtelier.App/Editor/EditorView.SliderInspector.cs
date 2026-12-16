@@ -181,7 +181,7 @@ public sealed partial class EditorView
         if (inspectorTargets.Length == 1 && (Document.Tracks.Any(t => t.Id == inspectorTargets[0] && t.StreamSnapDivisor is null)
             || Document.ImportedSliders.Any(t => t.Id == inspectorTargets[0]))) Section(1, "inspector.section.timing");
         AddEndpointSnapActions(actions, enabled);
-        if (Document.EnableSliderBpmMultiplier && inspectorOnlySliders && inspectorTargets.Length == 1
+        if (ShowSliderBpm && inspectorOnlySliders && inspectorTargets.Length == 1
             && (Document.ImportedSliders.Any(s => s.Id == inspectorTargets[0])
                 || Document.Tracks.Any(t => t.Id == inspectorTargets[0] && t.StreamSnapDivisor is null)))
         {

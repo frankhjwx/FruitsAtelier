@@ -2455,10 +2455,61 @@ issues with grouped check titles and clickable timestamps. See
 [Mapset Verifier](MAPSET_VERIFIER.md) for refresh, upstream updates and engine setup.
 
 
+## Aspire mapping
+
+Click **Aspire** below the Catch canvas selector. The left palette replaces
+the sample bank controls with **DTB**, **Draw** and **Image**. Click **Aspire**
+again to return to the regular palette. Tool choices and spacing are session
+settings. Each row, corridor or fill is one undo step. These tools preserve
+existing notes regardless of the [same-time replacement preference](#same-time-object-placement)
+and skip standalone fruits already at the same exported time and X.
+Press Esc or right-click during a drag to cancel it.
+
+### Dodge the Beat
+
+Click **DTB** to switch the Fruit and FSlider tools to **Gap row** and
+**Corridor**. Click where the catcher should pass to fill the rest of the row.
+Drag a corridor from one centre position to another to place two parallel
+FSliders and fill the rest of the starting row with fruits. A click creates
+a one-beat corridor. A wall needs both endpoints inside the playfield.
+Near an edge, the row or corridor can have just one side.
+
+**Gap** is the distance between the innermost note centres, in playfield
+pixels. It defaults to the rounded-up catch range plus 32 px. **Step** sets
+the target spacing on each side. The editor fits whole intervals to the
+available width. Click **Even** to cycle between uniform spacing, higher
+density near the gap and higher density near the edges. Click a number to
+enter a value, or use the minus and plus buttons for 8 px steps (Shift for 1 px).
+A gap narrower than the catch range can force a catch.
+
+While DTB is active, the Catch preview and lazer canvas plan a route through
+the playable events. The catcher starts at the centre and can travel up to
+one playfield pixel per millisecond. It tries to minimize catches across all
+rows, including droplets and bananas. Unavoidable catches appear on the plate.
+Testplay keeps its usual controls.
+
+### Shape fills
+
+Choose **Draw** and drag an outline. Releasing the pointer closes the outline
+and fills it with fruits. With **Image**, pick a PNG, JPEG or BMP, then drag a
+rectangle. The silhouette keeps its aspect ratio. Images with transparent
+backgrounds use the opaque area. Other images use the dark area. **Invert**
+swaps the filled and empty regions. The image is a temporary template and
+does not replace the background or become a project resource.
+
+Click **Triangles** to switch between staggered triangular rows and a square
+**Grid**. **Step** sets the spacing in playfield pixels at the current canvas
+scale. **Free** ignores both beat and horizontal snapping. Click it to use
+**Snap** with the current canvas settings. A fill can contain up to 4,096 fruits.
+
 ## Aspire slider BPM multipliers
 
-Enable **Song Setup → FA Settings → Aspire Features → Enable BPM multiplier to
-modify slider behaviours** for the active difficulty. The upper-right **BPM
+On the Catch canvas, click [**Aspire**](#aspire-mapping) to expose the BPM
+controls. Applying a multiplier enables the difficulty's saved multipliers
+in the same undo step. Closing the palette keeps the timing in effect.
+The setting is also available under **Song Setup → FA Settings → Aspire
+Features → Enable BPM multiplier to modify slider behaviours**.
+The upper-right **BPM
 Multiplier** control sets the multiplier for newly drawn FSliders and native
 sliders. Changing it leaves existing sliders unchanged. Select a single slider
 in Slider Inspector to change its own multiplier. Both controls offer 0.125,

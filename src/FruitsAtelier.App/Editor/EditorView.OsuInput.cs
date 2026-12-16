@@ -68,6 +68,7 @@ public sealed partial class EditorView
     public void ToggleOsuCanvas()
     {
         CancelInteraction();
+        ClearAspireBrush();
         IsOsuCanvas = !IsOsuCanvas;
         Select(Guid.Empty);
         StatusMessage = L.Get(IsOsuCanvas ? "osu.canvasActive" : "osu.catchCanvasActive");

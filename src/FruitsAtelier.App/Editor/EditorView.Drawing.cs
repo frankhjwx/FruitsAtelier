@@ -12,8 +12,9 @@ public sealed partial class EditorView
     private (double TimeMs, bool Active)[] kiaiTransitions = [];
     private TimingPoint[] overviewTiming = [];
     internal Rect WorkspaceSelectorBounds => new(8, 88, 132, 30);
-    internal Rect CanvasToolbarBounds => new(148, 84, Math.Max(0, width - (Document.EnableSliderBpmMultiplier ? 546 : 356)), 38);
-    internal Rect WorkspaceStatsBounds => new(width - (Document.EnableSliderBpmMultiplier ? 398 : 208), 84, Document.EnableSliderBpmMultiplier ? 398 : 208, 38);
+    private float WorkspaceStatsWidth => ShowSliderBpm && width >= 1160 ? 398 : 208;
+    internal Rect CanvasToolbarBounds => new(148, 84, Math.Max(0, width - WorkspaceStatsWidth - 148), 38);
+    internal Rect WorkspaceStatsBounds => new(width - WorkspaceStatsWidth, 84, WorkspaceStatsWidth, 38);
     internal Rect CanvasRenderBounds => new(leftPanel.Right, plot.Y,
         Math.Max(0, canvas.Right - leftPanel.Right), plot.Height);
 
@@ -83,6 +84,7 @@ public sealed partial class EditorView
         historyCompressionPaused = !LibraryVisible || SyncInteractionActive || AudioPlaying || SynchronizationBusy;
         storageMaintenancePaused = historyCompressionPaused || WorkspaceSession is not null;
         PumpMediaPanel();
+        PumpAspireImage();
         PumpWorkspaceSave();
         PumpSynchronizationWait();
         PumpAudioProject();
@@ -640,9 +642,10 @@ public sealed partial class EditorView
         Button(c, WorkspaceSelectorBounds, L.Get(HitsoundingPageVisible ? "hitsounding.panel" : TimingPageVisible ? "timing.panel" : "timing.detailsPanel") + " ▾", () => panelMenuOpen = !panelMenuOpen);
         BpmMultiplierBounds = default;
         float statX = WorkspaceStatsBounds.X + 12;
-        if (Document.EnableSliderBpmMultiplier)
+        if (ShowSliderBpm)
         {
             DrawBpmControl(c, new(statX - 6, 87, 184, 30), null);
+            if (WorkspaceStatsWidth < 398) return;
             statX += 190;
         }
         c.Text($"{L.Get("ui.ar")} {Number(Document.ApproachRate)}", statX, rowY, 12, Muted, 48);

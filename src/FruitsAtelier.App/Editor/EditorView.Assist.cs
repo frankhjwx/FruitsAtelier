@@ -197,12 +197,13 @@ public sealed partial class EditorView
         Edit(L.Get("assist.soundChange"), () => { foreach (var id in ids) ObjectFlags.SetSound(Document, id, flag, enabled, SoundEdge(id)); });
     }
 
-    private void ApplyPlacementFlags(Guid id)
+    private void ApplyPlacementFlags(Guid id, MapDocument? target = null)
     {
-        if (nextNormalBank != 0) ObjectFlags.SetSampleBank(Document, id, false, nextNormalBank);
-        if (nextAdditionBank != 0) ObjectFlags.SetSampleBank(Document, id, true, nextAdditionBank);
-        if (nextFruitNewCombo) ObjectFlags.SetNewCombo(Document, id, true);
-        foreach (int flag in new[] { 2, 4, 8 }) if ((nextSounds & flag) != 0) ObjectFlags.SetSound(Document, id, flag, true);
+        target ??= Document;
+        if (nextNormalBank != 0) ObjectFlags.SetSampleBank(target, id, false, nextNormalBank);
+        if (nextAdditionBank != 0) ObjectFlags.SetSampleBank(target, id, true, nextAdditionBank);
+        if (nextFruitNewCombo) ObjectFlags.SetNewCombo(target, id, true);
+        foreach (int flag in new[] { 2, 4, 8 }) if ((nextSounds & flag) != 0) ObjectFlags.SetSound(target, id, flag, true);
         nextFruitNewCombo = false;
     }
 
