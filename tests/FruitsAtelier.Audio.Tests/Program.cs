@@ -74,30 +74,43 @@ async Task LiveTestplay()
     using var audio = new AudioTransport(outputGain: 0) { LiveTestplay = true };
     True(await audio.LoadAsync(wave), audio.Error ?? "Could not open the WAV or output device");
     using var mixer = new HitsoundPlayer();
-    using var endpoint = new TestplayOutput(mixer, Console.WriteLine, silent: true);
-    if (endpoint.Failure is InvalidCastException) throw endpoint.Failure;
-    if (!endpoint.Running) Console.WriteLine("Live endpoint unavailable, compatibility required.");
-    audio.Play();
-    await Task.Delay(300);
-    double previous = audio.State.PositionTimestampMs;
-    var gaps = new List<double>();
-    for (int i = 0; i < 80; i++)
+    // Release the music enumerator wrapper before live output opens the same endpoint.
+    GC.Collect();
+    GC.WaitForPendingFinalizers();
+    using (var endpoint = new TestplayOutput(mixer, Console.WriteLine, silent: true))
     {
-        await Task.Delay(3);
-        double stamp = audio.State.PositionTimestampMs;
-        if (stamp > previous) gaps.Add(stamp - previous);
-        previous = stamp;
-    }
-    True(gaps.Count > 5 && audio.IsPlaying, "Device clock publication stalled.");
-    if (endpoint.Failure is null)
-    {
-        True(endpoint.Writes > 5 && endpoint.Running, "Shared endpoint callbacks stalled.");
-        Console.WriteLine($"  Period {endpoint.PeriodMs:F2} ms, capacity {endpoint.BufferMs:F2} ms, writes {endpoint.Writes}");
+        if (endpoint.Failure is InvalidCastException or MissingFieldException) throw endpoint.Failure;
+        if (!endpoint.Running) Console.WriteLine("Live endpoint unavailable, compatibility required.");
+        audio.Seek(100);
+        await audio.WaitForCommandsAsync();
+        True(audio.CanPlay && audio.Error is null, audio.Error ?? "Testplay seek lost the music output.");
+        audio.Play();
+        await Task.Delay(300);
+        double previous = audio.State.PositionTimestampMs;
+        var gaps = new List<double>();
+        for (int i = 0; i < 80; i++)
+        {
+            await Task.Delay(3);
+            double stamp = audio.State.PositionTimestampMs;
+            if (stamp > previous) gaps.Add(stamp - previous);
+            previous = stamp;
+        }
+        True(gaps.Count > 5 && audio.IsPlaying, "Device clock publication stalled.");
+        if (endpoint.Failure is null)
+        {
+            True(endpoint.Writes > 5 && endpoint.Running, "Shared endpoint callbacks stalled.");
+            Console.WriteLine($"  Period {endpoint.PeriodMs:F2} ms, capacity {endpoint.BufferMs:F2} ms, writes {endpoint.Writes}");
+        }
     }
     audio.LiveTestplay = false;
     audio.Pause();
     await audio.WaitForCommandsAsync();
-    True(!audio.IsPlaying && audio.CanPlay, "Failed to leave callback-driven playback.");
+    True(!audio.IsPlaying && audio.CanPlay, audio.Error ?? "Failed to leave callback-driven playback.");
+    audio.Seek(200);
+    audio.Play();
+    await audio.WaitForCommandsAsync();
+    await Task.Delay(100);
+    True(audio.CanPlay && audio.IsPlaying && audio.PositionMs > 200, audio.Error ?? "Editor playback did not resume.");
 }
 
 async Task WavePlayback()

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
@@ -51,72 +52,61 @@ internal sealed class TestplayOutput : IDisposable
 
     private void Run(HitsoundPlayer mixer, bool silent)
     {
-        // NAudio can already have registered this CLSID under its own internal coclass.
-        var enumerator = Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), true)!;
-        var devices = (IDevices)Activator.CreateInstance(enumerator)!;
+        // A second COM projection of the shared enumerator can break WasapiOut on the next seek.
+        using var devices = new MMDeviceEnumerator();
+        using var endpoint = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console);
+        using var client = endpoint.AudioClient;
+        var extended = (IClient3)NativeClient(client);
+        var format = client.MixFormat;
+        if (format.BitsPerSample != 32 || format.Channels is < 1 or > 2 ||
+            (format.Encoding != WaveFormatEncoding.IeeeFloat &&
+             (format is not WaveFormatExtensible ext || ext.SubFormat != new Guid("00000003-0000-0010-8000-00aa00389b71"))))
+            throw new NotSupportedException($"Unsupported testplay format: {format}");
+        int period;
+        var ptr = WaveFormat.MarshalToPtr(format);
         try
         {
-            devices.DefaultEndpoint(DataFlow.Render, Role.Console, out var endpoint);
-            try
-            {
-                Guid iid = typeof(IClient3).GUID;
-                endpoint.Activate(ref iid, 23, 0, out var native);
-                using var client = new AudioClient((IAudioClient)native);
-                var extended = (IClient3)native;
-                var format = client.MixFormat;
-                if (format.BitsPerSample != 32 || format.Channels is < 1 or > 2 ||
-                    (format.Encoding != WaveFormatEncoding.IeeeFloat &&
-                     (format is not WaveFormatExtensible ext || ext.SubFormat != new Guid("00000003-0000-0010-8000-00aa00389b71"))))
-                    throw new NotSupportedException($"Unsupported testplay format: {format}");
-                int period;
-                var ptr = WaveFormat.MarshalToPtr(format);
-                try
-                {
-                    extended.Period(ptr, out _, out int step, out int min, out int max);
-                    period = SelectPeriod(format.SampleRate, step, min, max);
-                    if (period == 0) throw new NotSupportedException("No suitable shared audio period.");
-                    extended.Open(AudioClientStreamFlags.EventCallback, period, ptr, 0);
-                    PeriodMs = period * 1000d / format.SampleRate;
-                }
-                finally { Marshal.FreeHGlobal(ptr); }
-                client.SetEventHandle(wake.SafeWaitHandle.DangerousGetHandle());
-                int capacity = client.BufferSize;
-                BufferMs = capacity * 1000d / format.SampleRate;
-                if (capacity <= 0 || BufferMs > 30) throw new NotSupportedException("Large shared audio buffer.");
-                // Keep one engine period and a small scheduling margin writable on each wake.
-                int target = Math.Min(capacity, period + format.SampleRate / 500);
-                var buffer = new float[target * format.Channels];
-                var render = client.AudioRenderClient;
-                void Fill(int frames)
-                {
-                    int count = frames * format.Channels;
-                    Array.Clear(buffer, 0, count);
-                    mixer.MixLive(buffer, 0, frames, format.Channels, format.SampleRate, target - frames);
-                    for (int i = 0; i < count; i++) buffer[i] = Math.Clamp(buffer[i], -1, 1);
-                    var destination = render.GetBuffer(frames);
-                    if (!silent) Marshal.Copy(buffer, 0, destination, count);
-                    render.ReleaseBuffer(frames, silent ? AudioClientBufferFlags.Silent : AudioClientBufferFlags.None);
-                    Writes++;
-                }
-                Fill(target);
-                client.Start();
-                try
-                {
-                    while (!stopping)
-                    {
-                        if (!wake.WaitOne(500)) throw new TimeoutException("No shared audio callback.");
-                        if (stopping) break;
-                        int available = target - client.CurrentPadding;
-                        if (available <= 0) continue;
-                        Fill(available);
-                        if (!ready.IsSet) ready.Set();
-                    }
-                }
-                finally { client.Stop(); }
-            }
-            finally { Marshal.ReleaseComObject(endpoint); }
+            extended.Period(ptr, out _, out int step, out int min, out int max);
+            period = SelectPeriod(format.SampleRate, step, min, max);
+            if (period == 0) throw new NotSupportedException("No suitable shared audio period.");
+            extended.Open(AudioClientStreamFlags.EventCallback, period, ptr, 0);
+            PeriodMs = period * 1000d / format.SampleRate;
         }
-        finally { Marshal.ReleaseComObject(devices); }
+        finally { Marshal.FreeHGlobal(ptr); }
+        client.SetEventHandle(wake.SafeWaitHandle.DangerousGetHandle());
+        int capacity = client.BufferSize;
+        BufferMs = capacity * 1000d / format.SampleRate;
+        if (capacity <= 0 || BufferMs > 30) throw new NotSupportedException("Large shared audio buffer.");
+        // Keep one engine period and a small scheduling margin writable on each wake.
+        int target = Math.Min(capacity, period + format.SampleRate / 500);
+        var buffer = new float[target * format.Channels];
+        var render = client.AudioRenderClient;
+        void Fill(int frames)
+        {
+            int count = frames * format.Channels;
+            Array.Clear(buffer, 0, count);
+            mixer.MixLive(buffer, 0, frames, format.Channels, format.SampleRate, target - frames);
+            for (int i = 0; i < count; i++) buffer[i] = Math.Clamp(buffer[i], -1, 1);
+            var destination = render.GetBuffer(frames);
+            if (!silent) Marshal.Copy(buffer, 0, destination, count);
+            render.ReleaseBuffer(frames, silent ? AudioClientBufferFlags.Silent : AudioClientBufferFlags.None);
+            Writes++;
+        }
+        Fill(target);
+        client.Start();
+        try
+        {
+            while (!stopping)
+            {
+                if (!wake.WaitOne(500)) throw new TimeoutException("No shared audio callback.");
+                if (stopping) break;
+                int available = target - client.CurrentPadding;
+                if (available <= 0) continue;
+                Fill(available);
+                if (!ready.IsSet) ready.Set();
+            }
+        }
+        finally { client.Stop(); }
     }
 
     public void Dispose()
@@ -126,18 +116,11 @@ internal sealed class TestplayOutput : IDisposable
         if (worker.Join(500)) { ready.Dispose(); wake.Dispose(); }
     }
 
-    // Keep the inherited COM slots in native order. NAudio 2.2 exposes IAudioClient through v2.
-    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IDevices
-    {
-        void EnumEndpoints();
-        void DefaultEndpoint(DataFlow flow, Role role, out IEndpoint endpoint);
-    }
-    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IEndpoint
-    {
-        void Activate(ref Guid iid, int context, nint parameters, [MarshalAs(UnmanagedType.IUnknown)] out object client);
-    }
+    // NAudio 2.2.1 exposes no public way to query IAudioClient3. A missing field fails live startup only.
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "audioClientInterface")]
+    private static extern ref IAudioClient NativeClient(AudioClient client);
+
+    // Keep inherited COM slots in native order.
     [ComImport, Guid("7ED4EE07-8E67-4CD4-8C1A-2B7A5987AD42"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IClient3
     {

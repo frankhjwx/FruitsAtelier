@@ -99,8 +99,10 @@ native `--timing-clipboard-render-check`.
 - `App.Tests --testplay-latency-check` covers device-time judgement, buffer
   compensation, speed, pause, resume, settings, output fallback and input timing.
 - `Audio.Tests --hitsound-check` exercises period bounds and stereo resampling.
-  `Audio.Tests --live-testplay-check` starts a silent music stream and tests live
-  endpoint callbacks or reports why the device requires compatibility.
+  `Audio.Tests --live-testplay-check` collects the initial music device enumerator,
+  opens live output, seeks during testplay and checks that editor playback resumes
+  after live output closes. It uses silent PCM and checks endpoint callbacks or
+  reports why the device requires compatibility.
 - `FruitsAtelier.App.exe --render-check --testplay-latency-check` opens a temporary
   silent synthetic testplay window. The native message pump cycles through the
   five modes and returns to Compatibility. Compare successful submissions per
