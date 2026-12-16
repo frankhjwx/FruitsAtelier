@@ -66,8 +66,9 @@ internal static class AppLog
     // Background writers must never update the window's UI-thread counters.
     [ThreadStatic] internal static Editor.EditorPerformanceMetrics? Performance;
     public static string Path { get; } = FindPath();
-    private static readonly Audio.AsyncDiagnosticTextLog writer = new(Path,
-        Audio.AudioDiagnosticLog.Requested ? 16 * 1024 * 1024 : long.MaxValue);
+    private static readonly Audio.AsyncDiagnosticTextLog writer = Audio.AudioDiagnosticLog.Requested
+        ? new(Path, maximumBytes: 16 * 1024 * 1024)
+        : new(Path, maximumBytes: 5 * 1024 * 1024, rotate: true);
     internal static long Dropped => writer.Dropped;
     internal static bool Failed => writer.Failed;
     internal static bool LimitReached => writer.LimitReached;

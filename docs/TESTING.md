@@ -1164,6 +1164,8 @@ pause positions with logging enabled, unsupported hitsound format identification
 issue markers without source-path disclosure, live report ZIP export excluding
 map files, bounded queues and byte budgets, limited shutdown waits with stalled
 writers, and continued loading when the diagnostic destination cannot be written.
+It also checks ordinary editor log rotation across restarts, UTF-8 byte limits,
+oversized legacy logs and queue pressure while the writer is stalled.
 It uses an injected output and does not play sound. To capture real-device lifecycle
 checks, set `FRUITSATELIER_AUDIO_DIAGNOSTICS=1` before running `--lifecycle-check`.
 
@@ -1414,6 +1416,12 @@ at least 16 ms or a submitted testplay input transition is written. Shutdown
 flushes the remaining interval. Counters use fixed storage and do not write per input or frame.
 Logs live in `artifacts/logs` for repository builds and
 `%LOCALAPPDATA%/FruitsAtelier/logs` for distributed builds.
+The background writer keeps `editor.log`, `editor.log.1` and `editor.log.2`
+in newest-to-oldest order, up to 5 MiB each. It rotates before a record would
+exceed the limit and drops individual records larger than the limit. On first
+write to an oversized legacy log, it archives recent lines within the last
+5 MiB and starts a fresh log. Opt-in [audio captures](AUDIO-DIAGNOSTICS.txt)
+have separate per-run limits.
 
 `UI performance` reports count, average, maximum, and count at or above 16 ms for
 input queue age, input dispatch (including title updates), audio/update polling,
