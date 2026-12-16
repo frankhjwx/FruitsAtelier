@@ -130,7 +130,9 @@ public sealed class LibrarySettings
         get => osuSliderDefaultSv;
         set => osuSliderDefaultSv = double.IsFinite(value) ? Math.Clamp(value, .1, 10) : 1;
     }
-    private TestplayLatencyMode testplayLatency;
+    private TestplayLatencyMode testplayLatency = TestplayLatencyMode.Optimal;
+    // The old TestplayLatency key also stored implicit defaults. Persist choices under the new default separately.
+    [System.Text.Json.Serialization.JsonPropertyName("TestplayLatencyPreference")]
     public TestplayLatencyMode TestplayLatency
     {
         get => testplayLatency;
@@ -265,7 +267,7 @@ public sealed class LibrarySettings
     public LibrarySettings ShallowCopy() => (LibrarySettings)MemberwiseClone();
     public static LibrarySettings Load(string? path = null) => File.Exists(path ?? SettingsPath)
         ? JsonSerializer.Deserialize<LibrarySettings>(File.ReadAllText(path ?? SettingsPath)) ?? new()
-        : new();
+        : new() { LowLatencyDisplay = true };
     public void Save(string? path = null)
     {
         Workspace = Path.GetFullPath(Workspace);

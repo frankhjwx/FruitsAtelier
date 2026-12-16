@@ -97,7 +97,11 @@ native `--timing-clipboard-render-check`.
 ## Windows testplay latency
 
 - `App.Tests --testplay-latency-check` covers device-time judgement, buffer
-  compensation, speed, pause, resume, settings, output fallback and input timing.
+  compensation, speed, pause, resume, the Optimal default on fresh and upgraded
+  settings, saved Compatibility overrides, output fallback and input timing.
+- `App.Tests --ui-scale-check` verifies that only new installations default to
+  Low latency in General. The native `--render-check` verifies that workspace
+  polling requests idle repaints without bypassing the DXGI wait during drawing.
 - `Audio.Tests --hitsound-check` exercises period bounds and stereo resampling.
   `Audio.Tests --live-testplay-check` collects the initial music device enumerator,
   opens live output, seeks during testplay and checks that editor playback resumes

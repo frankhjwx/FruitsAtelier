@@ -673,13 +673,27 @@ internal static class TestplayTests
             Limit(TestplayLatencyMode.Optimal, 0) == 480 && Limit(TestplayLatencyMode.PowerSaving, 144) == 288 &&
             Limit(TestplayLatencyMode.Unlimited, 120) == 0 && Limit(TestplayLatencyMode.Compatibility, 60) == 0,
             "Refresh-aware Testplay limits");
+        string path = Path.GetFullPath("artifacts/tests/testplay-latency-settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Check(new LibrarySettings().TestplayLatency == TestplayLatencyMode.Optimal, "New testplay default.");
+        foreach (var (legacy, display) in new[]
+        {
+            ("{}", false),
+            ("""{"TestplayLatency":0,"LowLatencyDisplay":false}""", false),
+            ("""{"TestplayLatency":3,"LowLatencyDisplay":true}""", true)
+        })
+        {
+            File.WriteAllText(path, legacy);
+            var settings = LibrarySettings.Load(path);
+            Check(settings.TestplayLatency == TestplayLatencyMode.Optimal &&
+                settings.LowLatencyDisplay == display, "Upgrade changed the wrong settings.");
+        }
         var ui = new Ui();
         ui.View.LibrarySettings.TestplayLatency = (TestplayLatencyMode)99;
         ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.testplay");
         var bounds = ui.View.TestplayLatencyBounds;
         ui.Click(bounds.X + 8, bounds.Y + 10); ui.ClickText(L.Get("testplay.optimal"));
         Check(ui.View.LibrarySettings.TestplayLatency == TestplayLatencyMode.Compatibility, "Latency draft leaked.");
-        string path = Path.GetFullPath("artifacts/tests/testplay-latency-settings.json");
         ui.View.ApplySettings(path);
         Check(LibrarySettings.Load(path).TestplayLatency == TestplayLatencyMode.Optimal, "Latency setting not persisted.");
         ui.Paint();
@@ -695,7 +709,6 @@ internal static class TestplayTests
             test.LoadDocument(map);
             var view = test.View;
             int live = 0, scheduled = 0, opens = 0;
-            view.LibrarySettings.TestplayLatency = TestplayLatencyMode.Optimal;
             view.RequestBeginLiveOutput = () => { opens++; return supported; };
             view.RequestLiveHitsound = _ => live++;
             view.RequestScheduleHitsound = (_, _) => scheduled++;

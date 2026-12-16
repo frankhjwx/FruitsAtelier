@@ -88,6 +88,24 @@ internal sealed partial class EditorWindow
                 if (ImmediatePresentation != lowLatency)
                     throw new InvalidOperationException("Display preference did not change window presentation.");
                 Native.ShowWindow(hwnd, 4);
+                if (lowLatency)
+                {
+                    var previous = view.WorkspaceSession;
+                    try
+                    {
+                        view.WorkspaceSession = new(Artifacts, new(), view.CaptureProject());
+                        Native.ValidateRect(hwnd, 0);
+                        painting = true;
+                        PollAudio();
+                        if (Native.GetUpdateRect(hwnd, out _, false))
+                            throw new InvalidOperationException("Workspace polling bypassed the frame wait.");
+                        painting = false;
+                        PollAudio();
+                        if (!Native.GetUpdateRect(hwnd, out _, false))
+                            throw new InvalidOperationException("Idle workspace polling did not request a frame.");
+                    }
+                    finally { painting = false; view.WorkspaceSession = previous; }
+                }
                 CheckUpdateRefresh();
             }
             AppLog.Write("Display preference check passed: live switching and paused update repaints in both modes.");

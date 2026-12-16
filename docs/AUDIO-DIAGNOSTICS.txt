@@ -16,7 +16,7 @@ acoustic latency. Reproduce play, pause/resume, seek and the affected speed.
 The existing music/hitsound volume controls can isolate either signal.
 
 Optional frame timing logs and the F/QPC/MAP overlay correlate rendering with
-audio snapshots. They follow General > Display mode; compare Default and Low
+audio snapshots. They follow General > Display mode; compare Vertical sync and Low
 latency there to investigate sound leading the image. Frame recording does not
 force a presentation mode. Testplay uses Settings > Testplay > Testplay latency.
 With frame timing enabled, testplayInput correlates the latest key transition in
@@ -62,7 +62,7 @@ Open current/ and double-click each launcher, one run at a time:
   2-Test-event-50.cmd  Event-driven output, requested 50 ms buffer.
   3-Test-poll-10.cmd   Polling output, requested 10 ms buffer.
   4-Test-poll-50.cmd   Polling output, requested 50 ms buffer.
-  5-Test-display-vsync.cmd      Default display submission with frame diagnostics.
+  5-Test-display-vsync.cmd      Vertical sync with frame diagnostics.
   6-Test-display-immediate.cmd  Wait for frame readiness and submit without VSync.
 
 Script 6 applies to playback, paused editing and the library. While paused, move

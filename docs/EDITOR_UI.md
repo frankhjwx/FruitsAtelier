@@ -1292,11 +1292,12 @@ snap controls to at most 1/16;
 saved Stream/Stack content retains its division.
 
 On Windows, **General → Display mode** uses a dropdown with a check beside the
-current draft choice, offering **Vertical sync (default)** and
-**Low latency**. The highlighted hint recommends trying this option for audio
-delay or sound/picture mismatch. **Apply** saves the preference and switches
-presentation immediately, including paused editing and Library; no diagnostic
-launcher or restart is needed. Closing without applying discards the draft.
+current draft choice. New installations start with **Low latency (default)**.
+Existing installations keep their display preference, including **Vertical sync**
+for settings files that predate this option. The highlighted hint recommends
+trying the other mode for audio delay or sound/picture mismatch. **Apply** saves
+the preference and switches presentation immediately, including paused editing
+and Library. No diagnostic launcher or restart is needed. Closing without applying discards the draft.
 Testplay uses its [own display and audio setting](#testplay). Diagnostic display launchers
 override this preference for their run. macOS does not expose this Windows setting.
 
@@ -1335,14 +1336,16 @@ The top-bar **Settings** button is available in both Library and Editor. Setting
 
 ## Testplay
 
-On Windows, choose **Settings > Testplay > Testplay latency** and click **Apply**
-before starting F5. **Compatibility** is the default and restores the original
-buffer-compensated judgement, music-stream hitsounds and uncapped DXGI submission.
-Choose it if live audio breaks up or a graphics driver behaves unexpectedly.
+On Windows, **Settings > Testplay > Testplay latency** defaults to **Low latency · Optimal**
+for new installations and for all existing users on their first upgrade to this default.
+If live audio breaks up or a graphics driver behaves unexpectedly, select
+**Compatibility** and click **Apply** before starting F5. FA remembers the selection
+across launches. Compatibility restores buffer-compensated judgement, music-stream
+hitsounds and uncapped DXGI submission.
 This setting leaves editor playback, Catch Preview and macOS unchanged.
 
 All four low-latency choices follow the music device clock and play caught samples
-on a separate shared output. Start with **Optimal**. If the live output cannot
+on a separate shared output. If the live output cannot
 start, this session uses Compatibility and keeps your saved choice for the next
 attempt. If the output fails during play, subsequent sounds use the music mixer
 without moving the judgement clock mid-song.

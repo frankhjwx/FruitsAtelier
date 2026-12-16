@@ -241,7 +241,13 @@ internal sealed partial class EditorWindow
         // Disposing audio can pump STA window messages; the retiring clock must not initialize the new difficulty.
         if (resettingAudio || difficultyAudioPausing) return;
         PollSetupAudio();
-        if (view.LibraryVisible || view.WorkspaceSession is not null || view.AudioProjectCreating || view.SliderConversionBusy || view.SliderMultiplierValidationBusy || view.StarRatingsRefreshing) Invalidate();
+        // During immediate presentation another WM_PAINT would bypass the interruptible DXGI wait.
+        // The window timer still polls idle library and workspace updates.
+        bool repaint = !painting || (view.IsTestplaying
+            ? view.ActiveTestplayLatency == TestplayLatencyMode.Compatibility
+            : !ImmediatePresentation);
+        if (repaint && (view.LibraryVisible || view.WorkspaceSession is not null || view.AudioProjectCreating ||
+            view.SliderConversionBusy || view.SliderMultiplierValidationBusy || view.StarRatingsRefreshing)) Invalidate();
         if (!string.Equals(audio.FilePath, view.Document.AudioPath, StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(view.Document.AudioPath)) ResetAudio();
@@ -259,7 +265,6 @@ internal sealed partial class EditorWindow
         view.UpdateTransport(state.PositionMs, state.DurationMs, state.CanPlay, state.IsPlaying, state.IsLoading,
             error, state.FilePath, state.PositionTimestampMs, state.OutputBufferAheadMs);
         displayedAudioState = state;
-        // A new WM_PAINT here would bypass the interruptible frame wait.
-        if (!painting || view.ActiveTestplayLatency == TestplayLatencyMode.Compatibility) Invalidate();
+        if (repaint) Invalidate();
     }
 }
