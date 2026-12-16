@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Hapus jalur",
   "dtb.selectGrid": "Pilih kisi",
   "dtb.selectPath": "Pilih jalur",
+  "dtb.pathCopied": "Jalur disalin. Pilih kisi dan tempelkan jalur.",
+  "dtb.pathPasted": "Jalur ditempel. Seret garis untuk memindahkannya.",
   "dtb.resizeGrid": "Ubah ukuran kisi",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

@@ -55,7 +55,7 @@ public sealed partial class EditorView
         if (MapTemplatesVisible) CloseMapTemplates(false);
         ClearFadReview();
         copiedPatternText = null; pendingPatternPaste = null; pendingPatternImport = null;
-        objectClipboard = null; clipboardDifficulty = null; ObjectClipboardText = "";
+        objectClipboard = null; copiedCut = null; clipboardDifficulty = null; ObjectClipboardText = "";
         hitsoundingNotesClipboard = null; hitsoundingCopiedNotes = []; hitsoundingClipboardContainsNotes = false;
         foreach (var difficulty in project.Difficulties) WorkspaceTimingSynchronization.NormalizeDocument(difficulty.Document);
         CancelLegacyDropletRefresh();

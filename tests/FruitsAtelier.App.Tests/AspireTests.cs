@@ -66,6 +66,31 @@ internal static class AspireTests
                 ui.Key(27);
                 ui.Key('Z', ctrl: true);
                 Check(ui.View.Document.ContentEquals(initial), "Benchmark corridor undo");
+
+                var dense = initial.DeepClone();
+                var element = new DtbElement(Guid.NewGuid(), DtbKind.Grid, 96, 64, DtbDistribution.Even, DtbSides.None, 4);
+                var grid = new DtbGrid { Group = element.Group, Start = new(1000, 0), End = new(64875, 480) };
+                dense.DtbGrids.Add(grid);
+                var brush = new CurveTrack();
+                grid.Cuts.Add(new(brush, 96, .15));
+                for (int i = 0; i < 2048; i++) brush.Nodes.Add(new() { TimeMs = 1000 + i * 31.25, X = 256 });
+                for (int i = 0; i < 512; i++)
+                for (int x = 0; x < 512; x += 64)
+                    (x == 256 ? grid.Hidden : dense.Fruits).Add(new() { TimeMs = 1000 + i * 125, X = x, Dtb = element });
+                ui.LoadDocument(dense);
+                if (!ui.View.AspireActive) ui.ClickText(L.Get("aspire.mode"));
+                if (!ui.View.DodgeActive) ui.ClickText(L.Get("aspire.dtb"));
+                ui.Key('1'); ui.ClickMap(1125, 256); ui.DownMap(1125, 256);
+                var body = ui.ScreenAt(1125, 320);
+                for (int i = 0; i < 10; i++) ui.MoveMap(1125, 320 + i);
+                Measure("brush translation dispatch", 100, i => ui.View.PointerMove(body.X + i % 10, body.Y, false, false));
+                Measure("brush translation paint", 100, _ => ui.Paint());
+                Measure("brush translation + paint", 100, i => ui.MoveMap(1125, 320 + i % 10));
+                ui.UpMap(1125, 320);
+                Check(ui.View.Document.DtbGrids.Single().Hidden.All(f => f.X == 320)
+                    && ui.View.Document.DtbGrids.Single().Hidden.Count == 512, "Benchmark translates dense brush");
+                ui.Key('Z', ctrl: true);
+                Check(ui.View.Document.DtbGrids.Single().Hidden.All(f => f.X == 256), "Benchmark brush undo");
             }
 
             void Measure(string label, int count, Action<int> action)
@@ -443,6 +468,7 @@ internal static class AspireTests
             && view.Document.Fruits.Select(f => f.Id).ToHashSet().SetEquals(carved.Fruits.Select(f => f.Id)), "Delete key removes only selected path");
         ui.Key('Z', ctrl: true);
         Check(view.Document.ContentEquals(crossed), "Undo path keyboard deletion");
+        CheckPathMovement();
         ui.SetSnapDivisor(2);
         foreach (var (time, x, newTime, newX) in new[] { (2000, 20, 2200, 100), (2000, 490, 2210, 420),
             (1000, 20, 810, 48), (1000, 490, 795, 360) })
@@ -524,6 +550,16 @@ internal static class AspireTests
         var painted = view.Document.DeepClone();
         ui.Key('1');
         ui.ClickMap(1500, 384);
+        ui.Key('C', ctrl: true); ui.Key('V', ctrl: true);
+        var brushCopy = view.Document.DtbGrids.Single().Cuts.Last();
+        Check(brushCopy.BrushScale == painted.DtbGrids.Single().Cuts[1].BrushScale && brushCopy.BrushScale > 0
+            && Math.Abs(brushCopy.Path.Nodes[0].X - 320) < .01, "Copy painted path including the original brush radius");
+        ui.DownMap(1500, 320); ui.MoveMap(1500, 256); ui.UpMap(1500, 256);
+        Check(view.Document.DtbGrids.Single().Cuts.Last().Path.Nodes.All(n => Math.Abs(n.X - 256) < .01)
+            && view.Document.Fruits.All(f => f.X != 256 && f.X != 384), "Translate pasted brush independently");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(painted), "Undo brush translation and paste");
+        ui.ClickMap(1500, 384);
         SetDimension("dtb.gap", 180);
         Check(view.Document.DtbGrids.Single().Cuts[1].Gap == 180
             && view.Document.Fruits.All(f => f.TimeMs != 1500 || f.X != 320), "Edit brush width from the stroke");
@@ -563,6 +599,14 @@ internal static class AspireTests
         Check(view.Document.Fruits.Any(f => f.X == 128 && f.TimeMs == 2000), "Moving both lanes restores cells");
         ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
         Check(view.Document.ContentEquals(empty), "Undo both lanes");
+        ui.ClickMap(1750, 128); ui.Key('C', ctrl: true); ui.Key('V', ctrl: true);
+        Check(view.Document.DtbGrids.Single().Cuts.Count == 3 && view.Document.Fruits.Count == 1
+            && ui.Canvas.Texts.Any(t => t.Value == "3 / 3"), "Paste into a completely carved grid");
+        ui.DownMap(1750, 128); ui.MoveMap(1750, 352); ui.UpMap(1750, 352);
+        Check(view.Document.DtbGrids.Single().Cuts.Last().Path.Nodes.All(n => Math.Abs(n.X - 352) < .01)
+            && view.Document.Fruits.Count == 1, "Drag the focused duplicate while other paths cover every cell");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(empty), "Undo overlapping paste and movement");
         ui.ClickMap(2000, 128); ui.Key(46);
         Check(view.Document.Fruits.Count == 1 && view.Document.DtbGrids.Single().Cuts.Count == 1,
             "A fully overlapping lane keeps all cells hidden after deletion");
@@ -582,6 +626,9 @@ internal static class AspireTests
         ui.DownMap(1500, 160); ui.MoveMap(1500, 384); ui.UpMap(1500, 384);
         Check(view.Document.Fruits.All(f => f.TimeMs != 1500 || f.X != 384) && !view.ErrorVisible,
             "Assist palette survives a recut while legacy droplets refresh");
+        ui.Key('C', ctrl: true); ui.Key('V', ctrl: true);
+        Check(view.Document.DtbGrids.Single().Cuts.Count == 3 && !view.ErrorVisible
+            && ui.Canvas.Texts.Any(t => t.Value == "3 / 3"), "Keep the pasted cut selected through droplet refresh");
         ui.DownMap(2000, 490); ui.MoveMap(1800, 360); ui.UpMap(1800, 360);
         Check(view.SelectedObjectIds.Count > 0 && view.SelectedObjectIds.All(id => view.Document.Fruits.Any(f => f.Id == id))
             && !view.ErrorVisible && view.PrepareFileOperation(), "Deferred grid refresh selects only live parents");
@@ -611,6 +658,76 @@ internal static class AspireTests
             view.Document.Tracks.Select(t => t.Dtb?.Group).Distinct().Count() == 2, "Independent paste group");
         ui.Key(46);
         Check(view.Document.ContentEquals(original), "Delete pasted element without the original");
+
+        void CheckPathMovement()
+        {
+            var source = crossed.DtbGrids.Single();
+            var line = source.Cuts[1].Path;
+            double x = CurveMath.PositionAtTime(line, 1750);
+            ui.ClickMap(1750, x);
+            ui.DownMap(1750, x); ui.MoveMap(1875, x + 128);
+            Check(view.Document.ContentEquals(crossed) && !view.CanCopySelection, "Whole cut preview is detached");
+            ui.Key(27); ui.UpMap(1875, x + 128);
+            Check(view.Document.ContentEquals(crossed), "Cancel whole cut movement");
+            ui.DownMap(1750, x); ui.MoveMap(1875, x + 128); ui.UpMap(1875, x + 128);
+            var moved = view.Document.DeepClone();
+            var frame = moved.DtbGrids.Single();
+            Check(frame.Start == source.Start && frame.End == source.End && frame.Cuts.Count == 2
+                && frame.Cuts[1].Path.Id == line.Id && frame.Cuts[1].Path.Nodes.Zip(line.Nodes).All(pair =>
+                    Math.Abs(pair.First.TimeMs - pair.Second.TimeMs - 125) < .01 && Math.Abs(pair.First.X - pair.Second.X - 128) < .01),
+                "Drag only the selected line in time and X");
+            var expected = grid.Fruits.Where(f => f.Dtb is not null && frame.Cuts.Any(c =>
+                Math.Abs(f.X - CurveMath.PositionAtTime(c.Path, f.TimeMs)) < c.Gap / 2)).Select(f => f.Id).ToHashSet();
+            Check(expected.SetEquals(frame.Hidden.Select(f => f.Id)) && moved.Fruits.Count + expected.Count == grid.Fruits.Count
+                && moved.Fruits.Select(f => f.Id).ToHashSet().SetEquals(grid.Fruits.Select(f => f.Id).Except(expected))
+                && moved.Fruits.Any(f => f.X == 256 && f.TimeMs == 1875)
+                && moved.Fruits.All(f => f.X != 192 || f.TimeMs != 1500), "Restore free cells and retain intersections");
+            ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(crossed), "Undo whole cut drag");
+            ui.Key('Y', ctrl: true); Check(view.Document.ContentEquals(moved), "Redo whole cut drag");
+            ui.Key('Z', ctrl: true);
+
+            string clipboard = "";
+            view.RequestCopyText = text => clipboard = text;
+            view.RequestPasteObjects = () => view.PasteClipboardText(clipboard);
+            ui.ClickMap(1500, 160);
+            Check(view.CanCopySelection, "Can copy a single path");
+            ui.Key('C', ctrl: true);
+            Check(view.CanPasteSelection && clipboard.Contains(L.Get("dtb.carve")) && view.Document.ContentEquals(crossed),
+                "Copy path independently of the grid");
+            SetDimension("dtb.gap", 48);
+            ui.Key('V', ctrl: true);
+            var copy = view.Document.DtbGrids.Single().Cuts.Last();
+            var original = source.Cuts[0];
+            Check(ui.Canvas.Texts.Any(t => t.Value == "3 / 3") && copy.Path.Id != original.Path.Id && copy.Gap == original.Gap
+                && copy.Path.Nodes.Zip(original.Path.Nodes).All(pair => pair.First.Id != pair.Second.Id
+                    && pair.First.TimeMs == pair.Second.TimeMs && pair.First.X == pair.Second.X + 64
+                    && pair.First.HandleIn == pair.Second.HandleIn && pair.First.HandleOut == pair.Second.HandleOut),
+                "Paste an independent path snapshot one step away and focus it " + view.StatusMessage);
+            ui.Key(46);
+            Check(view.Document.DtbGrids.Single().Cuts.Select(c => c.Gap).SequenceEqual([48d, 128d]), "Delete only pasted cut");
+            ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+            Check(view.Document.ContentEquals(crossed), "Undo path paste and width");
+            Mode(3, "dtb.rect");
+            ui.DownMap(4000, 490); ui.MoveMap(3000, 84); ui.UpMap(3000, 84);
+            var two = view.Document.DeepClone();
+            ui.Key('1');
+            Check(!view.PasteSelection() && view.Document.ContentEquals(two), "A cut requires a selected target");
+            ui.ClickMap(3500, 448); ui.Key('V', ctrl: true);
+            var result = view.Document.DeepClone();
+            var destination = result.DtbGrids.Last();
+            var pastedCut = destination.Cuts.Single();
+            Check(pastedCut.Path.Id != copy.Path.Id && pastedCut.Gap == original.Gap
+                && pastedCut.Path.Nodes.Zip(original.Path.Nodes).All(pair =>
+                    Math.Abs(pair.First.TimeMs - pair.Second.TimeMs - 2000) < .001 && Math.Abs(pair.First.X - pair.Second.X - 64) < .001)
+                && destination.Hidden.Any(f => f.TimeMs == 3500 && f.X == 192)
+                && result.DtbGrids[0].Hidden.Select(f => f.Id).SequenceEqual(source.Hidden.Select(f => f.Id))
+                && ProjectSerializer.Read(ProjectSerializer.Serialize(result)).ContentEquals(result),
+                "Paste into another grid using its time and X origin without touching the source");
+            ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(two), "Undo cross-grid paste");
+            ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(crossed), "Undo destination grid");
+            view.RequestCopyText = null;
+            view.RequestPasteObjects = null;
+        }
 
         void Mode(int index, string key)
         {

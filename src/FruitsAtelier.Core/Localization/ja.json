@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "パスを削除",
   "dtb.selectGrid": "グリッドを選択",
   "dtb.selectPath": "パスを選択",
+  "dtb.pathCopied": "パスをコピーしました。貼り付け先のグリッドを選択してください。",
+  "dtb.pathPasted": "パスを貼り付けました。線をドラッグして移動できます。",
   "dtb.resizeGrid": "グリッドのサイズ変更",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

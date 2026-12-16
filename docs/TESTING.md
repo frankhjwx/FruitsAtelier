@@ -1896,16 +1896,19 @@ window and exercises cancellation at its supported sizes and DPI scales.
 Medium defaults, fixed spacing, Pen, Legacy and Freehand corridors, four side
 fills across red lines, grouped selection, inspector edits, break, copy,
 project persistence, corridor handles, control insertion, red segment
-boundaries, intersecting cuts, restored cells,
-empty rectangles, independent cut selection, path widths and deletion,
-grid corner resizing, brush edits, grid membership during asynchronous
-droplet refresh, simultaneous slider export, dodge
-routing, gesture cancellation, free and snapped fills with canvas snap off,
+boundaries, intersecting cuts, restored cells, empty rectangles,
+independent cut selection, whole-path dragging, path widths and deletion,
+copying paths within and between grids, overlapping duplicates, grid
+corner resizing, brush edits, grid membership during asynchronous
+droplet refresh, simultaneous slider export, dodge routing, gesture
+cancellation, free and snapped fills with canvas snap off,
 image masks, history and exported red timing in English and Chinese.
 `--aspire-performance` compares regular placement, DTB rows and curved
 corridors on a mixed map with preview open. It measures cold load, route
 preparation, warm pointer and recording-canvas work, commit, the first
-following paint and dragging a placed corridor anchor.
+following paint and dragging a placed corridor anchor. It also measures
+pointer dispatch and painting while moving a 2,048-point brush stroke
+across a 4,096-cell grid.
 
 `Core.Tests --slider-bpm-check` checks presets and custom multipliers, unchanged
 FSlider targets and native geometry, independent neighbour timing, equal-BPM
@@ -1921,8 +1924,8 @@ plus recording-canvas frame CPU time and allocation. Native presentation is excl
 `FruitsAtelier.App --render-check --slider-bpm-render-check` launches the native
 Windows renderer, exercises the Aspire palette and default multiplier input,
 and captures DTB rows, corridors, inspector, grid tools, cut controls,
-drag and brush previews, freehand and image fills, settings and menus
-at narrow and ordinary window sizes under
+pasted paths, whole-path and brush previews, freehand and image fills,
+settings and menus at narrow and ordinary window sizes under
 `artifacts/tests/slider-bpm/native`.
 
 `App.Tests --library-cold-existing-check` scans the currently selected Songs directory into a new temporary index, pauses the full scan before completion, and verifies names and drawing, including a cards-only startup preview. It reads source files without modifying them.

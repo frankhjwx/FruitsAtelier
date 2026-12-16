@@ -14,7 +14,7 @@ public sealed partial class EditorView
         Guid[] Objects, Guid[] Anchors, Guid Selection, Guid SelectedTrack, DragKind SelectedPart, Tool Tool,
         int FirstTab, int[] TabOrder, bool ManualTabOrder, Guid[] Pinned, string Status,
         double TimeZoom, double PanX, double OsuZoom, double OsuPanX, double OsuPanY, double LazerPanX,
-        MapDocument? Clipboard, Guid? ClipboardDifficulty, string ClipboardText,
+        MapDocument? Clipboard, Guid? ClipboardDifficulty, string ClipboardText, CutClipboard? CopiedCut,
         double LazerZoom, double LazerTimeZoom, double LazerTimelineZoom);
     private PatternReturnSession? patternReturnSession, retainedPatternProject;
     private PatternSnapshot? editingPattern;
@@ -194,7 +194,7 @@ public sealed partial class EditorView
         objectSelection.ToArray(), anchorSelection.ToArray(), selection, selectedTrack, selectedPart, tool,
         firstDifficultyTab, difficultyTabOrder.ToArray(), difficultyTabsManuallyOrdered, pinnedDifficulties.ToArray(), StatusMessage,
         canvasTimeZoom, canvasPanX, osuCanvasZoom, osuCanvasPanX, osuCanvasPanY, lazerPanX,
-        objectClipboard, clipboardDifficulty, ObjectClipboardText, lazerZoomTarget, lazerTimeZoomTarget, lazerTimelineTarget);
+        objectClipboard, clipboardDifficulty, ObjectClipboardText, copiedCut, lazerZoomTarget, lazerTimeZoomTarget, lazerTimelineTarget);
 
     private void ExitPatternEditing()
     {
@@ -239,7 +239,7 @@ public sealed partial class EditorView
         osuCanvasZoom = saved.OsuZoom; osuCanvasPanX = saved.OsuPanX; osuCanvasPanY = saved.OsuPanY; lazerPanX = saved.LazerPanX;
         lazerZoomFrom = lazerZoomTarget = saved.LazerZoom; lazerTimeZoomFrom = lazerTimeZoomTarget = saved.LazerTimeZoom;
         lazerTimelineFrom = lazerTimelineTarget = saved.LazerTimelineZoom;
-        objectClipboard = saved.Clipboard; clipboardDifficulty = saved.ClipboardDifficulty; ObjectClipboardText = saved.ClipboardText;
+        objectClipboard = saved.Clipboard; clipboardDifficulty = saved.ClipboardDifficulty; ObjectClipboardText = saved.ClipboardText; copiedCut = saved.CopiedCut;
         objectSelection.Clear(); objectSelection.UnionWith(saved.Objects);
         anchorSelection.Clear(); anchorSelection.UnionWith(saved.Anchors);
         selection = saved.Selection; selectedTrack = saved.SelectedTrack; selectedPart = saved.SelectedPart; tool = saved.Tool;

@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Burahin ang landas",
   "dtb.selectGrid": "Piliin ang grid",
   "dtb.selectPath": "Pumili ng landas",
+  "dtb.pathCopied": "Nakopya ang landas. Pumili ng grid at i-paste ito.",
+  "dtb.pathPasted": "Na-paste ang landas. I-drag ang linya para ilipat ito.",
   "dtb.resizeGrid": "Baguhin ang laki ng grid",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

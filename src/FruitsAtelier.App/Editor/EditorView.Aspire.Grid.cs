@@ -96,10 +96,18 @@ public sealed partial class EditorView
         return false;
     }
 
+    private void SetCutSource(Fruit[] cells)
+    {
+        // Visible and hidden cells are stored separately. Merge them in time
+        // order once so each brush segment only visits nearby rows.
+        Array.Sort(cells, static (a, b) => a.TimeMs.CompareTo(b.TimeMs));
+        cutSource = cells;
+    }
+
     private void PrepareCut(DtbGrid grid, DtbCut? moving = null, int movingIndex = -1)
     {
         gridTarget = grid.Group;
-        cutSource = Document.Fruits.Where(f => f.Dtb?.Group == grid.Group).Concat(grid.Hidden).ToArray();
+        SetCutSource(Document.Fruits.Where(f => f.Dtb?.Group == grid.Group).Concat(grid.Hidden).ToArray());
         previouslyHidden.Clear();
         foreach (var f in grid.Hidden) previouslyHidden.Add(f.Id);
         otherCuts.Clear();
@@ -161,9 +169,16 @@ public sealed partial class EditorView
         double dx = b.X - a.X, dy = (b.TimeMs - a.TimeMs) * scale;
         double length = dx * dx + dy * dy, radius = gap / 2;
         double min = Math.Min(a.TimeMs, b.TimeMs) - radius / scale, max = Math.Max(a.TimeMs, b.TimeMs) + radius / scale;
-        foreach (var fruit in cutSource)
+        int first = 0, end = cutSource.Length;
+        while (first < end)
         {
-            if (fruit.TimeMs < min || fruit.TimeMs > max) continue;
+            int middle = (first + end) / 2;
+            if (cutSource[middle].TimeMs < min) first = middle + 1;
+            else end = middle;
+        }
+        for (int i = first; i < cutSource.Length && cutSource[i].TimeMs <= max; i++)
+        {
+            var fruit = cutSource[i];
             double x = fruit.X - a.X, y = (fruit.TimeMs - a.TimeMs) * scale;
             double u = length == 0 ? 0 : Math.Clamp((x * dx + y * dy) / length, 0, 1);
             x -= dx * u; y -= dy * u;
@@ -223,10 +238,11 @@ public sealed partial class EditorView
         ApplyCut(moving, cut);
     }
 
-    private void ApplyCut(DtbCut? moving, DtbCut? cut)
+    private bool ApplyCut(DtbCut? moving, DtbCut? cut, bool paste = false)
     {
+        bool applied = false;
         int count = cutIds.Count(id => !previouslyHidden.Contains(id));
-        if (moving is null && cutIds.Count == 0) StatusMessage = L.Get("dtb.noCut");
+        if (!paste && moving is null && cutIds.Count == 0) StatusMessage = L.Get("dtb.noCut");
         else if (Edit(L.Get(cut is null ? "dtb.deletePath" : "dtb.carve"), () =>
         {
             var grid = Document.DtbGrids.Find(g => g.Group == gridTarget);
@@ -250,11 +266,14 @@ public sealed partial class EditorView
             Document.Fruits.AddRange(restored);
         }))
         {
-            if (moving is null) { StatusMessage = L.Get("dtb.cut", count); Select(Guid.Empty); }
+            applied = true;
+            if (paste) { SelectCut(dtbFrames[gridTarget], cut!.Path.Id); StatusMessage = L.Get("dtb.pathPasted"); }
+            else if (moving is null) { StatusMessage = L.Get("dtb.cut", count); Select(Guid.Empty); }
             else if (cut is null) { Select(Guid.Empty); StatusMessage = L.Get("dtb.deletePath"); }
         }
         cutSource = [];
         cutIds.Clear();
         ClearAspireGesture();
+        return applied;
     }
 }

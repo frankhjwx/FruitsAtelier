@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Pad verwijderen",
   "dtb.selectGrid": "Raster kiezen",
   "dtb.selectPath": "Pad kiezen",
+  "dtb.pathCopied": "Pad gekopieerd. Selecteer een raster en plak het pad.",
+  "dtb.pathPasted": "Pad geplakt. Sleep de lijn om het pad te verplaatsen.",
   "dtb.resizeGrid": "Rastergrootte wijzigen",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

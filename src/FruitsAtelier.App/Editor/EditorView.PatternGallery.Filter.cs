@@ -15,7 +15,7 @@ public sealed partial class EditorView
     internal Rect PatternGalleryManageTagsMenuBounds => contextItems.Count > 0 && contextItems[0].Actions is { Length: 3 }
         ? ContextActionBounds(0, 2) : default;
     private bool GallerySearchFocused => textEditor.Field == "gallery:search" && PatternGalleryInputAvailable;
-    private bool CanSavePatternSelection => CanCopySelection && !PatternEditingActive && !PatternEditingBusy
+    private bool CanSavePatternSelection => CanCopyObjects && !PatternEditingActive && !PatternEditingBusy
         && galleryIoTask is null && RequestPatternName is not null;
     private bool CanEditGalleryTags => galleryStore is not null && galleryIoTask is null && !PatternEditingActive && !PatternEditingBusy;
 

@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "删除路径",
   "dtb.selectGrid": "选中矩形",
   "dtb.selectPath": "选择路径",
+  "dtb.pathCopied": "已复制路径，选中目标矩形即可粘贴。",
+  "dtb.pathPasted": "已粘贴路径，拖动线身即可整体移动。",
   "dtb.resizeGrid": "调整矩形范围",
   "dtb.break": "打散元件",
   "dtb.neither": "左右都镂空",

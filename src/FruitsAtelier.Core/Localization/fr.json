@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Supprimer le tracé",
   "dtb.selectGrid": "Choisir la grille",
   "dtb.selectPath": "Choisir un tracé",
+  "dtb.pathCopied": "Tracé copié. Sélectionnez une grille et collez-le.",
+  "dtb.pathPasted": "Tracé collé. Faites glisser la ligne pour le déplacer.",
   "dtb.resizeGrid": "Redimensionner la grille",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

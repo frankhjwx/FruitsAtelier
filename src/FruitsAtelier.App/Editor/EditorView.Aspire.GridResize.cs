@@ -100,7 +100,7 @@ public sealed partial class EditorView
         }
         if (resize.Untested.Count > 0)
         {
-            cutSource = resize.Untested.ToArray();
+            SetCutSource(resize.Untested.ToArray());
             foreach (var cut in resize.Grid.Cuts) AddCut(cut, cutIds);
             resize.Untested.Clear();
         }

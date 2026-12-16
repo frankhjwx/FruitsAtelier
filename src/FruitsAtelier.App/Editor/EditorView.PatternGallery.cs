@@ -142,7 +142,7 @@ public sealed partial class EditorView
 
     public void SaveSelectionToPatternGallery(string name)
     {
-        if (galleryStore is not { } store || galleryIoTask is not null || !CanCopySelection) return;
+        if (galleryStore is not { } store || galleryIoTask is not null || !CanCopyObjects) return;
         var source = Document.DeepClone();
         var ids = ClipboardSelectedParentIds().ToArray();
         string? sourcePath = GallerySourcePath();
@@ -159,7 +159,7 @@ public sealed partial class EditorView
     {
         if (galleryStore is null && !string.IsNullOrWhiteSpace(LibrarySettings.Workspace))
             ConfigurePatternGallery(Path.Combine(LibrarySettings.Workspace, "Patterns"));
-        if (!CanCopySelection || galleryStore is not { } store || galleryIoTask is not null) return;
+        if (!CanCopyObjects || galleryStore is not { } store || galleryIoTask is not null) return;
         // The name prompt may outlive the current selection or difficulty.
         var source = Document.DeepClone();
         var ids = ClipboardSelectedParentIds().ToArray();

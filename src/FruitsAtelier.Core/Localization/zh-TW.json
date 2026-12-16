@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "刪除路徑",
   "dtb.selectGrid": "選取矩形",
   "dtb.selectPath": "選取路徑",
+  "dtb.pathCopied": "已複製路徑，選取目標矩形即可貼上。",
+  "dtb.pathPasted": "已貼上路徑，拖曳線條即可移動整條路徑。",
   "dtb.resizeGrid": "調整矩形範圍",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

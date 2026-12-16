@@ -456,12 +456,15 @@ screen path while editing and retain the full curve geometry on commit.
 Corridor sides, grid rectangles and snapped shapes reuse a beat-grid
 buffer from the current timing lookup. Cut previews use a snapshot of
 the target grid and evaluate a curve once per occupied time. Brush moves
-test the latest stroke segment. A control drag snapshots the other cuts'
-combined coverage once. The preview evaluates only the moving curve or
-the brush segments touching the moving point. It uses detached geometry
-until pointer release. A grid corner drag retains existing cells and tests
-only newly exposed candidates against all cuts. The element, frame and
-wall index uses document identity and content revision. A pending droplet
+test the latest stroke segment. A path or control drag snapshots the other
+cuts' combined coverage once. Moving a control evaluates the moving curve
+or the brush segments touching that point. Translating a path reuses a
+detached copy and applies the displacement to the original anchors on
+each move. Brush segments use binary search on the cells sorted by time
+and test only rows within reach. The gesture commits at pointer release.
+A grid corner drag retains existing cells and tests only newly exposed
+candidates against all cuts. The element, frame and wall index uses
+document identity and content revision. A pending droplet
 refresh also invalidates this index because the edited parents are visible
 to the selection and sound controls before the history revision advances.
 Shape gestures reuse scan-line and point buffers. Image masks decode on

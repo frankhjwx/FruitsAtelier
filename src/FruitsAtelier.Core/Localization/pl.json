@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Usuń ścieżkę",
   "dtb.selectGrid": "Wybierz siatkę",
   "dtb.selectPath": "Wybierz ścieżkę",
+  "dtb.pathCopied": "Skopiowano ścieżkę. Wybierz siatkę i wklej ścieżkę.",
+  "dtb.pathPasted": "Wklejono ścieżkę. Przeciągnij linię, aby ją przesunąć.",
   "dtb.resizeGrid": "Zmień rozmiar siatki",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

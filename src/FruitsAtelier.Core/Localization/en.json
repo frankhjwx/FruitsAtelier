@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Delete path",
   "dtb.selectGrid": "Select grid",
   "dtb.selectPath": "Select path",
+  "dtb.pathCopied": "Path copied. Select a grid and paste.",
+  "dtb.pathPasted": "Path pasted. Drag the line to move it.",
   "dtb.resizeGrid": "Resize grid",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

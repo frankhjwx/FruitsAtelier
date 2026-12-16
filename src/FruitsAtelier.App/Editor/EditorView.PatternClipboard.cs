@@ -16,6 +16,7 @@ public sealed partial class EditorView
         try
         {
             copiedPatternText = PatternClipboard.Encode(pattern);
+            copiedCut = null;
             RequestCopyText?.Invoke(copiedPatternText);
             StatusMessage = L.Get("editor.status.objectsCopied", pattern.ObjectCount);
         }

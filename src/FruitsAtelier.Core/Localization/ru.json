@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Удалить путь",
   "dtb.selectGrid": "Выбрать сетку",
   "dtb.selectPath": "Выбрать путь",
+  "dtb.pathCopied": "Путь скопирован. Выберите сетку и вставьте путь.",
+  "dtb.pathPasted": "Путь вставлен. Перетащите линию, чтобы переместить его.",
   "dtb.resizeGrid": "Изменить размер сетки",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

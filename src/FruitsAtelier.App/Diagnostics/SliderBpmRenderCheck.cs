@@ -100,6 +100,17 @@ internal static class SliderBpmRenderCheck
                 editor.PointerMove(midX - field.Width * .2f, ay, false, false); Paint("cut-move");
                 editor.KeyDown(27, false, false); Paint();
                 Click(ax, ay); Paint("path-inspector");
+                editor.KeyDown('C', true, false); editor.KeyDown('V', true, false); Paint("cut-paste");
+                var duplicate = editor.Document.DtbGrids.Single().Cuts[1].Path;
+                double time = (duplicate.Nodes[0].TimeMs * 3 + duplicate.Nodes[1].TimeMs) / 4;
+                float bodyX = field.X + field.Width * (float)CurveMath.PositionAtTime(duplicate, time) / 512;
+                float bodyY = field.Bottom - (float)((time - editor.ViewStartMs) * editor.PixelsPerMs);
+                editor.PointerDown(bodyX, bodyY, 0, false, false);
+                editor.PointerMove(bodyX - field.Width * .14f, bodyY, false, false); Paint("cut-translate");
+                editor.PointerUp(bodyX - field.Width * .14f, bodyY, 0); Paint();
+                if (editor.Document.DtbGrids.Single().Cuts[1].Path.Nodes[0].X == duplicate.Nodes[0].X)
+                    throw new InvalidOperationException("DTB whole path drag");
+                editor.KeyDown('Z', true, false); editor.KeyDown('Z', true, false); Paint();
                 var frame = editor.Document.DtbGrids.Single();
                 float cornerX = field.X + field.Width * (float)frame.End.X / 512;
                 float cornerY = field.Bottom - (float)((frame.End.TimeMs - editor.ViewStartMs) * editor.PixelsPerMs);

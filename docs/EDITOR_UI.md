@@ -2538,8 +2538,21 @@ paths. Edit **Gap** and press Enter to change the selected width. Use
 **Delete path** or Delete to remove just that route. Each edit restores
 fruits only where no other path or brush stroke covers the cell.
 
-Drag anchors or handles as for a corridor. Brush strokes have movable
-points. Crosses mark fruits to remove and teal dots show fruits to restore.
+Drag the line of the selected path to move it as a unit. The first anchor
+follows the canvas beat and X snap settings. Brush strokes move freely.
+Drag a visible anchor or handle to reshape the path. Crosses mark fruits
+to remove and teal dots show fruits to restore. Escape cancels the drag.
+
+Press Ctrl+C on a selected path or brush stroke. Press Ctrl+V to duplicate
+it in the same rectangle, or select another rectangle before pasting.
+The copy keeps its shape, duration and **Gap** and becomes the selected
+path. In the same rectangle it shifts one **Step** toward the side with
+more room. Between rectangles it keeps its offset from the left edge and
+earliest time. If that puts the path centre outside the destination on
+either axis, the copy is centred on that axis. The playfield and song
+limits can shorten the shift. Moving or deleting the copy keeps all
+overlapping cuts intact.
+
 Click **Select grid** or press Escape to return to the rectangle. Its
 **Select path** button also reaches paths outside the current frame.
 Drag any corner to change the bounds freely while keeping the opposite

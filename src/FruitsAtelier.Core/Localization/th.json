@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "ลบเส้นทาง",
   "dtb.selectGrid": "เลือกกริด",
   "dtb.selectPath": "เลือกเส้นทาง",
+  "dtb.pathCopied": "คัดลอกเส้นทางแล้ว เลือกกริดแล้ววางเส้นทาง",
+  "dtb.pathPasted": "วางเส้นทางแล้ว ลากเส้นเพื่อย้ายเส้นทาง",
   "dtb.resizeGrid": "ปรับขนาดกริด",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

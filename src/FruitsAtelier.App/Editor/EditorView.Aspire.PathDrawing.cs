@@ -125,6 +125,13 @@ public sealed partial class EditorView
         }
     }
 
+    private static bool ShowBrushPoint(ref (float X, float Y) last, (float X, float Y) point, bool end)
+    {
+        if (!end && Math.Abs(point.X - last.X) + Math.Abs(point.Y - last.Y) < 22) return false;
+        last = point;
+        return true;
+    }
+
     private void DrawPathControls(ICanvas c, CurveTrack path, bool brush, bool active, double offset = 0, bool corridor = false)
     {
         float dx = (float)offset * PlayfieldScale;
@@ -144,12 +151,11 @@ public sealed partial class EditorView
                 last = p;
             }
         }
-        float lastX = float.MinValue, lastY = float.MinValue;
+        (float X, float Y) previous = (float.MinValue, float.MinValue);
         foreach (var node in path.Nodes)
         {
             var p = Screen(Point(node));
-            if (brush && node != path.Nodes[^1] && Math.Abs(p.X - lastX) + Math.Abs(p.Y - lastY) < 22) continue;
-            lastX = p.X; lastY = p.Y;
+            if (brush && !ShowBrushPoint(ref previous, p, node == path.Nodes[^1])) continue;
             if (p.Y < plot.Y - 8 || p.Y > plot.Bottom + 8) continue;
             c.Circle(p.X + dx, p.Y, active ? 6 : 4, Background);
             if (corridor && active && node != path.Nodes[0] && node != path.Nodes[^1])

@@ -124,7 +124,7 @@ public sealed partial class EditorView
                 var controls = PathControls(cut.Path, brush);
                 Test(cut.Path, controls, null, grid, cut, 0, selectedCut == cut);
                 float distance = CutDistance(cut, x, y);
-                if (distance < lineDistance)
+                if (distance < lineDistance || distance == lineDistance && selectedCut == cut)
                 {
                     lineDistance = distance;
                     focus = grid.Group;
@@ -145,6 +145,11 @@ public sealed partial class EditorView
         var id = hit?.Corridor?.Group ?? target?.Group ?? focus;
         if (dtbMembers.TryGetValue(id, out var parents) && !CanSelectCollaborationObject(parents[0])) return true;
         var pathId = hit is null ? focusPath : hit.Cut?.Path.Id ?? Guid.Empty;
+        if (hit is null && pathId != Guid.Empty && FocusedPath(dtbFrames[id]) is { } body && body.Path.Id == pathId)
+        {
+            target = dtbFrames[id];
+            hit = new(body.Path, null, body, [], -1, 0);
+        }
         if (pathId != Guid.Empty) SelectCut(dtbFrames[id], pathId);
         else SelectDtbGroup(id);
         if (dtbFrames.ContainsKey(id)) gridTarget = id;
@@ -162,11 +167,13 @@ public sealed partial class EditorView
         void Test(CurveTrack path, List<SliderVertex> controls, DtbElement? corridor, DtbGrid? grid,
             DtbCut? cut, double offset, bool active)
         {
+            (float X, float Y) last = (float.MinValue, float.MinValue);
             for (int i = 0; i < controls.Count; i++)
             {
                 var v = controls[i];
                 if (!active && v.Type is null) continue;
                 var p = Screen(v.Point);
+                if (cut is { BrushScale: > 0 } && !ShowBrushPoint(ref last, p, i == controls.Count - 1)) continue;
                 float dx = p.X + (float)offset * PlayfieldScale - x, dy = p.Y - y;
                 float distance = MathF.Sqrt(dx * dx + dy * dy);
                 if (distance > 7) continue;
@@ -207,8 +214,25 @@ public sealed partial class EditorView
         mouseX = x; mouseY = y;
         if (gridResize is { } resize) { MoveGridResize(resize, x, y); return; }
         if (pathDrag is not { } edit) return;
+        if (Math.Abs(x - dragStartX) + Math.Abs(y - dragStartY) < 2) { pathPreview = null; return; }
+        if (edit.Index < 0 && edit.Cut is { } body)
+        {
+            var delta = Transform.ToMap(x, y) - Transform.ToMap(dragStartX, dragStartY);
+            if (body.BrushScale == 0)
+            {
+                var start = Point(edit.Original.Nodes[0]);
+                var next = start + delta;
+                double time = snap ? SnapTiming().Snap(next.TimeMs, divisor) : next.TimeMs;
+                delta = new(Math.Abs(y - dragStartY) < 1 ? 0 : time - start.TimeMs,
+                    Math.Abs(x - dragStartX) < 1 ? 0 : SnapX(next.X) - start.X);
+            }
+            pathPreview ??= edit.Original.DeepClone();
+            if (!TranslateCut(edit.Original, pathPreview, delta)) { pathPreview = null; return; }
+            cutIds.Clear();
+            AddCut(body with { Path = pathPreview }, cutIds);
+            return;
+        }
         pathPreview = null;
-        if (Math.Abs(x - dragStartX) + Math.Abs(y - dragStartY) < 2) return;
         var v = edit.Controls[edit.Index];
         bool endpoint = edit.Index == 0 || edit.Index == edit.Controls.Count - 1;
         var p = v.Type is not null && edit.Cut is not { BrushScale: > 0 }

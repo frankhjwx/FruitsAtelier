@@ -2045,6 +2045,8 @@
   "dtb.deletePath": "Eliminar ruta",
   "dtb.selectGrid": "Elegir cuadrícula",
   "dtb.selectPath": "Elegir ruta",
+  "dtb.pathCopied": "Ruta copiada. Selecciona una cuadrícula y pega la ruta.",
+  "dtb.pathPasted": "Ruta pegada. Arrastra la línea para moverla.",
   "dtb.resizeGrid": "Redimensionar cuadrícula",
   "dtb.break": "Break apart",
   "dtb.neither": "Hollow both sides",

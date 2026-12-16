@@ -12,11 +12,12 @@ public sealed partial class EditorView
     public string ObjectClipboardText { get; private set; } = "";
     private (Guid Id, int EventIndex, int Flags, bool IsBanana, double Offset)[] comboEntries = [];
 
-    private void StoreClipboard(MapDocument snapshot, string text)
+    private void StoreClipboard(MapDocument? snapshot, string text, CutClipboard? path = null)
     {
         copiedPatternText = null;
+        copiedCut = path;
         objectClipboard = snapshot;
-        clipboardDifficulty = difficulties[activeDifficulty].Id;
+        clipboardDifficulty = snapshot is null ? null : difficulties[activeDifficulty].Id;
         ObjectClipboardText = text;
         RequestCopyText?.Invoke(text);
     }
@@ -103,7 +104,9 @@ public sealed partial class EditorView
 
     private bool ClipboardInteractionReady => draftTrack == Guid.Empty && draftBanana == Guid.Empty && drag == DragKind.None && editField < 0;
 
-    public bool CanCopySelection
+    public bool CanCopySelection => CanCopyObjects || ClipboardInteractionReady && SelectedCutGrid() is not null;
+
+    private bool CanCopyObjects
     {
         get
         {
@@ -115,18 +118,24 @@ public sealed partial class EditorView
         }
     }
 
-    public bool CanPasteSelection => ClipboardInteractionReady && objectClipboard is not null;
+    public bool CanPasteSelection => ClipboardInteractionReady && (objectClipboard is not null || copiedCut is not null);
 
     private bool CanCopyTimestamp => ClipboardInteractionReady && tool == Tool.Select
         && ClipboardSelectedParentIds().Count == 0;
 
     public bool CopySelection()
     {
+        if (ClipboardInteractionReady && SelectedCutGrid() is { } grid && FocusedPath(grid) is { } cut)
+        {
+            var copy = cut with { Path = cut.Path.DeepClone() };
+            StoreClipboard(null, Time(cut.Path.Nodes[0].TimeMs) + " - " + L.Get(cut.BrushScale > 0 ? "dtb.brush" : "dtb.carve"),
+                new(copy, grid.Group, GridOrigin(grid)));
+            StatusMessage = L.Get("dtb.pathCopied");
+            return true;
+        }
         if (CanCopyTimestamp)
         {
-            objectClipboard = null; clipboardDifficulty = null; copiedPatternText = null;
-            ObjectClipboardText = Time(playhead) + " - ";
-            RequestCopyText?.Invoke(ObjectClipboardText);
+            StoreClipboard(null, Time(playhead) + " - ");
             StatusMessage = L.Get("editor.status.timestampCopied");
             return true;
         }
@@ -163,6 +172,7 @@ public sealed partial class EditorView
             StatusMessage = ClipboardInteractionReady ? L.Get("editor.error.clipboardEmpty") : L.Get("editor.status.finishBeforePaste");
             return false;
         }
+        if (objectClipboard is null && copiedCut is { } path) return PasteCut(path);
         // A paste can be the first action after switching difficulties. The
         // validation worker needs a committed canvas to display until it finishes.
         if (renderedTiming is null) EnsureConversion();
@@ -317,7 +327,7 @@ public sealed partial class EditorView
     private bool TryCopySnapshot(out MapDocument? snapshot)
     {
         snapshot = null;
-        if (!CanCopySelection)
+        if (!CanCopyObjects)
         {
             StatusMessage = ClipboardInteractionReady ? L.Get("editor.error.incompleteSelection") : L.Get("editor.status.finishBeforeCopy");
             return false;
