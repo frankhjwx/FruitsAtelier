@@ -75,6 +75,7 @@ internal sealed partial class EditorWindow : IDisposable
 
     public int Run(bool renderCheck = false, string? initialPath = null, string? profileMap = null, double profileStartMs = 70000, bool testplayCheck = false, bool firstRunSetup = false, AudioSettingsRestartState? resumeAudio = null, bool hitsoundCopierCheck = false, bool screenshotCheck = false, string? difficultySwitchPath = null)
     {
+        Native.SyntheticInput = renderCheck;
         string? acknowledgementsPreviewPath = Environment.GetCommandLineArgs().Contains("--acknowledgements-preview")
             ? Path.Combine(Artifacts, "tests", "acknowledgements-preview", Guid.NewGuid().ToString("N") + ".json") : null;
         view.InitializeLibrary(!renderCheck && profileMap is null, renderCheck || profileMap is not null

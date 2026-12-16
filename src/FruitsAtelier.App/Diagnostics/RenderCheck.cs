@@ -944,25 +944,38 @@ internal static class RenderCheck
             foreach (var size in new[] { (980, 620), (1440, 900) })
             {
                 FruitsAtelier.Localization.Strings.SetLanguage(locale);
-                view.NewProject(); view.CloseLibrary(); view.SaveProject();
                 canvas.Resize(size.Item1, size.Item2, 96);
-                var deadline = Stopwatch.StartNew();
-                while (view.SynchronizationBusy && deadline.Elapsed.TotalSeconds < 15)
-                { canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End(); Thread.Sleep(5); }
-                if (!view.DiscardConfirmationVisible || view.IsDirty || view.WorkspaceSession is null)
+                view.NewProject(); view.CloseLibrary();
+                SaveAndWait();
+                if (!view.DiscardConfirmationVisible || view.WorkspaceSession?.Manifest.SongsExportOfferShown != true)
                     throw new InvalidOperationException("Workspace save did not precede the Songs export offer.");
-                canvas.Resize(size.Item1, size.Item2, 96);
-                canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End();
-                view.KeyDown(27, false, false);
+                view.KeyDown(27, false, false); view.KeyUp(27);
                 if (view.ExportVisible || view.DiscardConfirmationVisible)
                     throw new InvalidOperationException("Dismissing the Songs offer did not finish the workspace save.");
-                view.LoadWorkspace(WorkspaceProject.Open(view.WorkspaceSession.Directory));
-                view.SaveProject();
-                deadline.Restart();
-                while (view.SynchronizationBusy && deadline.Elapsed.TotalSeconds < 15)
-                { canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End(); Thread.Sleep(5); }
-                if (view.SynchronizationBusy || view.ExportVisible || view.DiscardConfirmationVisible || view.IsDirty)
+                var reopened = WorkspaceProject.Open(view.WorkspaceSession.Directory);
+                if (!reopened.Manifest.SongsExportOfferShown)
+                    throw new InvalidOperationException("Workspace did not persist the Songs export offer.");
+                view.LoadWorkspace(reopened);
+                SaveAndWait();
+                if (view.ExportVisible || view.DiscardConfirmationVisible)
                     throw new InvalidOperationException("Saving a reopened workspace repeated the Songs export offer.");
+
+                void SaveAndWait()
+                {
+                    view.SaveProject();
+                    if (!view.SynchronizationBusy) throw new InvalidOperationException("Workspace save did not start.");
+                    var deadline = Stopwatch.StartNew();
+                    // Media preparation also blocks input and shares the confirmation visibility flag.
+                    while (view.SynchronizationBusy || view.LibraryOpening)
+                    {
+                        if (deadline.Elapsed.TotalSeconds >= 15)
+                            throw new TimeoutException("Workspace save or media preparation did not finish.");
+                        canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End();
+                        if (view.ErrorVisible) throw new InvalidOperationException("Workspace save showed an error.");
+                        Thread.Sleep(5);
+                    }
+                    if (view.IsDirty) throw new InvalidOperationException("Workspace save left unsaved changes.");
+                }
             }
         }
         finally

@@ -177,8 +177,11 @@ On Windows, `FruitsAtelier.App --render-check --paint-recovery-check` exercises 
 paint, repeated polling and rendering failures, and an unavailable renderer. It
 verifies bounded error reporting, recovery-copy reopening and explicit retry,
 shortcut callback failures, modal message reentry, frame-wait failures and the
-message-reader fallback, including input reentry during playback cleanup;
-copies are stored under `artifacts/tests/paint-recovery`. These injected failures
+message-reader fallback, including input reentry during playback cleanup.
+Native render checks isolate synthetic shortcuts from physical modifier keys.
+The recovery check verifies that Home invokes the failing seek callback exactly
+once before checking the recovery screen. Copies are stored under
+`artifacts/tests/paint-recovery`. These injected failures
 test recovery boundaries independently of any particular malformed input file.
 The native check also verifies that a throwing thumbnail decoder is negatively
 cached, releases worker capacity and disposes a late result after cache retirement.
@@ -1177,7 +1180,9 @@ still blocked, so background cleanup cannot extend playback after window closure
 
 `FruitsAtelier.App.exe --render-check --workspace-save-render-check` verifies the
 once-per-project Songs export offer and repeated saves after reopening, in English
-and Chinese at two window sizes. Its workspace fixtures stay under `artifacts/`.
+and Chinese at two window sizes. It checks the persisted offer flag and waits for
+both save completion and opening media before checking for another prompt.
+Its workspace fixtures stay under `artifacts/`.
 
 `FruitsAtelier.App.exe --render-check --library-opening-render-check` holds the
 workspace project gate while a library open is pending. It verifies native

@@ -119,17 +119,19 @@ internal sealed partial class EditorWindow
         int seeks = 0, closePrompts = 0, savePrompts = 0;
         try
         {
+            var home = new Native.Message { Window = hwnd, Id = 0x0100, WParam = 36 };
             view.RequestSeek = _ => seeks++;
             using (var modal = new NativeModalScope(hwnd))
             {
                 WndProc(hwnd, 0x0100, 36, 0);
-                DispatchShortcutBeforeTranslation(new Native.Message { Window = hwnd, Id = 0x0100, WParam = 36 });
+                DispatchShortcutBeforeTranslation(home);
             }
             if (seeks != 0) throw new InvalidOperationException("Native dialog owner executed keyboard input.");
 
-            view.RequestSeek = _ => throw new InvalidOperationException("Pretranslation callback fault");
-            if (!DispatchShortcutBeforeTranslation(new Native.Message { Window = hwnd, Id = 0x0100, WParam = 36 })
-                || !view.RecoveryActive || failed)
+            view.RequestSeek = _ => { seeks++; throw new InvalidOperationException("Pretranslation callback fault"); };
+            if (!DispatchShortcutBeforeTranslation(home) || seeks != 1)
+                throw new InvalidOperationException("Home did not invoke the seek callback exactly once.");
+            if (!view.RecoveryActive || failed)
                 throw new InvalidOperationException("Pretranslation callback escaped recovery.");
             view.RequestSeek = requestSeek;
             diagnosticRecoveryClose = () => { closePrompts++; return 2; };
