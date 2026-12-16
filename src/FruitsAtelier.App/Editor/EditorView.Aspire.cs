@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
 using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
@@ -7,13 +9,17 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private readonly List<MapPoint> aspireStroke = [], aspireFruits = [];
-    private readonly List<(MapPoint Head, MapPoint Tail)> aspireWalls = [];
+    private readonly List<Vector2> corridorPath = [];
+    private Vector2[] corridorScreen = [];
+    private readonly List<double> wallOffsets = [];
 
     private void ClearAspireGesture()
     {
         aspireStroke.Clear();
         aspireFruits.Clear();
-        aspireWalls.Clear();
+        corridorPath.Clear();
+        corridorScreen = [];
+        wallOffsets.Clear();
         fillOverflow = false;
         if (drag == DragKind.Aspire) drag = DragKind.None;
     }
@@ -32,7 +38,11 @@ public sealed partial class EditorView
         ClearAspireGesture();
         drag = DragKind.Aspire;
         aspireStroke.Add(AspirePoint(x, y));
-        if (DodgeActive && tool == Tool.Fruit) FinishAspirePlacement(x, y);
+        if (DodgeActive)
+        {
+            BuildDodgeRow(aspireStroke[0]);
+            CommitAspirePlacement();
+        }
         else MoveAspirePlacement(x, y);
     }
 
@@ -54,54 +64,84 @@ public sealed partial class EditorView
         else if (aspireStroke.Count == 1) aspireStroke.Add(point);
         else aspireStroke[1] = point;
         aspireFruits.Clear();
-        aspireWalls.Clear();
-        if (DodgeActive) BuildDodgeRow(aspireStroke[0], point);
-        else FillAspireShape();
+        FillAspireShape();
     }
 
-    private void BuildDodgeRow(MapPoint head, MapPoint tail)
+    private void BuildDodgeRow(MapPoint head, CurveTrack? corridor = null)
     {
-        if (head.TimeMs > tail.TimeMs) (head, tail) = (tail, head);
-        if (tool == Tool.Slider && tail.TimeMs - head.TimeMs < 1)
-            tail = tail with { TimeMs = Math.Min(EditableDurationMs, head.TimeMs + renderedTiming!.At(head.TimeMs).BeatLengthMs) };
-        double gap = Gap / 2d;
+        aspireFruits.Clear();
+        wallOffsets.Clear();
+        corridorPath.Clear();
+        double left = head.X, right = head.X;
+        if (corridor is not null)
+        {
+            var start = Screen(head);
+            corridorPath.Add(new(start.X, start.Y));
+            for (int segment = 0; segment < corridor.Nodes.Count - 1; segment++)
+            {
+                int steps = CurveMath.SegmentKind(corridor, segment) == CurveKind.Linear ? 1 : 64;
+                for (int i = 1; i <= steps; i++)
+                {
+                    var point = CurveMath.Evaluate(corridor, segment, (double)i / steps);
+                    left = Math.Min(left, point.X);
+                    right = Math.Max(right, point.X);
+                    var screen = Screen(point);
+                    corridorPath.Add(new(screen.X, screen.Y));
+                }
+            }
+        }
+
+        int first = tool == Tool.Slider ? 1 : 0;
+        int pitch = Pitch;
         for (int sign = -1; sign <= 1; sign += 2)
         {
-            double inner = head.X + sign * gap;
+            double offset = sign * Gap / 2d;
+            double inner = head.X + offset;
             double outer = sign < 0 ? 0 : 512;
             if (inner is < 0 or > 512) continue;
+            if (tool == Tool.Slider && left + offset >= 0 && right + offset <= 512)
+                wallOffsets.Add(offset);
             double span = Math.Abs(outer - inner);
-            int intervals = (int)Math.Round(span / Pitch, MidpointRounding.AwayFromZero);
-            for (int i = 0; i <= intervals; i++)
+            if (distribution == Distribution.Even)
             {
-                if (i == 0 && tool == Tool.Slider)
-                {
-                    double end = tail.X + sign * gap;
-                    if (end is >= 0 and <= 512 && tail.TimeMs - head.TimeMs >= 1)
-                        aspireWalls.Add((new(head.TimeMs, inner), new(tail.TimeMs, end)));
-                    continue;
-                }
+                int steps = (int)(span / pitch);
+                for (int i = first; i <= steps; i++)
+                    aspireFruits.Add(new(head.TimeMs, inner + sign * i * pitch));
+                if (Math.Round(inner + sign * steps * pitch, MidpointRounding.AwayFromZero) != outer)
+                    aspireFruits.Add(new(head.TimeMs, outer));
+                continue;
+            }
+            int intervals = (int)Math.Round(span / pitch, MidpointRounding.AwayFromZero);
+            double bias = distribution == Distribution.Inner ? -.55 : .55;
+            for (int i = first; i <= intervals; i++)
+            {
                 double u = intervals == 0 ? 0 : (double)i / intervals;
-                double bias = distribution switch { Distribution.Inner => -.55, Distribution.Outer => .55, _ => 0 };
                 aspireFruits.Add(new(head.TimeMs, inner + sign * span * (u + bias * u * (1 - u))));
             }
         }
+        if (corridor is not null && wallOffsets.Count == 0) aspireFruits.Clear();
     }
 
     private void FinishAspirePlacement(float x, float y)
     {
+        MoveAspirePlacement(x, y);
+        CommitAspirePlacement();
+    }
+
+    private void CommitAspirePlacement(CurveTrack? corridor = null)
+    {
         try
         {
-            MoveAspirePlacement(x, y);
+            if (corridor is not null) BuildDodgeRow(Point(corridor.Nodes[0]), corridor);
             if (fillOverflow) { StatusMessage = L.Get("aspire.limit"); return; }
-            if (aspireFruits.Count + aspireWalls.Count == 0 || DodgeActive && tool == Tool.Slider && aspireWalls.Count == 0)
+            if (corridor is null ? aspireFruits.Count == 0 : wallOffsets.Count == 0)
             { StatusMessage = L.Get("aspire.empty"); return; }
             drag = DragKind.None;
             var occupied = Document.Fruits.Select(f => (OsuBeatmapWriter.QuantizeTime(f.TimeMs),
                 Math.Round(f.X, MidpointRounding.AwayFromZero))).ToHashSet();
             var fruits = aspireFruits.Where(p => occupied.Add((OsuBeatmapWriter.QuantizeTime(p.TimeMs),
                 Math.Round(p.X, MidpointRounding.AwayFromZero)))).Select(p => new Fruit { TimeMs = p.TimeMs, X = p.X }).ToArray();
-            if (fruits.Length + aspireWalls.Count == 0) return;
+            if (fruits.Length == 0 && corridor is null) return;
             bool previousCombo = nextFruitNewCombo;
             string label = L.Get(DodgeActive ? "aspire.dtb" : aspireBrush == AspireBrush.Draw ? "aspire.draw" : "aspire.image");
             if (!Edit(label, () =>
@@ -123,29 +163,32 @@ public sealed partial class EditorView
                     Document.Fruits.AddRange(fruits);
                     Document.DurationMs = Math.Max(Document.DurationMs, fruits[^1].TimeMs);
                 }
-                if (aspireWalls.Count > 0) AddDodgeWalls();
+                if (corridor is not null) AddDodgeWalls(corridor);
             }))
             { nextFruitNewCombo = previousCombo; return; }
             Select(Guid.Empty);
-            StatusMessage = L.Get("aspire.placed", fruits.Length, aspireWalls.Count);
+            StatusMessage = L.Get("aspire.placed", fruits.Length, wallOffsets.Count);
         }
         finally { ClearAspireGesture(); }
     }
 
-    private void AddDodgeWalls()
+    private void AddDodgeWalls(CurveTrack corridor)
     {
+        Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(corridor));
         var walls = new List<CurveTrack>();
-        foreach (var (head, tail) in aspireWalls)
+        foreach (double offset in wallOffsets)
         {
-            var track = new CurveTrack
+            var track = corridor.DeepClone();
+            track.Id = Guid.NewGuid();
+            track.DropletMode = SliderDropletMode.Derandomize;
+            track.Name = L.Get("editor.track.defaultName", Document.Tracks.Count + 1);
+            foreach (var node in track.Nodes)
             {
-                Kind = CurveKind.Linear, DropletMode = SliderDropletMode.Derandomize,
-                BpmMultiplier = Document.EnableSliderBpmMultiplier ? Document.DefaultSliderBpmMultiplier : 1,
-                Name = L.Get("editor.track.defaultName", Document.Tracks.Count + 1)
-            };
-            track.Nodes.Add(new() { TimeMs = head.TimeMs, X = head.X });
-            track.Nodes.Add(new() { TimeMs = tail.TimeMs, X = tail.X });
-            Document.DurationMs = Math.Max(Document.DurationMs, tail.TimeMs);
+                node.Id = Guid.NewGuid();
+                node.X += offset;
+                if (node.OutgoingCurve is { } curve)
+                    foreach (var control in curve.Controls) control.Id = Guid.NewGuid();
+            }
             Document.Tracks.Add(track);
             ApplyPlacementFlags(track.Id);
             walls.Add(track);
@@ -155,7 +198,7 @@ public sealed partial class EditorView
         // exported head can carry only one inherited velocity.
         var result = editorWriteCache.Convert(Document, compensateTinyDroplets);
         if (!result.Success) throw new InvalidDataException(result.Diagnostics.First());
-        double time = OsuBeatmapWriter.QuantizeTime(aspireWalls[0].Head.TimeMs);
+        double time = OsuBeatmapWriter.QuantizeTime(corridor.Nodes[0].TimeMs);
         var simultaneous = result.Sliders.Where(s => OsuBeatmapWriter.QuantizeTime(s.StartTimeMs) == time).ToArray();
         double sv = simultaneous.Max(s => s.SliderVelocityMultiplier);
         if (simultaneous.Length > 1)
@@ -168,32 +211,51 @@ public sealed partial class EditorView
 
     private void DrawAspirePlacement(ICanvas c)
     {
-        if (drag != DragKind.Aspire)
-        {
-            if (!DodgeActive || !FruitPlacementContains(mouseX, mouseY) || drag != DragKind.None || notesLocked
-                || menu >= 0 || contextItems.Count > 0 || editField >= 0 || PointerOverCanvasBackgroundDim) return;
-            var centre = AspirePoint(mouseX, mouseY);
-            aspireFruits.Clear(); aspireWalls.Clear();
-            BuildDodgeRow(centre, centre);
-        }
         float radius = CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512;
         if (DodgeActive)
         {
-            var centre = drag == DragKind.Aspire
-                ? aspireStroke[0].TimeMs <= aspireStroke[^1].TimeMs ? aspireStroke[0] : aspireStroke[^1]
-                : AspirePoint(mouseX, mouseY);
+            MapPoint centre;
+            if (draftTrack != Guid.Empty && SelectedTrack is { } draft)
+            {
+                centre = Point(draft.Nodes[0]);
+                if (!LegacyMode && !DrawingStroke && PlacementGhostPoint(corridor: true) is { } next)
+                {
+                    draft = draft.DeepClone();
+                    if (AppendDraftAnchor(draft, next, StraightPointPlacement) is not null)
+                        AssistPen(draft, StraightPointPlacement);
+                }
+                BuildDodgeRow(centre, draft);
+            }
+            else
+            {
+                if (!FruitPlacementContains(mouseX, mouseY) || drag != DragKind.None || notesLocked
+                    || menu >= 0 || contextItems.Count > 0 || editField >= 0 || PointerOverCanvasBackgroundDim) return;
+                centre = tool == Tool.Slider && PlacementGhostPoint(corridor: true) is { } start
+                    ? start : AspirePoint(mouseX, mouseY);
+                BuildDodgeRow(centre);
+            }
             var p = Screen(centre);
             float half = Gap / 2f * PlayfieldScale;
             c.Line(Math.Max(Playfield.X, p.X - half), p.Y, Math.Min(Playfield.Right, p.X + half), p.Y, Gold, 2);
             c.Line(p.X, p.Y - 5, p.X, p.Y + 5, Gold, 2);
-            foreach (var (head, tail) in aspireWalls)
+            // Native canvases cache geometry by path identity. Share one immutable path between the walls.
+            if (!CollectionsMarshal.AsSpan(corridorPath).SequenceEqual(corridorScreen))
+                corridorScreen = corridorPath.ToArray();
+            if (corridorScreen.Length > 1 && (!showTargets || !LegacyMode && !DrawingStroke))
+                c.Polyline(corridorScreen, 0, 0, 1, Gold, 1.5f, .8f);
+            foreach (double offset in wallOffsets)
             {
-                var a = Screen(head); var b = Screen(tail);
-                c.Line(a.X, a.Y, b.X, b.Y, Accent, Math.Max(2, radius * .8f), .55f);
-                c.Circle(a.X, a.Y, radius, Accent, opacity: .65f);
-                c.Circle(b.X, b.Y, radius, Accent, opacity: .65f);
+                float dx = (float)offset * PlayfieldScale;
+                if (corridorScreen.Length > 1)
+                {
+                    c.Polyline(corridorScreen, dx, 0, 1, Accent, Math.Max(2, radius * .8f), .55f);
+                    var end = corridorScreen[^1];
+                    c.Circle(end.X + dx, end.Y, radius, Accent, opacity: .65f);
+                }
+                c.Circle(p.X + dx, p.Y, radius, Accent, opacity: .65f);
             }
         }
+        else if (drag != DragKind.Aspire) return;
         else if (aspireStroke.Count > 1)
         {
             var last = Screen(aspireStroke[^1]);

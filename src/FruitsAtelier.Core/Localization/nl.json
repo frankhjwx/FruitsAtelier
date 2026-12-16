@@ -2031,7 +2031,7 @@
   "aspire.row": "Gap row",
   "aspire.walls": "Corridor",
   "aspire.rowHint": "Click the centre of the gap to fill both sides with fruits.",
-  "aspire.wallsHint": "Drag along the gap to place two sliders and a row of fruits. Click for one beat.",
+  "aspire.wallsHint": "Draw the gap centre like an FSlider. Both walls follow the curve. Hover to choose a drawing mode.",
   "aspire.gap": "Gap {0}",
   "aspire.gapHint": "Distance between the two inner note centres in playfield pixels. Catch range is {0:0.#} px. Click to type a value or hold Shift for 1 px steps.",
   "aspire.pitch": "Step {0}",

@@ -86,7 +86,7 @@ public sealed partial class EditorView
                 Name = L.Get("editor.track.defaultName", Document.Tracks.Count + 1) };
             var node = new Anchor { TimeMs = point.TimeMs, X = point.X };
             track.Nodes.Add(node); Document.Tracks.Add(track); draftTrack = track.Id;
-            ApplyPlacementFlags(track.Id);
+            if (!DodgeActive) ApplyPlacementFlags(track.Id);
             legacyDraft = [new(node.Id, point, SliderCurveType.Linear, ControlCurveMath.ReferenceScale(Document.ApproachRate))];
             SelectAnchors(track, []);
             Document.DurationMs = Math.Max(Document.DurationMs, point.TimeMs);

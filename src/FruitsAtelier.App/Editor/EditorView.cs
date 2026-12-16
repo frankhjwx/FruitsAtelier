@@ -204,7 +204,7 @@ public sealed partial class EditorView
         if (timingHelperVolumeDrag is not null && conversion is not null) return;
         if (draftTrack != Guid.Empty && draftBaseConversion is not null)
         {
-            UpdateDraftConversion();
+            if (!DodgeActive) UpdateDraftConversion();
             return;
         }
         if (deferredConversion)
@@ -527,21 +527,31 @@ public sealed partial class EditorView
         if (LegacyMode && legacyDraft is not null && !legacyPreviewValid) { StatusMessage = L.Get("editor.status.needTwoAnchors"); return; }
         if (track.Nodes.Count < 2) { StatusMessage = L.Get("editor.status.needTwoAnchors"); return; }
         if (!LegacyMode) AssistPen(track, draftStraight);
-        var head = track.Nodes[0];
-        if (!LibrarySettings.PreserveSameTimeObjects)
-            Document.Fruits.RemoveAll(fruit => Math.Abs(fruit.TimeMs - head.TimeMs) <= 2);
-        Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(track));
-        // Completion can append an endpoint after the last render; retain that final draft while validation runs.
-        UpdateDraftConversion();
-        CommitContentHistory();
-        EndDraftConversion(cancelled: false);
+        bool corridor = DodgeActive;
+        if (corridor)
+        {
+            // The draft is only a centre guide. Place both walls and the row against the untouched map.
+            history.Cancel();
+        }
+        else
+        {
+            var head = track.Nodes[0];
+            if (!LibrarySettings.PreserveSameTimeObjects)
+                Document.Fruits.RemoveAll(fruit => Math.Abs(fruit.TimeMs - head.TimeMs) <= 2);
+            Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(track));
+            // Completion can append an endpoint after the last render; retain that final draft while validation runs.
+            UpdateDraftConversion();
+            CommitContentHistory();
+        }
+        EndDraftConversion(cancelled: corridor);
         legacyDraft = null; legacyPreviewVertices = null;
         draftTrack = Guid.Empty;
         drag = DragKind.None;
         dragFruits.Clear(); dragTracks.Clear(); dragBananas.Clear();
         tool = Tool.Slider;
         Select(Guid.Empty);
-        StatusMessage = L.Get("editor.status.sliderFinished");
+        if (corridor) CommitAspirePlacement(track);
+        else StatusMessage = L.Get("editor.status.sliderFinished");
     }
 
     private void FinishForSelection()

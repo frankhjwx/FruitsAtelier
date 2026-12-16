@@ -156,6 +156,9 @@ public sealed partial class EditorView
             DrawPaletteTooltip(c, hint.Text, hint.Box, false, false);
     }
 
+    private static readonly System.Numerics.Vector2[] CorridorIconPath =
+        [new(0, 0), new(3, -4), new(4, -8.5f), new(3, -13), new(0, -17)];
+
     private void DrawDodgeTool(ICanvas c, Rect box, bool walls, bool active)
     {
         float size = box.Width, u = size / 48;
@@ -169,8 +172,8 @@ public sealed partial class EditorView
             float x = box.X + (7 + 7 * i + (i >= 2 ? 13 : 0)) * u;
             if (walls && i is 1 or 2)
             {
-                c.Line(x, y, x + 4 * u, y - 17 * u, colour, 5 * u);
-                c.Circle(x + 4 * u, y - 17 * u, 3 * u, Foreground);
+                c.Polyline(CorridorIconPath, x, y, u, colour, 4 * u, 1);
+                c.Circle(x, y - 17 * u, 3 * u, Foreground);
             }
             c.Circle(x, y, 3 * u, colour);
         }

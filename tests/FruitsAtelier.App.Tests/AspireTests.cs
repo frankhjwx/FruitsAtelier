@@ -1,4 +1,5 @@
 using FruitsAtelier.Core;
+using FruitsAtelier.App.Editor;
 using L = FruitsAtelier.Localization.Strings;
 
 internal static class AspireTests
@@ -46,6 +47,23 @@ internal static class AspireTests
             ui.Key('Z', ctrl: true);
             Check(ui.View.Document.ContentEquals(initial), "Benchmark undo");
 
+            if (dodge)
+            {
+                ui.Key('B');
+                ui.DownMap(1000, 200); ui.MoveMap(1250, 310); ui.UpMap(1250, 310);
+                for (int i = 0; i < 10; i++) ui.MoveMap(2000, 220 + i);
+                var tail = ui.ScreenAt(2000, 220);
+                Measure("corridor dispatch", 100, i => ui.View.PointerMove(tail.X + i % 10, tail.Y, false, false));
+                Measure("corridor paint", 100, _ => ui.Paint());
+                Measure("corridor hover + paint", 100, i => ui.MoveMap(2000, 220 + i % 10));
+                Measure("corridor commit", 1, _ => ui.View.PointerDown(tail.X, tail.Y, 2, false, false));
+                ui.View.PointerUp(tail.X, tail.Y, 2);
+                Measure("first paint after corridor", 1, _ => ui.Paint());
+                Check(ui.View.Document.Tracks.Count == 2, "Benchmark corridor " + ui.View.StatusMessage);
+                ui.Key('Z', ctrl: true);
+                Check(ui.View.Document.ContentEquals(initial), "Benchmark corridor undo");
+            }
+
             void Measure(string label, int count, Action<int> action)
             {
                 long bytes = GC.GetAllocatedBytesForCurrentThread();
@@ -83,17 +101,27 @@ internal static class AspireTests
                 ui.ClickMap(1000, 256);
                 ui.Click(whistle.X + 8, whistle.Y + 8);
                 var fruits = view.Document.Fruits.Skip(1).ToArray();
-                Check(fruits.Length == 8 && fruits.All(f => f.TimeMs == 1000 && Math.Abs(f.X - 256) >= 58.99)
+                Check(fruits.Length == 10 && fruits.All(f => f.TimeMs == 1000 && Math.Abs(f.X - 256) >= 58.99)
                     && fruits.Min(f => f.X) == 0 && fruits.Max(f => f.X) == 512, "Default gap and row extents");
                 Check(fruits.All(f => ObjectFlags.Sounds(view.Document, f.Id).Single() == 2)
                     && ObjectFlags.Sounds(view.Document, map.Fruits[0].Id).Single() == 0, "Apply sounds only to new notes");
                 Check(OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches, "DTB row round trip");
                 ui.Key('Z', ctrl: true);
                 Check(view.Document.ContentEquals(map), "Whole row undo");
-                ui.Key('Y', ctrl: true); Check(view.Document.Fruits.Count == 9, "Whole row redo");
+                ui.Key('Y', ctrl: true); Check(view.Document.Fruits.Count == 11, "Whole row redo");
+                ui.Key('Z', ctrl: true);
+                ui.ClickMap(1500, 315);
+                var row = view.Document.Fruits.Skip(1).Select(f => (int)Math.Round(f.X)).Order().ToArray();
+                Check(row.SequenceEqual(new[] { 0, 64, 128, 192, 256, 374, 438, 502, 512 }),
+                    "Same pitch on both sides, one extra fruit at a partial edge: " + string.Join(",", row));
                 ui.Key('Z', ctrl: true);
                 Adjust("aspire.gap", 118, true);
                 Adjust("aspire.pitch", 64, false);
+                ui.Key('B'); ui.ClickMap(1500, 280); ui.ClickMap(2000, 310); ui.Key(13);
+                row = view.Document.Fruits.Skip(1).Select(f => (int)Math.Round(f.X)).Order().ToArray();
+                Check(row.SequenceEqual(new[] { 0, 49, 105, 161, 399, 455, 511, 512 }),
+                    "Corridor side fruits use the configured step from each wall: " + string.Join(",", row));
+                ui.Key('Z', ctrl: true); ui.Key('F');
                 ui.ClickText(L.Get("aspire.even"));
                 ui.ClickMap(1500, 256);
                 var right = view.Document.Fruits.Where(f => f.X > 256).OrderBy(f => f.X).ToArray();
@@ -111,18 +139,54 @@ internal static class AspireTests
                 Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.gap", 103)) && view.Document.ContentEquals(map),
                     "Typed gap is independent of content history");
                 ui.Key('B');
-                ui.DownMap(2000, 210); ui.MoveMap(2500, 290);
-                Check(view.WantsCapture && view.Document.Tracks.Count == 0, "Drag preview");
-                ui.Key(27); ui.UpMap(2500, 290);
-                Check(!view.WantsCapture && view.Document.ContentEquals(map), "Cancel wall drag");
-                ui.DownMap(2000, 210); ui.MoveMap(2500, 290); ui.UpMap(2500, 290);
-                Check(view.Document.Tracks.Count == 2 && view.Document.Fruits.Count > 1, "Two walls and fruits " + view.StatusMessage);
-                var output = OsuBeatmapWriter.Serialize(view.Document);
-                Check(output.ObjectSequenceMatches && output.ReadBack.ImportedSliders.Count == 2, "Simultaneous walls export");
+                ui.ClickMap(2000, 210); ui.MoveMap(2500, 290);
+                Check(view.Document.Tracks.Count == 1 && view.Document.Fruits.Count == 1, "Centre draft only");
+                ui.Key(27);
+                Check(!view.WantsCapture && view.Document.ContentEquals(map), "Cancel corridor");
+                ui.DownMap(2000, 210); ui.MoveMap(2250, 300); ui.UpMap(2250, 300);
+                ui.ClickMap(3000, 210); ui.Key(13);
+                CheckWalls("Pen", 2000, 3000);
+                Check(CurveMath.PositionAtTime(view.Document.Tracks[0], 2500) > 165, "Pen handles bend the walls");
                 ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(map), "Walls and row undo together");
-                ui.ClickMap(2000, 4);
-                Check(view.Document.Tracks.Count == 1 && view.Document.Tracks[0].Nodes[^1].TimeMs == 2500, "One beat at edge");
+                ui.ClickMap(2000, 4); ui.ClickMap(2500, 140); ui.Key(13);
+                Check(view.Document.Tracks.Count == 1 && view.Document.Tracks[0].Nodes[0].X > 50
+                    && view.Document.Tracks[0].Nodes[^1].TimeMs == 2500, "One wall at edge " + view.StatusMessage);
                 ui.Key('Z', ctrl: true);
+                ui.DownMap(2000, 80); ui.MoveMap(2250, 0); ui.UpMap(2250, 0);
+                ui.ClickMap(3000, 80); ui.Key(13);
+                Check(view.Document.Tracks.Count == 1 && view.Document.Tracks.Single().Nodes[0].X > 120,
+                    "A wall that bows past the edge is omitted even when both endpoints fit");
+                ui.Key('Z', ctrl: true);
+                ui.ClickMap(2000, 4); ui.ClickMap(3000, 508); ui.Key(13);
+                Check(view.Document.ContentEquals(map), "Two clipped walls leave the row untouched");
+                view.SetSliderEditingMode(SliderEditingMode.OsuLegacy);
+                ui.ClickMap(2000, 200); ui.ClickMap(2500, 240);
+                var end = ui.ScreenAt(3000, 200);
+                view.PointerDown(end.X, end.Y, 2, false, false); view.PointerUp(end.X, end.Y, 2); ui.Paint();
+                CheckWalls("Legacy", 2000, 3000);
+                Check(view.Document.Tracks.All(t => t.Nodes[0].OutgoingCurve is not null), "Keep Legacy controls");
+                ui.Key('Z', ctrl: true);
+                var button = view.ToolButtonBounds[2];
+                view.PointerMove(button.X + 8, button.Y + 8, false, false); ui.Paint();
+                ui.ClickText(L.Get("pencil.free"));
+                Check(view.FreehandPlacement && view.DodgeActive, "Corridor drawing flyout");
+                ui.DownMap(2000, 240); ui.MoveMap(2250, 265); ui.MoveMap(2500, 280);
+                ui.MoveMap(2750, 265); ui.UpMap(3000, 240);
+                CheckWalls("Freehand", 2000, 3000);
+                ui.Key('Z', ctrl: true); Check(view.Document.ContentEquals(map), "Undo Freehand corridor");
+                view.SetSliderEditingMode(SliderEditingMode.PenTool);
+
+                void CheckWalls(string mode, int head, int tail)
+                {
+                    var walls = view.Document.Tracks;
+                    Check(walls.Count == 2 && view.Document.Fruits.Count > 1, mode + " walls and row " + view.StatusMessage);
+                    Check(walls.All(t => t.Nodes[0].TimeMs == head && t.Nodes[^1].TimeMs == tail), mode + " endpoints");
+                    for (int time = head; time <= tail; time += 50)
+                        Check(Math.Abs(CurveMath.PositionAtTime(walls[1], time) - CurveMath.PositionAtTime(walls[0], time) - 103) < .001,
+                            mode + " constant gap");
+                    var output = OsuBeatmapWriter.Serialize(view.Document);
+                    Check(output.ObjectSequenceMatches && output.ReadBack.ImportedSliders.Count == 2, mode + " simultaneous export");
+                }
 
                 ui.ClickText(L.Get("aspire.draw"));
                 Check(!view.DodgeActive, "Fill leaves dodge preview");
@@ -156,7 +220,7 @@ internal static class AspireTests
                 var box = view.BpmMultiplierBounds;
                 ui.Click(box.X + 10, box.Y + 10); ui.ClickText("4×");
                 Check(view.Document.EnableSliderBpmMultiplier && view.Document.DefaultSliderBpmMultiplier == 4, "Canvas BPM edit");
-                ui.ClickText(L.Get("aspire.dtb")); ui.Key('B'); ui.ClickMap(2500, 256);
+                ui.ClickText(L.Get("aspire.dtb")); ui.Key('B'); ui.ClickMap(2500, 256); ui.ClickMap(3000, 256); ui.Key(13);
                 Check(view.Document.Tracks.Count == 2 && view.Document.Tracks.All(t => t.BpmMultiplier == 4), "Walls use BPM " + view.StatusMessage);
                 var timed = view.Document.DeepClone();
                 ui.ClickText(L.Get("aspire.mode"));

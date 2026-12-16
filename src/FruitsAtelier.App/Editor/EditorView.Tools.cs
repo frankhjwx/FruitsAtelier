@@ -81,7 +81,7 @@ public sealed partial class EditorView
     private void DrawToolFlyouts(ICanvas c)
     {
         if (!IsOsuCanvas) DrawAspireTooltip(c);
-        if (!IsOsuCanvas && !DodgeActive) DrawDrawingFlyout(c, toolButtons[2]);
+        if (!IsOsuCanvas) DrawDrawingFlyout(c, toolButtons[2]);
         for (int i = 0; i < toolButtons.Count; i++)
             if (toolButtons[i].Contains(mouseX, mouseY))
                 DrawPaletteTooltip(c, ShortcutHint(L.Get(IsOsuCanvas ? i switch
@@ -98,7 +98,7 @@ public sealed partial class EditorView
                     2 => LegacyMode ? "tools.hint.sliderLegacy" : "tools.hint.sliderPen",
                     _ => "tools.hint.banana"
                 }), i switch { 0 => "select", 1 => "fruit", 2 => "slider", _ => "banana" }, ShortcutScope.Compose),
-                    i == 2 && !IsOsuCanvas && !DodgeActive ? toolButtons[i] with { Y = DrawingFlyoutBounds.Y } : toolButtons[i], left: false, above: i == 2);
+                    i == 2 && !IsOsuCanvas ? toolButtons[i] with { Y = DrawingFlyoutBounds.Y } : toolButtons[i], left: false, above: i == 2);
     }
 
     private void DrawMappingCanvasSelector(ICanvas c, float top)
@@ -270,9 +270,9 @@ public sealed partial class EditorView
             if (movementStates[i].IsHyperDash) placementHyperdash.Add((objects[i].SourceId, objects[i].EventIndex));
     }
 
-    private MapPoint? PlacementGhostPoint()
+    private MapPoint? PlacementGhostPoint(bool corridor = false)
     {
-        if (AspirePlacement || PointerOverCanvasBackgroundDim) return null;
+        if (AspirePlacement && !corridor || PointerOverCanvasBackgroundDim) return null;
         if (!IsOsuCanvas && tool == Tool.Fruit && !FruitPlacementContains(mouseX, mouseY)) return null;
         if (tool is not (Tool.Fruit or Tool.Slider) || !plot.Contains(mouseX, mouseY) || drag != DragKind.None && !DrawingStroke
             || menu >= 0 || contextItems.Count > 0 || editField >= 0 || !IsOsuCanvas && tool == Tool.Slider && draftTrack == Guid.Empty && SelectedTrack is not null) return null;

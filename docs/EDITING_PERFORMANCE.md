@@ -450,9 +450,11 @@ Timing presentation never starts an export or conversion from painting or pointe
 movement.
 
 
-Aspire row and shape previews use local candidates. Shape gestures reuse
-scan-line and point buffers. Image masks decode on a worker and retire with
-the brush. A simultaneous pair of DTB sliders determines its common SV and
+Aspire row, corridor and shape previews use local candidates. A corridor
+uses the FSlider draft as a centre guide. Both walls share one sampled
+screen path while editing and retain the full curve geometry on commit.
+Shape gestures reuse scan-line and point buffers. Image masks decode on
+a worker and retire with the brush. A pair of DTB sliders shares one SV and
 validates export at commit. The write cache retains the validated result for
 the next unchanged frame. Dodge routes depend on the playable snapshot,
 modded CS and preview mode. Each row uses two sliding minima over positions

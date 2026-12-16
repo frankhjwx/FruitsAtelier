@@ -2463,22 +2463,27 @@ again to return to the regular palette. Tool choices and spacing are session
 settings. Each row, corridor or fill is one undo step. These tools preserve
 existing notes regardless of the [same-time replacement preference](#same-time-object-placement)
 and skip standalone fruits already at the same exported time and X.
-Press Esc or right-click during a drag to cancel it.
+Press Esc to cancel a draft. Right-click during a shape drag to cancel the fill.
 
 ### Dodge the Beat
 
 Click **DTB** to switch the Fruit and FSlider tools to **Gap row** and
 **Corridor**. Click where the catcher should pass to fill the rest of the row.
-Drag a corridor from one centre position to another to place two parallel
-FSliders and fill the rest of the starting row with fruits. A click creates
-a one-beat corridor. A wall needs both endpoints inside the playfield.
-Near an edge, the row or corridor can have just one side.
+
+Hover over **Corridor** to choose a [drawing mode](#fsliders). Draw the
+centre of the gap with Legacy control points, Pen anchors and handles, or
+a Freehand stroke. Finish with Enter or a right-click away from placed
+points, or release the Freehand stroke. Both walls follow the curve at the
+same horizontal distance from the centre. Finishing places independent
+FSliders and fills the rest of the starting row with fruits. A wall that
+leaves the playfield is omitted. If neither fits, the map stays unchanged.
 
 **Gap** is the distance between the innermost note centres, in playfield
-pixels. It defaults to the rounded-up catch range plus 32 px. **Step** sets
-the target spacing on each side. The editor fits whole intervals to the
-available width. Click **Even** to cycle between uniform spacing, higher
-density near the gap and higher density near the edges. Click a number to
+pixels. It defaults to the rounded-up catch range plus 32 px. In **Even**
+mode, fruits start at each side of the gap and continue outwards by the
+same **Step** on both sides. If a step falls short of the edge and the
+next would overshoot, one extra fruit fills the edge. Click **Even** to
+cycle to denser spacing near the gap or near the edges. Click a number to
 enter a value, or use the minus and plus buttons for 8 px steps (Shift for 1 px).
 A gap narrower than the catch range can force a catch.
 
