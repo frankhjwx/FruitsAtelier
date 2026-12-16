@@ -2,6 +2,7 @@ using L = FruitsAtelier.Localization.Strings;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using FruitsAtelier.App.Skinning;
+using FruitsAtelier.Core;
 
 namespace FruitsAtelier.App.Platform;
 
@@ -11,6 +12,43 @@ public static class SkinArchive
     public const long MaxFileBytes = 16L * 1024 * 1024;
     public const long MaxSelectedBytes = 64L * 1024 * 1024;
     private const string completionFile = ".complete";
+    private const int cacheVersion = 13;
+
+    private static (string Key, int Version) CacheIdentity(string name)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(name, @"^v([0-9]+)-([0-9a-f]{64})$");
+        return match.Success && int.TryParse(match.Groups[1].Value, out int version)
+            ? (match.Groups[2].Value, version) : (name, 1);
+    }
+
+    internal static IEnumerable<string> CompletedFolders(string root, string? selected)
+        => Directory.EnumerateDirectories(root)
+            .Where(folder => File.Exists(Path.Combine(folder, completionFile)))
+            .Select(folder => (Folder: folder, Cache: CacheIdentity(Path.GetFileName(folder))))
+            .GroupBy(item => item.Cache.Key)
+            .Select(group => group.MaxBy(item =>
+                (item.Folder == selected, item.Cache.Version == cacheVersion, item.Cache.Version)).Folder);
+
+    internal static string ArchivePath(string archives, string folder, string? importedFrom = null)
+    {
+        var (key, version) = CacheIdentity(Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)));
+        string path = Path.Combine(archives, key + ".osk");
+        WorkspaceProject.RejectLinks(path);
+        if (version == 1 || File.Exists(path) || !Directory.Exists(archives)) return path;
+
+        // Older workspaces named the source archive after its versioned extraction folder.
+        var legacy = Directory.EnumerateFiles(archives, $"v*-{key}.osk")
+            .Select(file => (File: file, Cache: CacheIdentity(Path.GetFileNameWithoutExtension(file))))
+            .Where(item => item.Cache.Key == key)
+            .OrderByDescending(item => item.Cache.Version);
+        foreach (var (file, _) in legacy)
+        {
+            WorkspaceProject.RejectLinks(file);
+            if (file == importedFrom || (new FileInfo(file).Length <= MaxArchiveBytes
+                && WorkspaceProject.Hash(file).Equals(key, StringComparison.OrdinalIgnoreCase))) return file;
+        }
+        return path;
+    }
 
     public static string Import(string archivePath, string cacheRoot)
     {
@@ -51,7 +89,7 @@ public static class SkinArchive
             (e.Folder.Length == skinRoot.Length ? "" : e.Folder[(skinRoot.Length == 0 ? 0 : skinRoot.Length + 1)..] + "/") + e.Name)).ToList();
 
         // Version the cache when the extracted resource set changes.
-        string destination = ChildPath(root, "v13-" + key);
+        string destination = ChildPath(root, $"v{cacheVersion}-{key}");
         if (Directory.Exists(destination))
         {
             EnsureComplete(destination, key, selected);

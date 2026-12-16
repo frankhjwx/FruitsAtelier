@@ -89,7 +89,7 @@ Static editor bananas use `CatchSize.BananaScaleFactor = 0.6`, the referenced ar
 
 `CatchSkin.Bounds` returns the union of the base and overlay destination rectangles using the same scale and geometry as `Draw`. It includes transparent padding and the logical centre crop, but excludes the enlarged hyperdash layer. An absent sprite or invalid nominal diameter returns null so the caller can use geometric fallback bounds. This is a rectangle for hit testing, not a per-pixel alpha test.
 
-`.osk` importing is owned by the application; this loader reads an extracted folder's `skin.ini`, `fruit-*.png`, standard hit-circle and slider-endpoint PNGs, `reversearrow.png` / `reversearrow@2x.png`, and numeric font glyphs. The v5 extraction cache includes standard circle resources; retained source archives allow older imported skins to be upgraded.
+The application handles [archive storage and cache upgrades](../../../docs/ARCHITECTURE.md#files-and-resources). This loader reads an extracted folder's `skin.ini`, `fruit-*.png`, standard hit-circle and slider-endpoint PNGs, `reversearrow.png` / `reversearrow@2x.png`, and numeric font glyphs.
 
 The upper timeline uses `hitcircle` and `hitcircleoverlay`, with `sliderstartcircle`
 and `sliderendcircle` overrides for slider endpoints. Base images receive combo

@@ -50,15 +50,13 @@ public sealed partial class EditorView
         string archives = Path.Combine(root, "Archives");
         FruitsAtelier.Core.WorkspaceProject.RejectLinks(archives);
         Directory.CreateDirectory(archives);
-        string destination = Path.Combine(archives, Path.GetFileName(folder) + ".osk");
-        FruitsAtelier.Core.WorkspaceProject.RejectLinks(destination);
+        string destination = SkinArchive.ArchivePath(archives, folder, archive);
         if (!File.Exists(destination)) File.Copy(archive, destination);
         return (folder, destination);
     }
 
     private void SelectSkin(string? folder)
     {
-        if (folder is not null) folder = UpgradeSkinFolder(folder);
         if (folder is null) skin = defaultSkin;
         else if (CatchSkin.TryLoad(folder, out var loaded, out string message, defaultSkin, allowEmpty: true)) skin = loaded;
         else { ShowError(message); return; }
@@ -70,11 +68,11 @@ public sealed partial class EditorView
     private string UpgradeSkinFolder(string folder)
     {
         string root = Path.Combine(LibrarySettings.Workspace, "Skins");
-        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
-        if (!name.StartsWith("v5-", StringComparison.Ordinal) && FruitsAtelier.Core.WorkspaceProject.Within(Path.Combine(root, "Imported"), folder))
+        string imported = Path.Combine(root, "Imported");
+        if (FruitsAtelier.Core.WorkspaceProject.Within(imported, folder))
         {
-            string archive = Path.Combine(root, "Archives", name + ".osk");
-            if (File.Exists(archive)) return StoreSkinArchive(LibrarySettings.Workspace, archive).Folder;
+            string archive = SkinArchive.ArchivePath(Path.Combine(root, "Archives"), folder);
+            if (File.Exists(archive)) return SkinArchive.Import(archive, imported);
         }
         return folder;
     }
@@ -106,9 +104,9 @@ public sealed partial class EditorView
             void Add(string root, bool imported)
             {
                 if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return;
-                foreach (string folder in Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase))
+                var folders = imported ? SkinArchive.CompletedFolders(root, skin?.FolderPath) : Directory.EnumerateDirectories(root);
+                foreach (string folder in folders.Order(StringComparer.OrdinalIgnoreCase))
                 {
-                    if (imported && !File.Exists(Path.Combine(folder, ".complete"))) continue;
                     string name = Path.GetFileName(folder);
                     string ini = Path.Combine(folder, "skin.ini");
                     if (File.Exists(ini))
@@ -130,7 +128,7 @@ public sealed partial class EditorView
             {
                 string label = (skin?.FolderPath == entry.Folder ? "✓ " : "") + entry.Name
                     + (entry.Imported ? " · " + L.Get("skin.imported") : "");
-                contextItems.Add(new(label, () => SelectSkin(entry.Folder), Color: entry.Imported ? Gold : Foreground));
+                contextItems.Add(new(label, () => SelectSkin(UpgradeSkinFolder(entry.Folder)), Color: entry.Imported ? Gold : Foreground));
             }
             if (page > 0) contextItems.Add(new(L.Get("skin.previousPage"), () => OpenSkinMenu(page - 1, bounds)));
             if (page < lastPage) contextItems.Add(new(L.Get("skin.nextPage"), () => OpenSkinMenu(page + 1, bounds)));

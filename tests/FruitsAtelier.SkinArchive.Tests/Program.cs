@@ -125,6 +125,14 @@ static void UpgradeStandardResources(string root)
     editor.InitializeSkin();
     True(editor.SkinName == "Upgrade fixture" && Directory.Exists(Path.Combine(cache, "v13-" + key)),
         "Loading a previously selected skin did not rebuild it from its retained archive.");
+    editor.ImportSkin(archive);
+    True(Directory.GetFiles(archives, "*.osk").SequenceEqual([Path.Combine(archives, "v11-" + key + ".osk")]),
+        "Upgrading and reimporting the same skin should reuse the retained source archive.");
+    string unrelated = Path.Combine(archives, "v12-" + key + ".osk");
+    File.WriteAllText(unrelated, "modified");
+    editor.InitializeSkin();
+    True(editor.SkinName == "Upgrade fixture" && Directory.GetFiles(archives, "*.osk").Length == 2 && File.ReadAllText(unrelated) == "modified",
+        "A mismatched legacy archive must not displace the original or be overwritten.");
     string upgraded = SkinArchive.Import(archive, cache);
     True(upgraded == Path.Combine(cache, "v13-" + key), "Previous extraction was validated against the new resource set instead of upgrading.");
     True(Directory.GetFiles(previous).Length == 3 && File.ReadAllText(Path.Combine(previous, ".complete")) == key,
