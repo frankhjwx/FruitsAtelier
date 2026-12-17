@@ -61,6 +61,7 @@ public sealed partial class EditorView
 
     private DtbGrid? shapeDraft;
     private readonly List<List<MapPoint>> fillPolygons = [];
+    private readonly List<(double Start, double End)> fillSpans = [];
     private readonly List<double> fillColumns = [];
     private readonly List<bool> fillInside = [];
 
@@ -143,6 +144,7 @@ public sealed partial class EditorView
         var fill = shape.Fill!;
         aspireFruits.Clear();
         fillPositions.Clear();
+        fillSpans.Clear();
         fillOverflow = false;
         if (fill.Mask is null)
         {
@@ -154,31 +156,65 @@ public sealed partial class EditorView
                 if (fillPolygons.Count == i) fillPolygons.Add([]);
                 Flatten(contour, fillPolygons[i]);
                 if (contour.Subtract) continue;
+                double from = double.MaxValue, to = double.MinValue;
                 foreach (var p in fillPolygons[i])
                 {
                     x1 = Math.Min(x1, p.X); x2 = Math.Max(x2, p.X);
-                    t1 = Math.Min(t1, p.TimeMs); t2 = Math.Max(t2, p.TimeMs);
+                    from = Math.Min(from, p.TimeMs); to = Math.Max(to, p.TimeMs);
                 }
+                t1 = Math.Min(t1, from); t2 = Math.Max(t2, to);
+                fillSpans.Add((from, to));
             }
             shape.Start = new(t1, x1); shape.End = new(t2, x2);
         }
         double left = Math.Max(0, Math.Min(shape.Start.X, shape.End.X)), right = Math.Min(512, Math.Max(shape.Start.X, shape.End.X));
         double start = Math.Max(0, Math.Min(shape.Start.TimeMs, shape.End.TimeMs)), end = Math.Min(EditableDurationMs, Math.Max(shape.Start.TimeMs, shape.End.TimeMs));
         if (right <= left || end <= start) return;
-        bool snapped = fill.SnapX > 0;
-        if (snapped) SnapTiming().FillGrid(start, end, subdivision, aspireGrid);
+        if (fill.Mask is not null) fillSpans.Add((start, end));
+        if (fillSpans.Count > 1) fillSpans.Sort();
+        var timing = fill.SnapX > 0 ? SnapTiming() : null;
         double pitch = fill.PitchMs;
         if (centre)
         {
             double count = Math.Max(1, Math.Round((end - start) / pitch));
-            fill.Origin = new(snapped && aspireGrid.Count > 0 ? aspireGrid[0].TimeMs
-                : (start + end - (count - 1) * pitch) / 2, (left + right) / 2);
+            fill.Origin = new((start + end - (count - 1) * pitch) / 2, (left + right) / 2);
         }
-        // Keep the same row phase when a contour changes the bounds.
+        // Disconnected outlines can be minutes apart. Empty time between them consumes no rows.
+        for (int i = 0; i < fillSpans.Count; i++)
+        {
+            var (from, to) = fillSpans[i];
+            while (i + 1 < fillSpans.Count && fillSpans[i + 1].Start <= to)
+                to = Math.Max(to, fillSpans[++i].End);
+            from = Math.Max(from, start); to = Math.Min(to, end);
+            if (to <= from) continue;
+            if (timing is not null)
+            {
+                timing.FillGrid(from, to, subdivision, aspireGrid);
+                if (aspireGrid.Count == 0) continue;
+                if (centre) fill.Origin = new(aspireGrid[0].TimeMs, fill.Origin.X);
+            }
+            centre = false;
+            SampleFillRows(shape, fill, subdivision, timing, left, right, from, to);
+            if (fillOverflow) { aspireFruits.Clear(); return; }
+        }
+    }
+
+    private void SampleFillRows(DtbGrid shape, AspireFill fill, int subdivision, TimingMap.Lookup? timing,
+        double left, double right, double start, double end)
+    {
+        bool snapped = timing is not null;
+        double pitch = fill.PitchMs;
         double first = Math.Ceiling((start - fill.Origin.TimeMs) / pitch - 1e-8);
         double rows = snapped ? aspireGrid.Count : Math.Floor((end - fill.Origin.TimeMs) / pitch + 1e-8) - first + 1;
         if (rows > FillLimit || (right - left) / fill.PitchX > FillLimit) { fillOverflow = true; return; }
-        if (snapped) first = -aspireGrid.Count(line => line.TimeMs < fill.Origin.TimeMs - .001);
+        if (timing is not null && fill.Origin.TimeMs >= start && fill.Origin.TimeMs <= end)
+            first = -aspireGrid.Count(line => line.TimeMs < fill.Origin.TimeMs - .001);
+        else if (timing is not null)
+        {
+            var state = timing.At(aspireGrid[0].TimeMs);
+            double reference = timing.At(fill.Origin.TimeMs).OffsetMs == state.OffsetMs ? fill.Origin.TimeMs : state.OffsetMs;
+            first = Math.Round((aspireGrid[0].TimeMs - reference) * subdivision / state.BeatLengthMs);
+        }
         for (int row = 0; row < rows; row++)
         {
             double t = snapped ? aspireGrid[row].TimeMs : fill.Origin.TimeMs + (first + row) * pitch;

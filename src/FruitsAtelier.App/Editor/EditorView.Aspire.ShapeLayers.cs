@@ -49,12 +49,14 @@ public sealed partial class EditorView
 
     private bool InsertDrawAnchor(float x, float y)
     {
-        if (!DrawLayerInput || notesLocked || shapeOperation != default || SelectedShape() is not { Fill: { Mask: null } fill } source) return false;
+        if (!DrawLayerInput || notesLocked || shapeOperation != default || SelectedShape() is not { Fill.Mask: null }) return false;
         double nearest = 64, u = 0;
-        int layer = -1, edge = -1;
-        for (int i = 0; i < fill.Contours.Count; i++)
+        FillContour? layer = null;
+        int edge = -1;
+        foreach (var frame in drawFrames)
+        foreach (var contour in frame.Fill!.Contours)
         {
-            var vertices = fill.Contours[i].Vertices;
+            var vertices = contour.Vertices;
             for (int j = 0; j < vertices.Count; j++)
             {
                 var a = vertices[j]; var b = vertices[(j + 1) % vertices.Count].Point;
@@ -69,14 +71,14 @@ public sealed partial class EditorView
                     if (sx * sx + sy * sy <= nearest)
                     {
                         nearest = sx * sx + sy * sy;
-                        layer = i; edge = j; u = (k - 1 + t) / steps;
+                        layer = contour; edge = j; u = (k - 1 + t) / steps;
                     }
                     p = q;
                 }
             }
         }
-        if (layer < 0) return false;
-        var points = fill.Contours[layer].Vertices;
+        if (layer is null) return false;
+        var points = layer.Vertices;
         var start = points[edge]; var end = points[(edge + 1) % points.Count].Point;
         if (Near(start.Point, x, y, 3) || Near(end, x, y, 3) || u is <= 0 or >= 1) return true;
         // De Casteljau subdivision changes only the controls. All sampled cells keep their IDs.
@@ -97,23 +99,25 @@ public sealed partial class EditorView
     private bool DeleteDrawPart(float x, float y)
     {
         if (!DrawLayerInput || notesLocked || !plot.Contains(x, y)) return false;
-        if (shapeOperation == default && SelectedShape() is { Fill: { Mask: null } fill } selected && GridElement(selected) is { } element)
+        if (shapeOperation == default && SelectedShape() is { Fill.Mask: null })
         {
             float nearest = 64;
+            DtbGrid? owner = null;
             int layer = -1, index = -1;
-            for (int i = 0; i < fill.Contours.Count; i++)
+            foreach (var frame in drawFrames)
+            for (int i = 0; i < frame.Fill!.Contours.Count; i++)
             {
-                var points = fill.Contours[i].Vertices;
+                var points = frame.Fill.Contours[i].Vertices;
                 for (int j = 0; j < points.Count; j++)
                 {
                     float distance = PointerDistance(points[j].Point, x, y);
                     if (distance > nearest) continue;
-                    nearest = distance; layer = i; index = j;
+                    nearest = distance; owner = frame; layer = i; index = j;
                 }
             }
-            if (layer >= 0)
+            if (owner is { } selected && GridElement(selected) is { } element)
             {
-                if (fill.Contours[layer].Vertices.Count <= 3) { StatusMessage = L.Get("aspire.minimum"); return true; }
+                if (selected.Fill!.Contours[layer].Vertices.Count <= 3) { StatusMessage = L.Get("aspire.minimum"); return true; }
                 var copy = selected.DeepClone();
                 var vertices = copy.Fill!.Contours[layer].Vertices;
                 int previous = (index + vertices.Count - 1) % vertices.Count;
@@ -140,13 +144,25 @@ public sealed partial class EditorView
             }
         }
         if (DrawLayerAt(x, y) is not { } hit) return false;
-        SelectDtbGroup(hit.Shape.Group);
-        if (SelectedDtb() is not { } target || target.Group != hit.Shape.Group) return true;
+        EnsureDtbIndex();
+        if (GridElement(hit.Shape) is not { } target) return true;
         var shape = hit.Shape.DeepClone();
         var contours = shape.Fill!.Contours;
         contours.RemoveAt(hit.Index);
         while (contours.Count > 0 && contours[0].Subtract) contours.RemoveAt(0);
-        if (contours.Count == 0) DeleteSelectedObjects();
+        if (contours.Count == 0)
+        {
+            if (Edit(L.Get("aspire.draw"), () =>
+            {
+                Document.DtbGrids.Remove(hit.Shape);
+                Document.Fruits.RemoveAll(f => f.Dtb?.Group == target.Group);
+            }))
+            {
+                EnsureDtbIndex();
+                if (drawFrames.Count == 0) Select(Guid.Empty);
+                else SelectDtbGroup(drawFrames[0].Group);
+            }
+        }
         else
         {
             SampleShape(shape, target.Divisor);

@@ -78,6 +78,8 @@ public sealed partial class EditorView
         public void Build(MapDocument map, DtbGrid? draft = null, int index = -1)
         {
             Clear();
+            if (draft?.Fill?.Contours.Any(c => c.Subtract) != true
+                && !map.DtbGrids.Any(g => g.Fill?.Contours.Any(c => c.Subtract) == true)) return;
             foreach (var grid in map.DtbGrids)
             {
                 var shape = draft?.Group == grid.Group ? draft : grid;

@@ -352,6 +352,37 @@ internal static class AspireTests
         ui.ClickMap(3140, 200);
         Check(full.DtbGrids.Single().Fill?.Contours.Single().Vertices.Count == 4
             && view.SelectedObjectIds.Count == full.Fruits.Count - 1, "Select a freehand fill");
+        ui.ClickText(L.Get("aspire.draw"));
+        Outline(1120, 1720, 95, 220);
+        Outline(1240, 1900, 280, 410);
+        var joined = view.Document.DeepClone();
+        var drawing = joined.DtbGrids.Single();
+        Check(drawing.Fill!.Contours.Count == 3 && drawing.Group == full.DtbGrids.Single().Group
+            && joined.Fruits.Any(f => f.TimeMs < 1900 && f.X < 230)
+            && joined.Fruits.Any(f => f.TimeMs < 1900 && f.X > 260)
+            && full.Fruits.All(f => joined.Fruits.Any(g => g.Id == f.Id && g.TimeMs == f.TimeMs && g.X == f.X))
+            && joined.Fruits.Skip(1).All(f => f.Dtb?.Group == drawing.Group)
+            && view.SelectedObjectIds.Count == joined.Fruits.Count - 1, "Draw adds disconnected outlines on the same lattice");
+        ui.ClickMap(1410, 350);
+        ui.DownMap(3000, 80); ui.MoveMap(3000, 130); ui.UpMap(3000, 130);
+        Check(view.Document.DtbGrids.Single().Fill!.Contours[0].Vertices[0].Control is not null,
+            "Selecting a new outline exposes the first outline's handles");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(joined), "Undo an edit on the first outline");
+        AdjustStep("+");
+        Check(view.Document.Fruits.Skip(1).All(f => f.Dtb?.Step == 40)
+            && view.Document.Fruits.Any(f => f.TimeMs < 1850) && view.Document.Fruits.Any(f => f.TimeMs > 2100),
+            "One step setting resamples all outlines");
+        ui.Key('Z', ctrl: true);
+        ui.ClickMap(3140, 200);
+        ui.ClickText(L.Get("dtb.break"));
+        Check(view.Document.DtbGrids.Count == 0 && view.Document.Fruits.All(f => f.Dtb is null),
+            "Break apart releases the whole drawing");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(joined), "Undo break restores the drawing");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(full), "Undo one stroke at a time");
+        ui.ClickMap(3140, 200);
         ui.ClickText(L.Get("aspire.erase"));
         Outline(2450, 3550, 185, 330);
         var hole = view.Document.DeepClone();
@@ -422,16 +453,20 @@ internal static class AspireTests
         Check(pastedFill.Layer > restored.DtbGrids.Single().Fill!.Contours.Max(c => c.Layer)
             && pastedFill.Contours.Select(c => c.Layer).SequenceEqual(pastedFill.Contours.Select(c => c.Layer).Order()),
             "Pasted layers stay together above existing erase strokes");
+        var legacy = view.Document.DeepClone();
+        Check(view.SelectedObjectIds.Count == legacy.Fruits.Count - 1,
+            "Several stored Draw groups share one selection");
         ui.Key('Z', ctrl: true);
         Check(view.Document.ContentEquals(restored), "Undo layered paste");
         ui.ClickText(L.Get("aspire.draw"));
         Outline(2750, 3780, 110, 370);
         var overlapping = view.Document.DeepClone();
-        Check(overlapping.DtbGrids.Count == 2, "Separate outlines can overlap");
+        Check(overlapping.DtbGrids.Single().Fill!.Contours.Count == restored.DtbGrids.Single().Fill!.Contours.Count + 1
+            && overlapping.DtbGrids.Single().Group == restored.DtbGrids.Single().Group,
+            "Reopening Draw appends an overlapping outline to the existing fill");
         ui.ClickMap(3050, 142);
-        var top = overlapping.DtbGrids.Last();
-        Check(view.SelectedObjectIds.All(id => overlapping.Fruits.Any(f => f.Id == id && f.Dtb?.Group == top.Group))
-            && view.SelectedObjectIds.Count > 0, "Click selects the most recently placed overlapping outline");
+        Check(view.SelectedObjectIds.Count == overlapping.Fruits.Count - 1 && !view.UsesCanvasCursor,
+            "Click selects the whole drawing and reveals its handles");
         ui.ClickText(L.Get("aspire.erase"));
         Outline(2890, 3450, 115, 355);
         var erased = view.Document.DeepClone();
@@ -444,11 +479,44 @@ internal static class AspireTests
             "Deleting the erase restores both layers without filling older holes");
         ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
         RightClick(3050, 142);
-        Check(view.Document.ContentEquals(restored), "Right click removes only the top shape");
+        Check(view.Document.ContentEquals(restored), "Right click removes only the top outline");
         ui.ClickText(L.Get("aspire.draw"));
         Outline(2850, 3700, 110, 375);
         RightClick(3050, 142);
         Check(view.Document.ContentEquals(restored), "Right click in Draw deletes the last shape without a selection click");
+
+        ui.LoadDocument(ProjectSerializer.Read(ProjectSerializer.Serialize(legacy)));
+        if (!view.AspireActive) ui.ClickText(L.Get("aspire.mode"));
+        ui.ClickText(L.Get("aspire.draw"));
+        Check(view.Document.ContentEquals(legacy) && view.SelectedObjectIds.Count == legacy.Fruits.Count - 1,
+            "Opening Draw on existing fills preserves their samples");
+        ui.Key('1');
+        var old = legacy.DtbGrids.Last().Fill!.Contours[0].Vertices[1].Point;
+        ui.DownMap(old.TimeMs, old.X); ui.MoveMap(old.TimeMs + 110, old.X + 40); ui.UpMap(old.TimeMs + 110, old.X + 40);
+        Check(view.Document.DtbGrids.Last().Fill!.Contours[0].Vertices[1].Point != old,
+            $"Edit a second saved group's anchor without switching objects {old} {ui.ScreenAt(old.TimeMs, old.X)} {view.StatusMessage}");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(legacy), "Undo edits across stored groups");
+        AdjustStep("+");
+        Check(view.Document.DtbGrids.Single().Fill!.Contours.Count == 6
+            && view.Document.Fruits.Skip(1).All(f => f.Dtb?.Step == 40),
+            "Changing shared settings combines legacy outlines");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(legacy), "Undo shared settings restores each original grid");
+
+        var distant = full.DeepClone();
+        distant.DurationMs = 1205000;
+        var distantFrame = distant.DtbGrids.Single();
+        distantFrame.TransformFrom(distantFrame, t => t + 1200000, x => x);
+        foreach (var f in distant.Fruits.Where(f => f.Dtb is not null)) f.TimeMs += 1200000;
+        ui.LoadDocument(distant.DeepClone());
+        if (!view.AspireActive) ui.ClickText(L.Get("aspire.mode"));
+        ui.ClickText(L.Get("aspire.draw"));
+        Outline(1500, 3000, 110, 350);
+        Check(view.Document.DtbGrids.Single().Fill!.Contours.Count == 2
+            && view.Document.Fruits.Count > distant.Fruits.Count
+            && distant.Fruits.All(f => view.Document.Fruits.Any(g => g.Id == f.Id && g.TimeMs == f.TimeMs && g.X == f.X)),
+            "Distant contours keep the original cell positions without sampling the empty interval");
 
         string folder = Path.GetFullPath(Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : "artifacts/tests/aspire", "mask-" + Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(folder);
@@ -492,6 +560,13 @@ internal static class AspireTests
             && ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.editMask"))
             && view.SelectedObjectIds.ToHashSet().SetEquals(placed.Fruits.Where(f => f.Dtb is not null).Select(f => f.Id)),
             "Releasing the image selects only the placed fill and opens its inspector");
+        ui.ClickText(L.Get("aspire.draw"));
+        Outline(1100, 1700, 80, 260); Outline(1200, 1800, 300, 430);
+        Check(view.Document.DtbGrids.Count == 2 && view.Document.DtbGrids.Last().Fill!.Contours.Count == 2
+            && placed.Fruits.All(f => !view.SelectedObjectIds.Contains(f.Id)),
+            "The shared Draw selection excludes images and independent notes");
+        ui.Key('1'); ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(placed), "Undo both strokes beside an image");
         ProjectSerializer.WriteFile(placed, path);
         Check(!File.ReadAllText(path).Contains("original-mask.png", StringComparison.OrdinalIgnoreCase), "No source filename");
         File.Delete(original);

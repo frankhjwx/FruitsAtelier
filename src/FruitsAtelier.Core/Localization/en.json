@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "Placed {0} fruits. Click the shape or switch to Select to edit it.",
   "aspire.curveHint": "Drag squares to move anchors and circles to bend edges. Ctrl+click an edge to insert an anchor. Right-click an anchor or layer to delete it.",
   "aspire.regionHint": "Outline areas to fill or erase. Switch to Select to edit anchors.",
-  "aspire.drawHint": "Drag to draw a new shape. Click a shape to select it. Right-click to remove the top layer.",
+  "aspire.drawHint": "Drag to add an outline to this drawing. Click any region to select all outlines. Right-click to remove the top layer.",
   "aspire.image": "Image",
   "aspire.imageHint": "Choose an image, refine its mask, then drag a rectangle on the canvas.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

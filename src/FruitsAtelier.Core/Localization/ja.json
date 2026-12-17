@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "フルーツを {0} 個配置しました。図形をクリックするか選択ツールで編集できます。",
   "aspire.curveHint": "四角で頂点を移動し、丸で曲線を調整。Ctrl＋クリックで点を追加し、右クリックで点やレイヤーを削除します。",
   "aspire.regionHint": "塗る範囲や消す範囲を囲みます。選択ツールでアンカーを編集できます。",
-  "aspire.drawHint": "ドラッグで図形を描き、クリックで選択。右クリックで最前面のレイヤーを削除します。",
+  "aspire.drawHint": "ドラッグで同じ図に輪郭を追加します。どの領域をクリックしても全体を選択し、右クリックで最前面のレイヤーを削除します。",
   "aspire.image": "Image",
   "aspire.imageHint": "画像を選び、マスクを調整してからキャンバスで矩形を描きます。",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

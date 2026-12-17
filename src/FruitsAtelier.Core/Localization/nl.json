@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "{0} vruchten geplaatst. Kies Selecteren om de vulling te bewerken.",
   "aspire.curveHint": "Sleep vierkantjes voor hoeken en cirkels voor krommingen.",
   "aspire.regionHint": "Omlijn het toe te voegen of te wissen gebied. Esc annuleert.",
-  "aspire.drawHint": "Teken de omtrek. Kies Selecteren om curven en gebieden te bewerken.",
+  "aspire.drawHint": "Sleep om een omtrek aan de tekening toe te voegen. Klik op een gebied om alles te selecteren. Rechtsklik om de bovenste laag te verwijderen.",
   "aspire.image": "Image",
   "aspire.imageHint": "Kies een afbeelding, pas het masker aan en teken een rechthoek.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

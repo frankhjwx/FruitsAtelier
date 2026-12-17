@@ -2610,15 +2610,19 @@ Testplay keeps its usual controls.
 
 ### Shape fills
 
-Choose **Draw** to open **Fill Inspector**. Drag to draw a new outline.
-Releasing the pointer closes and fills it. Click inside a shape to select
-it, including between fruits. In **Select**, drag a square anchor to move it or a round
-handle to bend its edge. Ctrl+click an edge to split it without changing
+Choose **Draw** to open **Fill Inspector**. Each drag adds a closed
+outline to the same drawing in this difficulty, even when the outlines
+are separate. Return to **Draw** to continue the drawing after switching
+tools or reopening the difficulty. Click inside any region to select all
+outlines. **Step**, pattern, snapping and **Break apart** apply to the
+whole drawing. Images and DTB grids keep their own inspectors.
+
+In **Select**, drag a square anchor to move it or a round handle to bend
+its edge. Ctrl+click an edge to split it without changing
 its curve. Right-click an anchor to remove it. A closed outline needs at
 least three anchors.
 
-Use **Fill** or **Erase** in the inspector to draw additional regions on
-the selected shape. **Erase** clears all earlier Draw and Image fills in
+Use **Fill** or **Erase** in the inspector to edit the drawing. **Erase** clears all earlier Draw and Image fills in
 the outlined area. Manual notes and DTB elements stay in place. A later
 **Fill** can paint into the hole. The brush stays active across strokes.
 Switch back to **Select** to adjust anchors. Right-click away from an anchor to remove

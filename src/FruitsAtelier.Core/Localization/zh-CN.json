@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "已放置 {0} 个水果。单击形状或切换到选择工具可继续编辑。",
   "aspire.curveHint": "拖动方点移动锚点，拖动圆点调整曲线。Ctrl＋单击曲线加点。右键单击锚点或图层可删除。",
   "aspire.regionHint": "连续圈出要填充或擦除的区域。切回选择工具可编辑锚点。",
-  "aspire.drawHint": "拖动绘制新形状，单击选中，右键删除最上层。",
+  "aspire.drawHint": "拖动给同一幅图追加轮廓。单击任意区域选中整组，右键删除最上层。",
   "aspire.image": "图片",
   "aspire.imageHint": "选取图片，在弹窗中调整蒙版，确认后在画布上拖出矩形。",
   "aspire.imageReady": "在 Catch 画布拖出矩形放置图片。",

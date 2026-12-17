@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "과일 {0}개를 배치했습니다. 도형을 클릭하거나 선택 도구로 편집하세요.",
   "aspire.curveHint": "네모로 점을 옮기고 원으로 곡선을 조절합니다. Ctrl+클릭으로 점을 추가하고 우클릭으로 점이나 레이어를 지웁니다.",
   "aspire.regionHint": "채우거나 지울 영역을 그리세요. 선택 도구로 앵커를 편집하세요.",
-  "aspire.drawHint": "드래그로 그리고 클릭으로 선택합니다. 오른쪽 클릭으로 맨 위 레이어를 삭제합니다.",
+  "aspire.drawHint": "드래그하여 같은 그림에 윤곽을 추가하세요. 아무 영역이나 클릭하면 전체가 선택되며, 오른쪽 클릭으로 맨 위 레이어를 삭제합니다.",
   "aspire.image": "Image",
   "aspire.imageHint": "이미지를 선택하고 마스크를 조절한 다음 캔버스에 사각형을 그리세요.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

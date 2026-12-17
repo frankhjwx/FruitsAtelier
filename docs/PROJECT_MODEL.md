@@ -48,7 +48,10 @@ See [Dodge the Beat](EDITOR_UI.md#dodge-the-beat).
 single difficulty and 60 for a multi-difficulty project. A shape group
 stores its sampling origin, spacing, snap and pattern in `DtbGrid.Fill`.
 Draw layers are ordered closed contours with optional outgoing quadratic
-controls. Layer order spans all fills in the difficulty. Erased cells
+controls. Draw appends contours to one group per difficulty. Older
+drawings and pasted groups share a selection while retaining their
+sampling origins until a spacing, pattern or snap edit combines them.
+Layer order spans all fills in the difficulty. Erased cells
 stay in their source group's hidden list until they are uncovered.
 Image masks store premultiplied BGRA pixels and brush overrides at up to
 512 pixels on the longer side, along with the threshold, channel and

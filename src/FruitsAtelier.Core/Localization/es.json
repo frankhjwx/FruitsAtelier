@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "{0} frutas colocadas. Usa Seleccionar para editar el relleno.",
   "aspire.curveHint": "Arrastra cuadrados para mover vértices y círculos para curvar.",
   "aspire.regionHint": "Rodea la zona que quieras añadir o quitar. Esc cancela.",
-  "aspire.drawHint": "Dibuja el contorno y usa Seleccionar para editar curvas y zonas.",
+  "aspire.drawHint": "Arrastra para añadir un contorno al dibujo. Haz clic en cualquier zona para seleccionarlo todo. El clic derecho elimina la capa superior.",
   "aspire.image": "Image",
   "aspire.imageHint": "Elige una imagen, ajusta la máscara y traza un rectángulo.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

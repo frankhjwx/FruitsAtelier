@@ -33,7 +33,8 @@ public sealed partial class EditorView
     private bool AspireEnabled => LibrarySettings.ExperimentalAspireMapping;
     internal bool AspireActive => AspireEnabled && aspireMode && !IsOsuCanvas && !TimingPageVisible && !HitsoundingPageVisible;
     internal bool DodgeActive => AspireActive && aspireBrush == AspireBrush.Dodge;
-    private bool FillingShape => AspireActive && aspireBrush is AspireBrush.Draw or AspireBrush.Image;
+    private bool FillingShape => AspireActive && (aspireBrush == AspireBrush.Image
+        || aspireBrush == AspireBrush.Draw && shapeOperation == default);
     private bool GridActive => DodgeActive && gridTool != GridTool.None;
     private bool AspirePlacement => FillingShape || GridActive || DodgeActive && tool is Tool.Fruit or Tool.Slider;
     private (Rect Box, string Text)? aspireTooltip;
@@ -74,7 +75,11 @@ public sealed partial class EditorView
         Select(Guid.Empty);
         if (toggleOff) return;
         aspireBrush = brush;
-        if (brush == AspireBrush.Draw) dtbInspectorCollapsed = false;
+        if (brush == AspireBrush.Draw)
+        {
+            dtbInspectorCollapsed = false;
+            ContinueDrawing();
+        }
         StatusMessage = L.Get(brush == AspireBrush.Dodge ? "aspire.rowHint" : "aspire.drawHint");
     }
 

@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "{0} buah ditempatkan. Gunakan Pilih untuk mengedit isian.",
   "aspire.curveHint": "Seret kotak untuk memindahkan sudut dan lingkaran untuk melengkungkan garis.",
   "aspire.regionHint": "Lingkari area yang ingin ditambah atau dikurangi. Esc membatalkan.",
-  "aspire.drawHint": "Gambar batas lalu gunakan Pilih untuk mengedit kurva dan area.",
+  "aspire.drawHint": "Seret untuk menambahkan kontur ke gambar ini. Klik area mana pun untuk memilih semua kontur. Klik kanan untuk menghapus lapisan teratas.",
   "aspire.image": "Image",
   "aspire.imageHint": "Pilih gambar, sesuaikan mask, lalu gambar persegi panjang.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

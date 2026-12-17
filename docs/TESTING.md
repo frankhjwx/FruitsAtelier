@@ -1956,7 +1956,8 @@ intersecting cuts, edge scrolling and time navigation,
 brush edits, grid membership during asynchronous
 droplet refresh, simultaneous slider export, dodge routing, gesture
 cancellation, free and snapped fills with canvas snap off,
-layer selection and removal, anchor insertion and deletion, persistent
+shared Draw selection across disconnected contours and saved groups,
+layer removal, anchor insertion and deletion, persistent
 fill and erase brushes, cross-layer erasure, coarse and fine spacing
 adjustments, mask views and edits after deleting the source image,
 history and exported red timing in English and Chinese.

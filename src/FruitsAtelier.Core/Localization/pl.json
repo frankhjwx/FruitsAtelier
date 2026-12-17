@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "Umieszczono {0} owoców. Użyj zaznaczania, aby edytować wypełnienie.",
   "aspire.curveHint": "Przeciągnij kwadrat, aby przesunąć róg, lub koło, aby wygiąć linię.",
   "aspire.regionHint": "Obrysuj obszar do dodania lub odjęcia. Esc anuluje.",
-  "aspire.drawHint": "Narysuj obrys. Użyj zaznaczania do edycji krzywych i obszarów.",
+  "aspire.drawHint": "Przeciągnij, aby dodać obrys do rysunku. Kliknij dowolny obszar, aby zaznaczyć całość. Prawy przycisk usuwa górną warstwę.",
   "aspire.image": "Image",
   "aspire.imageHint": "Wybierz obraz, dostosuj maskę i narysuj prostokąt.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

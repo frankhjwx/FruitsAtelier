@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "Nailagay ang {0} prutas. Gamitin ang Select para mag-edit.",
   "aspire.curveHint": "I-drag ang mga parisukat para sa sulok at mga bilog para sa kurba.",
   "aspire.regionHint": "Bilugan ang idadagdag o aalisin. Esc para kanselahin.",
-  "aspire.drawHint": "Gumuhit ng balangkas. Gamitin ang Select para baguhin ang kurba at sakop.",
+  "aspire.drawHint": "I-drag para magdagdag ng balangkas sa guhit. I-click ang alinmang bahagi para piliin ang buong guhit. I-right click para tanggalin ang itaas na layer.",
   "aspire.image": "Image",
   "aspire.imageHint": "Pumili ng larawan, ayusin ang mask at gumuhit ng parihaba.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

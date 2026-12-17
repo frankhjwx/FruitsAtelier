@@ -12,8 +12,21 @@ public sealed partial class EditorView
     private readonly Dictionary<Guid, List<Guid>> dtbMembers = [];
     private readonly Dictionary<Guid, DtbGrid> dtbFrames = [];
     private readonly Dictionary<Guid, CurveTrack> dtbWalls = [];
+    private readonly List<DtbGrid> drawFrames = [];
+    private readonly List<Guid> drawMembers = [];
     private bool dtbInspectorCollapsed;
     private Guid emptyGridSelection;
+
+    private bool IsDrawGroup(Guid group) => dtbFrames.TryGetValue(group, out var frame) && frame.Fill is { Mask: null };
+
+    private void ContinueDrawing()
+    {
+        EnsureDtbIndex();
+        if (drawFrames.Count == 0) return;
+        var group = drawFrames[0].Group;
+        SelectDtbGroup(group);
+        if (SelectedDtb() is { Kind: DtbKind.Shape } selected) shapeOperation = (selected.Group, 1);
+    }
 
     private DtbGrid? SelectedCutGrid()
     {
@@ -37,7 +50,8 @@ public sealed partial class EditorView
         if (!AspireEnabled) return null;
         if (SelectedCutGrid() is { } cutGrid) return GridElement(cutGrid);
         if (objectSelection.Count > 0)
-            return DtbOf(selection) is { } value && dtbMembers[value.Group].Count == objectSelection.Count ? value : null;
+            return DtbOf(selection) is { } value && objectSelection.Count ==
+                (IsDrawGroup(value.Group) ? drawMembers.Count : dtbMembers[value.Group].Count) ? value : null;
         if (emptyGridSelection == Guid.Empty) return null;
         EnsureDtbIndex();
         return !dtbMembers.ContainsKey(emptyGridSelection) && dtbFrames.TryGetValue(emptyGridSelection, out var grid)
@@ -59,7 +73,12 @@ public sealed partial class EditorView
             dtbRevision = history.ContentRevision;
             dtbParents.Clear(); dtbMembers.Clear();
             dtbFrames.Clear(); dtbWalls.Clear();
-            foreach (var grid in Document.DtbGrids) dtbFrames[grid.Group] = grid;
+            drawFrames.Clear(); drawMembers.Clear();
+            foreach (var grid in Document.DtbGrids)
+            {
+                dtbFrames[grid.Group] = grid;
+                if (grid.Fill is { Mask: null }) drawFrames.Add(grid);
+            }
             var persisted = dtbFrames.Keys.ToHashSet();
             foreach (var fruit in Document.Fruits)
             {
@@ -87,6 +106,7 @@ public sealed partial class EditorView
         void Index(Guid parent, DtbElement element)
         {
             dtbParents[parent] = element;
+            if (element.Kind == DtbKind.Shape && IsDrawGroup(element.Group)) drawMembers.Add(parent);
             if (!dtbMembers.TryGetValue(element.Group, out var members)) dtbMembers[element.Group] = members = [];
             members.Add(parent);
         }
@@ -98,8 +118,10 @@ public sealed partial class EditorView
         foreach (var id in ids)
         {
             if (DtbOf(id) is not { } element) { yield return id; continue; }
-            if (!(expanded ??= []).Add(element.Group)) continue;
-            foreach (var member in dtbMembers[element.Group]) yield return member;
+            // Earlier difficulties and pasted selections can carry several hand-drawn groups.
+            bool draw = IsDrawGroup(element.Group);
+            if (!(expanded ??= []).Add(draw ? drawFrames[0].Group : element.Group)) continue;
+            foreach (var member in draw ? drawMembers : dtbMembers[element.Group]) yield return member;
         }
     }
 
@@ -107,7 +129,8 @@ public sealed partial class EditorView
     {
         if (Document.DtbGrids.Count == 0) return [];
         var groups = ids.Select(id => DtbOf(id)?.Group).ToHashSet();
-        return Document.DtbGrids.Where(g => groups.Contains(g.Group));
+        bool includeDraw = drawFrames.Any(g => groups.Contains(g.Group));
+        return Document.DtbGrids.Where(g => groups.Contains(g.Group) || includeDraw && g.Fill is { Mask: null });
     }
 
     private void RemoveDtbGrids(HashSet<Guid> ids)
@@ -117,9 +140,11 @@ public sealed partial class EditorView
 
     private void SelectDtbGroup(Guid group)
     {
+        EnsureDtbIndex();
         Guid primary = Document.Tracks.FirstOrDefault(t => t.Dtb?.Group == group)?.Id
             ?? Document.Fruits.FirstOrDefault(f => f.Dtb?.Group == group)?.Id ?? Guid.Empty;
-        if (primary != Guid.Empty) SelectObjects([primary]);
+        if (primary == Guid.Empty && IsDrawGroup(group)) primary = drawMembers.FirstOrDefault();
+        if (primary != Guid.Empty) SelectObjects([primary], primary);
         else
         {
             Select(Guid.Empty);
@@ -152,9 +177,10 @@ public sealed partial class EditorView
         if (notesLocked || LegacyDropletRefreshBusy || history.HasActiveTransaction) return;
         if (Edit(L.Get("dtb.break"), () =>
         {
-            Document.DtbGrids.RemoveAll(g => g.Group == group);
+            bool draw = IsDrawGroup(group);
+            Document.DtbGrids.RemoveAll(g => g.Group == group || draw && g.Fill is { Mask: null });
             foreach (var fruit in Document.Fruits)
-                if (fruit.Dtb?.Group == group) fruit.Dtb = null;
+                if (fruit.Dtb is { } parent && (parent.Group == group || draw && IsDrawGroup(parent.Group))) fruit.Dtb = null;
             foreach (var track in Document.Tracks)
                 if (track.Dtb?.Group == group) track.Dtb = null;
         }))
@@ -188,7 +214,7 @@ public sealed partial class EditorView
         if (element is null)
         {
             if (aspireBrush == AspireBrush.Draw)
-                Brushes(SelectedDtb()?.Group ?? Document.DtbGrids.LastOrDefault(g => g.Fill is { Mask: null })?.Group);
+                Brushes(null);
             NumberBox("dtb.step", fillStep, 8, 128, value => fillStep = value);
             Choice(L.Get(triangular ? "aspire.triangles" : "aspire.grid"), () => triangular = !triangular, "aspire.pattern");
             Choice(L.Get(fillSnapped ? "aspire.snap" : "aspire.free"), () =>

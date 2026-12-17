@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "已放置 {0} 個水果。按一下形狀或切換到選取工具可繼續編輯。",
   "aspire.curveHint": "拖曳方點移動錨點，拖曳圓點調整曲線。Ctrl＋按一下曲線加點。右鍵按一下錨點或圖層可刪除。",
   "aspire.regionHint": "連續圈出要填滿或擦除的區域。切回選取工具可編輯錨點。",
-  "aspire.drawHint": "拖曳繪製新形狀，按一下選取，按右鍵刪除最上層。",
+  "aspire.drawHint": "拖曳為同一幅圖新增輪廓。按一下任意區域選取整組，按右鍵刪除最上層。",
   "aspire.image": "Image",
   "aspire.imageHint": "選取圖片，調整遮色片，確認後在畫布上拖出矩形。",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

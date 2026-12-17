@@ -467,7 +467,9 @@ candidates against all cuts. The element, frame and wall index uses
 document identity and content revision. A pending droplet
 refresh also invalidates this index because the edited parents are visible
 to the selection and sound controls before the history revision advances.
-Shape gestures reuse scan-line and point buffers. Erase gestures snapshot
+Shape gestures reuse scan-line and point buffers. Disconnected outlines
+share one sampling origin. Sampling merges overlapping time spans and skips
+the empty intervals between them. Erase gestures snapshot
 the other fills once and update the moving outline during preview. Content
 commits reconcile hidden cells against the current layer order.
 Image masks decode on a worker. The inspector caches the preview until

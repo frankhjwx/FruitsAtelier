@@ -433,7 +433,7 @@ public sealed partial class EditorView
         }
         if (draftTrack != Guid.Empty) FinishCurve();
         if (draftTrack != Guid.Empty) CancelInteraction();
-        if (FillingShape) ClearAspireBrush();
+        if (aspireBrush is AspireBrush.Draw or AspireBrush.Image) ClearAspireBrush();
         shapeOperation = default;
         gridTool = GridTool.None;
         focusedCut = Guid.Empty;
@@ -481,6 +481,7 @@ public sealed partial class EditorView
             return;
         }
         SelectObjects(objectSelection.Where(unchanged.Contains), selection);
+        if (aspireBrush == AspireBrush.Draw && shapeOperation == default) ContinueDrawing();
     }
 
     private bool Edit(string label, Action change, Action<bool, MapDocument, MapDocument>? restoreRelated = null, bool allowSliderDeletion = false, bool allowTimingSv = false, bool allowDropletMode = false)

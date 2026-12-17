@@ -2105,7 +2105,7 @@
   "aspire.shapePlaced": "{0} fruits placés. Utilisez Sélection pour modifier le remplissage.",
   "aspire.curveHint": "Déplacez les carrés pour les sommets et les cercles pour les courbes.",
   "aspire.regionHint": "Entourez la zone à ajouter ou à retirer. Échap annule.",
-  "aspire.drawHint": "Tracez un contour puis utilisez la sélection pour modifier les courbes et les zones.",
+  "aspire.drawHint": "Tracez un contour pour l’ajouter au dessin. Cliquez dans une zone pour sélectionner le tout. Un clic droit supprime la couche supérieure.",
   "aspire.image": "Image",
   "aspire.imageHint": "Choisissez une image, ajustez le masque puis tracez un rectangle.",
   "aspire.imageReady": "Drag a rectangle on the Catch canvas to place the image.",

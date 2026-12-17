@@ -183,7 +183,11 @@ public sealed partial class EditorView
         if (shapeDrag is { } edit)
         {
             if (edit.Moved && shapeDraft is { } shape) CommitAspirePlacement(replacement: edit.Element, shape: shape);
-            else ClearAspireGesture();
+            else
+            {
+                ClearAspireGesture();
+                if (aspireBrush == AspireBrush.Draw && DrawLayerAt(x, y) is not null) ChangeTool(Tool.Select);
+            }
             return;
         }
         if (gridTool == GridTool.Rect && aspireStroke[0] == aspireStroke[^1]
@@ -224,7 +228,7 @@ public sealed partial class EditorView
     }
 
     private void CommitAspirePlacement(CurveTrack? corridor = null, DtbElement? replacement = null, MapPoint? row = null,
-        DtbGrid? shape = null)
+        DtbGrid? shape = null, bool combineDraw = false)
     {
         try
         {
@@ -245,14 +249,16 @@ public sealed partial class EditorView
                 ? new DtbElement(shape.Group, DtbKind.Shape, Gap, fillStep, DtbDistribution.Even, DtbSides.None, divisor)
                 : DodgeActive
                 ? new DtbElement(Guid.NewGuid(), kind, Gap, Pitch, distribution, corridorSides, divisor) : null);
-            var previous = replacement is null ? [] : Document.Fruits.Where(f => f.Dtb?.Group == replacement.Group).ToArray();
+            bool Replaced(Fruit fruit) => fruit.Dtb is { } parent &&
+                (parent.Group == replacement?.Group || combineDraw && IsDrawGroup(parent.Group));
+            var previous = replacement is null ? [] : Document.Fruits.Where(Replaced).ToArray();
             if (shape is not null && replacement is not null)
             {
                 previous = [.. previous, .. shape.Hidden];
                 shape.Hidden.Clear();
             }
             var previousWalls = replacement is null ? [] : Document.Tracks.Where(t => t.Dtb?.Group == replacement.Group).ToArray();
-            var occupied = Document.Fruits.Where(f => replacement is null || f.Dtb?.Group != replacement.Group)
+            var occupied = Document.Fruits.Where(f => replacement is null || !Replaced(f))
                 .Select(f => GridCell(new(f.TimeMs, f.X))).ToHashSet();
             var retained = shape is not null && previous.Length > 0
                 ? previous.ToLookup(f => GridCell(new(f.TimeMs, f.X))) : null;
@@ -260,7 +266,10 @@ public sealed partial class EditorView
                 {
                     var fruit = retained is not null ? retained[GridCell(p)].FirstOrDefault() ?? new Fruit()
                         : i < previous.Length ? previous[i] : new Fruit();
-                    return (fruit, point: p);
+                    // A translated lattice can round differently when sampled again. Appending a stroke keeps existing cells exact.
+                    var point = shapeDrag is { Vertex: < 0, Corner: 0 } && fruit.Dtb is not null
+                        ? new MapPoint(fruit.TimeMs, fruit.X) : p;
+                    return (fruit, point);
                 }).ToArray();
             if (fruits.Length == 0 && corridor is null) { StatusMessage = L.Get("aspire.empty"); return; }
             bool previousCombo = nextFruitNewCombo;
@@ -269,7 +278,8 @@ public sealed partial class EditorView
             {
                 if (replacement is not null)
                 {
-                    Document.Fruits.RemoveAll(f => f.Dtb?.Group == replacement.Group);
+                    Document.Fruits.RemoveAll(Replaced);
+                    if (combineDraw) Document.DtbGrids.RemoveAll(g => g.Group != replacement.Group && g.Fill is { Mask: null });
                     Document.Tracks.RemoveAll(t => t.Dtb?.Group == replacement.Group);
                 }
                 if (fruits.Length > 0)
@@ -310,13 +320,19 @@ public sealed partial class EditorView
                 ChangeTool(Tool.Select);
                 dtbInspectorCollapsed = false;
             }
-            if (shape is not null) SelectDtbGroup(shape.Group);
+            if (shape is not null)
+            {
+                int brush = shapeOperation.Sign;
+                SelectDtbGroup(shape.Group);
+                if (shape.Fill!.Mask is null && (brush != 0 || aspireBrush == AspireBrush.Draw))
+                    shapeOperation = (shape.Group, brush == 0 ? 1 : brush);
+            }
             else if (replacement is not null) SelectDtbGroup(replacement.Group);
             else Select(Guid.Empty);
             if (element is { Kind: DtbKind.Grid }) gridTarget = element.Group;
             StatusMessage = shape is not null && replacement is null
                 ? L.Get(shape.Fill!.Mask is null ? "aspire.shapePlaced" : "aspire.imagePlaced", fruits.Length)
-                : L.Get("aspire.placed", fruits.Length, wallOffsets.Count);
+                : shapeOperation != default ? L.Get("aspire.regionHint") : L.Get("aspire.placed", fruits.Length, wallOffsets.Count);
         }
         finally { ClearAspireGesture(); }
     }

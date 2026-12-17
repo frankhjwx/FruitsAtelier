@@ -140,14 +140,22 @@ internal static class SliderBpmRenderCheck
                 editor.PointerMove(midX + field.Width / 4, midY + 30, false, false);
                 Paint("fill");
                 editor.PointerUp(midX + field.Width / 4, midY + 30, 0);
+                Paint();
+                editor.PointerDown(midX + field.Width * .2f, midY - 15, 0, false, false);
+                editor.PointerMove(midX + field.Width * .35f, midY - 46, false, false);
+                editor.PointerMove(midX + field.Width * .44f, midY - 15, false, false);
+                editor.PointerUp(midX + field.Width * .42f, midY + 23, 0);
                 editor.KeyDown('1', false, false); Paint("shape-edit");
+                if (editor.Document.DtbGrids.Single().Fill!.Contours.Count != 2
+                    || editor.SelectedObjectIds.Count != editor.Document.Fruits.Count)
+                    throw new InvalidOperationException("Shared Draw selection");
                 float inspectorX = editor.CanvasPlotBounds.X + 6;
                 float inspectorWidth = Math.Clamp(field.X - editor.CanvasPlotBounds.X - 12, 152, 204);
                 Click(inspectorX + inspectorWidth * .75f, editor.CanvasPlotBounds.Y + 55);
                 editor.PointerMove(midX, midY, false, false); Paint("erase-brush");
                 if (!editor.UsesCanvasCursor) throw new InvalidOperationException("Erase brush cursor");
                 editor.KeyDown('1', false, false); Paint();
-                editor.KeyDown('Z', true, false); Paint();
+                editor.KeyDown('Z', true, false); editor.KeyDown('Z', true, false); Paint();
                 Click(selector.X + 73, tabY + 62);
                 for (int i = 0; i < 500 && !editor.MaskEditorVisible; i++) { Thread.Sleep(4); Paint(); }
                 Paint("mask-editor");

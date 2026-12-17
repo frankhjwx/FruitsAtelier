@@ -27,6 +27,20 @@ public sealed partial class EditorView
         if (notesLocked || history.HasActiveTransaction || LegacyDropletRefreshBusy || SelectedShape() != source) return;
         var shape = source.DeepClone();
         var fill = shape.Fill!;
+        bool combine = fill.Mask is null && drawFrames.Count > 1;
+        if (combine)
+        {
+            // Keep legacy sampling origins until a shared setting explicitly resamples the drawing.
+            foreach (var frame in drawFrames)
+            {
+                if (frame == source) continue;
+                var other = frame.DeepClone();
+                fill.Layer = Math.Min(fill.Layer, other.Fill!.Layer);
+                fill.Contours.AddRange(other.Fill.Contours);
+                shape.Hidden.AddRange(other.Hidden);
+            }
+            fill.Contours.Sort((a, b) => a.Layer.CompareTo(b.Layer));
+        }
         if (mask is not null) fill.Mask = mask;
         else if (toggleSnap)
         {
@@ -44,7 +58,7 @@ public sealed partial class EditorView
             fill.PitchX *= scale; fill.PitchMs *= scale;
         }
         SampleShape(shape, element.Divisor, centre: mask is null);
-        CommitAspirePlacement(replacement: element, shape: shape);
+        CommitAspirePlacement(replacement: element, shape: shape, combineDraw: combine);
     }
 
     private int? ImageCornerAt(float x, float y)
@@ -74,9 +88,10 @@ public sealed partial class EditorView
         else if (!region)
         {
             double best = 8 * 8;
-            for (int i = 0; i < fill.Contours.Count; i++)
+            foreach (var frame in drawFrames)
+            for (int i = 0; i < frame.Fill!.Contours.Count; i++)
             {
-                var vertices = fill.Contours[i].Vertices;
+                var vertices = frame.Fill.Contours[i].Vertices;
                 for (int j = 0; j < vertices.Count; j++)
                 {
                     Test(vertices[j].Point, false);
@@ -87,10 +102,12 @@ public sealed partial class EditorView
                         double d = (x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y);
                         if (d > best) return;
                         best = d; index = i; vertex = j; curve = mid;
+                        source = frame;
                     }
                 }
             }
-            if (index < 0) return false;
+            if (index < 0 || GridElement(source) is not { } owner) return false;
+            element = owner;
         }
         shapeDraft = source.DeepClone();
         if (region)
@@ -178,7 +195,8 @@ public sealed partial class EditorView
             }
             return;
         }
-        foreach (var contour in shape.Fill.Contours)
+        foreach (var frame in drawFrames)
+        foreach (var contour in (shape.Group == frame.Group ? shape : frame).Fill!.Contours)
         {
             Flatten(contour, shapeLine);
             if (shapeLine.Count == 0) continue;
