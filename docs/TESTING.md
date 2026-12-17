@@ -1951,14 +1951,19 @@ project persistence, corridor handles, control insertion, red segment
 boundaries, intersecting cuts, restored cells, empty rectangles,
 independent cut selection, whole-path dragging, path widths and deletion,
 copying paths within and between grids, overlapping duplicates, grid
-corner resizing, brush edits, grid membership during asynchronous
+corner resizing in both tools, grid spacing and width changes across
+intersecting cuts, edge scrolling and time navigation,
+brush edits, grid membership during asynchronous
 droplet refresh, simultaneous slider export, dodge routing, gesture
 cancellation, free and snapped fills with canvas snap off,
-image masks, history and exported red timing in English and Chinese.
+layer selection and removal, anchor insertion and deletion, persistent
+fill and erase brushes, cross-layer erasure, coarse and fine spacing
+adjustments, mask views and edits after deleting the source image,
+history and exported red timing in English and Chinese.
 `--aspire-performance` compares regular placement, DTB rows and curved
 corridors on a mixed map with preview open. It measures cold load, route
 preparation, warm pointer and recording-canvas work, commit, the first
-following paint and dragging a placed corridor anchor. It also measures
+following paint, dragging a corridor anchor and bending a fill. It also measures
 pointer dispatch and painting while moving a 2,048-point brush stroke
 across a 4,096-cell grid.
 
@@ -1978,7 +1983,8 @@ plus recording-canvas frame CPU time and allocation. Native presentation is excl
 Windows renderer, checks the standard palette before opt-in, enables Aspire
 in Experimental settings, exercises the palette and default multiplier input,
 and captures DTB rows, corridors, inspector, grid tools, cut controls,
-pasted paths, whole-path and brush previews, freehand and image fills,
+pasted paths, whole-path and brush previews, editable outlines, the mask
+dialog and placed image controls,
 settings and menus at narrow and ordinary window sizes under
 `artifacts/tests/slider-bpm/native`.
 

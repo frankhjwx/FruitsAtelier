@@ -68,6 +68,19 @@ internal static class AspireTests
                 ui.Key('Z', ctrl: true);
                 Check(ui.View.Document.ContentEquals(initial), "Benchmark corridor undo");
 
+                ui.ClickText(L.Get("aspire.draw"));
+                ui.DownMap(1000, 64); ui.MoveMap(2600, 64); ui.MoveMap(2600, 448); ui.UpMap(1000, 448);
+                ui.Key('1'); ui.DownMap(1800, 64);
+                for (int i = 0; i < 10; i++) ui.MoveMap(1800, 128 + i);
+                var handle = ui.ScreenAt(1800, 128);
+                Measure("fill bend dispatch", 100, i => ui.View.PointerMove(handle.X + i % 10, handle.Y, false, false));
+                Measure("fill bend paint", 100, _ => ui.Paint());
+                Measure("fill bend commit", 1, _ => ui.View.PointerUp(handle.X, handle.Y, 0));
+                Measure("first paint after bend", 1, _ => ui.Paint());
+                Check(ui.View.Document.DtbGrids.Single().Fill!.Contours[0].Vertices[0].Control is not null, "Benchmark bends fill");
+                ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+                Check(ui.View.Document.ContentEquals(initial), "Benchmark fill undo");
+
                 var dense = initial.DeepClone();
                 var element = new DtbElement(Guid.NewGuid(), DtbKind.Grid, 96, 64, DtbDistribution.Even, DtbSides.None, 4);
                 var grid = new DtbGrid { Group = element.Group, Start = new(1000, 0), End = new(64875, 480) };
@@ -122,6 +135,7 @@ internal static class AspireTests
                 map.Fruits.Add(new() { TimeMs = 1000, X = 25 });
                 ui.LoadDocument(map.DeepClone());
                 CheckElements();
+                CheckEditableFills();
                 ui.ClickText(L.Get("aspire.mode"));
                 Check(view.AspireActive && view.Document.ContentEquals(map), "Aspire is a view setting");
                 ui.ClickText(L.Get("aspire.dtb"));
@@ -265,15 +279,18 @@ internal static class AspireTests
                 view.RequestMediaFile = (_, answer) => answer("mask.png");
                 view.DecodePaletteImage = _ => new(2, 2, [255,255,255,255, 0,0,0,0, 0,0,0,0, 0,0,0,0]);
                 ui.Paint(); ui.ClickText(L.Get("aspire.image"));
-                for (int i = 0; i < 500 && view.StatusMessage != L.Get("aspire.imageReady"); i++)
+                for (int i = 0; i < 500 && !view.MaskEditorVisible; i++)
                 { Thread.Sleep(2); ui.Paint(); }
+                Check(view.MaskEditorVisible && view.Document.ContentEquals(map), "Confirm mask before placing");
+                ui.Key(13);
                 ui.DownMap(2000, 80); ui.UpMap(4000, 432);
                 Check(view.Document.Fruits.Count > 1 && view.Document.Fruits.Skip(1).All(f => f.X <= 256.01 && f.TimeMs >= 3000),
                     "Image alpha and orientation " + view.StatusMessage);
-                ui.Key('Z', ctrl: true);
-                ui.ClickText(L.Get("aspire.invert")); ui.DownMap(2000, 80); ui.UpMap(4000, 432);
-                Check(view.Document.Fruits.Skip(1).Any(f => f.X > 256 && f.TimeMs < 3000), "Invert mask");
-                ui.Key('Z', ctrl: true);
+                ui.ClickText(L.Get("aspire.editMask"));
+                ui.ClickText(L.Get("aspire.invert")); ui.Key(13);
+                Check(view.Document.Fruits.Skip(1).Any(f => f.X > 256 && f.TimeMs < 3000), "Invert placed mask");
+                ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+                Check(view.Document.ContentEquals(map), "Undo mask edit and placement");
                 var box = view.BpmMultiplierBounds;
                 ui.Click(box.X + 10, box.Y + 10); ui.ClickText("4×");
                 Check(view.Document.EnableSliderBpmMultiplier && view.Document.DefaultSliderBpmMultiplier == 4, "Canvas BPM edit");
@@ -300,9 +317,247 @@ internal static class AspireTests
         finally { L.SetLanguage(language); }
     }
 
-    private static void CheckElements()
+    private static void CheckEditableFills()
     {
         var ui = new Ui(false);
+        var view = ui.View;
+        view.LibrarySettings.ExperimentalAspireMapping = true;
+        var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
+        map.Fruits.Add(new() { TimeMs = 3000, X = 245 });
+        ui.LoadDocument(map.DeepClone());
+        ui.ClickText(L.Get("aspire.mode"));
+        ui.ClickText(L.Get("aspire.draw"));
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.fillInspector"))
+            && ui.Canvas.Texts.Count(t => t.Value == L.Get("aspire.triangles")) == 1
+            && !ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.pitch", 32)), "Draw immediately shows only the inspector settings");
+        void AdjustStep(string sign, bool fine = false)
+        {
+            var label = ui.Canvas.Texts.Single(t => t.Value == L.Get("dtb.step"));
+            var button = ui.Canvas.Texts.Where(t => t.Value == sign && t.X > label.X && t.X < label.X + 200)
+                .MinBy(t => Math.Abs(t.Y - label.Y))!;
+            view.SetModifiers(false, fine);
+            ui.Click(button.X + 3, button.Y + 4);
+            view.SetModifiers(false, false);
+        }
+        AdjustStep("+"); AdjustStep("−", true);
+        Check(ui.Canvas.Texts.Any(t => t.Value == "39") && view.Document.ContentEquals(map), "Step uses eight pixels or one with Shift");
+        AdjustStep("−"); AdjustStep("+", true);
+        Outline(2000, 4000, 80, 432);
+        ui.ClickMap(3140, 200);
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("dtb.break")), "Single click in Draw selects a shape");
+        var full = view.Document.DeepClone();
+        AdjustStep("+", true);
+        Check(view.Document.Fruits.Skip(1).All(f => f.Dtb?.Step == 33), "Fine step on placed shape");
+        ui.Key('Z', ctrl: true);
+        ui.ClickMap(3140, 200);
+        Check(full.DtbGrids.Single().Fill?.Contours.Single().Vertices.Count == 4
+            && view.SelectedObjectIds.Count == full.Fruits.Count - 1, "Select a freehand fill");
+        ui.ClickText(L.Get("aspire.erase"));
+        Outline(2450, 3550, 185, 330);
+        var hole = view.Document.DeepClone();
+        Check(hole.Fruits.Count < full.Fruits.Count && hole.Fruits.Any(f => f.Id == map.Fruits[0].Id)
+            && hole.Fruits.All(f => f.Dtb is null || f.X < 185 || f.X >= 330 || f.TimeMs < 2450 || f.TimeMs >= 3550),
+            "Erase fill cells while preserving manual notes");
+        ui.MoveMap(3500, 140);
+        Check(view.UsesCanvasCursor, "Erase cursor stays active");
+        Outline(2600, 3100, 100, 160);
+        Check(view.Document.DtbGrids.Single().Fill!.Contours.Count == 3
+            && view.Document.DtbGrids.Single().Fill!.Contours[^1].Subtract && view.Document.Fruits.Count < hole.Fruits.Count,
+            "Second erase stroke stays on the same shape");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(hole), "Undo only the second erase stroke");
+        ui.ClickText(L.Get("aspire.fill"));
+        Outline(2700, 3300, 215, 300);
+        Check(view.Document.Fruits.Count > hole.Fruits.Count && view.Document.Fruits.Count < full.Fruits.Count
+            && hole.Fruits.All(f => view.Document.Fruits.Any(g => g.Id == f.Id && g.X == f.X && g.TimeMs == f.TimeMs)),
+            "Add within a hole without shifting existing cells");
+        var restored = view.Document.DeepClone();
+        ui.MoveMap(3500, 180);
+        Check(view.UsesCanvasCursor, "Fill remains active with a brush cursor");
+        Outline(2080, 2340, 140, 240);
+        Check(view.Document.DtbGrids.Single().Fill!.Contours.Count == 4, "Fill can be repeated");
+        ui.Key('1');
+        Check(!view.UsesCanvasCursor, "Select returns to normal cursor");
+        ui.Key('Z', ctrl: true);
+        ui.ClickMap(3000, 120);
+        RightClick(3000, 252);
+        Check(view.Document.DtbGrids.Single().Fill!.Contours.Count == 2
+            && view.Document.Fruits.Count == hole.Fruits.Count, "Right click removes only the top fill");
+        RightClick(3000, 252);
+        Check(view.Document.DtbGrids.Single().Fill!.Contours.Count == 1
+            && view.Document.Fruits.Count == full.Fruits.Count, "Right click inside a hole removes the erase layer");
+        RightClick(3000, 252);
+        Check(view.Document.ContentEquals(map), "Right click removes the remaining shape");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(restored), "Undo layer deletions");
+        ui.ClickMap(3000, 120);
+        ui.DownMap(3000, 80); ui.MoveMap(3000, 160); ui.UpMap(3000, 160);
+        var curved = view.Document.DeepClone();
+        Check(curved.DtbGrids.Single().Fill!.Contours[0].Vertices[0].Control is not null
+            && curved.Fruits.Count < restored.Fruits.Count, "Drag edge midpoint to bend an existing outline");
+        ui.ClickMap(3000, 160, ctrl: true);
+        var split = view.Document.DeepClone();
+        var vertices = split.DtbGrids.Single().Fill!.Contours[0].Vertices;
+        Check(vertices.Count == 5 && vertices[0].Control is not null && vertices[1].Control is not null
+            && Math.Abs(vertices[1].Point.X - 160) < .1 && split.Fruits.Select(f => f.Id).SequenceEqual(curved.Fruits.Select(f => f.Id)),
+            "Ctrl click splits the curved outline without resampling");
+        RightClick(3000, 160);
+        Check(view.Document.DtbGrids.Single().Fill!.Contours[0].Vertices.Count == 4
+            && view.Document.Fruits.Count == curved.Fruits.Count, "Right click removes only the anchor");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(split), "Undo anchor removal");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(curved), "Undo anchor insertion");
+        if (view.SelectedObjectIds.Count == 0) ui.ClickMap(3000, 380);
+        ui.DownMap(4000, 432); ui.MoveMap(3750, 370); ui.Key(27);
+        Check(view.Document.ContentEquals(curved), "Cancel outline point drag");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(restored), "Undo curved edge");
+        Check(ProjectSerializer.Read(ProjectSerializer.Serialize(curved)).ContentEquals(curved), "Persist editable outlines");
+
+        ui.ClickMap(3000, 120);
+        Check(view.CopySelection() && view.PasteSelection(), "Copy and paste an editable layered fill");
+        ui.Paint();
+        var pastedFill = view.Document.DtbGrids.Last().Fill!;
+        Check(pastedFill.Layer > restored.DtbGrids.Single().Fill!.Contours.Max(c => c.Layer)
+            && pastedFill.Contours.Select(c => c.Layer).SequenceEqual(pastedFill.Contours.Select(c => c.Layer).Order()),
+            "Pasted layers stay together above existing erase strokes");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(restored), "Undo layered paste");
+        ui.ClickText(L.Get("aspire.draw"));
+        Outline(2750, 3780, 110, 370);
+        var overlapping = view.Document.DeepClone();
+        Check(overlapping.DtbGrids.Count == 2, "Separate outlines can overlap");
+        ui.ClickMap(3050, 142);
+        var top = overlapping.DtbGrids.Last();
+        Check(view.SelectedObjectIds.All(id => overlapping.Fruits.Any(f => f.Id == id && f.Dtb?.Group == top.Group))
+            && view.SelectedObjectIds.Count > 0, "Click selects the most recently placed overlapping outline");
+        ui.ClickText(L.Get("aspire.erase"));
+        Outline(2890, 3450, 115, 355);
+        var erased = view.Document.DeepClone();
+        bool Inside(Fruit f) => f.TimeMs is > 2891 and < 3449 && f.X is > 116 and < 354;
+        Check(erased.DtbGrids.All(g => g.Hidden.Any(Inside)) && erased.Fruits.Where(Inside).Single().Id == map.Fruits[0].Id
+            && ProjectSerializer.Read(ProjectSerializer.Serialize(erased)).ContentEquals(erased),
+            "An erase across both layers keeps manual fruit and persists hidden cells");
+        RightClick(3100, 160);
+        Check(view.Document.Fruits.Select(f => f.Id).ToHashSet().SetEquals(overlapping.Fruits.Select(f => f.Id)),
+            "Deleting the erase restores both layers without filling older holes");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        RightClick(3050, 142);
+        Check(view.Document.ContentEquals(restored), "Right click removes only the top shape");
+        ui.ClickText(L.Get("aspire.draw"));
+        Outline(2850, 3700, 110, 375);
+        RightClick(3050, 142);
+        Check(view.Document.ContentEquals(restored), "Right click in Draw deletes the last shape without a selection click");
+
+        string folder = Path.GetFullPath(Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : "artifacts/tests/aspire", "mask-" + Guid.NewGuid().ToString("N")));
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, "mask.catchdiff");
+        string original = Path.Combine(folder, "original-mask.png");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "assets", "branding", "mark.png"), original);
+        ui.LoadDocument(map.DeepClone());
+        if (!view.AspireActive) ui.ClickText(L.Get("aspire.mode"));
+        view.RequestMediaFile = (_, answer) => answer(original);
+        view.DecodePaletteImage = file =>
+        {
+            if (!File.Exists(file)) return null;
+            var data = new byte[64 * 64 * 4];
+            for (int i = 0; i < data.Length; i += 4)
+            {
+                data[i + 3] = 255;
+                data[i] = data[i + 1] = data[i + 2] = (byte)(i / 4 % 64 < 32 ? 50 : 210);
+            }
+            return new(64, 64, data);
+        };
+        ui.Paint(); ui.ClickText(L.Get("aspire.image"));
+        for (int i = 0; i < 500 && !view.MaskEditorVisible; i++) { Thread.Sleep(2); ui.Paint(); }
+        Check(view.MaskEditorVisible, "Import opens the mask editor");
+        ui.ClickText(L.Get("aspire.silhouette"));
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.maskHint")), "Composed silhouette legend");
+        ui.ClickText(L.Get("aspire.light"));
+        ui.ClickText(L.Get("aspire.original"));
+        Brush(.25f, .1f, .9f);
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.added")), "Painting over the original returns to the overlay");
+        ui.Key('Z', ctrl: true); ui.Key('Y', ctrl: true);
+        Check(view.Document.ContentEquals(map), "Brush history is private to the mask");
+        ui.Key(13);
+        ui.DownMap(2000, 80); ui.MoveMap(3400, 320); ui.Key(27);
+        Check(view.Document.ContentEquals(map), "Canceling image placement keeps the mask ready to place");
+        ui.DownMap(2000, 80); ui.UpMap(4000, 432);
+        var placed = view.Document.DeepClone();
+        var saved = placed.DtbGrids.Single().Fill!.Mask!;
+        Check(saved.Channel == MaskChannel.Light && saved.Contains(.25, .5) && !saved.Contains(.1, .5)
+            && saved.Contains(.9, .5), "Select a channel and paint a continuous stroke");
+        Check(view.ActiveTool == "Select" && view.StatusMessage == L.Get("aspire.imagePlaced", view.SelectedObjectIds.Count)
+            && ui.Canvas.Texts.Any(t => t.Value == L.Get("aspire.editMask"))
+            && view.SelectedObjectIds.ToHashSet().SetEquals(placed.Fruits.Where(f => f.Dtb is not null).Select(f => f.Id)),
+            "Releasing the image selects only the placed fill and opens its inspector");
+        ProjectSerializer.WriteFile(placed, path);
+        Check(!File.ReadAllText(path).Contains("original-mask.png", StringComparison.OrdinalIgnoreCase), "No source filename");
+        File.Delete(original);
+        view.DecodePaletteImage = null; view.RequestMediaFile = null;
+        ui.LoadDocument(ProjectSerializer.ReadFile(path));
+        Check(view.Document.ContentEquals(placed), "Reload embedded mask without image");
+        ui.Key('1');
+        var fruit = view.Document.Fruits.Last(f => f.Dtb is not null);
+        ui.ClickMap(fruit.TimeMs, fruit.X);
+        ui.ClickText(L.Get("aspire.editMask"));
+        ui.ClickText(L.Get("aspire.erase")); Brush(.75f, .1f, .9f);
+        ui.Key(27);
+        Check(view.Document.ContentEquals(placed) && !view.MaskEditorVisible, "Cancel mask preserves original pixels");
+        ui.ClickText(L.Get("aspire.editMask"));
+        ui.ClickText(L.Get("aspire.dark")); Brush(.25f, .1f, .9f, 2);
+        ui.Key(13);
+        var changed = view.Document.DeepClone();
+        var mask = changed.DtbGrids.Single().Fill!.Mask!;
+        Check(!view.MaskEditorVisible && mask.Contains(.1, .5) && !mask.Contains(.25, .5) && !mask.Contains(.9, .5)
+            && changed.Fruits.All(f => f.Dtb is null || f.X <= 256.01) && saved.Contains(.25, .5),
+            "Reapply an edited mask to placed fruits");
+        ProjectSerializer.WriteFile(changed, path);
+        Check(ProjectSerializer.ReadFile(path).ContentEquals(changed) &&
+            ProjectSerializer.ReadProject(ProjectSerializer.Serialize(BeatmapProject.FromDocuments([changed])))
+                .Difficulties.Single().Document.ContentEquals(changed), "Persist new mask in both project formats");
+        var end = changed.DtbGrids.Single().End;
+        ui.DownMap(end.TimeMs, end.X); ui.MoveMap(end.TimeMs + 250, end.X + 24); ui.UpMap(end.TimeMs + 250, end.X + 24);
+        Check(view.Document.DtbGrids.Single().End.TimeMs > end.TimeMs + 200
+            && view.Document.DtbGrids.Single().Fill!.Mask == mask, "Resize image without changing mask");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(changed), "Undo image size");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(placed), "Undo mask as a single edit");
+        File.Delete(path);
+        Directory.Delete(folder);
+
+        void Outline(double t0, double t1, double x0, double x1)
+        {
+            ui.DownMap(t0, x0); ui.MoveMap(t1, x0); ui.MoveMap(t1, x1); ui.UpMap(t0, x1);
+        }
+        void RightClick(double time, double x)
+        {
+            var p = ui.ScreenAt(time, x);
+            view.PointerDown(p.X, p.Y, 2, false, false); view.PointerUp(p.X, p.Y, 2); ui.Paint();
+        }
+        void Brush(float u, float v1, float v2, int button = 0)
+        {
+            var r = view.MaskPreviewBounds;
+            float x = r.X + u * r.Width;
+            view.PointerDown(x, r.Y + v1 * r.Height, button, false, false);
+            view.PointerMove(x, r.Y + v2 * r.Height, false, false);
+            view.PointerUp(x, r.Y + v2 * r.Height, button); ui.Paint();
+        }
+    }
+
+    private sealed class DragClock : TimeProvider
+    {
+        private long now;
+        public override long GetTimestamp() => now;
+        public void Advance() => now += TimestampFrequency / 30;
+    }
+
+    private static void CheckElements()
+    {
+        var clock = new DragClock();
+        var ui = new Ui(false, clock);
         var view = ui.View;
         view.LibrarySettings.ExperimentalAspireMapping = true;
         var map = new MapDocument { DurationMs = 10000, CircleSize = 5, BeatLengthMs = 500 };
@@ -427,6 +682,46 @@ internal static class AspireTests
         var grid = view.Document.DeepClone();
         Check(grid.Fruits.Count == 64 && grid.Fruits.Skip(1).All(f => f.Dtb?.Kind == DtbKind.Grid),
             "Grid rows and columns " + grid.Fruits.Count);
+        ui.ClickMap(1500, 200);
+        Check(view.SelectedObjectIds.Count == 63 && view.Document.ContentEquals(grid), "Select a frame in Fill rect");
+        SetDimension("dtb.step", 32);
+        Check(view.Document.Fruits.Count == 136 && grid.Fruits.All(f => view.Document.Fruits.Any(g => g.Id == f.Id)),
+            "Grid inspector fills new columns while retaining existing cells");
+        SetDimension("dtb.gap", 96);
+        Mode(3, "dtb.carve");
+        ui.ClickMap(1000, 128); ui.ClickMap(2000, 128); ui.Key(13);
+        Check(view.Document.DtbGrids.Single().Cuts.Single().Gap == 96, "New paths use this grid's gap");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(grid), "Undo grid parameters and cut");
+        Mode(3, "dtb.rect");
+        var frameBefore = grid.DtbGrids.Single();
+        var resizePoint = ui.ScreenAt(frameBefore.End.TimeMs, frameBefore.End.X);
+        ui.MoveMap(frameBefore.End.TimeMs, frameBefore.End.X);
+        Check(view.DiagonalResizeCursor != 0, "Fill rect shows the resize cursor");
+        ui.DownMap(frameBefore.End.TimeMs, frameBefore.End.X);
+        var seekStart = view.PlayheadMs;
+        view.Wheel(resizePoint.X, resizePoint.Y, -120, false); ui.Paint();
+        Check(view.PlayheadMs > seekStart, "Wheel during corner resize");
+        var wheelTime = view.PlayheadMs;
+        ui.Key(39);
+        Check(view.PlayheadMs > wheelTime, "Step forward during corner resize");
+        view.PointerUp(resizePoint.X, resizePoint.Y, 0); ui.Paint();
+        var taller = view.Document.DtbGrids.Single();
+        Check(taller.Start == frameBefore.Start && taller.End.TimeMs > frameBefore.End.TimeMs + 200,
+            "Stationary corner follows time with the opposite corner fixed");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(grid), "Single undo after navigating during resize");
+        ui.DownMap(1500, 240);
+        var edgeTime = view.PlayheadMs;
+        view.PointerMove(resizePoint.X, view.CanvasPlotBounds.Y + 1, false, false);
+        clock.Advance(); ui.Paint();
+        Check(view.MarqueeScrollNeedsRedraw && view.PlayheadMs > edgeTime, "Fill rect scrolls forward at top");
+        edgeTime = view.PlayheadMs;
+        view.PointerMove(resizePoint.X, view.CanvasPlotBounds.Bottom - 1, false, false);
+        clock.Advance(); ui.Paint();
+        Check(view.PlayheadMs < edgeTime, "Fill rect scrolls backward at bottom");
+        ui.Key(27);
+        Check(!view.MarqueeScrollNeedsRedraw && view.Document.ContentEquals(grid), "Cancel scrolling rectangle");
         Mode(3, "dtb.carve");
         ui.ClickMap(1000, 128); ui.ClickMap(1500, 160); ui.ClickMap(2000, 128); ui.Key(13);
         var carved = view.Document.DeepClone();
@@ -457,6 +752,20 @@ internal static class AspireTests
         Check(view.Document.DtbGrids.Single().Cuts.Select(c => c.Gap).SequenceEqual([32d, 128d])
             && view.Document.Fruits.Any(f => f.X == 128 && f.TimeMs == 1500)
             && view.Document.Fruits.All(f => f.TimeMs != 1500 || f.X != 192), "Narrow one path and preserve intersection");
+        var narrow = view.Document.DeepClone();
+        ui.ClickText(L.Get("dtb.selectGrid"));
+        SetDimension("dtb.step", 32);
+        var denser = view.Document.DtbGrids.Single();
+        Check(denser.Cuts.Select(c => c.Gap).SequenceEqual([32d, 128d]) &&
+            denser.Cuts.Zip(narrow.DtbGrids.Single().Cuts).All(pair => pair.First.Path.Id == pair.Second.Path.Id)
+            && denser.Hidden.Count + view.Document.Fruits.Count == 136, "Grid step preserves path widths and identities");
+        SetDimension("dtb.gap", 160);
+        Check(view.Document.DtbGrids.Single().Cuts.All(c => c.Gap == 160)
+            && view.Document.Fruits.All(f => f.Id == map.Fruits[0].Id || f.TimeMs != 1500 || f.X is < 96 or > 256),
+            "Grid gap reapplies the union of all paths");
+        ui.Key('Z', ctrl: true); ui.Key('Z', ctrl: true);
+        Check(view.Document.ContentEquals(narrow), "Undo grid changes with crossing cuts");
+        ui.ClickMap(1500, 160);
         SetDimension("dtb.gap", 240);
         Check(view.Document.Fruits.All(f => f.X != 256 || f.TimeMs != 1500), "Widen current path");
         ui.ClickText(L.Get("dtb.deletePath"));

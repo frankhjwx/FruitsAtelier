@@ -404,7 +404,7 @@ public sealed partial class EditorView
 
     public bool PrepareFileOperation(bool allowDifficultySave = false)
     {
-        if (MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
+        if (MaskEditorVisible || MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
         if (ErrorVisible) return false;
         if (MapTemplatesVisible || addDifficultyConfirmation || nativeDifficultyConflict is not null) return false;
         if (CollaborationBusy) return false;

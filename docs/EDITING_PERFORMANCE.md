@@ -467,8 +467,14 @@ candidates against all cuts. The element, frame and wall index uses
 document identity and content revision. A pending droplet
 refresh also invalidates this index because the edited parents are visible
 to the selection and sound controls before the history revision advances.
-Shape gestures reuse scan-line and point buffers. Image masks decode on
-a worker and retire with the brush. A pair of DTB sliders shares one SV and
+Shape gestures reuse scan-line and point buffers. Erase gestures snapshot
+the other fills once and update the moving outline during preview. Content
+commits reconcile hidden cells against the current layer order.
+Image masks decode on a worker. The inspector caches the preview until
+the mask or view changes and
+copies the paint channel once per stroke. History and clipboard snapshots
+share the immutable mask channels. Edits resample the selected fill and
+commit at pointer release or mask confirmation. A pair of DTB sliders shares one SV and
 validates export at commit. The write cache retains the validated result for
 the next unchanged frame. Dodge routes depend on the playable snapshot,
 modded CS and preview mode. Each row uses two sliding minima over positions

@@ -2558,7 +2558,13 @@ stroke in any direction. **Gap** controls the width of both tools. The
 preview marks affected fruits with crosses. Repeat on the same grid for
 multiple routes. Each cut has its own undo step. Cuts only affect the
 most recently created or selected rectangular grid. To change targets,
-use **Select** to click a fruit in another grid before choosing a cut tool.
+click inside a rectangle in **Fill rect** or click one of its fruits in
+**Select**. The **DTB Element Inspector** opens for that grid. **Step**
+changes the column spacing while keeping the row times, frame and paths
+fixed. **Gap** changes the width of every cut in the rectangle and sets
+the default for new cuts there. Editing just **Step** preserves individual
+path widths. Use the minus and plus buttons for 8 px changes, hold Shift
+for 1 px changes, or enter a value directly.
 
 The corner marks outline the authored rectangle. The highlighted part
 of a cut lies inside the frame. Dim extensions keep the endpoints
@@ -2585,10 +2591,14 @@ overlapping cuts intact.
 
 Click **Select grid** or press Escape to return to the rectangle. Its
 **Select path** button also reaches paths outside the current frame.
-Drag any corner to change the bounds freely while keeping the opposite
-corner and all paths fixed. The original Step and beat divisor determine
-new columns and rows. Shrinking crops cells, and expanding reuses the
-paths in the newly exposed area. Release to apply the edit or press
+In **Select** or **Fill rect**, drag any corner to resize the rectangle.
+The opposite corner and all paths stay fixed. While creating or resizing
+a rectangle, hold the pointer near the top or bottom of the canvas to
+scroll forward or backward. The wheel and time navigation shortcuts also
+work during the drag, including Left/Right, Shift+Left/Right and Z/V.
+The current Step and original beat divisor determine new columns and rows.
+Shrinking crops cells, and expanding reuses the paths in the newly
+exposed area. Release to apply the edit or press
 Escape during a drag to cancel. Even a fully carved grid retains its
 frame. Select the grid and press Delete to remove the entire rectangle.
 
@@ -2600,19 +2610,46 @@ Testplay keeps its usual controls.
 
 ### Shape fills
 
-Choose **Draw** and drag an outline. Releasing the pointer closes the outline
-and fills it with fruits. With **Image**, pick a PNG, JPEG or BMP, then drag a
-rectangle. The silhouette keeps its aspect ratio. Images with transparent
-backgrounds use the opaque area. Other images use the dark area. **Invert**
-swaps the filled and empty regions. The image is a temporary template and
-does not replace the background or become a project resource.
+Choose **Draw** to open **Fill Inspector**. Drag to draw a new outline.
+Releasing the pointer closes and fills it. Click inside a shape to select
+it, including between fruits. In **Select**, drag a square anchor to move it or a round
+handle to bend its edge. Ctrl+click an edge to split it without changing
+its curve. Right-click an anchor to remove it. A closed outline needs at
+least three anchors.
 
-Click **Triangles** to switch between staggered triangular rows and a square
-**Grid**. **Step** sets the spacing in playfield pixels at the current canvas
-scale. **Free** ignores both beat and horizontal snapping. Click it to use
-**Snap** for subsequent fills. Snap samples every current beat subdivision
-and aligns X to the chosen grid size even when the canvas snap switches
-are off. A fill can contain up to 4,096 fruits.
+Use **Fill** or **Erase** in the inspector to draw additional regions on
+the selected shape. **Erase** clears all earlier Draw and Image fills in
+the outlined area. Manual notes and DTB elements stay in place. A later
+**Fill** can paint into the hole. The brush stays active across strokes.
+Switch back to **Select** to adjust anchors. Right-click away from an anchor to remove
+the topmost region under the pointer, including an erased region. The
+remaining regions determine the new fill. Each change has its own undo step.
+
+With **Image**, choose a PNG, JPEG or BMP. In **Image mask**, choose dark
+areas, light areas or the alpha channel and adjust the threshold.
+**Overlay** shows the source in colour, with red over excluded pixels.
+Mint marks painted additions and orange stripes mark erased areas.
+Adjust **Overlay opacity** to see more of the source. **Composed Silhouette**
+shows the resulting mask with white for fill and black for empty space.
+**Original** shows the source alone until the next brush stroke.
+Use **Fill** and **Erase** to refine the mask, or hold the right mouse
+button to erase. **Invert** swaps selected and unselected pixels.
+Ctrl+Z and Ctrl+Y operate within the dialog.
+Choose **Apply** and drag a rectangle to place the image at its original
+aspect ratio. On release, the editor switches to **Select** with the
+image selected. Choose **Edit mask** or drag a frame corner to resize it.
+To return to the image later, select one of its fruits. The difficulty
+embeds the mask, so the original file can move or disappear. Cancel or Escape discards the dialog edits.
+
+In **Fill Inspector**, click **Triangles** to switch between staggered
+triangular rows and a square **Grid**. **Step** sets the spacing in
+playfield pixels. Use the minus and plus buttons for 8 px changes, hold
+Shift for 1 px changes, or type a value. **Free** ignores beat and
+horizontal snapping. **Snap**
+samples every beat subdivision and aligns X to the chosen grid size even
+when canvas snapping is off. Choose settings before placement or select
+an existing fill to change its settings. **Break apart** releases the
+fruits as independent notes. A fill can contain up to 4,096 fruits.
 
 ## Aspire slider BPM multipliers
 

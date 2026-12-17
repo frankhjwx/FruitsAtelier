@@ -30,11 +30,13 @@ public sealed partial class EditorView
         if (AspireActive)
         {
             float start = objectTimeline.Bottom + 7;
-            const float controlsHeight = 240;
-            float available = plot.Bottom - start - controlsHeight;
+            float controlsHeight = DodgeActive ? 240 : 154;
+            // Keep the Aspire and DTB toggles stationary when their options change.
+            float fullHeight = plot.Bottom - start - 240;
+            selectorsTop = start + Math.Max(0, fullHeight - (fullHeight < 208 ? 96 : 360)) / 2;
+            float available = plot.Bottom - selectorsTop - controlsHeight;
             paired = available < 208;
             size = Math.Clamp(available / (paired ? 2 : 4), 0, paired ? 48 : 90);
-            selectorsTop = start + Math.Max(0, available - size * (paired ? 2 : 4)) / 2;
             top = selectorsTop + controlsHeight;
         }
         DrawMappingCanvasSelector(c, selectorsTop);
@@ -49,7 +51,7 @@ public sealed partial class EditorView
                 ? new Rect(leftPanel.Right + 6 + i % 2 * 48, top + i / 2 * size, size, size)
                 : new Rect(leftPanel.Right + (108 - size) / 2, top + i * size, size, size);
             toolButtons.Add(bounds);
-            bool active = mode == tool && !FillingShape && !GridActive;
+            bool active = mode == tool && !FillingShape && !GridActive && shapeOperation == default;
             if (DodgeActive && mode == Tool.Banana)
             {
                 DrawGridTool(c, bounds);

@@ -18,6 +18,7 @@ public sealed partial class EditorView
     {
         PumpLegacyDropletRefresh();
         if (LegacyDropletRefreshBusy || !history.HasActiveTransaction) return;
+        ReconcileShapeErases(Document);
         if (!history.TransactionNeedsLegacyDropletRefresh)
         {
             history.Commit();

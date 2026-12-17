@@ -6,12 +6,12 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private sealed class GridResize(DtbGrid grid, DtbElement element, int corner, MapPoint fixedPoint,
-        MapPoint original, Fruit[] cells, HashSet<(double, double)> occupied)
+        MapPoint original, MapPoint pointer, Fruit[] cells, HashSet<(double, double)> occupied)
     {
         public readonly DtbGrid Grid = grid;
         public readonly DtbElement Element = element;
         public readonly int Corner = corner;
-        public readonly MapPoint Fixed = fixedPoint, Original = original;
+        public readonly MapPoint Fixed = fixedPoint, Original = original, Pointer = pointer;
         public MapPoint Moving = original;
         public readonly Fruit[] Cells = cells;
         public readonly HashSet<(double, double)> Occupied = occupied;
@@ -22,12 +22,53 @@ public sealed partial class EditorView
     }
 
     private GridResize? gridResize;
+    private bool DraggingRect => drag == DragKind.Aspire && gridTool == GridTool.Rect
+        || drag == DragKind.DtbPath && gridResize is not null;
+
+    private void BeginRectNavigation(float x, float y)
+    {
+        boxTimeline = false;
+        boxScrollTimestamp = timeProvider.GetTimestamp();
+        dragStartX = mouseX = x;
+        dragStartY = mouseY = y;
+        dragMoved = false;
+    }
+
+    private void NavigateRect(int key, bool ctrl, bool shift)
+    {
+        if (RouteShortcut(ref key, ref ctrl, ref shift, out bool alt) || AudioLoading) return;
+        if (!shift && key is 37 or 39 && (IsLazerEditing ? alt && !ctrl : ctrl && !alt))
+        {
+            SeekBookmark(key == 39);
+            return;
+        }
+        if (ctrl || alt) return;
+        if (key is 37 or 39)
+        {
+            if (IsLazerEditing) SeekLazerStep(key == 37 ? -1 : 1, shift);
+            else ScrollBoxTo(StepAlongBeatGrid(playhead, (key == 37 ? -1 : 1) * (shift ? 4 : 1), AudioPlaying ? 1 : divisor));
+        }
+        else if (!shift && key is 90 or 86 or 35)
+        {
+            if (IsLazerEditing) HandleLazerKey(key, false, false);
+            else HandleLegacyKey(key, false);
+        }
+        else if (!shift && key == 36) ScrollBoxTo(0);
+        else if (!shift && key is 38 or 40)
+        {
+            var times = Document.TimingPoints.Select(t => t.TimeMs);
+            bool forward = IsLazerEditing ? key == 40 : key == 38;
+            ScrollBoxTo(forward ? times.Where(t => t > playhead).DefaultIfEmpty(TimelineDurationMs).Min()
+                : times.Where(t => t < playhead).DefaultIfEmpty(0).Max());
+        }
+    }
+
     public int DiagonalResizeCursor => FloatingPanelResizeCursor is var panel && panel != 0 ? panel
-        : gridResize?.Corner ?? GridCornerAt(mouseX, mouseY)?.Corner ?? 0;
+        : gridResize?.Corner ?? ImageCornerAt(mouseX, mouseY) ?? GridCornerAt(mouseX, mouseY)?.Corner ?? 0;
 
     private (DtbGrid Grid, int Corner)? GridCornerAt(float x, float y)
     {
-        if (drag != DragKind.None || tool != Tool.Select || AspirePlacement || notesLocked || IsOsuCanvas
+        if (drag != DragKind.None || tool != Tool.Select || AspirePlacement && gridTool != GridTool.Rect || notesLocked || IsOsuCanvas || MaskEditorVisible
             || LibraryVisible || ErrorVisible || TimingPageVisible || HitsoundingPageVisible || LegacyDropletRefreshBusy
             || menu >= 0 || contextItems.Count != 0 || !plot.Contains(x, y)) return null;
         var selected = SelectedDtb();
@@ -36,6 +77,7 @@ public sealed partial class EditorView
         (DtbGrid, int)? hit = null;
         foreach (var grid in dtbFrames.Values)
         {
+            if (grid.Fill is not null) continue;
             bool active = selected?.Group == grid.Group;
             if (!DodgeActive && !active) continue;
             var r = GridFrame(grid);
@@ -59,16 +101,17 @@ public sealed partial class EditorView
         var cells = Document.Fruits.Where(f => f.Dtb?.Group == grid.Group).Concat(grid.Hidden).ToArray();
         var occupied = Document.Fruits.Where(f => f.Dtb?.Group != grid.Group).Select(f => GridCell(new(f.TimeMs, f.X))).ToHashSet();
         gridResize = new(grid, element, corner, new(top ? start : end, left ? max : min),
-            new(top ? end : start, left ? min : max), cells, occupied);
+            new(top ? end : start, left ? min : max), Transform.ToMap(x, y), cells, occupied);
         cutIds.Clear();
-        dragStartX = x; dragStartY = y;
+        BeginRectNavigation(x, y);
         drag = DragKind.DtbPath;
     }
 
     private void MoveGridResize(GridResize resize, float x, float y)
     {
-        var delta = Transform.ToMap(x, y) - Transform.ToMap(dragStartX, dragStartY);
-        var point = Math.Abs(x - dragStartX) + Math.Abs(y - dragStartY) < 2 ? resize.Original : resize.Original + delta;
+        var delta = Transform.ToMap(x, Math.Clamp(y, plot.Y, plot.Bottom)) - resize.Pointer;
+        var point = Math.Abs(delta.X * PlayfieldScale) + Math.Abs(delta.TimeMs * pixelsPerMs) < 2
+            ? resize.Original : resize.Original + delta;
         double time = Math.Clamp(point.TimeMs, 0, EditableDurationMs);
         double position = Math.Clamp(point.X, 0, 512);
         var fixedPoint = resize.Fixed;

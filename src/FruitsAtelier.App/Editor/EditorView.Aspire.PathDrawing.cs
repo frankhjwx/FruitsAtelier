@@ -18,10 +18,11 @@ public sealed partial class EditorView
         EnsureDtbIndex();
         float radius = CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512;
         bool select = tool == Tool.Select && !AspirePlacement;
-        var hover = select && drag == DragKind.None ? GridCornerAt(mouseX, mouseY) : null;
+        var hover = drag == DragKind.None ? GridCornerAt(mouseX, mouseY) : null;
         foreach (var grid in dtbFrames.Values)
         {
-            bool active = select && selected?.Group == grid.Group;
+            if (grid.Fill is not null) continue;
+            bool active = (select || gridTool == GridTool.Rect) && selected?.Group == grid.Group;
             if (!DodgeActive && !active) continue;
             var frame = GridFrame(grid);
             bool target = active || GridActive && gridTool != GridTool.Rect && gridTarget == grid.Group;
@@ -41,7 +42,7 @@ public sealed partial class EditorView
                     c.Line(x, y, x + (i % 2 == 0 ? tick : -tick), y, colour, 3);
                     c.Line(x, y, x, y + (i < 2 ? tick : -tick), colour, 3);
                     bool hot = hover == (grid, i + 1) || gridResize is { } r && r.Grid == grid && r.Corner == i + 1;
-                    if (select && (active || hot))
+                    if (active || hot)
                     {
                         var handle = new Rect(x - 4, y - 4, 8, 8);
                         c.Fill(handle, hot ? Gold : Background, 1);

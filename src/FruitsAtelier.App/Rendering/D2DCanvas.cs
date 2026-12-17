@@ -672,6 +672,16 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         finally { context.PrimitiveBlend = previous; }
     }
 
+    public void MaskPreview(byte[] pixels, int width, int height, Rect destination)
+    {
+        imagingFactory ??= new IWICImagingFactory();
+        using var source = imagingFactory.CreateBitmapFromMemory((uint)width, (uint)height,
+            Vortice.WIC.PixelFormat.Format32bppPBGRA, pixels, (uint)width * 4);
+        var properties = new BitmapProperties1(new PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied), 96, 96, BitmapOptions.None);
+        using var bitmap = context!.CreateBitmapFromWicBitmap(source, properties);
+        context.DrawBitmap(bitmap, Convert(destination), 1, Vortice.Direct2D1.BitmapInterpolationMode.NearestNeighbor, new DRect(0, 0, width, height));
+    }
+
     public bool Thumbnail(string filePath, Rect destination)
     {
         if (!ValidRectangle(destination) || thumbnails.Get(filePath) is not { } pixels) return false;

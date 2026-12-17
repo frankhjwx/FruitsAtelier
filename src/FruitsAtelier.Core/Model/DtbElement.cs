@@ -1,6 +1,6 @@
 namespace FruitsAtelier.Core;
 
-public enum DtbKind { Row, Corridor, Grid }
+public enum DtbKind { Row, Corridor, Grid, Shape }
 public enum DtbDistribution { Even, Inner, Outer }
 [Flags]
 public enum DtbSides { None = 0, Left = 1, Right = 2, Both = Left | Right }

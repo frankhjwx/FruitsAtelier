@@ -91,6 +91,7 @@ internal static class SliderBpmRenderCheck
                 editor.PointerMove(field.Right - 1, midY - field.Height * .35f, false, false);
                 editor.PointerUp(field.Right - 1, midY - field.Height * .35f, 0); Paint();
                 if (editor.Document.Fruits.Count == 0) throw new InvalidOperationException("Fill rect");
+                Click(midX, midY); Paint("rect-inspector");
                 editor.PointerMove(grid.X + 8, grid.Y + 8, false, false); Paint();
                 Click(grid.Right + 20, Math.Min(grid.Y, field.Bottom - 104) + 85);
                 editor.PointerDown(midX, midY + field.Height * .16f, 0, false, false);
@@ -133,13 +134,38 @@ internal static class SliderBpmRenderCheck
                 editor.KeyDown('Z', true, false); editor.KeyDown('Z', true, false); Paint();
                 if (!editor.Document.ContentEquals(map)) throw new InvalidOperationException("Cancel grid cut");
                 Click(selector.X + 23, tabY + 62);
+                Paint("draw-inspector");
                 editor.PointerDown(midX - field.Width / 4, midY + 30, 0, false, false);
                 editor.PointerMove(midX, midY - 45, false, false);
                 editor.PointerMove(midX + field.Width / 4, midY + 30, false, false);
                 Paint("fill");
-                editor.KeyDown(27, false, false);
+                editor.PointerUp(midX + field.Width / 4, midY + 30, 0);
+                editor.KeyDown('1', false, false); Paint("shape-edit");
+                float inspectorX = editor.CanvasPlotBounds.X + 6;
+                float inspectorWidth = Math.Clamp(field.X - editor.CanvasPlotBounds.X - 12, 152, 204);
+                Click(inspectorX + inspectorWidth * .75f, editor.CanvasPlotBounds.Y + 55);
+                editor.PointerMove(midX, midY, false, false); Paint("erase-brush");
+                if (!editor.UsesCanvasCursor) throw new InvalidOperationException("Erase brush cursor");
+                editor.KeyDown('1', false, false); Paint();
+                editor.KeyDown('Z', true, false); Paint();
                 Click(selector.X + 73, tabY + 62);
-                for (int i = 0; i < 500 && editor.StatusMessage != L.Get("aspire.imageReady"); i++) { Thread.Sleep(4); Paint(); }
+                for (int i = 0; i < 500 && !editor.MaskEditorVisible; i++) { Thread.Sleep(4); Paint(); }
+                Paint("mask-editor");
+                var preview = editor.MaskPreviewBounds;
+                foreach (int button in new[] { 0, 2 })
+                {
+                    float px = preview.X + preview.Width * (.25f + button * .25f);
+                    editor.PointerDown(px, preview.Y + preview.Height * .3f, button, false, false);
+                    editor.PointerMove(px - preview.Width * .1f, preview.Y + preview.Height * .65f, false, false);
+                    editor.PointerUp(px - preview.Width * .1f, preview.Y + preview.Height * .65f, button);
+                }
+                Paint("mask-edits");
+                float viewsX = (size.Item1 - 904) / 2f + 20, viewsY = Math.Max(16, (size.Item2 - 640) / 2f) + 67;
+                Click(viewsX + 300, viewsY); Paint("mask-silhouette");
+                Click(viewsX + 510, viewsY); Paint("mask-original");
+                Click(viewsX + 98, viewsY);
+                editor.KeyDown('Z', true, false); editor.KeyDown('Z', true, false); Paint();
+                editor.KeyDown(13, false, false); Paint();
                 if (editor.StatusMessage != L.Get("aspire.imageReady")) throw new InvalidOperationException("Aspire image decode");
                 float half = Math.Min(field.Width * .42f, field.Height * .32f);
                 float imageTop = field.Y + field.Height * .06f;
@@ -149,6 +175,9 @@ internal static class SliderBpmRenderCheck
                 editor.PointerUp(midX + half, imageTop + 2 * half, 0);
                 Paint();
                 if (editor.Document.Fruits.Count == 0) throw new InvalidOperationException("Aspire image fill");
+                if (editor.ActiveTool != "Select" || editor.SelectedObjectIds.Count != editor.Document.Fruits.Count)
+                    throw new InvalidOperationException("Image placement selection");
+                Paint("image-edit");
                 editor.KeyDown('Z', true, false);
                 Paint();
                 Click(selector.X + 40, tabY);

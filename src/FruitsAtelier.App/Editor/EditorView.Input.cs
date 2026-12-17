@@ -212,6 +212,7 @@ public sealed partial class EditorView
         if (button == 2 && DifficultyTabContext(x, y)) return;
         if (OsuPointerDown(x, y, button, shift, ctrl)) return;
         if (menu >= 0 && button != 0) { menu = -1; return; }
+        if (button == 2 && contextItems.Count == 0 && editField < 0 && DeleteDrawPart(x, y)) return;
         if (IsLazerEditing && HandleLazerPointerDown(x, y, button, shift, ctrl)) return;
         if (button == 2)
         {
@@ -323,6 +324,11 @@ public sealed partial class EditorView
             return;
         }
         if (!plot.Contains(x, y)) return;
+        if (ctrl && !shift && InsertDrawAnchor(x, y)) return;
+        if (!ctrl && !shift && TryBeginShapeEdit(x, y)) return;
+        if (!ctrl && !shift && !AspirePlacement && PickDrawLayer(x, y)) return;
+        if (gridTool == GridTool.Rect && GridCornerAt(x, y) is { } corner)
+        { BeginGridResize(corner.Grid, corner.Corner, x, y); return; }
         if (ctrl && !shift && TryEditCorridorPoint(x, y, CorridorPointAction.InsertOrStraighten)) return;
         if (!ctrl && !shift && tool == Tool.Select && !AspirePlacement && TryBeginDtbPath(x, y)) return;
         if (GridActive && gridTool != GridTool.Rect && draftTrack == Guid.Empty && !ResolveGridTarget(x, y)) return;
@@ -896,7 +902,7 @@ public sealed partial class EditorView
         if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) return;
         if (syncModePrompt && SynchronizationVisible) return;
         if (libraryExitConfirmation) return;
-        if (MediaRefinementVisible) return;
+        if (MaskEditorVisible || MediaRefinementVisible) return;
         if (librarySettingsOpen) { PointerDown(x, y, 0, shift, ctrl); return; }
         if (ErrorVisible) return;
         if (BrowserToolbarContains(x, y)) return;
@@ -1025,6 +1031,14 @@ public sealed partial class EditorView
     {
         if (ComboDialogVisible) return;
         if (libraryExitConfirmation) return;
+        if (MaskEditorVisible) return;
+        if (DraggingRect)
+        {
+            if (ctrl || alt || altHeld || ErrorVisible || AudioLoading) return;
+            if (IsLazerEditing) HandleLazerWheel(x, y, delta, false, shift || shiftHeld, false, false, true, false);
+            else SeekByWheel(-delta / 120 * (shift || shiftHeld ? 4 : 1) * (LibrarySettings.ReverseCanvasScroll ? -1 : 1), 0);
+            return;
+        }
         if (drag is DragKind.Aspire or DragKind.DtbPath) return;
         if (DrawingStroke)
         {
@@ -1101,7 +1115,7 @@ public sealed partial class EditorView
     }
 
     private bool NavigationDuringDrag => draftTrack == Guid.Empty && draftBanana == Guid.Empty
-        && (drag is DragKind.Objects or DragKind.SliderObject or DragKind.TimelineTail or DragKind.BananaStart or DragKind.BananaEnd
+        && (DraggingRect || drag is DragKind.Objects or DragKind.SliderObject or DragKind.TimelineTail or DragKind.BananaStart or DragKind.BananaEnd
             || drag is DragKind.Anchor or DragKind.LegacyControl && SelectedTrack is { Nodes.Count: > 1 } track
                 && (anchorSelection.Contains(track.Nodes[0].Id) || anchorSelection.Contains(track.Nodes[^1].Id)));
 
@@ -1377,10 +1391,10 @@ public sealed partial class EditorView
         double target = StepAlongBeatGrid(playhead, steps, stepDivisor);
         if (target == 0 || target == TimelineDurationMs) wheelRemainder = 0;
         double nextView = viewStart + target - playhead;
-        if (drag == DragKind.Marquee) ScrollBoxTo(target);
+        if (drag == DragKind.Marquee || DraggingRect) ScrollBoxTo(target);
         else SeekTo(target);
         wheelPlayhead = playhead; wheelDivisor = stepDivisor; wheelSurface = surface;
-        if (surface == 0 && drag != DragKind.Marquee) { viewStart = nextView; pinPlayhead = false; }
+        if (surface == 0 && drag != DragKind.Marquee && !DraggingRect) { viewStart = nextView; pinPlayhead = false; }
     }
 
     private double StepAlongBeatGrid(double target, double steps, int stepDivisor)
@@ -1887,6 +1901,7 @@ public sealed partial class EditorView
 
     public void CancelInteraction(bool preserveTestplay = false)
     {
+        if (maskEditor is { } mask) mask.Drag = MaskDrag.None;
         ClearAspireGesture();
         cutSource = [];
         cutIds.Clear();
@@ -2230,6 +2245,7 @@ public sealed partial class EditorView
     {
         ClearNudgeSnap();
         if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
+        if (maskEditor is { } mask && !ErrorVisible) { MaskDown(mask, x, y, button); return; }
         if (MediaRefinementVisible && !ErrorVisible) { MediaRefinementPointerDown(x, y, button); return; }
         timingContextRequest++;
         if (preparingError) return;
@@ -2250,12 +2266,14 @@ public sealed partial class EditorView
     public void PointerMove(float x, float y, bool shift, bool ctrl)
     {
         if (libraryExitConfirmation) { mouseX = x; mouseY = y; return; }
+        if (maskEditor is { } mask && !ErrorVisible) { MaskMove(mask, x, y); return; }
         if (MediaRefinementVisible && !ErrorVisible) { mouseX = x; mouseY = y; if (mediaPickDragging) PickMediaColour(x, y); return; }
         if (ErrorVisible) { mouseX = x; mouseY = y; return; }
         if (ComboDialogVisible) { mouseX = x; mouseY = y; return; }
         if (SettingsOwnsInput) { SettingsPointerMove(x, y); return; }
         if (OsuLinkPickerVisible && !ErrorVisible) { mouseX = x; mouseY = y; return; }
         var document = Document;
+        if (DraggingRect && Math.Abs(x - dragStartX) + Math.Abs(y - dragStartY) >= 2) dragMoved = true;
         if (drag == DragKind.DtbPath) { MoveDtbPath(x, y); return; }
         if (drag == DragKind.Aspire) { MoveAspirePlacement(x, y); return; }
         try { PointerMoveCore(x, y, shift, ctrl); }
@@ -2264,6 +2282,11 @@ public sealed partial class EditorView
     public void PointerUp(float x, float y, int button, bool shift = false)
     {
         if (libraryExitConfirmation) return;
+        if (maskEditor is { } mask && !ErrorVisible)
+        {
+            if (mask.Drag != MaskDrag.None && mask.Button == button) { MaskMove(mask, x, y); mask.Drag = MaskDrag.None; }
+            return;
+        }
         if (MediaRefinementVisible) { if (button == 0) mediaPickDragging = false; return; }
         if (ErrorVisible) return;
         if (ComboDialogVisible) return;
@@ -2280,7 +2303,12 @@ public sealed partial class EditorView
         ClearNudgeSnap();
         if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
             SetDrawingControlKey(true);
-        if (drag is DragKind.Aspire or DragKind.DtbPath) { if (virtualKey == 27) CancelInteraction(); return; }
+        if (drag is DragKind.Aspire or DragKind.DtbPath)
+        {
+            if (virtualKey == 27) CancelInteraction();
+            else if (DraggingRect && !ErrorVisible) NavigateRect(virtualKey, ctrl, shift);
+            return;
+        }
         if (DrawingStroke && virtualKey != 27)
         {
             if (!ctrl && !shift && !altHeld && virtualKey is 189 or 187)
@@ -2290,6 +2318,16 @@ public sealed partial class EditorView
         if (libraryExitConfirmation && !ErrorVisible)
         {
             if (virtualKey is 27 or 13) AnswerDiscard(2);
+            return;
+        }
+        if (maskEditor is { } mask && !ErrorVisible)
+        {
+            if (virtualKey == 27) CloseMask(false);
+            else if (mask.Drag == MaskDrag.None)
+            {
+                if (virtualKey == 13) CloseMask(true);
+                if (ctrl && virtualKey is 90 or 89) mask.Undo(virtualKey == 89 || shift);
+            }
             return;
         }
         if (MediaRefinementVisible && !ErrorVisible)
@@ -2336,7 +2374,7 @@ public sealed partial class EditorView
     public void TextInput(char value)
     {
         if (libraryExitConfirmation) return;
-        if (MediaRefinementVisible) return;
+        if (MaskEditorVisible || MediaRefinementVisible) return;
         if (ComboDialogVisible) { if (!char.IsControl(value)) InsertComboText(value.ToString()); return; }
         if (SettingsOwnsInput)
         {

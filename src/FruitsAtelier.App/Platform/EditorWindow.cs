@@ -18,7 +18,7 @@ internal sealed partial class EditorWindow : IDisposable
     private float dpi = 96;
     private bool failed, disposed, painting, recoveringRenderer;
     private bool framePending;
-    private bool testplayCursorMode;
+    private bool canvasCursorMode;
     private bool ImmediatePresentation => view.IsTestplaying
         ? view.ActiveTestplayLatency != Core.TestplayLatencyMode.VSync
         :
@@ -533,11 +533,11 @@ internal sealed partial class EditorWindow : IDisposable
                         phase = view.Performance.Start();
                         diagnosticPaintFailure?.Invoke();
                         view.Render(canvas, rect.Right * 96 / uiDpi, rect.Bottom * 96 / uiDpi);
-                        if (testplayCursorMode != view.TestplayUsesCursor)
+                        if (canvasCursorMode != view.UsesCanvasCursor)
                         {
-                            testplayCursorMode = view.TestplayUsesCursor;
+                            canvasCursorMode = view.UsesCanvasCursor;
                             if (Native.GetCursorPos(out var pointer) && Native.WindowFromPoint(pointer) == hwnd)
-                                Native.SetCursor(testplayCursorMode ? 0 : Native.LoadCursor(0, (nint)32512));
+                                Native.SetCursor(canvasCursorMode ? 0 : Native.LoadCursor(0, (nint)32512));
                         }
                         canvas.DrawDisplayDiagnostics(view.PlayheadMs, displayedAudioState ?? audio.State,
                             view.DisplayedTestplayFrame, view.PlaybackSpeed);
@@ -642,7 +642,7 @@ internal sealed partial class EditorWindow : IDisposable
                 UpdateTitle(); Invalidate(); return 0;
             case 0x0020: // WM_SETCURSOR
                 if ((lParam.ToInt64() & 0xffff) == 1)
-                { Native.SetCursor(view.TestplayUsesCursor ? 0 : Native.LoadCursor(0, (nint)(view.DiagonalResizeCursor is 1 or 4 ? 32642 : view.DiagonalResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.PapayaHovered || view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512))); return 1; }
+                { Native.SetCursor(view.UsesCanvasCursor ? 0 : Native.LoadCursor(0, (nint)(view.DiagonalResizeCursor is 1 or 4 ? 32642 : view.DiagonalResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.PapayaHovered || view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512))); return 1; }
                 break;
             case 0x02A3: // WM_MOUSELEAVE
                 view.PointerLeave(); Invalidate(); return 0;
@@ -651,7 +651,7 @@ internal sealed partial class EditorWindow : IDisposable
                 Native.TrackMouseEvent(ref tracking);
                 view.SetModifiers(Native.Alt, Native.Shift);
                 view.PointerMove(x, y, Native.Shift, Native.Control);
-                Native.SetCursor(view.TestplayUsesCursor ? 0 : Native.LoadCursor(0, (nint)(view.DiagonalResizeCursor is 1 or 4 ? 32642 : view.DiagonalResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.PapayaHovered || view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512)));
+                Native.SetCursor(view.UsesCanvasCursor ? 0 : Native.LoadCursor(0, (nint)(view.DiagonalResizeCursor is 1 or 4 ? 32642 : view.DiagonalResizeCursor is 2 or 3 ? 32643 : (view.TimelinePanelResizeCursor || view.HitsoundingSplitResizeCursor) ? 32645 : (view.PapayaHovered || view.DiscussionHandCursor || view.MapsetVerifierHandCursor) ? 32649 : view.DiscussionTextCursor ? 32513 : view.TimelineResizeCursor || view.PreviewResizeCursor || view.AimodColumnResizeCursor || view.SelectionScaleCursor ? 32644 : 32512)));
                 UpdateTitle(); Invalidate(); return 0;
             case 0x0202:
             case 0x0205:

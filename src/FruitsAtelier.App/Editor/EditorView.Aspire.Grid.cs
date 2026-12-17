@@ -21,6 +21,7 @@ public sealed partial class EditorView
         ChangeTool(next == GridTool.Curve ? Tool.Slider : Tool.Select);
         Select(Guid.Empty);
         gridTool = next;
+        cutGapOverride = null;
         gridFlyoutOpen = sliderModeFlyoutOpen = false;
         StatusMessage = L.Get(next == GridTool.Rect ? "dtb.rectHint" : next == GridTool.Curve ? "dtb.curveHint" : "dtb.brushHint");
     }
@@ -81,12 +82,12 @@ public sealed partial class EditorView
     {
         if (notesLocked) { StatusMessage = L.Get("assist.locked"); return false; }
         EnsureDtbIndex();
-        if (!dtbFrames.ContainsKey(gridTarget)) gridTarget = Guid.Empty;
+        if (!dtbFrames.TryGetValue(gridTarget, out var prior) || prior.Fill is not null) gridTarget = Guid.Empty;
         if (gridTarget == Guid.Empty && HitCatchObject(x, y) is { } hit && DtbOf(hit.SourceId) is { Kind: DtbKind.Grid } grid)
             gridTarget = grid.Group;
         if (gridTarget == Guid.Empty)
             foreach (var candidate in dtbFrames.Values)
-                if (GridFrame(candidate).Contains(x, y)) gridTarget = candidate.Group;
+                if (candidate.Fill is null && GridFrame(candidate).Contains(x, y)) gridTarget = candidate.Group;
         if (dtbFrames.TryGetValue(gridTarget, out var target))
         {
             PrepareCut(target);
@@ -211,6 +212,54 @@ public sealed partial class EditorView
             c.Line(p.X - 4, p.Y - 4, p.X + 4, p.Y + 4, Gold, 2);
             c.Line(p.X + 4, p.Y - 4, p.X - 4, p.Y + 4, Gold, 2);
         }
+    }
+
+    private void ChangeGrid(DtbGrid grid, DtbElement original, DtbElement next)
+    {
+        if (notesLocked || LegacyDropletRefreshBusy || history.HasActiveTransaction || original == next) return;
+        var cells = Document.Fruits.Where(f => f.Dtb?.Group == grid.Group).Concat(grid.Hidden).ToArray();
+        if (cells.Length == 0) return;
+        var occupied = Document.Fruits.Where(f => f.Dtb?.Group != grid.Group)
+            .Select(f => GridCell(new(f.TimeMs, f.X))).ToHashSet();
+        if (original.Step != next.Step)
+        {
+            // Only rebuild columns. Moved grids can have off-beat rows and a translated X origin.
+            double left = Math.Max(0, Math.Min(grid.Start.X, grid.End.X)), right = Math.Min(512, Math.Max(grid.Start.X, grid.End.X));
+            double origin = cells.Min(f => f.X) % original.Step;
+            double first = origin + Math.Ceiling((left - origin) / next.Step) * next.Step;
+            var existing = cells.ToLookup(f => GridCell(new(f.TimeMs, f.X)));
+            var updated = new List<Fruit>();
+            foreach (var time in cells.Select(f => f.TimeMs).Distinct().Order())
+            for (double x = first; x <= right; x += next.Step)
+            {
+                if (updated.Count >= FillLimit) { StatusMessage = L.Get("aspire.limit"); return; }
+                var key = GridCell(new(time, x));
+                if (existing[key].FirstOrDefault() is { } retained) updated.Add(retained);
+                else if (!occupied.Contains(key)) updated.Add(new() { TimeMs = time, X = x });
+            }
+            if (updated.Count == 0) { StatusMessage = L.Get("aspire.empty"); return; }
+            cells = updated.ToArray();
+        }
+        var cuts = grid.Cuts.Select(c => next.Gap == original.Gap ? c : c with { Gap = next.Gap }).ToArray();
+        SetCutSource(cells);
+        cutIds.Clear();
+        foreach (var cut in cuts) AddCut(cut, cutIds);
+        if (Edit(L.Get("dtb.rect"), () =>
+        {
+            if (!Document.DtbGrids.Contains(grid)) Document.DtbGrids.Add(grid);
+            grid.Cuts.Clear();
+            grid.Cuts.AddRange(cuts);
+            Document.Fruits.RemoveAll(f => f.Dtb?.Group == grid.Group);
+            grid.Hidden.Clear();
+            foreach (var cell in cells)
+            {
+                cell.Dtb = next;
+                if (cutIds.Contains(cell.Id) || !occupied.Add(GridCell(new(cell.TimeMs, cell.X)))) grid.Hidden.Add(cell);
+                else Document.Fruits.Add(cell);
+            }
+        })) SelectDtbGroup(grid.Group);
+        cutSource = [];
+        cutIds.Clear();
     }
 
     private void ChangeCut(DtbGrid grid, int? gap)

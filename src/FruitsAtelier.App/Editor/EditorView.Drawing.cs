@@ -36,6 +36,7 @@ public sealed partial class EditorView
 
     public void Render(ICanvas c, float width, float height)
     {
+        brushCursorVisible = false;
         FlowForecastNeedsRedraw = false;
         if (seasonalEvent.HasValue) RefreshSeasonalTheme();
         // Full-screen pages can return before laying out docks; never reuse their previous native viewport.
@@ -175,7 +176,7 @@ public sealed partial class EditorView
         if (drag == DragKind.Marquee && dragMoved) MoveBox(mouseX, mouseY);
         var pointer = (X: mouseX, Y: mouseY);
         // Covered controls render as if the pointer were outside the window.
-        if (ComboDialogVisible || MediaRefinementVisible || librarySettingsOpen || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
+        if (ComboDialogVisible || MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
         try
         {
             c.Fill(new(0, 0, width, height), Background);
@@ -226,7 +227,7 @@ public sealed partial class EditorView
                 c.Fill(ghost, Surface, 4); c.Stroke(ghost, Accent, radius: 4);
                 c.Text(Path.GetFileName(soundPath), ghost.X + 8, ghost.Y + 7, 11, Foreground, 194);
             }
-            if (!MediaRefinementVisible && !librarySettingsOpen) { mouseX = pointer.X; mouseY = pointer.Y; }
+            if (!MaskEditorVisible && !MediaRefinementVisible && !librarySettingsOpen) { mouseX = pointer.X; mouseY = pointer.Y; }
             if (!TimingPageVisible && !HitsoundingPageVisible && DockContentInputAvailable && menu < 0 && contextItems.Count == 0
                 && new Rect(MappingCanvasSelectorBounds.X, MappingCanvasSelectorBounds.Y - 17,
                     MappingCanvasSelectorBounds.Width, MappingCanvasSelectorBounds.Height + 17).Contains(mouseX, mouseY))
@@ -268,6 +269,7 @@ public sealed partial class EditorView
             DrawContextMenu(c); DrawLanguageMenu(c); DrawDiscardConfirmation(c);
             return;
         }
+        if (maskEditor is { } mask) { DrawMaskEditor(c, mask); return; }
         if (MediaRefinementVisible) { DrawMediaRefinement(c); return; }
         DrawCollaborationReport(c);
         DrawGalleryTags(c);
@@ -276,6 +278,7 @@ public sealed partial class EditorView
         DrawDiscussionLinkTooltip(c);
         DrawDiscardConfirmation(c);
         if (!librarySettingsOpen) DrawDifficultyTooltip(c);
+        DrawShapeCursor(c);
     }
 
     private void DrawChrome(ICanvas c)
@@ -570,6 +573,7 @@ public sealed partial class EditorView
         DrawSelectionTransform(c, background: false);
         DrawSelectedDistanceTick(c);
         DrawDtbPaths(c);
+        DrawSelectedShape(c);
         DrawPlacementGhost(c);
         DrawDrawingGuides(c);
         if (drag == DragKind.Objects && !objectDragTimeline && objectDragSnapPoint is { } snapPoint)
@@ -598,6 +602,8 @@ public sealed partial class EditorView
             float opacity = IsLazerEditing ? LazerCanvasObjectOpacity(item) : 1;
             if (opacity <= 0) continue;
             if (gridResize is { } resize && resize.Removed.Contains(item.SourceId)) continue;
+            if (shapeDrag is { Moved: true } edit && aspireFruits.Count > 0
+                && (DtbOf(item.SourceId)?.Group == edit.Element.Group || erasePreviewHidden.Contains(item.SourceId))) continue;
             if (ReplacingCorridor(item.SourceId) || gridTool == GridTool.Curve && item.SourceId == draftTrack) continue;
             if (StreamDialogVisible && streamTargets.Contains(item.SourceId)) continue;
             var p = Screen(new(item.TimeMs, item.X));

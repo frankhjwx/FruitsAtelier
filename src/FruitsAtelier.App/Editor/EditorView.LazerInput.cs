@@ -154,7 +154,7 @@ public sealed partial class EditorView
             double first = Document.TimingPoints.Where(p => p.Uninherited).Select(p => p.TimeMs).Min();
             if (target < point.OffsetMs && point.OffsetMs != first) target = point.OffsetMs;
         }
-        if (drag == DragKind.Marquee) ScrollBoxTo(target);
+        if (drag == DragKind.Marquee || DraggingRect) ScrollBoxTo(target);
         else
         {
             SeekLazerSmoothlyTo(target);

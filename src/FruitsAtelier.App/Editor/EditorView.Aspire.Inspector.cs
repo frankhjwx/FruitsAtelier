@@ -166,22 +166,49 @@ public sealed partial class EditorView
 
     private void DrawDtbInspector(ICanvas c)
     {
-        if (tool != Tool.Select || GridActive || FillingShape || SelectedDtb() is not { } element) return;
-        bool corridor = element.Kind == DtbKind.Corridor;
-        var grid = element.Kind == DtbKind.Grid ? dtbFrames[element.Group] : null;
+        if (tool != Tool.Select || GridActive && gridTool != GridTool.Rect) return;
+        var element = FillingShape ? null : SelectedDtb();
+        if (element is null && !FillingShape || GridActive && element?.Kind != DtbKind.Grid) return;
+        var shape = element?.Kind == DtbKind.Shape ? dtbFrames.GetValueOrDefault(element.Group) : null;
+        bool corridor = element?.Kind == DtbKind.Corridor;
+        var grid = element?.Kind == DtbKind.Grid ? dtbFrames[element.Group] : null;
         var cut = grid is null ? null : FocusedPath(grid);
         bool enabled = !notesLocked && drag == DragKind.None && !LegacyDropletRefreshBusy;
         float width = Math.Clamp(Playfield.X - plot.X - 12, 152, 204);
-        int height = cut is not null ? 180 : grid is not null ? grid.Cuts.Count == 0 ? 98 : 132 : corridor ? 232 : 198;
+        int height = FillingShape ? 174 : shape is not null ? 206 : cut is not null ? 180 : grid is not null ? grid.Cuts.Count == 0 ? 172 : 206 : corridor ? 232 : 198;
         var bounds = new Rect(plot.X + 6, plot.Y + 8, width, dtbInspectorCollapsed ? 30 : height);
         c.Fill(bounds, Panel, 6);
         c.Stroke(bounds, Grid, radius: 6);
         hits.Add(new(bounds, () => { }, true));
         float x = bounds.X + 8, y = bounds.Y + 34, w = bounds.Width - 16;
-        Button(c, new(bounds.X, bounds.Y, bounds.Width, 30), L.Get("dtb.inspector"),
+        Button(c, new(bounds.X, bounds.Y, bounds.Width, 30), L.Get(FillingShape || shape is not null ? "aspire.fillInspector" : "dtb.inspector"),
             () => dtbInspectorCollapsed = !dtbInspectorCollapsed, true, fontSize: width < 180 ? 11 : 12, textRightPadding: 20);
         c.Text(dtbInspectorCollapsed ? "+" : "−", bounds.Right - 17, bounds.Y + 7, 12, Accent, 16);
         if (dtbInspectorCollapsed) return;
+        if (element is null)
+        {
+            if (aspireBrush == AspireBrush.Draw)
+                Brushes(SelectedDtb()?.Group ?? Document.DtbGrids.LastOrDefault(g => g.Fill is { Mask: null })?.Group);
+            NumberBox("dtb.step", fillStep, 8, 128, value => fillStep = value);
+            Choice(L.Get(triangular ? "aspire.triangles" : "aspire.grid"), () => triangular = !triangular, "aspire.pattern");
+            Choice(L.Get(fillSnapped ? "aspire.snap" : "aspire.free"), () =>
+            {
+                fillSnapped = !fillSnapped;
+                StatusMessage = fillSnapped ? L.Get("aspire.snapActive", divisor, gridSize) : L.Get("aspire.freeActive", fillStep);
+            }, "aspire.snapHint");
+            if (aspireImage is not null) Choice(L.Get("aspire.invert"), () => invertMask = !invertMask, active: invertMask);
+            return;
+        }
+        if (shape?.Fill is { } fill)
+        {
+            if (fill.Mask is { } mask) Choice(L.Get("aspire.editMask"), () => OpenMask(mask, element));
+            else Brushes(shape.Group);
+            NumberBox("dtb.step", element.Step, 8, 128, v => ChangeShape(shape, element with { Step = v }));
+            Choice(L.Get(fill.Triangles ? "aspire.triangles" : "aspire.grid"), () => ChangeShape(shape, element, pattern: true), "aspire.pattern");
+            Choice(L.Get(fill.SnapX > 0 ? "aspire.snap" : "aspire.free"), () => ChangeShape(shape, element, toggleSnap: true));
+            Choice(L.Get("dtb.break"), () => BreakDtb(element.Group));
+            return;
+        }
         if (grid is not null && cut is not null)
         {
             int index = grid.Cuts.IndexOf(cut), count = grid.Cuts.Count;
@@ -201,12 +228,16 @@ public sealed partial class EditorView
         c.Text(L.Get(grid is not null ? "dtb.rect" : corridor ? "aspire.walls" : "aspire.row"), x, y, 12, Accent, w - 70, true);
         c.Text(L.Get("dtb.count", objectSelection.Count), x + w - 70, y, 11, Muted, 70);
         y += 22;
+        NumberBox("dtb.gap", element.Gap, 4, 480, v => Update(element with { Gap = v }));
+        NumberBox("dtb.step", element.Step, 8, 192, v => Update(element with { Step = v }));
         if (grid is { Cuts.Count: > 0 })
-            Choice(L.Get("dtb.selectPath"), () => SelectCut(grid, grid.Cuts[0].Path.Id));
+            Choice(L.Get("dtb.selectPath"), () =>
+            {
+                if (GridActive) ChangeTool(Tool.Select);
+                SelectCut(grid, grid.Cuts[0].Path.Id);
+            });
         if (grid is null)
         {
-            NumberBox("dtb.gap", element.Gap, 4, 480, v => ChangeDtb(element with { Gap = v }));
-            NumberBox("dtb.step", element.Step, 8, 192, v => ChangeDtb(element with { Step = v }));
             Choice(L.Get(element.Distribution switch
             {
                 DtbDistribution.Inner => "aspire.inner", DtbDistribution.Outer => "aspire.outer", _ => "aspire.even"
@@ -215,23 +246,71 @@ public sealed partial class EditorView
         }
         Choice(L.Get("dtb.break"), () => BreakDtb(element.Group));
 
-        void Choice(string label, Action click)
+        void Update(DtbElement next)
+        {
+            if (grid is null) ChangeDtb(next);
+            else ChangeGrid(grid, element, next);
+        }
+
+        void Brushes(Guid? group)
+        {
+            float half = (w - 4) / 2;
+            ToolButton(x, "aspire.fill", 1);
+            ToolButton(x + half + 4, "aspire.erase", -1);
+            y += 34;
+
+            void ToolButton(float left, string key, int sign)
+            {
+                bool active = group.HasValue && shapeOperation == (group.Value, sign);
+                var r = new Rect(left, y, half, 28);
+                c.Fill(r, Surface, 4);
+                Button(c, r, L.Get(key), () =>
+                {
+                    if (group is not { } id) return;
+                    if (FillingShape) { ChangeTool(Tool.Select); SelectDtbGroup(id); }
+                    shapeOperation = (id, sign);
+                    StatusMessage = L.Get("aspire.regionHint");
+                }, active || !group.HasValue && sign > 0, enabled && (group.HasValue || sign > 0), fontSize: 11, textPadding: 21);
+                DrawBrushIcon(c, left + 5, y + 19, sign < 0, .62f);
+                if (r.Contains(mouseX, mouseY)) aspireTooltip = (r, L.Get(group.HasValue ? "aspire.regionHint" : "aspire.drawHint"));
+            }
+        }
+
+        void Choice(string label, Action click, string? hint = null, bool active = false)
         {
             var button = new Rect(x, y, w, 28);
             c.Fill(button, Surface, 4);
-            Button(c, button, label, click, enabled: enabled, fontSize: 11);
+            Button(c, button, label, click, active, enabled, fontSize: 11);
+            if (hint is not null && button.Contains(mouseX, mouseY)) aspireTooltip = (button, L.Get(hint));
             y += 34;
         }
 
         void NumberBox(string key, double value, int min, int max, Action<int> change)
         {
+            bool stepper = grid is not null || key == "dtb.step" && (FillingShape || shape is not null);
+            float labelWidth = 70, fieldWidth = w;
+            if (stepper)
+            {
+                labelWidth = Math.Min(74, w - 76) + 10;
+                fieldWidth -= 20;
+                Button(c, new(x + labelWidth - 20, y, 20, 30), "−",
+                    () => change(Math.Max(min, (int)value - (shiftHeld ? 1 : 8))),
+                    enabled: enabled && value > min, textPadding: 5, textRightPadding: 1);
+                Button(c, new(x + fieldWidth, y, 20, 30), "+",
+                    () => change(Math.Min(max, (int)value + (shiftHeld ? 1 : 8))),
+                    enabled: enabled && value < max, textPadding: 5, textRightPadding: 1);
+                c.Text(L.Get(key), x, y + 8, 11, Muted, labelWidth - 21);
+                var row = new Rect(x, y, w, 30);
+                if (grid is not null && cut is null && key == "dtb.gap" && row.Contains(mouseX, mouseY))
+                    aspireTooltip = (row, L.Get("dtb.gridGapHint"));
+            }
             int index = fields.Count;
-            Field(c, x, ref y, w, L.Get(key), value, v =>
+            Field(c, x, ref y, fieldWidth, stepper ? "" : L.Get(key), value, v =>
             {
                 if (v == value) return;
                 if (v < min || v > max || v != Math.Truncate(v)) throw new ArgumentException(L.Get("aspire.range", min, max));
                 change((int)v);
-            }, 70);
+            }, labelWidth);
             // Regenerating the whole element owns the edit transaction.
             fields[index] = fields[index] with { Preference = true };
             hits.Add(new(fields[index].Bounds, () => { FocusField(index); FocusInput("numeric:" + index, editBuffer, mouseX); }, enabled));

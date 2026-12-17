@@ -455,13 +455,14 @@ public sealed partial class EditorView
 
     private static void AppendGalleryObjects(MapDocument target, MapDocument inserted)
     {
-        target.DtbGrids.AddRange(inserted.DtbGrids);
+        AppendFillLayers(target, inserted);
         target.Fruits.AddRange(inserted.Fruits);
         target.Tracks.AddRange(inserted.Tracks);
         target.ImportedSliders.AddRange(inserted.ImportedSliders);
         target.BananaShowers.AddRange(inserted.BananaShowers);
         target.HitsoundOverrides.AddRange(inserted.HitsoundOverrides);
         target.DurationMs = Math.Max(target.DurationMs, inserted.DurationMs);
+        ReconcileShapeErases(target);
     }
 
     private void DrawGalleryGhost(ICanvas c)

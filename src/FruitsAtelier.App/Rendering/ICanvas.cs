@@ -49,6 +49,7 @@ public interface ICanvas
         => Image(filePath, destination, tint, opacity: opacity);
     bool CatcherImage(string filePath, Rect destination, uint tint, float opacity, bool additive, bool flipHorizontal)
         => additive ? AdditiveImage(filePath, destination, tint, opacity) : Image(filePath, destination, tint, opacity: opacity);
+    void MaskPreview(byte[] pixels, int width, int height, Rect destination) { }
     bool Thumbnail(string filePath, Rect destination) => false;
     bool BackgroundImage(string filePath, Rect destination) => Image(filePath, destination);
     void BeginStoryboard() { }

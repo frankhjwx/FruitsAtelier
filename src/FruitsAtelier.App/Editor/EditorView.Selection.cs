@@ -17,7 +17,7 @@ public sealed partial class EditorView
     {
         get
         {
-            if (drag != DragKind.Marquee || !dragMoved || osuMarquee) return 0;
+            if (!dragMoved || !DraggingRect && (drag != DragKind.Marquee || osuMarquee)) return 0;
             var area = boxTimeline ? objectTimeline : plot;
             double position = boxTimeline ? mouseX : mouseY;
             double start = boxTimeline ? area.X : area.Y, end = boxTimeline ? area.Right : area.Bottom;
@@ -61,6 +61,7 @@ public sealed partial class EditorView
         selection = objectSelection.Contains(primary) ? primary : selected.FirstOrDefault();
         selectedTrack = Document.Tracks.Any(t => t.Id == selection) ? selection : Guid.Empty;
         selectedPart = DragKind.None;
+        if (shapeOperation != default && DtbOf(selection)?.Group != shapeOperation.Group) shapeOperation = default;
         if (DtbOf(selection) is { Kind: DtbKind.Grid } grid) gridTarget = grid.Group;
         editField = -1; fieldError = "";
     }
@@ -122,7 +123,7 @@ public sealed partial class EditorView
 
     private void AdvanceBoxScroll()
     {
-        if (drag != DragKind.Marquee) return;
+        if (drag != DragKind.Marquee && !DraggingRect) return;
         long now = timeProvider.GetTimestamp();
         // Bound catch-up after a slow frame and keep speed independent of redraw frequency.
         double elapsed = Math.Clamp(timeProvider.GetElapsedTime(boxScrollTimestamp, now).TotalSeconds, 0, .05);
@@ -138,10 +139,11 @@ public sealed partial class EditorView
         double target = Math.Clamp(time, 0, TimelineDurationMs);
         double nextView = viewStart + target - playhead;
         SeekTo(target);
-        double padding = plot.Height * playbackLineFromBottom / pixelsPerMs;
+        double padding = plot.Height * (DraggingRect ? EffectivePlaybackLineFromBottom : playbackLineFromBottom) / pixelsPerMs;
         viewStart = Math.Clamp(nextView, -padding, Math.Max(-padding, TimelineDurationMs - padding));
         pinPlayhead = false;
         dragMoved = true;
+        if (DraggingRect) PointerMove(mouseX, mouseY, shiftHeld, placementCtrl);
     }
 
     private void MoveBox(float x, float y)
@@ -249,7 +251,7 @@ public sealed partial class EditorView
         if (ids.Count == 0 && SelectedTrack is { } track) ids.Add(track.Id);
         if (ids.Count == 0)
         {
-            if (SelectedDtb() is { Kind: DtbKind.Grid } grid) BreakDtb(grid.Group);
+            if (SelectedDtb() is { Kind: DtbKind.Grid or DtbKind.Shape } grid) BreakDtb(grid.Group);
             return;
         }
         if (!Edit(L.Get("editor.command.deleteObjects"), () =>

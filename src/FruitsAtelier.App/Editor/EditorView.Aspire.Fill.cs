@@ -6,27 +6,23 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
-    private sealed record AspireMask(int Width, int Height, bool[] Inside)
+    private static AspireMask? ReadMask(StoryboardImageCache.Pixels? pixels)
     {
-        public static AspireMask? Read(StoryboardImageCache.Pixels? pixels)
+        if (pixels is not { Width: > 0, Height: > 0 }) return null;
+        double scale = Math.Min(1, (double)AspireMask.MaxSide / Math.Max(pixels.Width, pixels.Height));
+        int w = Math.Max(1, (int)Math.Round(pixels.Width * scale)), h = Math.Max(1, (int)Math.Round(pixels.Height * scale));
+        var bgra = new byte[w * h * 4];
+        bool transparency = false;
+        var data = pixels.Data;
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
         {
-            if (pixels is not { Width: > 0, Height: > 0 }) return null;
-            var data = pixels.Data;
-            var inside = new bool[pixels.Width * pixels.Height];
-            bool alpha = false;
-            for (int i = 3; i < data.Length; i += 4)
-                if (data[i] < 128) { alpha = true; break; }
-            for (int i = 0; i < inside.Length; i++)
-            {
-                int p = i * 4;
-                inside[i] = alpha ? data[p + 3] >= 128
-                    : 29 * data[p] + 150 * data[p + 1] + 77 * data[p + 2] < 128 * 256;
-            }
-            return new(pixels.Width, pixels.Height, inside);
+            int i = y * w + x;
+            int p = ((int)((y + .5) * pixels.Height / h) * pixels.Width + (int)((x + .5) * pixels.Width / w)) * 4;
+            data.AsSpan(p, 4).CopyTo(bgra.AsSpan(i * 4));
+            if (data[p + 3] < 128) transparency = true;
         }
-
-        public bool Contains(double u, double v) => Inside[Math.Clamp((int)(v * Height), 0, Height - 1) * Width
-            + Math.Clamp((int)(u * Width), 0, Width - 1)];
+        return new(w, h, bgra, new byte[w * h], transparency ? MaskChannel.Alpha : MaskChannel.Dark);
     }
 
     private Task<AspireMask?>? aspireImageTask;
@@ -49,7 +45,7 @@ public sealed partial class EditorView
             aspireBrush = AspireBrush.Image;
             aspireImageTask = Task.Run(() =>
             {
-                try { return AspireMask.Read(decode(path)); }
+                try { return ReadMask(decode(path)); }
                 catch (Exception) { return null; }
             });
         });
@@ -59,71 +55,172 @@ public sealed partial class EditorView
     {
         if (aspireImageTask is not { IsCompleted: true } task) return;
         aspireImageTask = null;
-        aspireImage = task.GetAwaiter().GetResult();
-        if (aspireImage is null) ClearAspireBrush();
-        StatusMessage = L.Get(aspireImage is null ? "aspire.imageError" : "aspire.imageReady");
+        if (task.GetAwaiter().GetResult() is { } mask) OpenMask(mask);
+        else { ClearAspireBrush(); StatusMessage = L.Get("aspire.imageError"); }
     }
+
+    private DtbGrid? shapeDraft;
+    private readonly List<List<MapPoint>> fillPolygons = [];
+    private readonly List<double> fillColumns = [];
+    private readonly List<bool> fillInside = [];
 
     private void FillAspireShape()
     {
-        fillPositions.Clear();
-        fillOverflow = false;
-        if (aspireStroke.Count < 2) return;
-        double left = 512, right = 0, start = double.MaxValue, end = 0;
-        foreach (var p in aspireStroke)
-        {
-            left = Math.Min(left, p.X); right = Math.Max(right, p.X);
-            start = Math.Min(start, p.TimeMs); end = Math.Max(end, p.TimeMs);
-        }
-        if (right <= left || end <= start) return;
+        if (aspireStroke.Count < (aspireImage is null ? 3 : 2)) return;
         double msPerUnit = PlayfieldScale / pixelsPerMs;
+        if (shapeDraft is null)
+        {
+            shapeDraft = new() { Group = Guid.NewGuid(), Fill = new()
+            {
+                Layer = NextFillLayer(Document), PitchMs = fillStep * msPerUnit * (triangular ? Math.Sqrt(3) / 2 : 1),
+                PitchX = fillStep, SnapX = fillSnapped ? gridSize : 0, Triangles = triangular,
+                Mask = aspireImage is null ? null : aspireImage with { Inverted = aspireImage.Inverted != invertMask }
+            } };
+            if (aspireImage is null) shapeDraft.Fill.Contours.Add(new() { Layer = shapeDraft.Fill.Layer });
+        }
         if (aspireImage is { } mask)
         {
-            double scale = Math.Min((right - left) / mask.Width, (end - start) / (msPerUnit * mask.Height));
-            double dx = (right - left - mask.Width * scale) / 2;
-            double dt = (end - start - mask.Height * scale * msPerUnit) / 2;
-            left += dx; right -= dx; start += dt; end -= dt;
+            var a = aspireStroke[0]; var b = aspireStroke[1];
+            var centre = (a + b) * .5;
+            double scale = Math.Min(Math.Abs(a.X - b.X) / mask.Width, Math.Abs(a.TimeMs - b.TimeMs) / (msPerUnit * mask.Height));
+            var half = new MapPoint(mask.Height * msPerUnit, mask.Width) * (scale * .5);
+            shapeDraft.Start = centre - half;
+            shapeDraft.End = centre + half;
         }
-        double step = fillStep * msPerUnit * (triangular ? Math.Sqrt(3) / 2 : 1);
-        if (fillSnapped) SnapTiming().FillGrid(start, end, divisor, aspireGrid);
-        double rowCount = fillSnapped ? aspireGrid.Count : Math.Max(1, Math.Round((end - start) / step));
-        if (rowCount > FillLimit) { fillOverflow = true; return; }
-        double first = (start + end - (rowCount - 1) * step) / 2;
-        int row = 0;
-        for (int i = 0; i < rowCount; i++)
+        else SetOutline(shapeDraft.Fill!.Contours[0]);
+        SampleShape(shapeDraft, divisor, centre: true);
+    }
+
+    private readonly Stack<(int Start, int End)> outlineRanges = [];
+
+    private void SetOutline(FillContour contour)
+    {
+        var vertices = contour.Vertices;
+        vertices.Clear();
+        // Keep corners while collapsing nearly straight runs of pointer samples.
+        outlineRanges.Clear();
+        outlineRanges.Push((0, aspireStroke.Count - 1));
+        while (outlineRanges.TryPop(out var range))
         {
-            double t = fillSnapped ? aspireGrid[i].TimeMs : first + i * step;
-            if (aspireImage is null)
+            var a = Screen(aspireStroke[range.Start]); var b = Screen(aspireStroke[range.End]);
+            double dx = b.X - a.X, dy = b.Y - a.Y, length = Math.Max(.001, dx * dx + dy * dy);
+            int split = -1;
+            double best = 9;
+            for (int j = range.Start + 1; j < range.End; j++)
             {
-                // Even-odd scan lines also handle concave and self-crossing outlines.
+                var p = Screen(aspireStroke[j]);
+                double x = p.X - a.X, y = p.Y - a.Y;
+                double u = Math.Clamp((x * dx + y * dy) / length, 0, 1);
+                x -= u * dx; y -= u * dy;
+                if (x * x + y * y > best) { best = x * x + y * y; split = j; }
+            }
+            if (split < 0) vertices.Add(new(aspireStroke[range.Start]));
+            else { outlineRanges.Push((split, range.End)); outlineRanges.Push((range.Start, split)); }
+        }
+        var first = Screen(aspireStroke[0]); var last = Screen(aspireStroke[^1]);
+        if (Math.Abs(first.X - last.X) + Math.Abs(first.Y - last.Y) >= 3) vertices.Add(new(aspireStroke[^1]));
+    }
+
+    private static MapPoint EdgePoint(FillVertex a, MapPoint b, double u) => a.Control is { } h
+        ? MapPoint.Lerp(MapPoint.Lerp(a.Point, h, u), MapPoint.Lerp(h, b, u), u) : MapPoint.Lerp(a.Point, b, u);
+
+    private static void Flatten(FillContour contour, List<MapPoint> points)
+    {
+        points.Clear();
+        var vertices = contour.Vertices;
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            var a = vertices[i];
+            points.Add(a.Point);
+            if (a.Control is null) continue;
+            var b = vertices[(i + 1) % vertices.Count].Point;
+            for (int j = 1; j < 32; j++) points.Add(EdgePoint(a, b, j / 32d));
+        }
+    }
+
+    private void SampleShape(DtbGrid shape, int subdivision, bool centre = false)
+    {
+        var fill = shape.Fill!;
+        aspireFruits.Clear();
+        fillPositions.Clear();
+        fillOverflow = false;
+        if (fill.Mask is null)
+        {
+            double x1 = double.MaxValue, x2 = double.MinValue, t1 = double.MaxValue, t2 = double.MinValue;
+            for (int i = 0; i < fill.Contours.Count; i++)
+            {
+                var contour = fill.Contours[i];
+                if (contour.Vertices.Count < 3) return;
+                if (fillPolygons.Count == i) fillPolygons.Add([]);
+                Flatten(contour, fillPolygons[i]);
+                if (contour.Subtract) continue;
+                foreach (var p in fillPolygons[i])
+                {
+                    x1 = Math.Min(x1, p.X); x2 = Math.Max(x2, p.X);
+                    t1 = Math.Min(t1, p.TimeMs); t2 = Math.Max(t2, p.TimeMs);
+                }
+            }
+            shape.Start = new(t1, x1); shape.End = new(t2, x2);
+        }
+        double left = Math.Max(0, Math.Min(shape.Start.X, shape.End.X)), right = Math.Min(512, Math.Max(shape.Start.X, shape.End.X));
+        double start = Math.Max(0, Math.Min(shape.Start.TimeMs, shape.End.TimeMs)), end = Math.Min(EditableDurationMs, Math.Max(shape.Start.TimeMs, shape.End.TimeMs));
+        if (right <= left || end <= start) return;
+        bool snapped = fill.SnapX > 0;
+        if (snapped) SnapTiming().FillGrid(start, end, subdivision, aspireGrid);
+        double pitch = fill.PitchMs;
+        if (centre)
+        {
+            double count = Math.Max(1, Math.Round((end - start) / pitch));
+            fill.Origin = new(snapped && aspireGrid.Count > 0 ? aspireGrid[0].TimeMs
+                : (start + end - (count - 1) * pitch) / 2, (left + right) / 2);
+        }
+        // Keep the same row phase when a contour changes the bounds.
+        double first = Math.Ceiling((start - fill.Origin.TimeMs) / pitch - 1e-8);
+        double rows = snapped ? aspireGrid.Count : Math.Floor((end - fill.Origin.TimeMs) / pitch + 1e-8) - first + 1;
+        if (rows > FillLimit || (right - left) / fill.PitchX > FillLimit) { fillOverflow = true; return; }
+        if (snapped) first = -aspireGrid.Count(line => line.TimeMs < fill.Origin.TimeMs - .001);
+        for (int row = 0; row < rows; row++)
+        {
+            double t = snapped ? aspireGrid[row].TimeMs : fill.Origin.TimeMs + (first + row) * pitch;
+            double origin = fill.Origin.X + (fill.Triangles && (row + first) % 2 != 0 ? fill.PitchX * .5 : 0);
+            double x0 = origin - Math.Floor((origin - left) / fill.PitchX) * fill.PitchX;
+            fillColumns.Clear(); fillInside.Clear();
+            for (int i = 0; i <= FillLimit; i++)
+            {
+                double x = x0 + i * fill.PitchX;
+                if (x > right) break;
+                double px = snapped ? Math.Round(x / fill.SnapX, MidpointRounding.AwayFromZero) * fill.SnapX : x;
+                if (px < left || px > right) continue;
+                fillColumns.Add(px);
+                fillInside.Add(fill.Mask is { } mask && mask.Contains((px - shape.Start.X) / (shape.End.X - shape.Start.X),
+                    (shape.End.TimeMs - t) / (shape.End.TimeMs - shape.Start.TimeMs)));
+            }
+            for (int i = 0; i < fill.Contours.Count; i++)
+            {
+                if (fill.Contours[i].Subtract) continue;
+                var polygon = fillPolygons[i];
                 fillIntersections.Clear();
-                var a = aspireStroke[^1];
-                foreach (var b in aspireStroke)
+                var a = polygon[^1];
+                foreach (var b in polygon)
                 {
                     if ((a.TimeMs > t) != (b.TimeMs > t))
                         fillIntersections.Add(a.X + (t - a.TimeMs) * (b.X - a.X) / (b.TimeMs - a.TimeMs));
                     a = b;
                 }
                 fillIntersections.Sort();
+                int crossing = 0;
+                for (int col = 0; col < fillColumns.Count; col++)
+                {
+                    while (crossing < fillIntersections.Count && fillIntersections[crossing] <= fillColumns[col]) crossing++;
+                    if (crossing % 2 != 0) fillInside[col] = true;
+                }
             }
-            double origin = (left + right) / 2 + (triangular && row++ % 2 != 0 ? fillStep * .5 : 0);
-            int crossing = 0;
-            for (double x = origin - Math.Floor((origin - left) / fillStep) * fillStep; x <= right; x += fillStep)
+            for (int col = 0; col < fillColumns.Count; col++)
             {
-                double px = fillSnapped ? Math.Round(x / gridSize, MidpointRounding.AwayFromZero) * gridSize : x;
-                if (px < left || px > right) continue;
-                if (aspireImage is { } image)
-                {
-                    if (image.Contains((px - left) / (right - left), (end - t) / (end - start)) == invertMask) continue;
-                }
-                else
-                {
-                    while (crossing < fillIntersections.Count && fillIntersections[crossing] <= px) crossing++;
-                    if (crossing % 2 == 0) continue;
-                }
-                if (!fillPositions.Add((OsuBeatmapWriter.QuantizeTime(t), Math.Round(px, MidpointRounding.AwayFromZero)))) continue;
+                var point = new MapPoint(t, fillColumns[col]);
+                if (!fillInside[col] || !fillPositions.Add(GridCell(point))) continue;
                 if (aspireFruits.Count >= FillLimit) { fillOverflow = true; aspireFruits.Clear(); return; }
-                aspireFruits.Add(new(t, px));
+                aspireFruits.Add(point);
             }
         }
     }

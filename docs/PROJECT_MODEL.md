@@ -44,6 +44,18 @@ For schema 55/56 grids, the editor infers a frame from the surviving cells.
 Those files do not record the earlier cuts or the removed cells.
 See [Dodge the Beat](EDITOR_UI.md#dodge-the-beat).
 
+[Editable shape fills](EDITOR_UI.md#shape-fills) use schema 59 for a
+single difficulty and 60 for a multi-difficulty project. A shape group
+stores its sampling origin, spacing, snap and pattern in `DtbGrid.Fill`.
+Draw layers are ordered closed contours with optional outgoing quadratic
+controls. Layer order spans all fills in the difficulty. Erased cells
+stay in their source group's hidden list until they are uncovered.
+Image masks store premultiplied BGRA pixels and brush overrides at up to
+512 pixels on the longer side, along with the threshold, channel and
+inversion. These channels live in the difficulty document without an
+external image reference. The generated fruits remain ordinary playable
+parents. Editing retains the IDs of cells that remain in place.
+
 Horizontal slider-event edits retain event times and the supported 10x SV ceiling.
 The remaining time to the next event therefore limits horizontal movement, including
 the last droplet's distance to the tail. A fractional head snap can change that

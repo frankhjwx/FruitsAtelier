@@ -9,12 +9,14 @@ public sealed class DtbGrid
     public Guid Group { get; set; }
     public MapPoint Start { get; set; }
     public MapPoint End { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AspireFill? Fill { get; set; }
     public List<DtbCut> Cuts { get; } = [];
     public List<Fruit> Hidden { get; } = [];
 
     public DtbGrid DeepClone()
     {
-        var grid = new DtbGrid { Group = Group, Start = Start, End = End };
+        var grid = new DtbGrid { Group = Group, Start = Start, End = End, Fill = Fill?.DeepClone() };
         grid.Hidden.AddRange(Hidden.Select(f => f.DeepClone()));
         grid.Cuts.AddRange(Cuts.Select(c => c with { Path = c.Path.DeepClone() }));
         return grid;
@@ -23,6 +25,7 @@ public sealed class DtbGrid
     internal bool ContentEquals(DtbGrid other)
     {
         if (Group != other.Group || Start != other.Start || End != other.End
+            || (Fill is null ? other.Fill is not null : other.Fill is null || !Fill.ContentEquals(other.Fill))
             || Cuts.Count != other.Cuts.Count || Hidden.Count != other.Hidden.Count) return false;
         for (int i = 0; i < Cuts.Count; i++)
         {
@@ -39,6 +42,7 @@ public sealed class DtbGrid
         MapPoint Map(MapPoint p) => new(time(p.TimeMs), x(p.X));
         Start = Map(source.Start);
         End = Map(source.End);
+        Fill?.TransformFrom(source.Fill!, Map);
         for (int i = 0; i < Hidden.Count; i++)
         {
             Hidden[i].TimeMs = time(source.Hidden[i].TimeMs);
@@ -74,8 +78,10 @@ public sealed class DtbGrid
         {
             if (grid is null || grid.Group == Guid.Empty || !groups.Add(grid.Group)
                 || !Finite(grid.Start) || !Finite(grid.End)) return false;
+            if (grid.Fill is { } fill && (!fill.Valid() || grid.Cuts.Count > 0)) return false;
             foreach (var f in grid.Hidden)
-                if (f?.Dtb is not { Kind: DtbKind.Grid } element || !element.Valid() || element.Group != grid.Group
+                if (f?.Dtb is not { } element || element.Kind != (grid.Fill is null ? DtbKind.Grid : DtbKind.Shape)
+                    || !element.Valid() || element.Group != grid.Group
                     || !ids.Add(f.Id) || !Finite(new(f.TimeMs, f.X)) || !double.IsFinite(f.Y)) return false;
             foreach (var cut in grid.Cuts)
             {

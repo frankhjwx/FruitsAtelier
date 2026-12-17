@@ -202,7 +202,7 @@ public sealed partial class EditorView
             }
             DtbElement.RemapGroups(pasted);
             foreach (var grid in pasted.DtbGrids) grid.TransformFrom(grid, ShiftTime, x => x);
-            Document.DtbGrids.AddRange(pasted.DtbGrids);
+            AppendFillLayers(Document, pasted);
             double end = playhead;
             foreach (var fruit in pasted.Fruits)
             {

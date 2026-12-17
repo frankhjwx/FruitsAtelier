@@ -56,7 +56,7 @@ public sealed partial class EditorView
 
     private void SeekObjectBoundary(double time)
     {
-        if (drag == DragKind.Marquee) { ScrollBoxTo(time); return; }
+        if (drag == DragKind.Marquee || DraggingRect) { ScrollBoxTo(time); return; }
         double previousViewStart = viewStart, previousPlayhead = playhead;
         SeekTo(time);
         if (!NavigationDuringDrag || IsLazerEditing) return;

@@ -113,6 +113,7 @@ public sealed partial class EditorView
         }
         foreach (var grid in dtbFrames.Values)
         {
+            if (grid.Fill is not null) continue;
             bool active = selected?.Group == grid.Group;
             if (!DodgeActive && !active) continue;
             var frame = GridFrame(grid);

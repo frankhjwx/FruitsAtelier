@@ -12,10 +12,23 @@ public sealed partial class EditorView
     private bool triangular = true;
     private AspireBrush aspireBrush;
     private DtbDistribution distribution;
-    private int? customGap, customPitch;
+    private int? customGap, customPitch, cutGapOverride;
     private int fillStep = 32;
     private const int MediumGrid = 16;
-    private int Gap => customGap ?? (int)Math.Ceiling(CatchSize.CatchWidth(Document.CircleSize) / (2d * MediumGrid) + 1) * (2 * MediumGrid);
+    private int Gap
+    {
+        get
+        {
+            if (gridTool is GridTool.Curve or GridTool.Brush)
+            {
+                if (cutGapOverride.HasValue) return cutGapOverride.Value;
+                EnsureDtbIndex();
+                if (dtbFrames.TryGetValue(gridTarget, out var grid) && GridElement(grid) is { Kind: DtbKind.Grid } element)
+                    return element.Gap;
+            }
+            return customGap ?? (int)Math.Ceiling(CatchSize.CatchWidth(Document.CircleSize) / (2d * MediumGrid) + 1) * (2 * MediumGrid);
+        }
+    }
     private int Pitch => customPitch ?? Math.Max(1, (int)Math.Round(CatchSize.FruitDiameter(Document.CircleSize) / (double)MediumGrid)) * MediumGrid;
     private bool AspireEnabled => LibrarySettings.ExperimentalAspireMapping;
     internal bool AspireActive => AspireEnabled && aspireMode && !IsOsuCanvas && !TimingPageVisible && !HitsoundingPageVisible;
@@ -39,6 +52,7 @@ public sealed partial class EditorView
     private void ClearAspireBrush()
     {
         ClearAspireGesture();
+        shapeOperation = default;
         gridTool = GridTool.None;
         gridTarget = focusedCut = Guid.Empty;
         dtbDocument = null;
@@ -46,6 +60,7 @@ public sealed partial class EditorView
         gridFlyoutOpen = false;
         aspireBrush = AspireBrush.None;
         aspireImage = null;
+        maskEditor = null;
         aspireImageTask = null;
         invertMask = false;
         sliderModeFlyoutOpen = false;
@@ -59,6 +74,7 @@ public sealed partial class EditorView
         Select(Guid.Empty);
         if (toggleOff) return;
         aspireBrush = brush;
+        if (brush == AspireBrush.Draw) dtbInspectorCollapsed = false;
         StatusMessage = L.Get(brush == AspireBrush.Dodge ? "aspire.rowHint" : "aspire.drawHint");
     }
 
@@ -114,24 +130,12 @@ public sealed partial class EditorView
             }, "aspire.distribution", false, () => distribution = (DtbDistribution)(((int)distribution + 1) % 3), 24);
             for (int i = 0; i < 3; i++)
                 c.Circle(x + 6 + (i == 1 ? distribution switch { DtbDistribution.Inner => 3, DtbDistribution.Outer => 7, _ => 5 } : i * 5), y + 12, 1.4f, Accent);
-            Stepper(y + 29, "aspire.gap", Gap, 4, 480, v => customGap = v);
+            Stepper(y + 29, "aspire.gap", Gap, 4, 480, v =>
+            {
+                if (gridTool is GridTool.Curve or GridTool.Brush) cutGapOverride = v;
+                else customGap = v;
+            });
             Stepper(y + 58, "aspire.pitch", Pitch, 8, 192, v => customPitch = v);
-        }
-        else
-        {
-            Tile(new(x, y, 96, 25), triangular ? "aspire.triangles" : "aspire.grid", "aspire.pattern", false,
-                () => triangular = !triangular, 28);
-            for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 3; col++)
-                c.Circle(x + 7 + col * 5 + (triangular && row == 1 ? 2.5f : 0), y + 7 + row * 5, 1.4f, Accent);
-            Stepper(y + 29, "aspire.pitch", fillStep, 8, 128, v => fillStep = v);
-            Tile(new(x, y + 58, image ? 46 : 96, 25), fillSnapped ? "aspire.snap" : "aspire.free", "aspire.snapHint",
-                fillSnapped, () =>
-                {
-                    fillSnapped = !fillSnapped;
-                    StatusMessage = fillSnapped ? L.Get("aspire.snapActive", divisor, gridSize) : L.Get("aspire.freeActive", fillStep);
-                }, 6);
-            if (image) Tile(new(x + 50, y + 58, 46, 25), "aspire.invert", "aspire.invert", invertMask, () => invertMask = !invertMask, 6);
         }
 
         void Centre(string text, float cx, float top, uint colour)
@@ -142,7 +146,7 @@ public sealed partial class EditorView
             c.Fill(box, Panel, 4);
             c.Stroke(box, Grid, radius: 4);
             Button(c, box, key.Length == 0 ? "" : L.Get(key), click, active, idle && enabled, 11, textPadding: inset);
-            if (box.Contains(mouseX, mouseY)) aspireTooltip = (box, L.Get(hint));
+            if (box.Contains(mouseX, mouseY) && (!active || key.Length != 0)) aspireTooltip = (box, L.Get(hint));
         }
 
         void Stepper(float top, string key, int value, int min, int max, Action<int> set)
