@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA handles editor timestamps only. Other osu:// links open in the fallback application.",
   "sliderImport.question": "Was this beatmap exported by Fruits Atelier or Derandomizer?",
   "sliderImport.detected": "Some sliders appear to contain droplet compensation.",
+  "sliderImport.applyToRemaining": "Use this answer for all remaining source questions in this import",
   "sliderImport.yes": "Yes",
   "sliderImport.no": "No",
   "sliderImport.conversionMode": "Create editable FSliders, keeping current droplet settings.",

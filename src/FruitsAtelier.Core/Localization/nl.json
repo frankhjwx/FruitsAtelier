@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA verwerkt alleen tijdstempels van de editor. Andere osu://-links openen in de terugvalapplicatie.",
   "sliderImport.question": "Is deze beatmap geëxporteerd door Fruits Atelier of Derandomizer?",
   "sliderImport.detected": "Sommige sliders lijken druppelcompensatie te bevatten.",
+  "sliderImport.applyToRemaining": "Gebruik dit antwoord voor alle resterende vragen over de bron bij deze import",
   "sliderImport.yes": "Ja",
   "sliderImport.no": "Nee",
   "sliderImport.conversionMode": "Maak bewerkbare FSliders met de huidige druppelinstellingen.",

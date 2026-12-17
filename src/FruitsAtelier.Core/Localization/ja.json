@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA はエディターのタイムスタンプのみ処理します。その他の osu:// リンクは代替アプリで開きます。",
   "sliderImport.question": "この譜面は Fruits Atelier または Derandomizer で出力されましたか？",
   "sliderImport.detected": "一部のスライダーにドロップレット補正の特徴があります。",
+  "sliderImport.applyToRemaining": "今回のインポートで残りの出力元の確認にも同じ回答を使う",
   "sliderImport.yes": "はい",
   "sliderImport.no": "いいえ",
   "sliderImport.conversionMode": "現在のドロップレット設定を保ち、編集可能な FSlider に変換します。",

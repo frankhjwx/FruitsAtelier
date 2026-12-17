@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA обрабатывает только временные метки редактора. Остальные ссылки osu:// открываются в резервном приложении.",
   "sliderImport.question": "Эта карта экспортирована из Fruits Atelier или Derandomizer?",
   "sliderImport.detected": "Некоторые слайдеры, вероятно, содержат компенсацию капель.",
+  "sliderImport.applyToRemaining": "Применить этот ответ ко всем оставшимся вопросам об источнике при этом импорте",
   "sliderImport.yes": "Да",
   "sliderImport.no": "Нет",
   "sliderImport.conversionMode": "Создать редактируемые FSlider с текущими настройками капель.",

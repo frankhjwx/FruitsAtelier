@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA 僅處理編輯器時間戳記，其他 osu:// 連結會由備用應用程式開啟。",
   "sliderImport.question": "這張譜面是否由 Fruits Atelier 或 Derandomizer 匯出？",
   "sliderImport.detected": "偵測到部分滑條具有水滴補償特徵。",
+  "sliderImport.applyToRemaining": "將此選擇套用至本次匯入中其餘需要確認來源的難度",
   "sliderImport.yes": "是",
   "sliderImport.no": "否",
   "sliderImport.conversionMode": "轉為可編輯的 FSlider，保留目前水滴設定。",

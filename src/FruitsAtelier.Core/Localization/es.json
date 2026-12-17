@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA solo procesa marcas de tiempo del editor. Los demás enlaces osu:// se abren en la aplicación alternativa.",
   "sliderImport.question": "¿Este mapa se exportó con Fruits Atelier o Derandomizer?",
   "sliderImport.detected": "Algunos sliders parecen contener compensación de gotas.",
+  "sliderImport.applyToRemaining": "Usar esta respuesta para las demás preguntas sobre el origen en esta importación",
   "sliderImport.yes": "Sí",
   "sliderImport.no": "No",
   "sliderImport.conversionMode": "Crea FSliders editables conservando los ajustes de gotas.",

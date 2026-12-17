@@ -128,7 +128,8 @@ public sealed partial class EditorView
         if (sliderImportWizard && sliderSourceQuestions is { } questions)
         {
             int page = SliderImportPromptVisible ? questions.Length + 1 : questions.Count(i => i < sliderSourceIndex) + 1;
-            string progress = L.Get("sliderImport.page", page, Math.Max(1, questions.Length + (LibrarySettings.ImportSliderConversion == ImportSliderConversionMode.Ask ? 1 : 0)));
+            int pages = Math.Max(1, questions.Length + (LibrarySettings.ImportSliderConversion == ImportSliderConversionMode.Ask ? 1 : 0));
+            string progress = L.Get("sliderImport.page", Math.Min(page, pages), pages);
             c.Text(progress, rect.Right - 22 - c.MeasureText(progress, 12), rect.Y + 24, 12, Muted, 170);
         }
         if (SliderImportSourcePromptVisible)
@@ -136,8 +137,11 @@ public sealed partial class EditorView
             c.Text(difficulties[sliderSourceTargets[sliderSourceIndex]].Name, rect.X + 22, rect.Y + 62, 14, Foreground, rect.Width - 44);
             c.Text(L.Get("sliderImport.question"), rect.X + 22, rect.Y + 105, 14, Foreground, rect.Width - 44);
             c.Text(L.Get("sliderImport.detected"), rect.X + 22, rect.Y + 150, 12, Muted, rect.Width - 44);
+            if (sliderSourceQuestions is { Length: > 0 } sources && sources[^1] > sliderSourceIndex && sources.Contains(sliderSourceIndex))
+                TimingCheck(c, new(rect.X + 22, rect.Y + 180, rect.Width - 44, 28), "sliderImport.applyToRemaining", applySourceAnswerToRemaining,
+                    () => applySourceAnswerToRemaining = !applySourceAnswerToRemaining, enabled: sliderImportTask is null);
             if (sliderBatchErrors.Length > 0)
-                c.Text(SliderErrorLines(c, rect.Width - 44).FirstOrDefault() ?? "", rect.X + 22, rect.Y + 185, 11, Error, rect.Width - 44);
+                c.Text(SliderErrorLines(c, rect.Width - 44).FirstOrDefault() ?? "", rect.X + 22, rect.Y + 214, 11, Error, rect.Width - 44);
             if (sliderImportTask is not null) DrawRatingSpinner(c, rect.X + 30, rect.Bottom - 40);
             Button(c, new(rect.Right - 330, rect.Bottom - 58, 144, 36), L.Get("sliderImport.no"), () => AnswerSliderImportSource(false), enabled: sliderImportTask is null);
             Button(c, new(rect.Right - 174, rect.Bottom - 58, 152, 36), L.Get("sliderImport.yes"), () => AnswerSliderImportSource(true), true, enabled: sliderImportTask is null);

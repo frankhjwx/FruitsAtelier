@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA จัดการเฉพาะเวลาประทับของตัวแก้ไข ลิงก์ osu:// อื่นจะเปิดในแอปพลิเคชันสำรอง",
   "sliderImport.question": "บีตแมปนี้ส่งออกจาก Fruits Atelier หรือ Derandomizer หรือไม่?",
   "sliderImport.detected": "ตรวจพบลักษณะการชดเชยหยดน้ำในสไลเดอร์บางส่วน",
+  "sliderImport.applyToRemaining": "ใช้คำตอบนี้กับคำถามเกี่ยวกับแหล่งที่มาที่เหลือทั้งหมดในการนำเข้าครั้งนี้",
   "sliderImport.yes": "ใช่",
   "sliderImport.no": "ไม่ใช่",
   "sliderImport.conversionMode": "สร้าง FSlider ที่แก้ไขได้ โดยคงการตั้งค่า droplet ปัจจุบันไว้",

@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA hanya menangani stempel waktu editor. Tautan osu:// lainnya dibuka di aplikasi cadangan.",
   "sliderImport.question": "Apakah beatmap ini diekspor oleh Fruits Atelier atau Derandomizer?",
   "sliderImport.detected": "Beberapa slider tampaknya memiliki kompensasi droplet.",
+  "sliderImport.applyToRemaining": "Gunakan jawaban ini untuk semua pertanyaan sumber yang tersisa dalam impor ini",
   "sliderImport.yes": "Ya",
   "sliderImport.no": "Tidak",
   "sliderImport.conversionMode": "Buat FSlider yang dapat diedit dengan pengaturan droplet saat ini.",

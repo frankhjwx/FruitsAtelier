@@ -1749,6 +1749,7 @@
   "osuLinks.description": "Mga timestamp lang ng editor ang pinoproseso ng FA. Ang ibang osu:// link ay bubukas sa fallback na application.",
   "sliderImport.question": "Na-export ba ang beatmap na ito gamit ang Fruits Atelier o Derandomizer?",
   "sliderImport.detected": "Mukhang may kompensasyon ng droplet ang ilang slider.",
+  "sliderImport.applyToRemaining": "Gamitin ang sagot na ito sa mga natitirang tanong tungkol sa pinagmulan sa pag-import na ito",
   "sliderImport.yes": "Oo",
   "sliderImport.no": "Hindi",
   "sliderImport.conversionMode": "Gumawa ng nae-edit na FSlider, gamit ang kasalukuyang droplet settings.",

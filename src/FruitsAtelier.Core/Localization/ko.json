@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA는 편집기 타임스탬프만 처리합니다. 다른 osu:// 링크는 대체 앱에서 열립니다.",
   "sliderImport.question": "이 비트맵은 Fruits Atelier 또는 Derandomizer에서 내보냈나요?",
   "sliderImport.detected": "일부 슬라이더에서 드롭렛 보정의 특징이 감지되었습니다.",
+  "sliderImport.applyToRemaining": "이번 가져오기에서 남은 출처 확인에도 같은 답변 사용",
   "sliderImport.yes": "예",
   "sliderImport.no": "아니요",
   "sliderImport.conversionMode": "현재 드롭렛 설정을 유지하며 편집 가능한 FSlider로 변환합니다.",

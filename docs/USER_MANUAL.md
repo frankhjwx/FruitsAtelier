@@ -701,6 +701,8 @@ Unlock droplet selection from the Lock Notes flyout when required. Select the pa
 
 ### Legacy conversion
 
+When several difficulties prompt you to confirm whether Fruits Atelier or Derandomizer exported them, check **Use this answer for all remaining source questions in this import** and choose **Yes** or **No**. Leave it unchecked to answer one difficulty at a time.
+
 Use explicit conversion when an FSlider is needed. Import questions can recover compensated paths where representable, retaining unsupported Legacy geometry. Global import defaults and preferred new-slider mode are remembered separately from existing project data. Old project output remains retained until an edit rebuilds it. Preview NM/HR after changing representation, timing or policy.
 
 ## Snapping and spacing

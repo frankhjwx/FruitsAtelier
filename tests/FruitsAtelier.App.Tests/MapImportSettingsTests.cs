@@ -59,6 +59,11 @@ internal static class MapImportSettingsTests
                     }
                 }
             }
+            foreach (string locale in new[] { "en", "zh-CN" })
+            {
+                L.SetLanguage(locale);
+                CheckSourceBatch(root);
+            }
             L.SetLanguage("en");
             foreach (var mode in new[] { ImportSliderConversionMode.KeepLegacy, ImportSliderConversionMode.ConvertToFSlider })
             {
@@ -102,6 +107,37 @@ internal static class MapImportSettingsTests
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void CheckSourceBatch(string root)
+    {
+        var ui = new Ui(false); ui.Resize(980, 620);
+        ui.View.LibrarySettings.ConfirmCompensatedImports = false;
+        foreach (bool answer in new[] { true, false })
+        {
+            var maps = new[] { Candidate(9, 10), Candidate(9, 10), Candidate(0, 1), Candidate(9, 10), Candidate(1, 1), Candidate(9, 10) };
+            for (int i = 0; i < maps.Length; i++)
+            {
+                maps[i].SliderImportState = SliderImportState.Pending;
+                SongSetup.Set(maps[i], "Metadata", "Version", $"Source {i}");
+            }
+            var workspace = WorkspaceProject.Create(root, BeatmapProject.FromDocuments(maps), "");
+            ui.View.LoadWorkspace(workspace); Wait(ui);
+            Check(ui.View.SliderImportSourcePromptVisible && ui.Canvas.Texts.Any(t => t.Value == "Source 0"),
+                "Each import must start with its own source choice");
+            ui.View.AnswerSliderImportSource(!answer); Wait(ui);
+            Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("sliderImport.page", 2, 5)), "An individual answer must advance one question");
+            ui.ClickText(L.Get("sliderImport.applyToRemaining"));
+            ui.ClickText(L.Get(answer ? "sliderImport.yes" : "sliderImport.no")); Wait(ui);
+            Check(!ui.View.SliderImportSourcePromptVisible && ui.View.SliderImportPromptVisible
+                && ui.Canvas.Texts.Any(t => t.Value == L.Get("sliderImport.page", 5, 5)), "Batch answers must leave the final conversion choice separate");
+            ui.View.AnswerSliderImport(false); Wait(ui);
+            var states = WorkspaceProject.Open(workspace.Directory).Project.Difficulties.Select(d => d.Document.SliderImportState);
+            var chosen = answer ? SliderImportState.Compensated : SliderImportState.Native;
+            var first = answer ? SliderImportState.Native : SliderImportState.Compensated;
+            Check(states.SequenceEqual([first, chosen, SliderImportState.Native, chosen, SliderImportState.Compensated, chosen]),
+                "The saved answer must affect only the current and remaining questions, preserving automatic and earlier decisions");
+        }
     }
 
     private static MapDocument Candidate(int matching, int total)

@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA traite uniquement les horodatages de l’éditeur. Les autres liens osu:// s’ouvrent dans l’application de secours.",
   "sliderImport.question": "Cette beatmap a-t-elle été exportée par Fruits Atelier ou Derandomizer ?",
   "sliderImport.detected": "Certains sliders semblent contenir une compensation des gouttelettes.",
+  "sliderImport.applyToRemaining": "Utiliser cette réponse pour les autres questions sur la provenance lors de cet import",
   "sliderImport.yes": "Oui",
   "sliderImport.no": "Non",
   "sliderImport.conversionMode": "Crée des FSliders modifiables en conservant les réglages des gouttes.",

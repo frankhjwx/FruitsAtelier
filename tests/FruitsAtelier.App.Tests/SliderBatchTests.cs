@@ -154,6 +154,7 @@ internal static class SliderBatchTests
             view.AnswerSliderImportSource(true); Wait();
             Check(canvas.Texts.Any(t => t.Value == L.Get("sliderImport.page", 2, 3))
                 && canvas.Texts.Any(t => t.Value == "Import 2"), "Second source page did not skip the ordinary difficulty.");
+            Check(!canvas.Texts.Any(t => t.Value == L.Get("sliderImport.applyToRemaining")), "The last source question has no remaining choices to batch.");
             view.AnswerSliderImportSource(false); Wait();
             Check(canvas.Texts.Any(t => t.Value == L.Get("sliderImport.page", 3, 3))
                 && view.SliderImportPromptVisible, "Import wizard did not finish at one combined conversion page.");

@@ -1749,6 +1749,7 @@
   "osuLinks.description": "FA obsługuje tylko znaczniki czasu edytora. Pozostałe linki osu:// otwierają się w aplikacji zastępczej.",
   "sliderImport.question": "Czy ta beatmapa została wyeksportowana przez Fruits Atelier lub Derandomizer?",
   "sliderImport.detected": "Niektóre slidery mogą zawierać kompensację kropelek.",
+  "sliderImport.applyToRemaining": "Użyj tej odpowiedzi przy pozostałych pytaniach o źródło w tym imporcie",
   "sliderImport.yes": "Tak",
   "sliderImport.no": "Nie",
   "sliderImport.conversionMode": "Utwórz edytowalne FSlidery, zachowując obecne ustawienia kropelek.",
