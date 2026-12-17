@@ -82,6 +82,7 @@ public sealed partial class EditorView
         }
         ResetTextCaret();
         mouseX = x; mouseY = y;
+        if (DifficultyRowsInput) { DifficultyRowsPointerDown(x, y, button); return; }
         timingPointerShift = shift;
         if (contextItems.Count == 0 && !hitsoundingLibrarySection.Contains(x, y))
         {
@@ -546,6 +547,12 @@ public sealed partial class EditorView
     private void PointerMoveCore(float x, float y, bool shift, bool ctrl)
     {
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible) { mouseX = x; mouseY = y; return; }
+        if (tabPointer || DifficultyRowsInput)
+        {
+            mouseX = x; mouseY = y;
+            if (tabPointer) MoveTabPointer(x, y);
+            return;
+        }
         if (MoveHitsoundingSetScroll(y)) return;
         if (volumePopoverDrag >= 0) { MoveVolumePopoverPointer(x, y); return; }
         if (HitsoundingPointerMove(x, y)) return;
@@ -614,7 +621,6 @@ public sealed partial class EditorView
             else MoveLibraryPointer(y);
             return;
         }
-        if (tabPointer) { MoveTabPointer(x); return; }
         if (DrawingStroke) { MoveStroke(x, y, false, modifierChanged); return; }
         if (OsuPointerMove(x, y, shift)) return;
         if (drag == DragKind.TimelinePanelResize) { MoveTimelinePanelResize(y); return; }
@@ -732,6 +738,13 @@ public sealed partial class EditorView
     private void PointerUpCore(float x, float y, int button, bool shift = false)
     {
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible) return;
+        if (tabPointer && button == 0)
+        {
+            MoveTabPointer(x, y); FinishTabPointer(cancel: false);
+            if (!tabMoved) SwitchDifficulty(tabPressed);
+            return;
+        }
+        if (DifficultyRowsInput) return;
         if (hitsoundingSetDragging && button == 0) { MoveHitsoundingSetScroll(y); hitsoundingSetDragging = false; return; }
         if (EndVolumePopoverPointer(x, y, button)) return;
         if (HitsoundingPointerUp(x, y, button)) return;
@@ -793,12 +806,6 @@ public sealed partial class EditorView
             if (sliderHoldConsumed) { sliderHoldConsumed = false; return; }
         }
         if (IsTestplaying) return;
-        if (tabPointer && button == 0)
-        {
-            MoveTabPointer(x); FinishTabPointer(cancel: false);
-            if (!tabMoved) SwitchDifficulty(tabPressed);
-            return;
-        }
         if ((StreamDialogVisible || PatternDockEditing) && stackFruitDragging >= 0 && button == 0)
         { MoveStackFruit(x, y); stackFruitDragging = -1; RecordStackDraft(); return; }
         if ((StreamDialogVisible || PatternDockEditing) && stackPointDragging >= 0 && button == 0)
@@ -898,6 +905,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
+        if (DifficultyRowsInput) return;
         if (ComboDialogVisible) return;
         if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) return;
         if (syncModePrompt && SynchronizationVisible) return;
@@ -1029,6 +1037,12 @@ public sealed partial class EditorView
 
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)
     {
+        if (DifficultyRowsInput)
+        {
+            if (contextItems.Count > 0) contextItems.Clear();
+            else if (difficultyTabStrip.Contains(x, y)) ScrollDifficultyRows(-Math.Sign(delta));
+            return;
+        }
         if (ComboDialogVisible) return;
         if (libraryExitConfirmation) return;
         if (MaskEditorVisible) return;
@@ -1422,6 +1436,13 @@ public sealed partial class EditorView
 
     private void KeyDownCore(int virtualKey, bool ctrl, bool shift)
     {
+        if (DifficultyRowsInput && virtualKey == 27)
+        {
+            if (tabPointer) FinishTabPointer(cancel: true);
+            else if (contextItems.Count > 0) contextItems.Clear();
+            else ToggleDifficultyRows();
+            return;
+        }
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible)
         { if (virtualKey == 27) CancelSynchronization(); return; }
         if (HitsoundingLibraryKey(virtualKey, ctrl, shift)) return;

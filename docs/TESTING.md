@@ -1843,9 +1843,11 @@ and Chinese at two sizes and three DPI values under
 
 `App.Tests --difficulty-tabs-check` verifies initial SR sorting, manual tab ordering,
 pin/unpin, group boundaries, cancellation, rating refresh, keyboard navigation,
-new difficulties and overflow in English and Chinese.
+new difficulties and overflow in English and Chinese. It covers wrapping, cross-row
+dragging, scrolling within the height limit, active-tab visibility on collapse,
+and input over Mapping, Timing and Hitsounding.
 `FruitsAtelier.App.exe --render-check --difficulty-tabs-render-check` checks native
-dragging and pinned tabs at two sizes and three DPI values in both languages,
+dragging, pinned tabs, expanded rows and collapse at two sizes and three DPI values in both languages,
 with captures under `artifacts/tests/difficulty-tabs-native`.
 
 `App.Tests --independent-sv-check` checks Legacy Inspector SV editing, undo/redo,

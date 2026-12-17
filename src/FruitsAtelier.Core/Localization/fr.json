@@ -1587,6 +1587,8 @@
   "aimod.skinDimensions": "{0}’s dimensions must be {1}x{1}",
   "aimod.inheritedBeforeTiming": "An inherited timing point occurs before the first uninherited timing point.",
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
+  "project.expandDifficultyTabs": "Afficher les onglets de difficulté sur plusieurs lignes",
+  "project.collapseDifficultyTabs": "Afficher les onglets de difficulté sur une ligne",
   "project.pinDifficulty": "Épingler la difficulté",
   "project.unpinDifficulty": "Désépingler la difficulté",
   "settings.aspireMapping": "Mode de mapping Aspire : {0}",

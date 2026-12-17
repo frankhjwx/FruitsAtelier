@@ -120,6 +120,7 @@ public sealed partial class EditorView
         difficulties.AddRange(project.Difficulties.Select(d => new DifficultySession(d)));
         activeDifficulty = Math.Max(0, difficulties.FindIndex(d => d.Id == initialDifficultyId));
         firstDifficultyTab = 0;
+        difficultyTabsExpanded = false;
         difficultyTabOrder = []; difficultySortPending = true;
         difficultyTabsManuallyOrdered = false; pinnedDifficulties.Clear();
         RestoreMapEditingPreferences();

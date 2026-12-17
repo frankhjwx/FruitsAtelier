@@ -1587,6 +1587,8 @@
   "aimod.skinDimensions": "{0}’s dimensions must be {1}x{1}",
   "aimod.inheritedBeforeTiming": "An inherited timing point occurs before the first uninherited timing point.",
   "aimod.firstTimingKiai": "Kiai is enabled on the first uninherited timing point.",
+  "project.expandDifficultyTabs": "Ipakita ang mga tab ng difficulty sa maraming hilera",
+  "project.collapseDifficultyTabs": "Ipakita ang mga tab ng difficulty sa isang hilera",
   "project.pinDifficulty": "I-pin ang difficulty",
   "project.unpinDifficulty": "I-unpin ang difficulty",
   "settings.aspireMapping": "Aspire mapping mode: {0}",

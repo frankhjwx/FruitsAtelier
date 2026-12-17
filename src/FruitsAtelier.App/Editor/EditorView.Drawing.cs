@@ -175,8 +175,9 @@ public sealed partial class EditorView
         UpdatePlacementHyperdash();
         if (drag == DragKind.Marquee && dragMoved) MoveBox(mouseX, mouseY);
         var pointer = (X: mouseX, Y: mouseY);
+        bool pointerCovered = MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen;
         // Covered controls render as if the pointer were outside the window.
-        if (ComboDialogVisible || MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
+        if (pointerCovered || difficultyTabsExpanded || ComboDialogVisible || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
         try
         {
             c.Fill(new(0, 0, width, height), Background);
@@ -227,7 +228,7 @@ public sealed partial class EditorView
                 c.Fill(ghost, Surface, 4); c.Stroke(ghost, Accent, radius: 4);
                 c.Text(Path.GetFileName(soundPath), ghost.X + 8, ghost.Y + 7, 11, Foreground, 194);
             }
-            if (!MaskEditorVisible && !MediaRefinementVisible && !librarySettingsOpen) { mouseX = pointer.X; mouseY = pointer.Y; }
+            if (!difficultyTabsExpanded && !pointerCovered) { mouseX = pointer.X; mouseY = pointer.Y; }
             if (!TimingPageVisible && !HitsoundingPageVisible && DockContentInputAvailable && menu < 0 && contextItems.Count == 0
                 && new Rect(MappingCanvasSelectorBounds.X, MappingCanvasSelectorBounds.Y - 17,
                     MappingCanvasSelectorBounds.Width, MappingCanvasSelectorBounds.Height + 17).Contains(mouseX, mouseY))
@@ -246,6 +247,11 @@ public sealed partial class EditorView
             DrawPatternEditingBanner(c);
             DrawTimingSetup(c);
             DrawTimingCopyFeedback(c);
+            if (difficultyTabsExpanded)
+            {
+                if (!pointerCovered) { mouseX = pointer.X; mouseY = pointer.Y; }
+                DrawDifficultyTabs(c);
+            }
             if (menu >= 0) DrawMenu(c);
             if (!librarySettingsOpen) DrawContextMenu(c);
             if (!librarySettingsOpen) DrawLanguageMenu(c);
@@ -278,7 +284,7 @@ public sealed partial class EditorView
         DrawDiscussionLinkTooltip(c);
         DrawDiscardConfirmation(c);
         if (!librarySettingsOpen) DrawDifficultyTooltip(c);
-        DrawShapeCursor(c);
+        if (!difficultyTabsExpanded) DrawShapeCursor(c);
     }
 
     private void DrawChrome(ICanvas c)
@@ -290,7 +296,7 @@ public sealed partial class EditorView
         Button(c, new(215, 6, 50, 28), L.Get("ui.view"), () => { gridLevelMenuOpen = false; menu = menu == 2 ? -1 : 2; }, menu == 2);
         Button(c, new(268, 6, 70, 28), L.Get("dock.layout"), () => menu = menu == 5 ? -1 : 5, menu == 5);
         Button(c, new(341, 6, 70, 28), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4);
-        DrawDifficultyTabs(c);
+        if (!difficultyTabsExpanded) DrawDifficultyTabs(c);
         Button(c, EditorSettingsButtonBounds, L.Get("library.settings"), OpenSettings);
         DrawSkinSelector(c);
         Button(c, HeaderNavigationBounds, L.Get("library.back"), ShowLibrary);

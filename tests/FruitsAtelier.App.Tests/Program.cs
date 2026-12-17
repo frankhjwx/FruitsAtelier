@@ -337,7 +337,7 @@ if (args.Contains("--slider-draft-check"))
     catch (Exception error) { Console.Error.WriteLine(error); return 1; }
 }
 if (args.Contains("--catch-stars-check")) { DifficultyTabTests.Editing(); DifficultyTabTests.PreviewRatings(); DifficultyTabTests.AsyncRatings(); Console.WriteLine("PASS Catch stars editing, undo, CS, preview mods and async cache"); return 0; }
-if (args.Contains("--difficulty-tabs-check")) { DifficultyTabTests.SortAscending(); DifficultyTabTests.ReorderAndPin(); DifficultyTabTests.Layout(); DifficultyTabTests.Overflow(); ProjectTests.Run(); Console.WriteLine("PASS Difficulty tab sorting, dragging, pins and overflow"); return 0; }
+if (args.Contains("--difficulty-tabs-check")) { DifficultyTabTests.SortAscending(); DifficultyTabTests.ReorderAndPin(); DifficultyTabTests.Layout(); DifficultyTabTests.Overflow(); DifficultyTabTests.MultipleRows(); ProjectTests.Run(); Console.WriteLine("PASS Difficulty tab sorting, dragging, pins, overflow and multiple rows"); return 0; }
 
 if (args.Contains("--difficulty-sort-check")) { DifficultyTabTests.SortAscending(); Console.WriteLine("PASS Ascending difficulty sorting"); return 0; }
 if (args.Length == 2 && args[0] == "--project-memory-performance") return ProjectMemoryPerformance.Run(args[1]);
@@ -749,6 +749,7 @@ var tests = new (string Name, Action Run)[]
     ("Preview stars use cached NM, EZ and HR calculations", DifficultyTabTests.PreviewRatings),
     ("Star ratings refresh asynchronously without losing cached or newer results", DifficultyTabTests.AsyncRatings),
     ("Overflow difficulty tabs scroll, switch and add without losing content", DifficultyTabTests.Overflow),
+    ("Difficulty tabs wrap, scroll by row and collapse to the active difficulty", DifficultyTabTests.MultipleRows),
     ("Multi-difficulty projects preserve content, history and compatibility", ProjectTests.Run),
     ("Difficulty imports use project resources and preserve independent metadata", DifficultyImportTests.Run),
     ("Select blank-canvas clicks preserve time across beat divisors", CanvasSeekSnapTests.BeatGrid),

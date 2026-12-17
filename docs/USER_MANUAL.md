@@ -90,6 +90,8 @@ Only Catch difficulties are indexed. Importing a set does not export it to Songs
 
 Click a difficulty tab to switch. **Ctrl+Tab** moves to the next tab; **Ctrl+Shift+Tab** moves to the previous one. The **+** button adds a blank difficulty or imports an existing one. A blank difficulty inherits the active difficulty's audio, timing and settings.
 
+When full names no longer fit, click the double chevron next to **+** to see [multiple rows of tabs](EDITOR_UI.md#multiple-difficulties). You can switch between difficulties while the rows stay open. Use the wheel to see more rows. Click the chevron again or press **Esc** to return to one row.
+
 Importing an `.osu` difficulty preserves its metadata, including different or empty artist and title fields. A file from another directory is copied into the active difficulty's resource directory without overwriting existing files. Its relative audio, background, storyboard and sample references resolve there, including after saving and reopening. The imported file's original directory is not used as a fallback; missing project resources remain missing.
 
 Use **File → Import difficulty…** or **+ → Import difficulty…** to open a single-difficulty `.catchdiff` or `.catchdiff.catchbackup` directly in the current project. The import uses the destination difficulty's audio and resource folder when overwriting, and the active difficulty's resources when adding a new tab. It imports editable data without copying media. If the name already exists, overwrite it (undoable), create a numbered copy, or cancel. If several tabs share that name, select the intended tab before importing to enable overwrite. Save to keep the result.

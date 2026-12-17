@@ -47,7 +47,7 @@ public sealed partial class EditorView
         && !librarySettingsOpen && !StartupDialogVisible && !CollaborationReportVisible && !RotationVisible
         && !MapTemplatesVisible && !addDifficultyConfirmation && !OsuLinkPickerVisible && !OsuLinkFallbackRequired
         && !PatternGalleryPreviewVisible && !panelMenuOpen && !volumePopoverOpen && !languageMenuOpen
-        && !BrowserClearing && !updatesPage && !resourcePage && syncPage != "resolve"
+        && !difficultyTabsExpanded && !BrowserClearing && !updatesPage && !resourcePage && syncPage != "resolve"
         && menu < 0 && contextItems.Count == 0 && !dockDragging;
     private bool BrowserToolbarContains(float x, float y) => BrowserContentAvailable && browserToolbar.Contains(x, y);
     private bool BrowserToolbarPointer(float x, float y, int button)

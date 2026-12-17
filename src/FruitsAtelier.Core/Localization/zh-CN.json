@@ -1616,6 +1616,8 @@
   "aimod.skinDimensions": "{0} 的尺寸必须为 {1}x{1}",
   "aimod.inheritedBeforeTiming": "首个非继承时间点之前存在继承时间点。",
   "aimod.firstTimingKiai": "首个非继承时间点开启了 Kiai。",
+  "project.expandDifficultyTabs": "多行显示难度标签",
+  "project.collapseDifficultyTabs": "收起为单行",
   "project.pinDifficulty": "置顶难度",
   "project.unpinDifficulty": "取消置顶难度",
   "settings.aspireMapping": "Aspire 作图模式：{0}",

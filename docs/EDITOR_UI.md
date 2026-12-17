@@ -2086,10 +2086,18 @@ The Skin selector to the left of **← Library** lists skins from the configured
 
 A separate row below the main toolbar displays Chrome-style difficulty tabs with the official Catch icon, Version, live No Mod stars, and an unsaved dot. Icon color follows stars. Active tabs have rounded top corners and spread outward at the bottom to join the content below. Tabs use actual text widths rather than filling the row. Tabs first use full difficulty names. When space is insufficient, up to eight tabs share the available width by shortening the longest names; more than eight tabs use compact names and a horizontally scrollable strip. Arrow buttons and the wheel also scroll overflowing tabs. Stored names remain complete. Hovering a truncated tab shows its full name in a pointer-following tooltip that wraps and stays within the window. Click to switch; use arrows or the tab-row wheel when tabs overflow. Ctrl+Tab / Ctrl+Shift+Tab cycle and reveal the active tab. The **+** button opens the add/import menu. A new blank difficulty inherits the active difficulty's audio, timing, settings, and resource context but clears objects. Importing an `.osu` adds one file. Difficulties may reference different audio.
 
+When full names no longer fit on one row, the double chevron beside **+** expands
+the tabs over the workspace. Names wrap as whole tabs in display order. The panel
+fits complete rows up to 60% of the editor window height. Use the wheel or the
+arrows at the bottom right to scroll additional rows. Selecting a difficulty
+keeps the rows open. Click the double chevron again, press Escape or click outside
+to return to one row with the active difficulty visible.
+
 Difficulty tabs initially sort by completed No Mod SR from low to high.
-Equal ratings retain their display order; failed ratings appear last. Drag a tab
-horizontally to reorder it, with live feedback; dragging near either edge scrolls
-an overflowing strip. Escape or lost pointer capture restores the previous order.
+Equal ratings retain their display order and failed ratings appear last. Drag a tab
+within or across rows to reorder it. Drag near the left or right edge of a single
+row, or the top or bottom edge of expanded rows, to scroll. Escape or lost pointer
+capture during a drag restores the previous order and scroll position.
 After a manual reorder, rating changes from edits and undo/redo preserve that order.
 Right-click a tab and choose **Pin difficulty** or **Unpin difficulty**. Pinned tabs
 show a pushpin icon to the left of the Catch icon and always precede ordinary tabs.
