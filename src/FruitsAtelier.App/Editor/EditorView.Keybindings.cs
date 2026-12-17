@@ -22,6 +22,7 @@ public sealed partial class EditorView
     private float shortcutContentHeight;
     private readonly Dictionary<int, (int Canonical, ShortcutBinding Binding)> shortcutReleases = [];
     public bool CapturingShortcut => librarySettingsOpen && shortcutCapture is not null;
+    internal ShortcutBinding? ShortcutCandidate => shortcutCandidate;
     private bool ShortcutSearchFocused => librarySettingsOpen && libraryField == 8;
     private bool ShortcutsChanged => !BindingsEqual(draftShortcuts, LibrarySettings.ShortcutBindings ?? []);
 
