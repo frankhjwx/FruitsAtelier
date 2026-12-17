@@ -91,15 +91,16 @@ Static editor bananas use `CatchSize.BananaScaleFactor = 0.6`, the referenced ar
 
 The application handles [archive storage and cache upgrades](../../../docs/ARCHITECTURE.md#files-and-resources). This loader reads an extracted folder's `skin.ini`, `fruit-*.png`, standard hit-circle and slider-endpoint PNGs, `reversearrow.png` / `reversearrow@2x.png`, and numeric font glyphs.
 
-The upper timeline uses `hitcircle` and `hitcircleoverlay`, with `sliderstartcircle`
-and `sliderendcircle` overrides for slider endpoints. Base images receive combo
-colour; overlays and numbers remain white. The number font uses `HitCirclePrefix`
+The upper timeline and Hitsounding Notes use `hitcircle` and `hitcircleoverlay`
+for every endpoint. The osu!Legacy canvas can use `sliderstartcircle` and
+`sliderendcircle` overrides. See [Catch and timeline colours](../../../docs/CATCH_RENDERING.md#actual-streams-tiny-droplets-and-hyperdash).
+Overlays and numbers remain white. The number font uses `HitCirclePrefix`
 (default `default`) and `HitCircleOverlap`, independently of the Catch combo font.
 `HitCircleOverlayAboveNumber` controls their local layer order. Endpoint overrides
 without an overlay do not borrow `hitcircleoverlay`. Images prefer @2x and retain
 transparent padding: the 128-unit texture has a nominal 118-unit visible circle, capped at twice the visible diameter. HitCircle glyphs additionally use the legacy 0.8 scale.
-Slider tracks use `SliderTrackOverride` when set, otherwise combo colour, with
-0.7 track opacity and no separate perimeter; endpoint artwork supplies the circle edges. Missing circle artwork or digits use geometric
+Timeline slider tracks use the combo colour at 0.7 opacity with no separate
+perimeter. Endpoint artwork supplies the circle edges. Missing circle artwork or digits use geometric
 and text fallbacks. Objects are painted in descending start time, then descending
 end time and source order, keeping each object's number within its own layer.
 
