@@ -221,7 +221,7 @@ public sealed partial class EditorView
         if (workspaceSaveTask is not null || syncCommitTask is not null) { NotifySynchronizationBlocked(); return false; }
         if (index < 0 || index >= difficulties.Count) return false;
         if (!syncBypass && WorkspaceSession?.Manifest.Difficulties.FirstOrDefault(d => d.Id == difficulties[index].Id) is { } linked
-            && WorkspaceSynchronization.Target(linked) is { } target && !File.Exists(target)
+            && WorkspaceSynchronization.NeedsReferenceSearch(linked)
             && DifficultySyncState(index) is WorkspaceSyncState.Local or WorkspaceSyncState.Current)
         {
             if (!SynchronizationBusy) RefreshSynchronization(quiet: true);

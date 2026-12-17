@@ -80,6 +80,24 @@ public sealed partial class EditorView
         else BeginDifficultyFaOnly(id, faOnly, false, null);
     }
 
+    private void MarkMissingDifficultyFaOnly(Guid id)
+    {
+        if (NotifySynchronizationBlocked() || !syncStatuses.TryGetValue(id, out var status) || status.State != WorkspaceSyncState.Missing
+            || WorkspaceSession?.Manifest.Difficulties.FirstOrDefault(d => d.Id == id) is not { } entry) return;
+        if (!WorkspaceSynchronization.NeedsReferenceSearch(entry))
+        {
+            syncDifficulty = id;
+            RefreshSynchronization(reviewResolved: true);
+            return;
+        }
+        if (ExportVisible)
+        {
+            afterSynchronization = null;
+            exportPage = saveProjectAfterExport = false;
+        }
+        BeginDifficultyFaOnly(id, true, false, null);
+    }
+
     private void BeginDifficultyFaOnly(Guid id, bool faOnly, bool deleteOsu, string? expected)
     {
         if (WorkspaceSession is not { } original)
@@ -90,6 +108,7 @@ public sealed partial class EditorView
         }
         var project = CaptureProject();
         var session = DetachedSession(original, project);
+        MarkPendingExports(session, difficulties.Where(DifficultyIsDirty).Select(d => d.Id).ToArray());
         syncDifficulty = id; syncPreserveHistory = true; syncCommitPreservesActiveDifficulty = true;
         syncPage = "applying";
         if (!faOnly && WorkspaceSynchronization.Target(session.Manifest.Difficulties.Single(d => d.Id == id)) is null)

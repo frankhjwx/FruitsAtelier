@@ -103,6 +103,8 @@ public static partial class WorkspaceSynchronization
     public static StringComparer Paths => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
         ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     public static string? Target(WorkspaceDifficulty entry) => entry.ExportTarget ?? entry.Source;
+    public static bool NeedsReferenceSearch(WorkspaceDifficulty entry) =>
+        !entry.FaOnly && Target(entry) is { } path && !File.Exists(path);
     public static string Digest(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     private static string SnapshotPath(string directory) => System.IO.Path.Combine(directory, "sync.catchdiff");
 
@@ -172,7 +174,7 @@ public static partial class WorkspaceSynchronization
             firstObjects.Add(objects[0]);
         }
         var onlineIds = activeEntries.Where(e => e.Sync is not null).Select(e => OnlineIdentity(e.Sync!.Text)).OfType<string>().ToHashSet();
-        bool missingAssociation = activeEntries.Select(Target).OfType<string>().Any(path => !File.Exists(path));
+        bool missingAssociation = activeEntries.Any(NeedsReferenceSearch);
         if (!string.IsNullOrWhiteSpace(songs) && missingAssociation && searchMissing) roots.Add(System.IO.Path.GetFullPath(songs));
         foreach (var path in activeEntries.Select(Target).OfType<string>())
             if (string.IsNullOrWhiteSpace(songs) || !missingAssociation || !searchMissing || !WorkspaceProject.Within(songs, path)) roots.Add(System.IO.Path.GetDirectoryName(path)!);

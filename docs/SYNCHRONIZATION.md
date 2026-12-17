@@ -345,10 +345,16 @@ still aligned with existing object times.
 
 ## Missing files and deletion
 
-A missing associated difficulty is muted and labelled in the editor and project
-library. Entering it requires restoring the `.osu`, associating an existing file,
-or deleting the FA copy. Cancelling does not unlock the affected difficulty.
-Unlinked local projects are exempt. Ordinary save never recreates a missing target.
+A difficulty with a missing linked `.osu` stays editable. The editor and library
+show **Missing in osu!** after reference discovery finishes. Right-click its tab
+and choose **Mark as FA only** to keep the difficulty in the workspace and stop
+Songs synchronization. The same action is available in the missing-file dialog
+alongside locating a file, restoring the `.osu` and deleting the difficulty.
+
+FA only cancels any pending Songs export for that difficulty. The former path
+stays associated so a file that returns there is ignored until you reenable
+synchronization in **Song Setup → FA Settings**. Ordinary save never recreates
+a missing target.
 
 The difficulty-tab **Delete difficulty** action deletes the FA difficulty and its
 currently associated `.osu`. Unlinked or externally missing difficulties delete

@@ -68,7 +68,7 @@ public sealed partial class EditorView
         syncPage = null;
         syncSearching.Clear();
         foreach (var entry in session.Manifest.Difficulties)
-            if (WorkspaceSynchronization.Target(entry) is { } path && !File.Exists(path)) syncSearching.Add(entry.Id);
+            if (WorkspaceSynchronization.NeedsReferenceSearch(entry)) syncSearching.Add(entry.Id);
         var snapshot = CaptureProject();
         var manifest = WorkspaceProject.SnapshotManifest(session.Manifest);
         string stamp = ManifestStamp(manifest);
@@ -171,6 +171,7 @@ public sealed partial class EditorView
                         else
                         {
                             existing.FaOnly = diff.FaOnly;
+                            if (diff.FaOnly) syncStatuses.Remove(diff.Id);
                             if (localCommit)
                             {
                                 if (existing.History.Document.SourcePath != diff.Document.SourcePath)
@@ -197,6 +198,7 @@ public sealed partial class EditorView
                         }
                     }
                     WorkspaceSession = session; savedProjectNotes = session.Project.Notes; projectStructureDirty = false;
+                    RestorePendingExports(session);
                     if (!localCommit) convertedSnapshot = null;
                     resourceSnapshot = null; resourceReferences = null;
                     libraryProjectsNeedReindex = true; QueueLibrarySearch(); CheckWorkspaceResources();
@@ -608,7 +610,9 @@ public sealed partial class EditorView
         else if (syncStatuses.TryGetValue(syncDifficulty, out var status))
         {
             string stateKey = "sync.state." + status.State;
-            c.Text(L.Get(stateKey), x + 20, y + 82, 14, Foreground, w - 40);
+            var stateLines = WrapSyncText(c, L.Get(stateKey), w - 40);
+            for (int i = 0; i < stateLines.Length; i++)
+                c.Text(stateLines[i].Text, x + 20, y + 82 + i * 21, 14, Foreground, w - 40);
             if (status.State is WorkspaceSyncState.Missing or WorkspaceSyncState.Unavailable or WorkspaceSyncState.Ambiguous)
             {
                 var candidates = status.Candidates;
@@ -622,6 +626,8 @@ public sealed partial class EditorView
                 Button(c, new(x + 20, y + h - 154, 220, 36), L.Get("sync.chooseFile"), () => RequestSyncFile?.Invoke(path => { if (path is not null) RelinkSync(path); }));
                 Button(c, new(x + 252, y + h - 154, 200, 36), L.Get("sync.refresh"), () => RefreshSynchronization());
                 Button(c, new(x + 20, y + h - 106, 220, 36), L.Get("sync.restore"), RestoreSync, enabled: status.State == WorkspaceSyncState.Missing);
+                if (status.State == WorkspaceSyncState.Missing)
+                    Button(c, new(x + 252, y + h - 106, 200, 36), L.Get("sync.markFaOnly"), () => MarkMissingDifficultyFaOnly(status.DifficultyId));
                 Button(c, new(x + 20, y + h - 58, 220, 36), L.Get("sync.delete"), () => syncPage = "delete", enabled: status.State == WorkspaceSyncState.Missing);
             }
             else if (status.State == WorkspaceSyncState.Duplicate && WorkspaceSession is { } session)

@@ -99,6 +99,15 @@ internal static class LibrarySearchTests
         var collected = collection.Page(0).Single();
         Check(collected.Count == 1 && collection.Difficulties(collected, 0).Single().Difficulty == "Cup",
             "osu collections retain exact membership for projects with FA-only difficulties");
+
+        File.Delete(source);
+        WorkspaceDifficultySettings.SetFaOnly(session, session.Project, session.Project.Difficulties[0].Id, true);
+        db.Scan();
+        using var refreshed = db.SearchSnapshot("");
+        var updated = refreshed.Page(0).Single();
+        var cup = refreshed.Difficulties(updated, 0).Single(d => d.Difficulty == "Cup");
+        Check(updated.Count == 3 && !cup.ReferenceSearching && !cup.ExternalMissing,
+            "a missing source marked FA only stays in the library without a search or missing badge");
     }
 
     public static void Profile(string workspace, string songs)

@@ -939,6 +939,8 @@ Open the separate **Droplet Settings** dock for the difficulty default, HR compe
 
 ### FA-only settings
 
+If you deleted a difficulty from osu! Songs, right-click its **Missing in osu!** tab and choose **Mark as FA only**. You can also choose this in the missing-file dialog. The difficulty stays in your FA project and saving it leaves Songs untouched. To resume synchronization, open **Song Setup → FA Settings**.
+
 Open Song Setup through Layout. Valid content edits apply with undo. FA-only difficulty settings are stored in the FA project. New difficulties can copy an existing difficulty or apply a global six-value template; see Difficulty templates.
 
 ## Combos and hitsounds

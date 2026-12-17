@@ -199,6 +199,8 @@ public sealed partial class EditorView
         contextItems.Add(new(L.Get("project.openOsu"), () => RequestOpenExternalPath?.Invoke(osu!), File.Exists(osu)));
         contextItems.Add(new(L.Get("project.openSongsFolder"), () => RequestOpenExternalPath?.Invoke(songsFolder!), Directory.Exists(songsFolder)));
         contextItems.Add(new(L.Get("sync.refresh"), () => { syncDifficulty = difficulty.Id; RefreshSynchronization(reviewResolved: true); }));
+        if (!SearchingReference(index) && DifficultySyncState(index) == WorkspaceSyncState.Missing)
+            contextItems.Add(new(L.Get("sync.markFaOnly"), () => MarkMissingDifficultyFaOnly(difficulty.Id)));
         contextItems.Add(new(L.Get("sync.delete"), () => ShowDeleteDifficulty(index)));
         float menuHeight = ContextMenuHeight;
         contextBounds = new(Math.Clamp(x, 0, Math.Max(0, width - 240)), Math.Clamp(y, 0, Math.Max(0, height - menuHeight)), 240, menuHeight);
