@@ -32,9 +32,14 @@ internal static class ProjectSaveTests
     private static void SaveGroup()
     {
         var f = new Fixture();
+        static (string?, string?) Ids(MapDocument map) => (OsuBeatmapReader.Setting(map, "Metadata", "BeatmapID"),
+            OsuBeatmapReader.Setting(map, "Metadata", "BeatmapSetID"));
+        var ids = Enumerable.Range(0, 3).Select(i => Ids(f.Read(i))).ToArray();
         f.Ui.View.SwitchDifficulty(1);
         Edit(f.Ui, () => f.Ui.View.Document.Fruits[0].X = 250);
         f.Ui.View.SwitchDifficulty(0); f.Sync();
+        Check(f.Ui.View.CaptureProject().Difficulties.Select(d => Ids(d.Document)).SequenceEqual(ids),
+            "Song Setup sync preserves each difficulty's online IDs, including missing fields");
         f.Ui.View.SwitchDifficulty(2);
         Edit(f.Ui, () => SongSetup.Set(f.Ui.View.Document, "Metadata", "Creator", "Later creator"));
         f.Ui.View.SwitchDifficulty(0);
@@ -52,6 +57,9 @@ internal static class ProjectSaveTests
         Check(!History(f.Ui).IsDirty, "Saved sibling metadata is clean");
         var reopened = WorkspaceProject.Open(f.Directory);
         Check(reopened.Project.Difficulties[1].Document.Fruits[0].X == 250, "All object edits persist in the workspace");
+        Check(reopened.Project.Difficulties.Select(d => Ids(d.Document)).SequenceEqual(ids)
+            && Enumerable.Range(0, 3).Select(i => Ids(f.Read(i))).SequenceEqual(ids),
+            "Saving synchronized metadata preserves online IDs in the workspace and linked osu files");
         Check(reopened.Manifest.Difficulties.All(d => !d.PendingExport), "Successful group save clears persisted pending flags");
         Console.WriteLine("PASS project-wide Tags and object saves preserve only newer dirty state");
     }
@@ -216,7 +224,8 @@ internal static class ProjectSaveTests
             for (int i = 0; i < 3; i++)
             {
                 string path = Path.Combine(set, $"{i}.osu");
-                File.WriteAllText(path, $"osu file format v14\n[General]\nMode:2\n[Metadata]\nTitle:Tags fixture\nArtist:Fixture\nCreator:Test\nVersion:Diff {i}\nTags:old tags\n[Difficulty]\nSliderMultiplier:1.4\nSliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n100,192,1000,1,0,0:0:0:0:\n");
+                string ids = i < 2 ? $"BeatmapID:{100 + i}\nBeatmapSetID:{200 + i}\n" : "";
+                File.WriteAllText(path, $"osu file format v14\n[General]\nMode:2\n[Metadata]\nTitle:Tags fixture\nArtist:Fixture\nCreator:Test\nVersion:Diff {i}\nTags:old tags\n{ids}[Difficulty]\nSliderMultiplier:1.4\nSliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n100,192,1000,1,0,0:0:0:0:\n");
                 project.Difficulties.Add(new() { Name = $"Diff {i}", Document = OsuBeatmapReader.ReadFile(path) });
             }
             Ui.View.LibrarySettings.Workspace = Path.Combine(root, "Workspace");
