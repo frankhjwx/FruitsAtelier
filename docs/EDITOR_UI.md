@@ -133,8 +133,9 @@ project from the Library displays its loading screen until resources are ready.
 
 ## 1 ms alignment on open
 
-Opening a map checks each difficulty when it is first shown, after slider import
-questions finish. Suspected one-millisecond offsets open a prompt with separate
+**Settings → General → Map Import → Warn about possible 1 ms offsets when opening
+a difficulty** is off by default. When enabled, the editor checks each difficulty
+after slider import questions finish. Suspected one-millisecond offsets open a prompt with separate
 hit-object and timing-line counts. **Align automatically** applies the changes as
 one undo step and marks that difficulty as edited; it does not save automatically.
 FSlider and banana-shower heads move with their endpoints. Red-line checks use the
@@ -143,8 +144,8 @@ preceding red line's grid and retain the first red line as the timing anchor.
 **Keep original** or Escape keeps the opened data. A difficulty is asked once per
 project open, including when switching away and back. Reopening the project checks
 again. Objects with larger offsets and corrections that would merge distinct
-parent heads or timing lines retain their times. Export's automatic correction of
-standalone circles remains independent of this optional authoring-data alignment.
+parent heads or timing lines retain their times. This preference leaves
+[manual Mapset Verifier fixes](MAPSET_VERIFIER.md) and [export timing](STABLE_FORMAT.md#writer-behavior) unchanged.
 
 ## osu! Web
 
@@ -409,8 +410,9 @@ Locked time uses warm pink rectangles at 30% opacity in both timelines and insid
 the canvas playfield. The Catch canvas limits shading to X=0–512; the geometric
 osu! canvas shades its playfield when the playhead is in locked time.
 
-The full-width **Sync references** button and **Sync object hitsounds** option form
-the sync group. A separator divides it from **Generate sections from bookmarks**,
+**Sync references**, **Sync object hitsounds** and **Include sliders and spinners
+that cross the end** form the sync group. Both options apply to forward and reverse
+sync and reset when a project opens. **Generate sections from bookmarks** sits above
 the section list. **Add Section** sits below all section rows. Use it, select the source, and
 edit **Start** and **End** on one row.
 New references start **Unassigned**. The source menu can also clear an existing
@@ -436,12 +438,20 @@ sections exclude End, so adjacent sections share no objects or timing lines.
 This applies to assigned and unassigned sections. Overlaps and self-references
 are rejected;
 adjacent ranges are allowed. Objects belong to the range
-containing their start time. Sliders (including FSliders and repeated spans) and
-spinners must fit completely inside one section; an end exactly at the section
-end is allowed. Partially intersecting sliders and spinners are skipped while
-other objects and timing still synchronize. Streams retain start-time ownership.
+containing their start time. By default, sliders (including FSliders and repeated
+spans) and spinners must fit completely inside one section. An object ending
+exactly at End fits. Streams retain start-time ownership.
+
+Enable **Include sliders and spinners that cross the end** to copy each whole object
+from the section containing its start, even when its tail extends into another
+section. A later section using the same source neither duplicates the object nor
+reports it as skipped. Objects starting outside all assigned ranges for that
+source remain excluded. Timing, cleanup and edit locks keep their original ranges.
+
 After a successful sync with exclusions, a draggable popup lists each skipped
-object and its source difficulty, object time range and section range. Click a row
+object and its source difficulty, object time range and section range. When any
+skipped object starts inside its section, the popup offers to enable the option
+and sync again in a separate undo step. Click a row
 to switch to that source and select and seek to the object. Scroll the list for
 more entries; use the close button or Escape to dismiss it. Removing a reference
 detaches it and leaves the merged content in place.

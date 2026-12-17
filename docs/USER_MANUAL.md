@@ -899,7 +899,9 @@ Enable **Show SV lines** to display exported timing, including SV-only changes. 
 
 ### Optional one-millisecond alignment
 
-Opening a difficulty may offer Align automatically or Keep original after import questions. Alignment shows separate hit-object/timing-line counts, commits one undo step and marks the difficulty edited without automatically saving. Keep original or Escape retains the source timing. The first red line remains the anchor. Larger offsets and collisions are not indiscriminately snapped. Mapset Verifier describes the available alignment fixes.
+To check for possible 1 ms offsets when opening a difficulty, enable **Settings → General → Map Import → Warn about possible 1 ms offsets when opening a difficulty** and click **Apply**. The warning is off by default. You can still check offsets manually in Mapset Verifier.
+
+After import questions, the warning lists separate counts for hit objects and timing lines. **Align automatically** applies the corrections in one undo step without saving. **Keep original** or Escape retains the source timing. The first red line remains the anchor.
 
 ## Song Setup
 
@@ -1011,7 +1013,11 @@ Generate sections from bookmarks creates unassigned ranges from zero through the
 
 **Sync references** reads current source documents, including unsaved edits, and replaces target objects in assigned sections. Sources are not synchronized recursively. Enable **Sync object hitsounds** to copy source sounds; disable it to retain matching target sounds at the same exported time/event kind. New unmatched events use target merged-timeline defaults.
 
-Actual source red points, BPM, meter and sample transitions are used. A section boundary does not invent a red point. Sliders and spinners must fit wholly inside a section; partial intersections are skipped and reported. Click an exclusion to inspect its source. Earlier ranges include Start and exclude End; the final range includes End. An object may end exactly at a section boundary.
+Sync uses actual source red points, BPM, meter and sample transitions. Earlier ranges include Start and exclude End. The final range includes End. An object may end exactly at a section boundary.
+
+If a bookmark falls just before a slider or spinner ends, enable **Include sliders and spinners that cross the end**. Sync copies the whole object from the section where it starts, without moving bookmarks or extending the section's timing. Check the next section for overlaps. The option is off by default each time you open a project.
+
+By default, sync skips and reports objects that cross a boundary. From the report, you can enable the option and sync again in one click if any skipped objects start inside their section. Click a row to inspect its source.
 
 Each successful synchronization is one undo step. Review timing, movement and hitsounds before saving or exporting. Changes to a referenced difficulty are not automatically copied merely because the reference exists.
 

@@ -80,8 +80,8 @@ including when their retained object text contains a fractional authoring time.
 Their generated SV points use the same integer head; project times and native
 path geometry remain unchanged.
 Mapset Verifier exposes explicit, undoable fixes for object and timing-line offsets
-in the current difficulty. The on-open timing-alignment prompt also detects these
-offsets and applies corrections only when confirmed.
+in the current difficulty. The optional [alignment check on open](EDITOR_UI.md#1-ms-alignment-on-open)
+applies corrections only when confirmed.
 Stream/Stack subdivisions multiply the whole division count before dividing by
 the snap divisor, preventing intermediate floating-point rounding from moving an
 exact integer grid point one millisecond earlier.

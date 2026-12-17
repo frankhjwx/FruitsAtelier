@@ -10,7 +10,8 @@ public static class CollaborationMapping
     public sealed record Result(MapDocument Document, HitsoundResourcePlan Resources, IReadOnlyList<ExcludedObject> ExcludedObjects);
 
     public static Result SynchronizeFromReferencingDifficulty(BeatmapProject project, Guid targetId, Guid sourceId,
-        bool compensateTinyDroplets = true, OsuWriteCache? outputCache = null, bool synchronizeObjectHitsounds = true)
+        bool compensateTinyDroplets = true, OsuWriteCache? outputCache = null, bool synchronizeObjectHitsounds = true,
+        bool includePastEnd = false)
     {
         var source = project.Difficulties.Single(d => d.Id == sourceId).Document;
         var target = project.Difficulties.Single(d => d.Id == targetId).Document;
@@ -18,7 +19,7 @@ public static class CollaborationMapping
             .Select(r => r with { DifficultyId = sourceId }).ToArray();
         if (references.Length == 0) throw new InvalidDataException(L.Get("collab.missing"));
         var result = Synchronize(project, targetId, references, compensateTinyDroplets, outputCache,
-            synchronizeObjectHitsounds, source.CollaborationReferences!.Max(r => r.EndMs));
+            synchronizeObjectHitsounds, source.CollaborationReferences!.Max(r => r.EndMs), includePastEnd);
         result.Document.CollaborationReferences = target.CollaborationReferences?.ToList();
         result.Document.CollaborationEditableRanges = CollaborationSectionEditing.Ranges(references,
             source.CollaborationReferences!.Max(r => r.EndMs));
@@ -51,7 +52,7 @@ public static class CollaborationMapping
 
     public static Result Synchronize(BeatmapProject project, Guid targetId,
         IReadOnlyList<CollaborationReference> references, bool compensateTinyDroplets = true, OsuWriteCache? outputCache = null,
-        bool synchronizeObjectHitsounds = true, double? finalSectionEnd = null)
+        bool synchronizeObjectHitsounds = true, double? finalSectionEnd = null, bool includePastEnd = false)
     {
         ValidateReferences(project, targetId, references);
         var byId = project.Difficulties.ToDictionary(d => d.Id);
@@ -87,6 +88,10 @@ public static class CollaborationMapping
             {
                 if (start > reference.EndMs || start == reference.EndMs && reference.EndMs != finalEnd
                     || end <= reference.StartMs || start >= reference.StartMs && end <= reference.EndMs) return;
+                // The section owning the head copies the whole object, even if later sections use the same source.
+                if (includePastEnd)
+                    foreach (var owner in assigned)
+                        if (owner.DifficultyId == reference.DifficultyId && Contains(owner, start, finalEnd)) return;
                 selected.Remove(id);
                 excluded.Add(new(reference.DifficultyId, id, spinner, start, end, reference.StartMs, reference.EndMs));
             }

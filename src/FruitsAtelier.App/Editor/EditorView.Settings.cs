@@ -27,6 +27,7 @@ public sealed partial class EditorView
     private bool draftScanStandardMaps;
     private ImportSliderConversionMode draftImportSliderConversion;
     private bool draftConfirmCompensatedImports;
+    private bool draftWarnOnTimingOffsets;
     private bool draftDerandomizeDroplets;
     private bool draftDerandomizeNewProjects;
     public bool SupportsDisplayMode { get; set; }
@@ -156,6 +157,7 @@ public sealed partial class EditorView
         draftScanStandardMaps = LibrarySettings.ScanStandardMaps;
         draftImportSliderConversion = LibrarySettings.ImportSliderConversion;
         draftConfirmCompensatedImports = LibrarySettings.ConfirmCompensatedImports;
+        draftWarnOnTimingOffsets = LibrarySettings.WarnOnTimingOffsets;
         draftDerandomizeDroplets = LibrarySettings.DerandomizeDroplets;
         draftDerandomizeNewProjects = LibrarySettings.DerandomizeNewProjects;
         draftExperimentalSnapDivisions = LibrarySettings.ExperimentalSnapDivisions;
@@ -211,6 +213,7 @@ public sealed partial class EditorView
         draftRomanisedMetadata != LibrarySettings.RomanisedMetadata ||
         draftImportSliderConversion != LibrarySettings.ImportSliderConversion ||
         draftConfirmCompensatedImports != LibrarySettings.ConfirmCompensatedImports ||
+        draftWarnOnTimingOffsets != LibrarySettings.WarnOnTimingOffsets ||
         FirstRunSetupVisible && (draftDerandomizeDroplets != LibrarySettings.DerandomizeDroplets ||
             draftDerandomizeNewProjects != LibrarySettings.DerandomizeNewProjects) ||
         draftTestplayLatency != LibrarySettings.TestplayLatency ||
@@ -558,6 +561,7 @@ public sealed partial class EditorView
             settings.ScanStandardMaps = draftScanStandardMaps;
             settings.ImportSliderConversion = draftImportSliderConversion;
             settings.ConfirmCompensatedImports = draftConfirmCompensatedImports;
+            settings.WarnOnTimingOffsets = draftWarnOnTimingOffsets;
             settings.DerandomizeDroplets = FirstRunSetupVisible ? draftDerandomizeDroplets : LibrarySettings.DerandomizeDroplets;
             settings.DerandomizeNewProjects = FirstRunSetupVisible ? draftDerandomizeNewProjects : LibrarySettings.DerandomizeNewProjects;
             settings.DefaultDropletMode = LibrarySettings.DefaultDropletMode;

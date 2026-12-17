@@ -388,7 +388,8 @@ selection, switching levels and clicking the active level to restore all issues.
 `Core.Tests --timing-alignment-check` covers read-only detection, red-line chains,
 parent movement, spinner head/tail alignment, positive-duration guards, idempotence
 and undo. `App.Tests
---timing-alignment-check` checks workspace opening, initial difficulty selection,
+--timing-alignment-check` checks the default-off warning, toggling it within an
+open workspace, initial difficulty selection,
 localized counts, modal input, keep/align choices, undo/redo, project replacement
 and one prompt per difficulty per open, including spinner-only offsets. Windows `--render-check
 --timing-alignment-render-check` renders and operates the dialog in English and
@@ -768,14 +769,16 @@ fractional beat-grid precision, boundary sample inheritance, repeated sliders,
 FSliders, streams, banana showers, custom
 samples, target STR precedence, cross-folder sample conflicts, project schemas
 and undo/redo, bookmark section generation, unassigned section persistence and
-strict overlap validation, complete slider/spinner section containment, exclusion
+strict overlap validation, complete slider/spinner section containment, optional
+start-time ownership across adjacent sections, exclusion
 reports, per-object SV across different BPM/base SV, section sample transitions
 without source SV-only lines, and optional same-position target hitsound
 preservation. Repeated synchronization and moved/deleted source red points check
 that section replacement never accumulates timing lines.
 `App.Tests --collaboration-check` checks the dockable panel, active-difficulty
 configuration, reverse references, osu! timestamps, integer milliseconds,
-clipboard input, manual synchronization and automatic AiMod refresh after sync.
+clipboard input, manual synchronization, resync from the exclusion report and
+automatic AiMod refresh after sync.
 It also checks grouped incoming ranges, reverse synchronization, cleanup and lock
 undo, saved locks and 30% pink overlays confined to the canvas playfield. The
 Formats collaboration suite checks reverse timing and metadata, disjoint-range

@@ -21,8 +21,17 @@ internal static class TimingAlignmentRenderCheck
                     new() { TimeMs = 38297, BeatLengthMs = -100, Uninherited = false, Volume = 35 }]);
                 map.Fruits.Add(new() { TimeMs = 33212, X = 215 });
                 var view = new EditorView(false); view.LoadDocument(map); view.CloseLibrary();
-                string captureName = "prompt";
-                view.CheckTimingAlignmentOnOpen(); Paint(true);
+                view.CheckTimingAlignmentOnOpen();
+                string captureName = "settings"; Paint();
+                if (view.TimingAlignmentPromptVisible || view.IsDirty) throw new InvalidOperationException("Timing warnings must default to off.");
+                view.OpenSettings(); Paint();
+                var settings = view.SettingsBounds;
+                view.Wheel(settings.Right - 60, settings.Y + 200, -12000, false); Paint();
+                var warning = view.TimingOffsetWarningBounds;
+                view.PointerDown(warning.X + 12, warning.Y + 12, 0, false, false);
+                view.PointerUp(warning.X + 12, warning.Y + 12, 0); Paint(true);
+                view.ApplySettings(persist: false); view.KeyDown(27, false, false);
+                captureName = "prompt"; Paint(true);
                 if (!view.TimingAlignmentPromptVisible || view.TimingAlignmentObjectCount != 1 || view.TimingAlignmentPointCount != 1)
                     throw new InvalidOperationException("Native alignment prompt did not show both issue types.");
                 float right = (width + Math.Min(700, width - 40)) / 2;

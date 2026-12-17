@@ -7,6 +7,7 @@ internal static class MapImportSettingsTests
     public static void Run()
     {
         var defaults = JsonSerializer.Deserialize<LibrarySettings>("{}")!;
+        Check(!defaults.WarnOnTimingOffsets, "Existing settings without the timing warning preference default to off");
         Check(defaults.ImportSliderConversion == ImportSliderConversionMode.Ask && defaults.ConfirmCompensatedImports, "Older settings retain both confirmation defaults");
         Check(JsonSerializer.Deserialize<LibrarySettings>("{\"ImportSliderConversion\":99}")!.ImportSliderConversion == ImportSliderConversionMode.Ask,
             "Unknown import modes fall back to asking");
@@ -25,20 +26,26 @@ internal static class MapImportSettingsTests
                 var before = ui.View.Document.DeepClone();
                 ui.View.OpenSettings(); ui.Paint(); Scroll();
                 var mode = ui.View.ImportSliderModeBounds;
-                Check(mode.Y > ui.View.SettingsBounds.Y + 116 && ui.View.ConfirmFaImportBounds.Bottom < ui.View.SettingsBounds.Bottom - 116,
+                Check(mode.Y > ui.View.SettingsBounds.Y + 116 && ui.View.TimingOffsetWarningBounds.Bottom < ui.View.SettingsBounds.Bottom - 116,
                     "Map Import controls scroll into the General viewport");
                 ui.Click(mode.X+12,mode.Y+12); ui.ClickText(L.Get("settings.importSliderAlways"));
                 ui.ClickText(L.Get("settings.importConfirmFa"));
-                Check(ui.View.LibrarySettings.ImportSliderConversion == ImportSliderConversionMode.Ask && ui.View.LibrarySettings.ConfirmCompensatedImports,
+                ui.ClickText(L.Get("settings.warnOnTimingOffsets"));
+                Check(ui.View.LibrarySettings.ImportSliderConversion == ImportSliderConversionMode.Ask && ui.View.LibrarySettings.ConfirmCompensatedImports
+                    && !ui.View.LibrarySettings.WarnOnTimingOffsets,
                     "Settings drafts wait for Apply");
                 string path = Path.Combine(root, Guid.NewGuid()+".json"); ui.View.ApplySettings(path); ui.Paint();
                 var saved = LibrarySettings.Load(path);
-                Check(saved.ImportSliderConversion == ImportSliderConversionMode.ConvertToFSlider && !saved.ConfirmCompensatedImports,
-                    "Both import settings persist and reload");
+                Check(saved.ImportSliderConversion == ImportSliderConversionMode.ConvertToFSlider && !saved.ConfirmCompensatedImports
+                    && saved.WarnOnTimingOffsets, "Import settings persist and reload");
                 ui.Key(27); ui.View.OpenSettings(); ui.Paint(); Scroll(); mode = ui.View.ImportSliderModeBounds;
                 ui.Click(mode.X+12,mode.Y+12); ui.ClickText(L.Get("settings.importSliderKeep"));
+                ui.ClickText(L.Get("settings.warnOnTimingOffsets"));
                 ui.Key(27); ui.View.OpenSettings(); ui.Paint(); Scroll();
-                Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("settings.importSliderAlways")+" ▾"), "Closing without Apply discards the import draft");
+                Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("settings.importSliderAlways")+" ▾") && ui.View.LibrarySettings.WarnOnTimingOffsets,
+                    "Closing without Apply discards the import draft");
+                ui.ClickText(L.Get("settings.warnOnTimingOffsets")); ui.View.ApplySettings(path);
+                Check(!LibrarySettings.Load(path).WarnOnTimingOffsets, "The warning can be disabled independently");
                 ui.Key(27); Check(ui.View.Document.ContentEquals(before) && !ui.View.IsDirty, "Import preferences never edit the current map");
                 void Scroll()
                 {
@@ -46,7 +53,7 @@ internal static class MapImportSettingsTests
                     ui.View.Wheel(r.Right - 60, r.Y + 200, -12000, false); ui.Paint();
                     for (int i = 0; i < 20; i++)
                     {
-                        if (ui.View.ImportSliderModeBounds.Y > r.Y + 116 && ui.View.ConfirmFaImportBounds.Bottom < r.Bottom - 116) break;
+                        if (ui.View.ImportSliderModeBounds.Y > r.Y + 116 && ui.View.TimingOffsetWarningBounds.Bottom < r.Bottom - 116) break;
                         ui.View.Wheel(r.Right - 60, r.Y + 200, ui.View.ImportSliderModeBounds.Y <= r.Y + 116 ? 120 : -120, false);
                         ui.Paint();
                     }

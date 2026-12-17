@@ -18,7 +18,8 @@ public sealed partial class EditorView
 
     private void PumpTimingAlignment()
     {
-        if (!timingAlignmentChecksEnabled || LibraryVisible || ExportVisible || SynchronizationVisible
+        if (!timingAlignmentChecksEnabled || !LibrarySettings.WarnOnTimingOffsets || librarySettingsOpen || CollaborationReportVisible
+            || LibraryVisible || ExportVisible || SynchronizationVisible
             || SliderImportPromptVisible || SliderImportSourcePromptVisible || SliderConversionBusy
             || sliderBatchErrors.Length > 0 || history.HasActiveTransaction) return;
         if (timingAlignmentPlan is not null && ReferenceEquals(timingAlignmentSource, Document)) return;

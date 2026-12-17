@@ -70,6 +70,7 @@ public sealed partial class EditorView
         CloseTimingSetup(); TimingPageVisible = false; timingApplyAll = false; timingBatch = null;
         collaborationField = collaborationError = "";
         collaborationSyncObjectSounds = true;
+        collaborationIncludePastEnd = false;
         CloseCollaborationReport();
         if (collaborationTask is { } retiredCollaboration) _ = retiredCollaboration.ContinueWith(t => { _ = t.Exception; }, TaskScheduler.Default);
         collaborationTask = null; collaborationSnapshot = null; collaborationOwner = null;

@@ -352,6 +352,28 @@ internal static class CollaborationMappingTests
         Near(TimingMap.At(prepared.Document, 800).BeatLengthMs, 600, "Target BPM is retained after exclusions");
         target.Document = prepared.Document;
         Check(Synchronize(project, target.Id, refs).ContentEquals(prepared.Document), "Containment filtering is idempotent");
+
+        var included = CollaborationMapping.Synchronize(project, target.Id, refs, includePastEnd: true);
+        Check(included.Document.ImportedSliders.Count == 3 && included.Document.ImportedSliders.Any(s => s.TimeMs == 1000 && s.SpanCount == 2)
+            && CurveMath.EndTimeMs(included.Document.Tracks.Single()) == 1600, "Repeated Legacy and FSlider tails survive past End");
+        Check(included.Document.BananaShowers.Count == 2 && included.Document.BananaShowers.Any(s => s.EndTimeMs == 1600),
+            "Spinners keep their full duration");
+        Check(included.ExcludedObjects.Count == 2 && included.ExcludedObjects.All(o => o.StartMs < 500),
+            "Objects starting before the section are still reported");
+        target.Document = included.Document;
+        Check(CollaborationMapping.Synchronize(project, target.Id, refs, includePastEnd: true).Document.ContentEquals(included.Document),
+            "Including tails keeps stable identities and samples on repeat sync");
+        Check(Synchronize(project, target.Id, refs).ContentEquals(prepared.Document), "Turning the option off restores strict containment");
+
+        CollaborationReference[] adjacent = [new(Guid.NewGuid(), source.Id, 1500, 2000), refs[0], new(Guid.NewGuid(), source.Id, 0, 500)];
+        source.Document.BananaShowers.Add(new() { TimeMs = 1500, EndTimeMs = 2058 });
+        var joined = CollaborationMapping.Synchronize(project, target.Id, adjacent, includePastEnd: true);
+        Check(joined.ExcludedObjects.Count == 0 && joined.Document.ImportedSliders.Count == 4 && joined.Document.Tracks.Count == 1
+            && joined.Document.BananaShowers.Count == 4, "Adjacent references to the same source copy and report each object only by its head");
+        var split = CollaborationMapping.Synchronize(project, target.Id, [refs[0], adjacent[0] with { DifficultyId = Guid.Empty }],
+            includePastEnd: true);
+        Check(split.Document.BananaShowers.All(s => s.TimeMs < 1500) && split.Document.BananaShowers.Any(s => s.EndTimeMs == 1600),
+            "A tail can extend into an unassigned section without taking its boundary head");
     }
 
     private static void BookmarkSections()
