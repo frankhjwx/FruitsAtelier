@@ -285,15 +285,39 @@ public sealed partial class EditorView
     private IReadOnlyList<ConvertedCatchObject>? distanceLayoutSource;
     private TimingMap.Lookup? distanceLayoutTiming;
     private IReadOnlyList<ConvertedCatchObject>? distanceLayoutAuthoredSource;
+    private Dictionary<(Guid, int), ConvertedCatchObject> distanceLabelEvents = [];
     private double distanceLayoutScale, distanceLayoutWidth, distanceLayoutDpb, distanceLayoutTimeThreshold;
     private string distanceLayoutLanguage = "";
     private bool distanceLayoutIncludeTiny, distanceLayoutSpeed;
     private IReadOnlyList<BreakPeriod>? distanceLayoutBreaks;
 
+    private void EnsureDistanceLabelEvents()
+    {
+        if (ReferenceEquals(distanceLayoutAuthoredSource, conversion!.Objects)) return;
+        // Playable events can change order after rounding. Both canvases measure the authored pair by identity.
+        distanceLabelEvents = conversion.Objects.ToDictionary(o => (o.SourceId, o.EventIndex));
+        distanceLayoutAuthoredSource = conversion.Objects;
+        distanceLayoutSource = null;
+    }
+
+    private double? MovementLabelValue(ConvertedCatchObject from, ConvertedCatchObject to)
+    {
+        if (!UsesSpeedDistanceSnap && placementGhost is { } ghost && placementMovementObjects is not null)
+        {
+            if ((to.SourceId, to.EventIndex) == (ghost.SourceId, ghost.EventIndex)) return placementDistances.Previous;
+            if ((from.SourceId, from.EventIndex) == (ghost.SourceId, ghost.EventIndex)) return placementDistances.Next;
+        }
+        from = distanceLabelEvents.GetValueOrDefault((from.SourceId, from.EventIndex), from);
+        to = distanceLabelEvents.GetValueOrDefault((to.SourceId, to.EventIndex), to);
+        if (!UsesSpeedDistanceSnap) return BaseDistanceRatio(from, to);
+        return to.TimeMs > from.TimeMs ? Math.Abs(to.X - from.X) / (to.TimeMs - from.TimeMs) : null;
+    }
+
     private void EnsureDistanceLabelLayout(ICanvas c, IReadOnlyList<ConvertedCatchObject> objects)
     {
+        EnsureDistanceLabelEvents();
         var movementBreaks = MovementBreakPeriods();
-        if (ReferenceEquals(distanceLayoutSource, objects) && ReferenceEquals(distanceLayoutAuthoredSource, conversion!.Objects)
+        if (ReferenceEquals(distanceLayoutSource, objects)
             && ReferenceEquals(distanceLayoutTiming, renderedTiming)
             && distanceLayoutScale == pixelsPerMs && distanceLayoutWidth == Playfield.Width
             && distanceLayoutDpb == Document.DistancePerBeat && distanceLayoutLanguage == L.Language
@@ -302,7 +326,6 @@ public sealed partial class EditorView
             && ReferenceEquals(distanceLayoutBreaks, movementBreaks)) return;
         distanceLayoutBreaks = movementBreaks;
         distanceLayoutSource = objects; distanceLayoutTiming = renderedTiming;
-        distanceLayoutAuthoredSource = conversion!.Objects;
         distanceLayoutScale = pixelsPerMs; distanceLayoutWidth = Playfield.Width;
         distanceLayoutDpb = Document.DistancePerBeat; distanceLayoutLanguage = L.Language;
         distanceLayoutTimeThreshold = LibrarySettings.MovementLabelTimeThresholdMs;
@@ -310,7 +333,6 @@ public sealed partial class EditorView
         distanceLayoutSpeed = UsesSpeedDistanceSnap;
         distanceLayout.Clear();
         var nearby = new List<DistanceLabel>();
-        var authored = conversion!.Objects.ToDictionary(o => (o.SourceId, o.EventIndex));
         // Choose labels in map order, including offscreen predecessors, so scrolling cannot change priority.
         for (int i = 1; i < movementIndices.Length; i++)
         {
@@ -319,18 +341,7 @@ public sealed partial class EditorView
             if (to.TimeMs - from.TimeMs <= distanceLayoutTimeThreshold
                 || Document.BananaShowers.Any(s => s.TimeMs <= to.TimeMs && s.EndTimeMs >= from.TimeMs)
                 || movementBreaks.Any(period => period.StartMs <= to.TimeMs && period.EndMs >= from.TimeMs)) continue;
-            // Keep labels aligned with playable connections while measuring authored spacing, like the inspector.
-            var authoredFrom = authored.GetValueOrDefault((from.SourceId, from.EventIndex), from);
-            var authoredTo = authored.GetValueOrDefault((to.SourceId, to.EventIndex), to);
-            double? spacing = UsesSpeedDistanceSnap
-                ? authoredTo.TimeMs > authoredFrom.TimeMs
-                    ? Math.Abs(authoredTo.X - authoredFrom.X) / (authoredTo.TimeMs - authoredFrom.TimeMs) : null
-                : placementGhost is { } ghost && placementMovementObjects is not null
-                && (to.SourceId, to.EventIndex) == (ghost.SourceId, ghost.EventIndex) ? placementDistances.Previous
-                : placementGhost is { } nextGhost && placementMovementObjects is not null
-                && (from.SourceId, from.EventIndex) == (nextGhost.SourceId, nextGhost.EventIndex) ? placementDistances.Next
-                : BaseDistanceRatio(authoredFrom, authoredTo);
-            if (spacing is not { } ratio) continue;
+            if (MovementLabelValue(from, to) is not { } ratio) continue;
             string text = L.Get(UsesSpeedDistanceSnap ? "ds.lazerSpeed" : "assist.ratio", ratio);
             var label = new DistanceLabel((from.TimeMs + to.TimeMs) / 2,
                 (float)((from.X + to.X) / 2 / 512 * Playfield.Width) + 8, c.MeasureText(text, 11) + 8, text);

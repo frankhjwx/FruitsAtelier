@@ -14,7 +14,7 @@ The application opens in the Library and supports osu!stable's Songs directory. 
 
 For a project with no existing associated source or export file in the configured Songs directory, File → Save / Ctrl+S first saves the workspace project, then offers to export the current difficulty to Songs once per project. Subsequent saves skip this offer, including after reopening the project. File → Export .osu / Ctrl+Alt+E remains available for manual export. **Keep in workspace** or Esc leaves the workspace save intact and does not write to Songs. For an unassociated local difficulty, **Export to osu! Songs** immediately exports with its current name and links the existing local difficulty; no difficulty-name prompt is shown. Without a configured Songs directory, Save writes only the workspace project. The first Save on an imported Songs difficulty opens export choices before saving or starting synchronization. This choice remains required until a Songs export has been explicitly confirmed for that difficulty. Cancelling preserves its source `.osu` and unsaved edits; background synchronization cannot publish those edits before confirmation. Older projects without a recorded confirmation require this choice again, even if an export target already exists. Once a difficulty has been explicitly exported to Songs, including an overwrite or a newly created difficulty, Save / Ctrl+S updates all modified linked difficulties directly against the unchanged resolved `.osu` version as described in [Synchronization](SYNCHRONIZATION.md#baselines-and-conflicts). Opening, resuming and checking synchronization leave linked `.osu` files unchanged; publishing requires Save, export or applying a conflict resolution. Cancelling the manual export panel leaves linked files unchanged. Ctrl+Alt+E exports an unassociated local difficulty directly when Songs is configured; associated difficulties open the manual export panel. Export associations and per-difficulty confirmations persist in the workspace manifest.
 
-Library scans count successfully indexed maps, including unchanged cached maps; unreadable files count only as errors. Scan progress includes every examined `.osu` file. Deleted map records are removed from directories enumerated successfully, even when another map cannot be read. Unreadable maps and inaccessible subdirectories retain their cached records.
+Library scans count successfully indexed maps, including unchanged cached maps; unreadable files count only as errors. Scan progress includes every examined `.osu` file. Deleted maps and missing set folders leave the index even when another map cannot be read. Unreadable maps and inaccessible subdirectories retain their cached records.
 
 ## File structure
 
@@ -108,7 +108,19 @@ associations. The index follows catalog updates and deletions. Search input is
 coalesced for 25 ms; discarding an obsolete result preserves the latest input's
 scheduled deadline.
 
-Right-click a set card for grouped actions separated by divider lines: enter editing; open, delete or create an FA workspace project; open the osu! Songs folder; export or import maps. Export includes all Catch difficulties in an `.osz`. Deleting a local project moves its local files, version history and unreferenced managed resources to the system Recycle Bin / Trash by default; selecting **Keep a recovery backup** retains a restorable copy. The source set is kept; opening the source again creates a new project. See [Synchronization](SYNCHRONIZATION.md#missing-files-and-deletion) for deletion behavior.
+Right-click a set card to edit, manage a project, open the source folder, import
+or export. Export includes all Catch difficulties in an `.osz`.
+
+- For a set without a linked project, **Delete beatmap set…** shows the title,
+  source directory and file count. Confirm to move all indexed `.osu` files in
+  that directory to the system Recycle Bin or Trash, including difficulties
+  hidden by the current search or collection. Audio, backgrounds, archives,
+  subfolders and other files stay in place. If a source has already disappeared,
+  the card refreshes without recycling files. Esc or Enter cancels. To restore
+  the set, recover the files to their original directory and press F5.
+- For a linked project, **Delete local project…** keeps the source maps.
+  See [Synchronization](SYNCHRONIZATION.md#missing-files-and-deletion) for
+  project backups and recovery.
 
 Difficulty-tab menus group local `.catchdiff` and workspace-folder actions first, followed by `.osu` and Songs-folder actions, synchronization review, and deletion on both sides.
 

@@ -17,6 +17,7 @@ public sealed partial class EditorView
     public double PreviewCatcherX { get; private set; }
     private CatchConversionResult? previewSource;
     private int cachedPreviewMod = -1;
+    private bool previewDodge;
     private IReadOnlyList<ConvertedCatchObject> previewObjects = [];
     private HashSet<(Guid SourceId, int EventIndex)> previewHyperdash = [];
     private int previewMaximumCombo, previewMaximumDroplets;
@@ -53,7 +54,7 @@ public sealed partial class EditorView
 
     private IReadOnlyList<ConvertedCatchObject> PreviewObjects()
     {
-        if (!ReferenceEquals(previewSource, conversion) || cachedPreviewMod != previewMod)
+        if (!ReferenceEquals(previewSource, conversion) || cachedPreviewMod != previewMod || previewDodge != DodgeActive)
         {
             previewSource = conversion; cachedPreviewMod = previewMod;
             previewObjects = previewMod == 2
@@ -64,8 +65,9 @@ public sealed partial class EditorView
             previewMaximumDroplets = previewObjects.Count(item => item.Kind == CatchObjectKind.TinyDroplet);
             previewDrainTime = PreviewDrainTime();
             previewHyperdash = HyperDashCalculator.GetHyperDashStarts(previewObjects, PreviewCircleSize);
-            previewAutoplay = new(previewObjects, PreviewCircleSize);
-            previewLighting = BuildLighting(previewObjects, previewAutoplay);
+            previewDodge = DodgeActive;
+            previewAutoplay = previewDodge ? CatchAutoPreview.Dodge(previewObjects, PreviewCircleSize) : new(previewObjects, PreviewCircleSize);
+            previewLighting = BuildLighting(previewObjects, previewAutoplay, previewDodge ? PreviewCircleSize : null);
             var entries = ComboEntries().ToArray();
             var tails = previewObjects.GroupBy(item => item.SourceId).ToDictionary(group => group.Key, group => group.Last());
             var streamIds = Document.Tracks.Where(t => t.StreamSnapDivisor is not null).Select(t => t.Id).ToHashSet();
@@ -75,7 +77,7 @@ public sealed partial class EditorView
                 if ((i == entries.Length - 1 || (entries[i + 1].Flags & 4) != 0 || entries[i].IsBanana || entries[i + 1].IsBanana)
                     && (fruits.TryGetValue((entries[i].Id, entries[i].EventIndex), out var tail) || tails.TryGetValue(entries[i].Id, out tail)))
                     ends.Add((tail.SourceId, tail.EventIndex));
-            previewPlate = new(previewObjects, previewAutoplay, PreviewCircleSize, ends);
+            previewPlate = new(previewObjects, previewAutoplay, PreviewCircleSize, ends, previewDodge);
         }
         return previewObjects;
     }

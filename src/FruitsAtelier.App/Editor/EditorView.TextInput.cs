@@ -71,6 +71,7 @@ public sealed partial class EditorView
     private void PasteFieldTextCore(string text, string? expectedField = null)
     {
         if (expectedField is not null && textEditor.Field != expectedField) return;
+        if (ComboDialogVisible) { InsertComboText(text); return; }
         if (PatternNameVisible && !ErrorVisible) { PatternNameText(text); return; }
         if (GalleryTagsVisible) { GalleryTagsText(text); return; }
         if (HitsoundingNameFocused) { HitsoundingNameText(text); return; }

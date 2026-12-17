@@ -16,9 +16,21 @@ acoustic latency. Reproduce play, pause/resume, seek and the affected speed.
 The existing music/hitsound volume controls can isolate either signal.
 
 Optional frame timing logs and the F/QPC/MAP overlay correlate rendering with
-audio snapshots. They follow General > Display mode; compare Default and Low
+audio snapshots. They follow General > Display mode; compare Vertical sync and Low
 latency there to investigate sound leading the image. Frame recording does not
-force a presentation mode. Testplay retains its own low-latency presentation.
+force a presentation mode. Testplay uses Settings > Testplay > Testplay latency.
+For delayed catcher movement, compare TestplayPressToSubmit and
+TestplayReleaseToSubmit in editor.log before and after restoring the window.
+These aggregate measurements require no diagnostic restart. They measure
+Raw Input dispatch to application submission, excluding keyboard hardware,
+OS queue delay, desktop composition and display scanout.
+With frame timing enabled, testplayInput correlates the latest key transition in
+a submitted snapshot with its capture and submission (inputToSnapshotMs and
+inputToSubmitMs). The interval begins at Raw Input dispatch. Multiple transitions
+can share one frame. displayFrame reports testplayLeadMs relative to the projected
+device clock. Live testplayMix entries report the first queued sound's wait for
+mixing and the output padding at that callback. These measurements exclude physical
+keyboard, display scanout and speaker delay.
 
 Press Ctrl+Shift+F8 when a delay occurs to mark it without pausing playback.
 You can also return to Settings > Audio and mark the recent issue.
@@ -55,7 +67,7 @@ Open current/ and double-click each launcher, one run at a time:
   2-Test-event-50.cmd  Event-driven output, requested 50 ms buffer.
   3-Test-poll-10.cmd   Polling output, requested 10 ms buffer.
   4-Test-poll-50.cmd   Polling output, requested 50 ms buffer.
-  5-Test-display-vsync.cmd      Default display submission with frame diagnostics.
+  5-Test-display-vsync.cmd      Vertical sync with frame diagnostics.
   6-Test-display-immediate.cmd  Wait for frame readiness and submit without VSync.
 
 Script 6 applies to playback, paused editing and the library. While paused, move

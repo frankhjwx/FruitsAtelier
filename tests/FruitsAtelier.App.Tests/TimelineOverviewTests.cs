@@ -72,6 +72,18 @@ internal static class TimelineOverviewTests
         Check(Color(1000) == firstColor, "Selection must retain the combo fill");
         Check(ui.Canvas.Circles.Any(c => c.Radius == 19 && c.Color == 0xFFA600
             && Math.Abs(c.X - X(1000)) < .01f), "Selected timeline note needs an orange ring");
+
+        map.OriginalSections.Add(new() { Name = "Colours", Lines = { "Combo1:255,0,0", "Combo2:0,255,0", "Combo3:0,0,255" } });
+        map.Fruits[2].OriginalLine = "300,192,2000,21,0,0:0:0:0:";
+        ui.LoadDocument(map);
+        ui.View.UpdateTransport(1500, 3000, true, false, false, null, null); ui.Paint();
+        Check(Color(1000) == 0x00FF00 && Color(1500) == 0x00FF00 && Color(2000) == 0xFF0000,
+            "Timeline colours must respect the beatmap NC skip");
+        ui.View.ShowHitsoundingPage(); ui.Paint();
+        var lane = ui.View.HitsoundingNotesLaneBounds;
+        Check(ui.Canvas.Circles.Where(c => c.Filled && c.Radius > 10 && lane.Contains(c.X, c.Y))
+            .OrderBy(c => c.X).Select(c => c.Color).SequenceEqual(new uint[] { 0x00FF00, 0x00FF00, 0xFF0000 }),
+            "Hitsounding Notes must use the same NC groups and skips as the timeline");
     }
 
     public static void StackAndSelection()

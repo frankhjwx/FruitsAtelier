@@ -5,6 +5,7 @@ using L = FruitsAtelier.Localization.Strings;
 
 namespace FruitsAtelier.Core;
 
+public enum TestplayLatencyMode { Compatibility, Optimal, PowerSaving, Unlimited, VSync }
 public enum CatchHitLightingMode { FollowMode, On, Off }
 public enum ImportSliderConversionMode { Ask, KeepLegacy, ConvertToFSlider }
 
@@ -31,6 +32,10 @@ public sealed class LibrarySettings
         get => FirstRunSetupVersion >= CurrentFirstRunSetupVersion;
         set => FirstRunSetupVersion = value ? CurrentFirstRunSetupVersion : 0;
     }
+    public const uint DefaultManualComboColour = 0xF2C66D;
+    public const uint DefaultAutoComboColour = 0x69DDB5;
+    public uint ManualComboColour { get; set; } = DefaultManualComboColour;
+    public uint AutoComboColour { get; set; } = DefaultAutoComboColour;
     public const uint DefaultCanvasGridColour = 0x8F8F8F;
     public const uint DefaultSelectionHighlightColour = 0x59D3C3;
     private uint selectionHighlightColour = DefaultSelectionHighlightColour;
@@ -79,6 +84,7 @@ public sealed class LibrarySettings
         set => defaultDropletMode = Enum.IsDefined(value) ? value : SliderDropletMode.FollowMap;
     }
     public bool ExperimentalSnapDivisions { get; set; }
+    public bool ExperimentalAspireMapping { get; set; }
     public bool PreserveSameTimeObjects { get; set; }
     public bool LazerEditing { get; set; }
     public bool MappingSpeedDistanceSnap { get; set; }
@@ -124,6 +130,14 @@ public sealed class LibrarySettings
     {
         get => osuSliderDefaultSv;
         set => osuSliderDefaultSv = double.IsFinite(value) ? Math.Clamp(value, .1, 10) : 1;
+    }
+    private TestplayLatencyMode testplayLatency = TestplayLatencyMode.Optimal;
+    // The old TestplayLatency key also stored implicit defaults. Persist choices under the new default separately.
+    [System.Text.Json.Serialization.JsonPropertyName("TestplayLatencyPreference")]
+    public TestplayLatencyMode TestplayLatency
+    {
+        get => testplayLatency;
+        set => testplayLatency = Enum.IsDefined(value) ? value : TestplayLatencyMode.Compatibility;
     }
     public bool LowLatencyDisplay { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -254,7 +268,7 @@ public sealed class LibrarySettings
     public LibrarySettings ShallowCopy() => (LibrarySettings)MemberwiseClone();
     public static LibrarySettings Load(string? path = null) => File.Exists(path ?? SettingsPath)
         ? JsonSerializer.Deserialize<LibrarySettings>(File.ReadAllText(path ?? SettingsPath)) ?? new()
-        : new();
+        : new() { LowLatencyDisplay = true };
     public void Save(string? path = null)
     {
         Workspace = Path.GetFullPath(Workspace);
@@ -393,6 +407,39 @@ public sealed class LibraryDatabase
         command.Parameters.AddWithValue("$s", Path.GetFullPath(directory));
         return command.ExecuteScalar() as string;
     }
+
+    public LibrarySetDeletion PrepareSetDeletion(LibraryMap map)
+    {
+        if ((map.ProjectPath ?? ProjectForSource(map.Directory)) is { } project)
+            throw new InvalidOperationException(L.Get("library.sourceAlreadyLinked", project));
+
+        // A search or collection may show only a subset of the indexed difficulties.
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT path,root,stamp,size FROM maps WHERE json_extract(data,'$.Directory') COLLATE NOCASE=$directory "
+            + "AND (root=$songs OR root IN (SELECT path FROM external_sources)) ORDER BY path";
+        command.Parameters.AddWithValue("$directory", map.Directory);
+        command.Parameters.AddWithValue("$songs", songs);
+        var files = new List<(string Path, string Hash)>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var file = new FileInfo(reader.GetString(0));
+            if (file.DirectoryName != map.Directory || !WorkspaceProject.Within(reader.GetString(1), file.FullName)
+                || !file.Extension.Equals(".osu", StringComparison.OrdinalIgnoreCase))
+                throw new IOException(L.Get("library.setChanged"));
+            WorkspaceProject.RejectLinks(file.FullName);
+            if (file.Length != reader.GetInt64(3) || file.LastWriteTimeUtc.Ticks != reader.GetInt64(2))
+                throw new IOException(L.Get("library.setChanged"));
+            files.Add((file.FullName, WorkspaceProject.Hash(file.FullName)));
+        }
+        if (!files.Any(f => f.Path == map.Path))
+            throw new FileNotFoundException(L.Get("library.setChanged"), map.Path);
+        if (ReadMetadata(map.Path) != map)
+            throw new IOException(L.Get("library.setChanged"));
+        return new LibrarySetDeletion(this, workspace, map, files);
+    }
+
     public static string Normalize(string value) => value.Normalize(NormalizationForm.FormKC).ToUpperInvariant();
     public LibraryScan Scan(CancellationToken cancellation = default, Action<LibraryScanProgress>? progress = null)
         => ScanDirectories(null, cancellation, progress);
@@ -440,7 +487,7 @@ public sealed class LibraryDatabase
         using var db = Open();
         int count = 0;
         var errors = new List<string>(); var seen = new HashSet<string>(StringComparer.Ordinal);
-        var scannedDirectories = new HashSet<string>(StringComparer.Ordinal);
+        var unreadableDirectories = new List<string>();
         var cached = new Dictionary<string, (long Stamp, long Size)>();
         using (var command = db.CreateCommand())
         {
@@ -476,8 +523,7 @@ public sealed class LibraryDatabase
             transaction.Commit(); Interlocked.Add(ref revision, pending.Count); pending.Clear();
         }
         var directories = new Stack<string>();
-        if (Directory.Exists(scope)) directories.Push(scope);
-        else scannedDirectories.Add(scope);
+        directories.Push(scope);
         while (directories.TryPop(out string? directory))
         {
             cancellation.ThrowIfCancellationRequested();
@@ -489,9 +535,14 @@ public sealed class LibraryDatabase
                 foreach (var child in folder.EnumerateDirectories().OrderBy(child => priorityDirectory is not null && WorkspaceProject.Within(child.FullName, priorityDirectory) ? 1 : 0))
                     if ((child.Attributes & FileAttributes.ReparsePoint) == 0) directories.Push(child.FullName);
                 files = folder.EnumerateFiles().Where(p => p.Extension.Equals(".osu", StringComparison.OrdinalIgnoreCase)).ToArray();
-                scannedDirectories.Add(directory);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { errors.Add(directory + ": " + e.Message); continue; }
+            catch (DirectoryNotFoundException) when (!Directory.Exists(directory)) { continue; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                unreadableDirectories.Add(directory);
+                errors.Add(directory + ": " + e.Message);
+                continue;
+            }
             if (files.Length > 0)
             {
                 using var dates = db.CreateCommand();
@@ -523,9 +574,9 @@ public sealed class LibraryDatabase
             }
             if (priorityDirectory is not null && WorkspaceSynchronization.Paths.Equals(directory, priorityDirectory)) Flush();
         }
-        // Errors in another set must not retain deleted files in directories enumerated successfully.
+        // A removed folder is never visited. Only failed subtrees can still contain unseen maps.
         foreach (var path in cached.Keys.Where(p => !seen.Contains(p)))
-            if (errors.Count == 0 || scannedDirectories.Contains(Path.GetDirectoryName(path)!))
+            if (!unreadableDirectories.Any(directory => WorkspaceProject.Within(directory, path)))
             {
                 pending.Add((path, 0, 0, null));
                 if (pending.Count >= 128) Flush();

@@ -63,9 +63,11 @@ internal static class OsuPlacementControlsTests
                 if (!ui.View.MovementAnalysisEnabled) ui.ClickText(texts[2].First);
                 Check(ui.Canvas.Lines.Any(l => l.Width == 3 && l.Opacity == .65f),
                     "osu Movement Analysis did not draw the connection between objects.");
-                Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("assist.ratio", .6)),
-                    "osu Movement Analysis DS does not match geometric placement spacing and the preceding slider's SV.");
+                string ratio = L.Get("assist.ratio", previousSlider ? 1.2 : .6);
+                int withAnalysis = ui.Canvas.Texts.Count(t => t.Value == ratio);
                 ui.ClickText(texts[2].First);
+                Check(withAnalysis == ui.Canvas.Texts.Count(t => t.Value == ratio) + 1,
+                    "osu Movement Analysis should measure horizontal DS from the preceding endpoint at base DPB.");
                 Check(!ui.Canvas.Lines.Any(l => l.Width == 3 && l.Opacity == .65f),
                     "Disabling osu Movement Analysis retained connection lines.");
             }

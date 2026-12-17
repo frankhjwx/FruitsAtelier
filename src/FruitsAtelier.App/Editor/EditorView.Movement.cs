@@ -212,6 +212,7 @@ public sealed partial class EditorView
     {
         MovementOverlayBounds = null;
         MovementReadout = (null, null);
+        if (SelectedShape() is not null || DodgeActive && SelectedDtb()?.Kind is DtbKind.Grid or DtbKind.Corridor) return;
         IReadOnlyList<ConvertedCatchObject> objects = playableObjects;
         HashSet<Guid> sources;
         bool placement = PlacementGhostPoint() is not null;

@@ -68,6 +68,37 @@ internal static class SkinSelectorTests
             var stable = ui.Canvas.Texts.Single(t => t.Value == "Native skin");
             Check(imported.Color != stable.Color, "Imported and stable skins have distinct colors");
             ui.Key(27);
+            string current = ui.View.LibrarySettings.SelectedSkin!;
+            string key = File.ReadAllText(Path.Combine(current, ".complete"));
+            string archives = Path.Combine(workspace, "Skins", "Archives");
+            string stored = Path.Combine(archives, key + ".osk");
+            Check(File.Exists(stored), "The retained archive is independent of the extraction version");
+            string previous = Path.Combine(workspace, "Skins", "Imported", "v5-" + key);
+            Directory.Move(current, previous);
+            ui.View.LibrarySettings.SelectedSkin = previous;
+            ui.View.InitializeSkin();
+            Check(ui.View.HitsoundSkinFolders.First() == current, "An older selection upgrades from the shared archive");
+            string legacy = Path.Combine(archives, "v5-" + key + ".osk");
+            File.Move(stored, legacy);
+            ui.View.OpenSettings();
+            ui.View.SetDefaultSkinArchive(legacy);
+            ui.View.ApplySettings(config);
+            Check(LibrarySettings.Load(config).DefaultSkin == legacy && Directory.GetFiles(archives, "*.osk").Length == 1,
+                "Applying a default skin reuses its original versioned archive");
+            ui.Key(27);
+            Menu();
+            string label = "Imported fixture · " + L.Get("skin.imported");
+            Check(ui.Canvas.Texts.Count(t => t.Value.EndsWith(label, StringComparison.Ordinal)) == 1
+                && ui.Canvas.Texts.Any(t => t.Value == "✓ " + label), "One checked menu entry represents all cache versions");
+            Choose("✓ " + label);
+            Check(LibrarySettings.Load(config).SelectedSkin == current, "The menu selects the current cache");
+            using (var zip = ZipFile.Open(archive, ZipArchiveMode.Update))
+            using (var stream = zip.CreateEntry("fruit-apple.png").Open()) stream.Write(png);
+            ui.View.ImportSkin(archive);
+            Menu();
+            Check(ui.Canvas.Texts.Count(t => t.Value == label) == 1 && ui.Canvas.Texts.Count(t => t.Value == "✓ " + label) == 1,
+                "Distinct imports with the same skin name stay selectable");
+            ui.Key(27);
             var restarted = new FruitsAtelier.App.Editor.EditorView(loadDemo: false);
             restarted.LibrarySettings.SelectedSkin = LibrarySettings.Load(config).SelectedSkin;
             restarted.InitializeSkin();

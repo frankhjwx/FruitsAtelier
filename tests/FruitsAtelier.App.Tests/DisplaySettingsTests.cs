@@ -9,6 +9,7 @@ internal static class DisplaySettingsTests
         string root = Path.GetFullPath(Path.Combine("artifacts", "tests", "display-settings-" + Guid.NewGuid()));
         Directory.CreateDirectory(root);
         string path = Path.Combine(root, "settings.json");
+        Check(LibrarySettings.Load(path).LowLatencyDisplay, "New installations must start in low latency.");
         File.WriteAllText(path, "{}");
         Check(!LibrarySettings.Load(path).LowLatencyDisplay, "Older preferences must default to VSync.");
         Check(!LibrarySettings.Load(path).ReverseCanvasScroll, "Older preferences must default to normal canvas scrolling.");

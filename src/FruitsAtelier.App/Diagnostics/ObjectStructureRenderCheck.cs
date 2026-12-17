@@ -30,24 +30,26 @@ internal static class ObjectStructureRenderCheck
                 document.Tracks.Add(track);
                 view.LoadDocument(document); Paint();
                 view.KeyDown(65, true, false); view.KeyDown(70, true, true); Paint();
-                if (!view.StreamDialogVisible || view.StreamBreakIntoFruits) throw new InvalidOperationException("Native stream toggle default failed.");
-                float dialogWidth = Math.Min(700, width - 32);
-                float toggleX = (width - dialogWidth) / 2 + 100, toggleY = (height - Math.Min(510, height - 32)) / 2 + 174;
-                Click(toggleX, toggleY); view.KeyDown(13, false, false); Paint();
-                if (view.Document.Tracks.Count != 0 || view.Document.Fruits.Count != 5) throw new InvalidOperationException("Native stream toggle did not break fruits.");
+                if (view.StreamDialogVisible || view.StreamSnapBounds.Width <= 0 || view.Document.Tracks.Single().StreamSnapDivisor != 4)
+                    throw new InvalidOperationException("Native stream shortcut did not open the live dock.");
+                var split = view.BreakStreamBounds;
+                Click(split.X + 20, split.Y + 15);
+                if (view.Document.Tracks.Count != 0 || view.Document.Fruits.Count != 5) throw new InvalidOperationException("Native stream did not break into fruits.");
+                var fruits = view.Document.DeepClone();
                 view.KeyDown(77, true, true); Paint();
-                if (!view.MergeDialogVisible) throw new InvalidOperationException("Native merge dialog failed to open.");
-                view.KeyDown(46, false, false); view.KeyDown(116, false, false); Paint();
-                if (!view.MergeDialogVisible || view.IsTestplaying || view.Document.Fruits.Count != 5)
-                    throw new InvalidOperationException("Native merge dialog passed through input.");
-                view.KeyDown(39, false, false); view.KeyDown(13, false, false); Paint();
-                if (view.MergeDialogVisible || view.Document.Tracks.Count != 1) throw new InvalidOperationException("Native merge confirmation failed.");
+                if (view.MergeDialogVisible || !view.Document.ContentEquals(fruits))
+                    throw new InvalidOperationException("Opening merge controls changed the selection's content.");
+                var confirm = view.MergeConfirmBounds;
+                Click(confirm.X + 20, confirm.Y + 15);
+                if (view.Document.Tracks.Count != 1 || view.Document.Fruits.Count != 0) throw new InvalidOperationException("Native merge confirmation failed.");
                 var merged = view.Document.DeepClone();
                 view.KeyDown(65, true, true); Paint();
                 if (!view.AimodVisible || !view.Document.ContentEquals(merged)) throw new InvalidOperationException("Native AiMod shortcut changed slider controls.");
                 view.KeyDown(27, false, false); view.KeyDown(90, true, false); Paint();
-                if (view.Document.Fruits.Count != 5) throw new InvalidOperationException("Native structure undo failed.");
+                if (!view.Document.ContentEquals(fruits)) throw new InvalidOperationException("Native merge undo failed.");
                 view.KeyDown(90, true, false); Paint();
+                view.KeyDown(90, true, false); Paint();
+                if (!view.Document.ContentEquals(document)) throw new InvalidOperationException("Native stream undo failed.");
                 view.UpdateTransport(1000, 30000, true, false, false, null, null); Paint();
                 var field = view.PlayfieldBounds; var plot = view.CanvasPlotBounds;
                 float x = field.X + 100f / 512 * field.Width;
@@ -56,8 +58,9 @@ internal static class ObjectStructureRenderCheck
                 view.PointerUp(x, y, 0); Paint();
                 if (view.StreamConversionBounds.Width == 0) throw new InvalidOperationException("Native slider actions failed to open.");
                 Click(view.StreamConversionBounds.X + 40, view.StreamConversionBounds.Y + 15); Paint();
-                if (!view.StreamDialogVisible) throw new InvalidOperationException("Native slider actions failed to route.");
-                view.KeyDown(27, false, false); Paint();
+                if (view.StreamDialogVisible || view.StreamSnapBounds.Width <= 0 || view.Document.Tracks.Single().StreamSnapDivisor is null)
+                    throw new InvalidOperationException("Native slider actions failed to route.");
+                view.KeyDown(90, true, false); Paint();
                 view.LoadDocument(document); view.KeyDown(49, false, false);
                 view.Wheel(view.PlayfieldBounds.X, view.PlayfieldBounds.Bottom, -120 * 8, false, false, true);
                 view.KeyDown(65, true, false); Paint();
@@ -100,7 +103,7 @@ internal static class ObjectStructureRenderCheck
                     stacked.Tracks.Add(stackedSlider);
                 }
                 view.LoadDocument(stacked);
-                view.UpdateTransport(1750, 10000, false, false, false, null, null); Paint();
+                view.UpdateTransport(1750, 10000, true, false, false, null, null); Paint();
                 if (view.ObjectTimelineBounds.Height != 64) throw new InvalidOperationException("Stacking resized the timeline.");
                 Capture("stacks");
                 var timeline = view.ObjectTimelineBounds;
@@ -111,15 +114,15 @@ internal static class ObjectStructureRenderCheck
                 view.SetPlaybackSpeed(.5); view.StartTestplay();
                 if (!view.IsTestplaying || view.PlaybackSpeed != 1) throw new InvalidOperationException("Native testplay inherited editor speed.");
                 view.StopTestplay();
-                if (view.PlaybackSpeed != .5) throw new InvalidOperationException("Native testplay did not restore editor speed.");
+                if (view.PlaybackSpeed != 1) throw new InvalidOperationException("Native testplay did not reset editor speed.");
                 view.OpenSettings(); Paint();
                 var settings = view.SettingsBounds;
-                Click(settings.X + 40, settings.Y + 96 + 4 * 48);
+                Click(settings.X + 40, settings.Y + 96 + 4 * Math.Min(48, (settings.Height - 108) / 10));
                 Capture("testplay-settings");
                 var speed = view.TestplaySpeedBounds;
                 Click(speed.X + 12, speed.Y + 16);
                 view.ApplySettings(persist: false);
-                if (view.LibrarySettings.TestplaySpeed != .95 || view.PlaybackSpeed != .5 || !view.Document.ContentEquals(stacked))
+                if (view.LibrarySettings.TestplaySpeed != .95 || view.PlaybackSpeed != 1 || !view.Document.ContentEquals(stacked))
                     throw new InvalidOperationException("Native independent speed setting changed editor state.");
                 void Paint() { canvas.Begin(); view.Render(canvas, width, height); canvas.End(); }
                 void Click(float x, float y) { view.PointerDown(x, y, 0, false, false); view.PointerUp(x, y, 0); Paint(); }

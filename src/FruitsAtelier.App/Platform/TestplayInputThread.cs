@@ -89,8 +89,9 @@ internal sealed class TestplayInputThread : IDisposable
     {
         try
         {
-            if (message == 0x00FF && Native.GetForegroundWindow() == owner)
+            if (!diagnostic && message == 0x00FF && Native.GetForegroundWindow() == owner)
             {
+                long receivedAt = Stopwatch.GetTimestamp();
                 RawKeyboardInput input = default;
                 uint size = (uint)sizeof(RawKeyboardInput);
                 if (GetRawInputData(lParam, 0x10000003, &input, ref size, (uint)sizeof(RawHeader)) == uint.MaxValue)
@@ -106,7 +107,7 @@ internal sealed class TestplayInputThread : IDisposable
                     if (session.HasChordBindings)
                     {
                         if (down) pressed.TryAdd(physical, key); else pressed.Remove(physical);
-                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key));
+                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key), receivedAt);
                         return Native.DefWindowProc(hwnd, message, wParam, lParam);
                     }
                     if (key == 0x11)
@@ -138,13 +139,13 @@ internal sealed class TestplayInputThread : IDisposable
                             || IsTestplayShortcut(key)) pressed.Remove(physical);
                         else if (down) pressed.TryAdd(physical, key);
                         else pressed.Remove(physical);
-                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key));
+                        UpdateAudio(); session.SetKey(key, pressed.ContainsValue(key), receivedAt);
                     }
                 }
             }
             else if (diagnostic && message == checkKeyMessage)
             {
-                UpdateAudio(); session.SetKey((int)(wParam & 255), (wParam & 256) == 0);
+                UpdateAudio(); session.SetKey((int)(wParam & 255), (wParam & 256) == 0, (long)lParam);
                 CheckKeyProcessed?.Invoke((Stopwatch.GetTimestamp() - (long)lParam) * 1000d / Stopwatch.Frequency);
             }
         }

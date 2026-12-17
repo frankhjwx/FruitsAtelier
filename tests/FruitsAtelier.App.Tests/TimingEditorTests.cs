@@ -18,6 +18,8 @@ internal static class TimingEditorTests
                 Scrollbar();
                 Scrollbar(halfSize: true);
                 BatchAndMarkers();
+                MatchingDifficulties();
+                SharedSliderTiming();
                 var map = Map(); var ui = new Ui(false); ui.LoadDocument(map); ui.Resize(980, 620);
                 ui.View.UpdateTransport(0, 10000, true, false, false, null, null); ui.Paint();
                 ui.Key(117); Check(ui.View.TimingSetupVisible, "F6 opens timing setup");
@@ -247,6 +249,100 @@ internal static class TimingEditorTests
             "Resizing retains reachable floating controls");
         ui.View.LoadDocument(map); ui.Paint();
         Check(!ui.View.TimingSetupVisible, "Document replacement closes its timing draft");
+    }
+
+    private static void MatchingDifficulties()
+    {
+        var source = Map();
+        source.TimingOffsetMs = source.TimingPoints[0].TimeMs = 521;
+        source.BeatLengthMs = source.TimingPoints[0].BeatLengthMs = 375;
+        source.TimingPoints.Add(new() { TimeMs = 2021, BeatLengthMs = 500, SourceOrder = 3 });
+        var target = source.DeepClone();
+        target.Fruits[0].TimeMs = 896;
+        target.Fruits.Add(new() { TimeMs = 2021, X = 160 });
+        target.TimingPoints[0].Volume = 35;
+        target.TimingPoints[0].SourceOrder = 2;
+        target.TimingPoints.Add(new() { TimeMs = 750, Uninherited = false, BeatLengthMs = -100, Effects = 1, Volume = 40 });
+        SongSetup.Set(target, "Editor", "Bookmarks", "521,2021");
+        SongSetup.Set(target, "General", "PreviewTime", "900");
+        var offset = target.DeepClone(); offset.TimingPoints[1].TimeMs++;
+        var tempo = target.DeepClone(); tempo.TimingPoints[1].BeatLengthMs += .001;
+        var meter = target.DeepClone(); meter.TimingPoints[1].Meter = 3;
+        var missing = target.DeepClone(); missing.TimingPoints.RemoveAt(1);
+        var project = BeatmapProject.FromDocuments([source, target, offset, tempo, meter, missing]);
+        project.Difficulties[1].FaOnly = true;
+        var ui = new Ui(false);
+        ui.View.LoadProject(project); ui.Resize(980, 620); ui.Key(114);
+        MapDocument[] Snapshot() => ui.View.CaptureProject().Difficulties.Select(d => d.Document).ToArray();
+        bool Matches(MapDocument[] expected) => Snapshot().Zip(expected).All(p => p.First.ContentEquals(p.Second));
+        var original = Snapshot();
+        Set(ui, "page.offset", "541");
+        Check(Snapshot()[1].ContentEquals(original[1]), "Timing is local by default");
+        ui.Key('Z', ctrl: true);
+        ui.ClickText(L.Get("timing.applyAll"));
+        Check(!ui.View.IsDirty, "Sharing timing is a view option");
+        Set(ui, "page.offset", "541");
+        var unchanged = Snapshot()[1];
+        Check(unchanged.TimingOffsetMs == 541 && unchanged.Fruits[0].TimeMs == 896
+            && unchanged.TimingPoints.Single(p => !p.Uninherited).TimeMs == 750, "Move options are independent of sharing");
+        ui.Key('Z', ctrl: true);
+        ui.ClickText(L.Get("timing.moveNotes")); ui.ClickText(L.Get("timing.moveMarkers"));
+        Set(ui, "page.offset", "541");
+        var shifted = Snapshot();
+        Check(shifted[0].Fruits[0].TimeMs == 1220 && shifted[1].Fruits[0].TimeMs == 916 && shifted[1].Fruits[1].TimeMs == 2021
+            && shifted[1].TimingPoints[0].Volume == 35 && shifted[1].TimingPoints.Single(p => !p.Uninherited) is { TimeMs: 770, Effects: 1, Volume: 40 }
+            && OsuTimeline.Bookmarks(shifted[1]).SequenceEqual(new[] { 541, 2021 }) && SongSetup.Get(shifted[1], "General", "PreviewTime") == "900",
+            "Offset follows each matching difficulty's own section, notes, green lines and bookmarks");
+        Check(shifted.Skip(2).Zip(original.Skip(2)).All(p => p.First.ContentEquals(p.Second))
+            && ui.View.StatusMessage == L.Get("timing.appliedAll", 2, 6), "The whole red timing list must match before the edit");
+        ui.Key('Z', ctrl: true); Check(Matches(original) && !ui.View.IsDirty, "Undo restores the matching set");
+        ui.Key('Y', ctrl: true); Check(Matches(shifted), "Redo restores the matching set");
+        Set(ui, "page.bpm", "120");
+        var scaled = Snapshot();
+        Check(scaled[1].Fruits[0].TimeMs == 1041 && scaled[1].TimingPoints.Single(p => !p.Uninherited).TimeMs == 770
+            && OsuBeatmapWriter.Serialize(scaled[1]).ReadBack.TimingPoints.Any(p => p.Uninherited && p.TimeMs == 541 && p.BeatLengthMs == 500),
+            "A subsequent BPM edit scales beats and exports without shifting greens");
+        ui.View.SwitchDifficulty(1); ui.Paint(); ui.Key('Z', ctrl: true);
+        Check(Matches(shifted), "A linked undo works from the FA-only target");
+        ui.View.ChangeAudioPath("local.ogg");
+        ui.View.SwitchDifficulty(0); ui.Paint(); ui.Key('Z', ctrl: true);
+        Check(Snapshot()[1].AudioPath == "local.ogg" && ui.View.Document.ContentEquals(original[0]), "Undo preserves a later independent edit");
+
+        target.CollaborationEditableRanges = [];
+        ui.View.LoadProject(BeatmapProject.FromDocuments([source, target])); ui.Paint(); ui.Key(114);
+        ui.ClickText(L.Get("timing.applyAll")); Set(ui, "page.offset", "541");
+        Check(!ui.View.IsDirty && ui.View.StatusMessage == L.Get("collab.locked"), "A protected section blocks the entire edit");
+        ui.Key(27);
+    }
+
+    private static void SharedSliderTiming()
+    {
+        var legacy = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n100,192,1000,2,0,L|240:192,1,140\n");
+        var map = Map();
+        var track = new CurveTrack { Kind = CurveKind.Linear };
+        track.Nodes.AddRange([new() { TimeMs = 2000, X = 100 }, new() { TimeMs = 2500, X = 200 }]);
+        map.Tracks.Add(track);
+        var ui = new Ui(false);
+        ui.View.LoadProject(BeatmapProject.FromDocuments([map, legacy])); ui.Paint(); ui.Key(114);
+        ui.ClickText(L.Get("timing.applyAll")); ui.ClickText(L.Get("timing.moveNotes"));
+        var offset = ui.View.TimingFields.Single(f => f.Key == "page.offset").Bounds;
+        void Step() => ui.View.PointerDown(offset.Right + 8, offset.Y + 8, 0, true, false);
+        Step();
+        Check(ui.View.SliderConversionBusy && !ui.View.IsDirty, "Slider retiming waits for validation");
+        ui.Key(27); ui.View.PointerUp(offset.Right + 8, offset.Y + 8, 0);
+        Check(!ui.View.SliderConversionBusy && !ui.View.IsDirty, "Cancel discards every prepared difficulty");
+        ui.Click(offset.X + 8, offset.Y + 8); ui.Key('A', ctrl: true); ui.Type("10");
+        Step(); ui.View.PointerUp(offset.Right + 8, offset.Y + 8, 0);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (ui.View.SliderConversionBusy && timer.Elapsed.TotalSeconds < 10) { ui.Paint(); Thread.Sleep(1); }
+        var results = ui.View.CaptureProject().Difficulties;
+        Check(results[0].Document.Tracks.Single().Nodes[0].TimeMs == 2020
+            && results[1].Document.ImportedSliders.Single().TimeMs == 1020,
+            "Shift-step uses the typed offset and moves FSliders and Legacy sliders in their original representations");
+        ui.Key('Z', ctrl: true);
+        Check(ui.View.CaptureProject().Difficulties.All(d => d.Document.TimingOffsetMs == 10), "Undo restores the typed offset");
+        ui.Key('Z', ctrl: true);
+        Check(!ui.View.IsDirty, "Shared slider retiming undoes together");
     }
 
     private static void BatchAndMarkers()

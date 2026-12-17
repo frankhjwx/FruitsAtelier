@@ -12,7 +12,7 @@ public sealed partial class EditorView
     private bool libraryExitConfirmation;
     private bool keepDeletedProjectBackup;
     private bool ContentConfirmationVisible => MapTemplatesVisible || FazVisible || discardConfirmation is not null || pendingLanguage is not null || VersionHistoryVisible || SynchronizationVisible || previousSaveRestore is not null;
-    public bool DiscardConfirmationVisible => ContentConfirmationVisible || SynchronizationBlocksInput;
+    public bool DiscardConfirmationVisible => ContentConfirmationVisible || SynchronizationBlocksInput || libraryRecycleTask is not null;
 
     public void ShowDiscardConfirmation(Action<int> answer)
     {
@@ -90,6 +90,7 @@ public sealed partial class EditorView
         if (SynchronizationVisible) { DrawSynchronization(c); return; }
         if (!DiscardConfirmationVisible) return;
         hits.Clear(); fields.Clear();
+        if (deletingLibrarySet is not null) { DrawLibrarySetDeletion(c); return; }
         if (libraryExitConfirmation)
         {
             float left = (width - 500) / 2, top = (height - 180) / 2;

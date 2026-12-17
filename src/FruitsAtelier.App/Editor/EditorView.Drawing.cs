@@ -12,8 +12,9 @@ public sealed partial class EditorView
     private (double TimeMs, bool Active)[] kiaiTransitions = [];
     private TimingPoint[] overviewTiming = [];
     internal Rect WorkspaceSelectorBounds => new(8, 88, 132, 30);
-    internal Rect CanvasToolbarBounds => new(148, 84, Math.Max(0, width - (Document.EnableSliderBpmMultiplier ? 546 : 356)), 38);
-    internal Rect WorkspaceStatsBounds => new(width - (Document.EnableSliderBpmMultiplier ? 398 : 208), 84, Document.EnableSliderBpmMultiplier ? 398 : 208, 38);
+    private float WorkspaceStatsWidth => ShowSliderBpm && width >= 1160 ? 398 : 208;
+    internal Rect CanvasToolbarBounds => new(148, 84, Math.Max(0, width - WorkspaceStatsWidth - 148), 38);
+    internal Rect WorkspaceStatsBounds => new(width - WorkspaceStatsWidth, 84, WorkspaceStatsWidth, 38);
     internal Rect CanvasRenderBounds => new(leftPanel.Right, plot.Y,
         Math.Max(0, canvas.Right - leftPanel.Right), plot.Height);
 
@@ -35,6 +36,7 @@ public sealed partial class EditorView
 
     public void Render(ICanvas c, float width, float height)
     {
+        brushCursorVisible = false;
         FlowForecastNeedsRedraw = false;
         if (seasonalEvent.HasValue) RefreshSeasonalTheme();
         // Full-screen pages can return before laying out docks; never reuse their previous native viewport.
@@ -83,6 +85,7 @@ public sealed partial class EditorView
         historyCompressionPaused = !LibraryVisible || SyncInteractionActive || AudioPlaying || SynchronizationBusy;
         storageMaintenancePaused = historyCompressionPaused || WorkspaceSession is not null;
         PumpMediaPanel();
+        PumpAspireImage();
         PumpWorkspaceSave();
         PumpSynchronizationWait();
         PumpAudioProject();
@@ -173,7 +176,7 @@ public sealed partial class EditorView
         if (drag == DragKind.Marquee && dragMoved) MoveBox(mouseX, mouseY);
         var pointer = (X: mouseX, Y: mouseY);
         // Covered controls render as if the pointer were outside the window.
-        if (MediaRefinementVisible || librarySettingsOpen || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
+        if (ComboDialogVisible || MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
         try
         {
             c.Fill(new(0, 0, width, height), Background);
@@ -224,7 +227,7 @@ public sealed partial class EditorView
                 c.Fill(ghost, Surface, 4); c.Stroke(ghost, Accent, radius: 4);
                 c.Text(Path.GetFileName(soundPath), ghost.X + 8, ghost.Y + 7, 11, Foreground, 194);
             }
-            if (!MediaRefinementVisible && !librarySettingsOpen) { mouseX = pointer.X; mouseY = pointer.Y; }
+            if (!MaskEditorVisible && !MediaRefinementVisible && !librarySettingsOpen) { mouseX = pointer.X; mouseY = pointer.Y; }
             if (!TimingPageVisible && !HitsoundingPageVisible && DockContentInputAvailable && menu < 0 && contextItems.Count == 0
                 && new Rect(MappingCanvasSelectorBounds.X, MappingCanvasSelectorBounds.Y - 17,
                     MappingCanvasSelectorBounds.Width, MappingCanvasSelectorBounds.Height + 17).Contains(mouseX, mouseY))
@@ -259,12 +262,14 @@ public sealed partial class EditorView
             DrawHitsoundCopier(c);
         }
         finally { mouseX = pointer.X; mouseY = pointer.Y; }
+        if (ComboDialogVisible) { DrawComboDialog(c); return; }
         DrawSettings(c);
         if (librarySettingsOpen)
         {
             DrawContextMenu(c); DrawLanguageMenu(c); DrawDiscardConfirmation(c);
             return;
         }
+        if (maskEditor is { } mask) { DrawMaskEditor(c, mask); return; }
         if (MediaRefinementVisible) { DrawMediaRefinement(c); return; }
         DrawCollaborationReport(c);
         DrawGalleryTags(c);
@@ -273,6 +278,7 @@ public sealed partial class EditorView
         DrawDiscussionLinkTooltip(c);
         DrawDiscardConfirmation(c);
         if (!librarySettingsOpen) DrawDifficultyTooltip(c);
+        DrawShapeCursor(c);
     }
 
     private void DrawChrome(ICanvas c)
@@ -489,6 +495,7 @@ public sealed partial class EditorView
                 PresentationViewStart, PresentationViewStart + plot.Height / pixelsPerMs);
             foreach (var track in Document.Tracks)
             {
+                if (ReplacingCorridor(track.Id) || gridTool == GridTool.Curve && track.Id == draftTrack) continue;
                 bool selected = IsObjectSelected(track.Id);
                 float opacity = selected ? 1 : 0.5f;
                 for (int span = 0; span < track.SpanCount; span++)
@@ -528,6 +535,7 @@ public sealed partial class EditorView
             foreach (var track in Document.Tracks)
             {
                 uint color = track.Kind == CurveKind.Bezier ? Purple : Accent;
+                if (ReplacingCorridor(track.Id)) continue;
                 bool selected = IsObjectSelected(track.Id);
                 float opacity = selected ? 1 : 0.5f;
                 if (DrawingStroke && track.Id == draftTrack) continue;
@@ -564,6 +572,8 @@ public sealed partial class EditorView
         }
         DrawSelectionTransform(c, background: false);
         DrawSelectedDistanceTick(c);
+        DrawDtbPaths(c);
+        DrawSelectedShape(c);
         DrawPlacementGhost(c);
         DrawDrawingGuides(c);
         if (drag == DragKind.Objects && !objectDragTimeline && objectDragSnapPoint is { } snapPoint)
@@ -584,13 +594,17 @@ public sealed partial class EditorView
         RefreshSliderSnapLabels();
         if (IsLazerEditing) EnsureLazerCanvasVisuals();
         var playfield = Playfield;
-        const string comboLabel = "NC";
+        string comboLabel = L.Get("tools.newComboAbbreviation");
         float comboLabelWidth = 0;
         double margin = CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512 * 1.5 / pixelsPerMs;
         foreach (var item in PatternCanvasObjects(PresentationViewStart - margin, PresentationViewStart + plot.Height / pixelsPerMs + margin))
         {
             float opacity = IsLazerEditing ? LazerCanvasObjectOpacity(item) : 1;
             if (opacity <= 0) continue;
+            if (gridResize is { } resize && resize.Removed.Contains(item.SourceId)) continue;
+            if (shapeDrag is { Moved: true } edit && aspireFruits.Count > 0
+                && (DtbOf(item.SourceId)?.Group == edit.Element.Group || erasePreviewHidden.Contains(item.SourceId))) continue;
+            if (ReplacingCorridor(item.SourceId) || gridTool == GridTool.Curve && item.SourceId == draftTrack) continue;
             if (StreamDialogVisible && streamTargets.Contains(item.SourceId)) continue;
             var p = Screen(new(item.TimeMs, item.X));
             float radius = (float)(CatchSize.FruitRadius(Document.CircleSize) * CanvasObjectWidth / 512);
@@ -611,7 +625,9 @@ public sealed partial class EditorView
                 float right = p.X + radius + 6;
                 float left = p.X - radius - 6 - comboLabelWidth;
                 float x = right + comboLabelWidth <= plot.Right || left < plot.X ? right : left;
-                c.Text(comboLabel, x, p.Y - 7, 11, Gold, Math.Max(0, plot.Right - x));
+                uint colour = automaticLabels.Contains((item.SourceId, item.EventIndex))
+                    ? LibrarySettings.AutoComboColour : LibrarySettings.ManualComboColour;
+                c.Text(comboLabel, x, p.Y - 7, 11, colour, Math.Max(0, plot.Right - x));
             }
             if (item.Kind == CatchObjectKind.Fruit && IsObjectSelected(item.SourceId)
                 && sliderSnapLabels.TryGetValue(item.SourceId, out var snapLabels))
@@ -637,9 +653,10 @@ public sealed partial class EditorView
         Button(c, WorkspaceSelectorBounds, L.Get(HitsoundingPageVisible ? "hitsounding.panel" : TimingPageVisible ? "timing.panel" : "timing.detailsPanel") + " ▾", () => panelMenuOpen = !panelMenuOpen);
         BpmMultiplierBounds = default;
         float statX = WorkspaceStatsBounds.X + 12;
-        if (Document.EnableSliderBpmMultiplier)
+        if (ShowSliderBpm)
         {
             DrawBpmControl(c, new(statX - 6, 87, 184, 30), null);
+            if (WorkspaceStatsWidth < 398) return;
             statX += 190;
         }
         c.Text($"{L.Get("ui.ar")} {Number(Document.ApproachRate)}", statX, rowY, 12, Muted, 48);
@@ -888,11 +905,11 @@ public sealed partial class EditorView
             Item(ShortcutMenuLabel(L.Get("history.revertSave") + "  Ctrl+L", "rollback"), RequestPreviousSave, WorkspaceSession is not null && !VersionHistoryBusy);
             Item(L.Get("history.togglePointCurve"), TogglePointCurve, SelectedTrack is not null && anchorSelection.Count == 1 && draftTrack == Guid.Empty && !notesLocked);
             Item(ShortcutMenuLabel(L.Get("ui.deleteMenu"), "delete"), DeleteSelection, selection != Guid.Empty);
-            Item(ShortcutMenuLabel(L.Get("editor.command.reverseSelection") + "  Ctrl+G", "reverse"), ReverseSelection, CanCopySelection && !notesLocked);
-            Item(ShortcutMenuLabel(L.Get("rotation.title") + "  Ctrl+Shift+R", "rotate"), OpenRotation, CanCopySelection && !notesLocked);
+            Item(ShortcutMenuLabel(L.Get("editor.command.reverseSelection") + "  Ctrl+G", "reverse"), ReverseSelection, CanCopyObjects && !notesLocked);
+            Item(ShortcutMenuLabel(L.Get("rotation.title") + "  Ctrl+Shift+R", "rotate"), OpenRotation, CanCopyObjects && !notesLocked);
             Item(L.Get("editor.command.reversePath"), ReverseSelectedPath, SelectedTrack is not null && ClipboardInteractionReady && !notesLocked);
             Item(L.Get("ui.splitMenu"), SplitSelected, SelectedTrack is not null && draftTrack == Guid.Empty);
-            Item(ShortcutMenuLabel(L.Get("ui.cutMenu"), "cut"), () => CutSelection(), CanCopySelection);
+            Item(ShortcutMenuLabel(L.Get("ui.cutMenu"), "cut"), () => CutSelection(), CanCopyObjects);
             Item(ShortcutMenuLabel(L.Get("ui.copyMenu"), "copy"), () => CopySelection(), CanCopySelection || CanCopyTimestamp);
             Item(ShortcutMenuLabel(L.Get("ui.pasteMenu"), "paste"), RequestClipboardPaste, ClipboardInteractionReady && (CanPasteSelection || RequestPasteObjects is not null));
             if (CanEditBananas) Item(ShortcutMenuLabel(L.Get("bananaEdit.title") + "  Ctrl+F", "bananaEdit"), OpenBananaEdit, !notesLocked);

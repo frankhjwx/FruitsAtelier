@@ -68,6 +68,7 @@ public sealed partial class EditorView
     public void ToggleOsuCanvas()
     {
         CancelInteraction();
+        ClearAspireBrush();
         IsOsuCanvas = !IsOsuCanvas;
         Select(Guid.Empty);
         StatusMessage = L.Get(IsOsuCanvas ? "osu.canvasActive" : "osu.catchCanvasActive");
@@ -113,6 +114,7 @@ public sealed partial class EditorView
     {
         if (!IsOsuCanvas || TimingPageVisible || !plot.Contains(x, y) && !OsuSpacingBounds.Contains(x, y) && !OsuDefaultSvBounds.Contains(x, y)) return false;
         if (notesLockFlyout && notesLockFlyoutBounds.Contains(x, y)) return false;
+        if (comboFlyout && comboFlyoutBounds.Contains(x, y)) return false;
         if (distanceSnapFlyout && distanceSnapFlyoutBounds.Contains(x, y)) return false;
         if (menu >= 0) return false;
         if (contextItems.Count > 0)
@@ -204,7 +206,7 @@ public sealed partial class EditorView
         }
         if (tool == Tool.Slider)
         {
-            osuDraftSlider ??= new ImportedSlider { TimeMs = OsuPlacementTime, X = point.X, Y = point.Y, PreserveNativeGeometry = true, BpmMultiplier = Document.EnableSliderBpmMultiplier ? Document.DefaultSliderBpmMultiplier : 1, SliderVelocityMultiplier = LibrarySettings.OsuSliderDefaultSv };
+            osuDraftSlider ??= new ImportedSlider { TimeMs = OsuPlacementTime, X = point.X, Y = point.Y, PreserveNativeGeometry = true, BpmMultiplier = PlacementBpmMultiplier, SliderVelocityMultiplier = LibrarySettings.OsuSliderDefaultSv };
             osuDraftSlider.ControlPoints.Add(new(point.X, point.Y));
             osuDraftPointer = point;
             StatusMessage = L.Get("osu.sliderDraft"); return true;

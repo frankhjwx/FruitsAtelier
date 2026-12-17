@@ -94,6 +94,34 @@ interactions with native rendering in English and Chinese, two window sizes and
 96/144/192 DPI. F6 row navigation is covered by `--timing-feedback-check` and the
 native `--timing-clipboard-render-check`.
 
+## Windows testplay latency
+
+- `App.Tests --testplay-latency-check` covers device-time judgement, buffer
+  compensation, speed, pause, resume, the Optimal default on fresh and upgraded
+  settings, saved Compatibility overrides, output fallback and input timing.
+- `App.Tests --ui-scale-check` verifies that only new installations default to
+  Low latency in General. The native `--render-check` verifies that workspace
+  polling requests idle repaints without bypassing the DXGI wait during drawing.
+- `Audio.Tests --hitsound-check` exercises period bounds and stereo resampling.
+  `Audio.Tests --live-testplay-check` collects the initial music device enumerator,
+  opens live output, seeks during testplay and checks that editor playback resumes
+  after live output closes. It uses silent PCM and checks endpoint callbacks or
+  reports why the device requires compatibility.
+- `FruitsAtelier.App.exe --render-check --testplay-latency-check` opens a temporary
+  silent synthetic testplay window. The native message pump cycles through the
+  five modes and returns to Compatibility. Compare successful submissions per
+  second and P50/P95/P99 intervals in `artifacts/logs/editor.log`. Run with the
+  window visible. The counts exclude rejected frames and do not measure scanout.
+  Repeat with the target monitor, resolution and driver. For actual music and
+  input traces see [audio diagnostics](AUDIO-DIAGNOSTICS.txt).
+- `FruitsAtelier.App.exe --render-check --testplay-restore-check` runs Optimal
+  before and after minimizing the editor and after sending it behind other
+  windows. It posts 40 alternating movement presses and releases per phase
+  to the testplay thread, checks movement and stopping, and logs processing
+  and submission times. This synthetic check excludes physical input, audio,
+  desktop composition and display scanout. Window stacking alone does not
+  guarantee that other windows fully cover the editor.
+
 ## Artifact lifetime
 
 Keep task-generated outputs under ignored `artifacts/`. After a feature is
@@ -156,8 +184,11 @@ On Windows, `FruitsAtelier.App --render-check --paint-recovery-check` exercises 
 paint, repeated polling and rendering failures, and an unavailable renderer. It
 verifies bounded error reporting, recovery-copy reopening and explicit retry,
 shortcut callback failures, modal message reentry, frame-wait failures and the
-message-reader fallback, including input reentry during playback cleanup;
-copies are stored under `artifacts/tests/paint-recovery`. These injected failures
+message-reader fallback, including input reentry during playback cleanup.
+Native render checks isolate synthetic shortcuts from physical modifier keys.
+The recovery check verifies that Home invokes the failing seek callback exactly
+once before checking the recovery screen. Copies are stored under
+`artifacts/tests/paint-recovery`. These injected failures
 test recovery boundaries independently of any particular malformed input file.
 The native check also verifies that a throwing thumbnail decoder is negatively
 cached, releases worker capacity and disposes a late result after cache retirement.
@@ -554,10 +585,12 @@ and initial page preparation time and managed allocations against a catalog copy
 `App.Tests --library-organization-check` checks field sorting, collapsed group
 paging, historical source-file dates, collection creation/rename/removal, membership drafts,
 restart restoration, content isolation web-link click isolation, compact default-collapsed groups, cached reordering and successful-open visit recording in English
-and Chinese at compact and wide sizes. It also runs the favourites regression.
+and Chinese at compact and wide sizes. It also checks favourites and source set
+deletion, including filtered difficulty counts, cancellation, changed files,
+new project associations, recycling failures and scoped index refresh.
 `FruitsAtelier.App.exe --render-check --library-organization-render-check` opens
-native windows and captures grouping, sorting, collection membership and recent
-visits at 980×620 and 1440×900 with 96/144/192 DPI in both languages under
+native windows and captures grouping, sorting, collection membership, recent
+visits and the source deletion prompt at 980×620 and 1440×900 with 96/144/192 DPI in both languages under
 `artifacts/tests/library-organization-native`.
 
 `App.Tests --my-maps-check` checks exact case-sensitive mapper filtering, multiple
@@ -1106,7 +1139,7 @@ The repository contains synthetic format fixtures, older `.catchproj` compatibil
 
 - The two real-beatmap checks enabled by default in Formats need external beatmaps under `artifacts/beatmaps`. `--skip-external-fixtures` skips them and is used by CI and Mac scripts.
 - Core's `--fixtures` option enables additional real-beatmap checks.
-- A full Windows `Audio.Tests` run needs a default audio device and MP3 fixtures under `artifacts/beatmaps`. `--recovery-check` runs only injected output-failure checks; `--lifecycle-check` runs only playback lifecycle checks.
+- A full Windows `Audio.Tests` run needs a default audio device and two MP3 fixtures under `artifacts/beatmaps`. To exercise parallel loading, use two-minute or longer MPEG-1 Layer III tracks on a machine with at least four logical processors. The suite compares all PCM bytes against continuous decoding before checking seeks. `--recovery-check` runs only injected output-failure checks. `--lifecycle-check` runs only playback lifecycle checks.
 - Tests using a specific default skin or user project depend on uncommitted local files. Check test output for skipped cases.
 
 `App.Tests --hitsound-check` checks sample resolution, preview scheduling and
@@ -1131,6 +1164,8 @@ pause positions with logging enabled, unsupported hitsound format identification
 issue markers without source-path disclosure, live report ZIP export excluding
 map files, bounded queues and byte budgets, limited shutdown waits with stalled
 writers, and continued loading when the diagnostic destination cannot be written.
+It also checks ordinary editor log rotation across restarts, UTF-8 byte limits,
+oversized legacy logs and queue pressure while the writer is stalled.
 It uses an injected output and does not play sound. To capture real-device lifecycle
 checks, set `FRUITSATELIER_AUDIO_DIAGNOSTICS=1` before running `--lifecycle-check`.
 
@@ -1154,7 +1189,9 @@ still blocked, so background cleanup cannot extend playback after window closure
 
 `FruitsAtelier.App.exe --render-check --workspace-save-render-check` verifies the
 once-per-project Songs export offer and repeated saves after reopening, in English
-and Chinese at two window sizes. Its workspace fixtures stay under `artifacts/`.
+and Chinese at two window sizes. It checks the persisted offer flag and waits for
+both save completion and opening media before checking for another prompt.
+Its workspace fixtures stay under `artifacts/`.
 
 `FruitsAtelier.App.exe --render-check --library-opening-render-check` holds the
 workspace project gate while a library open is pending. It verifies native
@@ -1285,6 +1322,14 @@ switches, control insertion/deletion and undo through editor input.
 
 After changing input or drawing, manually check affected operations, language switching, window resizing, and file dialogs. Additional coverage is still needed for physical Windows window/audio behavior, Intel Mac, cross-display DPI, Mac MP3, and stable-client comparisons.
 
+## Automatic New Combo
+
+Run `App.Tests --auto-nc-check` for beat and multi-measure grouping, slider boundaries,
+Stream offsets, selection changes, Q overrides, colour preferences, undo/redo
+and project and .osu roundtrips. On Windows, run
+`FruitsAtelier.App.exe --render-check --auto-nc-render-check` for the NC flyout
+and dialog in English and Chinese at 96, 144 and 192 DPI.
+
 ## Editing performance benchmark
 
 `App.Tests --imported-curve-range-check` compares imported-body line commands with
@@ -1367,10 +1412,16 @@ edit workload; it does not reproduce wall-clock aging, device scheduling or GPU 
 
 Windows builds automatically aggregate UI performance into `editor.log`. Every
 five seconds with processed window messages, an interval containing a sample of
-at least 16 ms is written; fast-only intervals are discarded. Shutdown flushes the
-remaining interval. Counters use fixed storage and do not write per input or frame.
+at least 16 ms or a submitted testplay input transition is written. Shutdown
+flushes the remaining interval. Counters use fixed storage and do not write per input or frame.
 Logs live in `artifacts/logs` for repository builds and
 `%LOCALAPPDATA%/FruitsAtelier/logs` for distributed builds.
+The background writer keeps `editor.log`, `editor.log.1` and `editor.log.2`
+in newest-to-oldest order, up to 5 MiB each. It rotates before a record would
+exceed the limit and drops individual records larger than the limit. On first
+write to an oversized legacy log, it archives recent lines within the last
+5 MiB and starts a fresh log. Opt-in [audio captures](AUDIO-DIAGNOSTICS.txt)
+have separate per-run limits.
 
 `UI performance` reports count, average, maximum, and count at or above 16 ms for
 input queue age, input dispatch (including title updates), audio/update polling,
@@ -1385,6 +1436,14 @@ an application-side latency estimate, not physical input-to-display latency.
 Queue ages use the coarse Win32 message clock; coalesced mouse messages and modal
 dialogs can affect these measurements. Native modal message loops are not sampled
 by the main input-dispatch counter.
+
+`TestplayPressToSubmit` and `TestplayReleaseToSubmit` start at Raw Input dispatch
+on the gameplay thread and end at the first successful application submission
+carrying the transition. Only the latest transition in a snapshot is counted.
+These counters exclude hardware and OS input queue delay, desktop composition
+and physical scanout. The first snapshot may precede visible movement.
+Window minimize/restore events are logged separately. The foreground and
+minimized fields describe the window at report time.
 
 Each report includes the slowest dispatched input message ID, process-wide GC
 collection deltas, and the editor state/object counts **at report time**. Startup
@@ -1882,20 +1941,52 @@ window and exercises cancellation at its supported sizes and DPI scales.
 
 ## Aspire BPM multiplier checks
 
+`App.Tests --experimental-snap-check` verifies that Aspire defaults to off
+and its saved state survives reloading settings. `App.Tests --aspire-check`
+covers applying and cancelling the preference with existing DTB paths,
+the Catch palette, DTB gap, distribution, Medium defaults, fixed spacing,
+Pen, Legacy and Freehand corridors, four side
+fills across red lines, grouped selection, inspector edits, break, copy,
+project persistence, corridor handles, control insertion, red segment
+boundaries, intersecting cuts, restored cells, empty rectangles,
+independent cut selection, whole-path dragging, path widths and deletion,
+copying paths within and between grids, overlapping duplicates, grid
+corner resizing in both tools, grid spacing and width changes across
+intersecting cuts, edge scrolling and time navigation,
+brush edits, grid membership during asynchronous
+droplet refresh, simultaneous slider export, dodge routing, gesture
+cancellation, free and snapped fills with canvas snap off,
+shared Draw selection across disconnected contours and saved groups,
+layer removal, anchor insertion and deletion, persistent
+fill and erase brushes, cross-layer erasure, coarse and fine spacing
+adjustments, mask views and edits after deleting the source image,
+history and exported red timing in English and Chinese.
+`--aspire-performance` compares regular placement, DTB rows and curved
+corridors on a mixed map with preview open. It measures cold load, route
+preparation, warm pointer and recording-canvas work, commit, the first
+following paint, dragging a corridor anchor and bending a fill. It also measures
+pointer dispatch and painting while moving a 2,048-point brush stroke
+across a 4,096-cell grid.
+
 `Core.Tests --slider-bpm-check` checks presets and custom multipliers, unchanged
 FSlider targets and native geometry, independent neighbour timing, equal-BPM
 coalescing, red/green public properties including hitsound overrides, export
 read-back, cache invalidation, conflicting heads, schema 47/48 persistence,
 representation conversion, undo and invalid or unreachable multipliers.
 `App.Tests --slider-bpm-check` covers English/Chinese preset and Custom input,
-creation defaults, inspector changes, undo/redo and red-line visibility with SV
-hidden. Both checks also run in their full suites.
+creation defaults, inspector changes, undo/redo, red-line visibility with SV
+hidden and standard editing on a difficulty with saved multipliers.
+Both checks also run in their full suites.
 `App.Tests --slider-bpm-performance` compares small and 1,000-slider documents
 with the feature disabled/enabled, reporting cold preparation and warm pointer
 plus recording-canvas frame CPU time and allocation. Native presentation is excluded.
 `FruitsAtelier.App --render-check --slider-bpm-render-check` launches the native
-Windows renderer, operates the default multiplier input and captures settings,
-menus and inspector at narrow and ordinary window sizes under
+Windows renderer, checks the standard palette before opt-in, enables Aspire
+in Experimental settings, exercises the palette and default multiplier input,
+and captures DTB rows, corridors, inspector, grid tools, cut controls,
+pasted paths, whole-path and brush previews, editable outlines, the mask
+dialog and placed image controls,
+settings and menus at narrow and ordinary window sizes under
 `artifacts/tests/slider-bpm/native`.
 
 `App.Tests --library-cold-existing-check` scans the currently selected Songs directory into a new temporary index, pauses the full scan before completion, and verifies names and drawing, including a cards-only startup preview. It reads source files without modifying them.

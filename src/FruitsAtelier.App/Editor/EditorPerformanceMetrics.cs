@@ -9,7 +9,8 @@ public enum EditorPerformanceStage
     InputQueue, InputDispatch, Poll, PrepareFrame, ViewRender, Submit, Frame,
     ConversionCheck, ConversionRebuild, ExportReadback, InputToSubmit, EndDraw, Present,
     MessageDispatch, MessageWait, FrameWait, FrameGap, LogWrite,
-    DifficultyAdd, HitsoundPreload, AudioReset, WorkspaceExportPlan, WorkspaceExportSave, WorkspaceExportReload
+    DifficultyAdd, HitsoundPreload, AudioReset, WorkspaceExportPlan, WorkspaceExportSave, WorkspaceExportReload,
+    TestplayPressToSubmit, TestplayReleaseToSubmit
 }
 
 // UI-thread counters; recording never allocates or writes to disk.
@@ -40,7 +41,8 @@ public sealed class EditorPerformanceMetrics
     {
         bool slow = samples.Any(s => s.Slow > 0);
         string? result = null;
-        if (slow)
+        if (slow || samples[(int)EditorPerformanceStage.TestplayPressToSubmit].Count > 0 ||
+            samples[(int)EditorPerformanceStage.TestplayReleaseToSubmit].Count > 0)
         {
             var text = new StringBuilder("UI performance (ms; count/avg/max/>=16):");
             foreach (var stage in Enum.GetValues<EditorPerformanceStage>())

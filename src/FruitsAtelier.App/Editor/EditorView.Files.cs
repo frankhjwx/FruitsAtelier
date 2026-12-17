@@ -55,7 +55,7 @@ public sealed partial class EditorView
         if (MapTemplatesVisible) CloseMapTemplates(false);
         ClearFadReview();
         copiedPatternText = null; pendingPatternPaste = null; pendingPatternImport = null;
-        objectClipboard = null; clipboardDifficulty = null; ObjectClipboardText = "";
+        objectClipboard = null; copiedCut = null; clipboardDifficulty = null; ObjectClipboardText = "";
         hitsoundingNotesClipboard = null; hitsoundingCopiedNotes = []; hitsoundingClipboardContainsNotes = false;
         foreach (var difficulty in project.Difficulties) WorkspaceTimingSynchronization.NormalizeDocument(difficulty.Document);
         CancelLegacyDropletRefresh();
@@ -67,7 +67,7 @@ public sealed partial class EditorView
         CloseMapsetVerifier();
         CloseHitsoundCopier();
         CloseSongSetup();
-        CloseTimingSetup(); TimingPageVisible = false;
+        CloseTimingSetup(); TimingPageVisible = false; timingApplyAll = false; timingBatch = null;
         collaborationField = collaborationError = "";
         collaborationSyncObjectSounds = true;
         CloseCollaborationReport();
@@ -404,7 +404,7 @@ public sealed partial class EditorView
 
     public bool PrepareFileOperation(bool allowDifficultySave = false)
     {
-        if (MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
+        if (MaskEditorVisible || MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
         if (ErrorVisible) return false;
         if (MapTemplatesVisible || addDifficultyConfirmation || nativeDifficultyConflict is not null) return false;
         if (CollaborationBusy) return false;
@@ -417,7 +417,7 @@ public sealed partial class EditorView
         if (difficultySaveTask is not null && !allowDifficultySave) { NotifySynchronizationBlocked(); return false; }
         if (workspaceSaveTask is not null || syncCommitTask is not null) { NotifySynchronizationBlocked(); return false; }
         if (VersionHistoryVisible || SynchronizationVisible) return false;
-        if (librarySettingsOpen || HitsoundCopierVisible || SongSetupVisible || DistanceSnapDialogVisible || TimingModal || RotationVisible) return false;
+        if (librarySettingsOpen || HitsoundCopierVisible || SongSetupVisible || ComboDialogVisible || DistanceSnapDialogVisible || TimingModal || RotationVisible) return false;
         if (!CommitTimingField()) return false;
         if (SliderMultiplierValidationBusy)
         { StatusMessage = L.Get("timing.sliderMultiplierChecking"); return false; }

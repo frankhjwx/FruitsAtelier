@@ -27,6 +27,8 @@ public sealed partial class EditorView
                 return default;
             RefreshSelectionBounds();
             if (selectionMapBounds is not { } bounds) return default;
+            if (SelectedDtb() is { Kind: DtbKind.Grid or DtbKind.Shape } grid && dtbFrames.TryGetValue(grid.Group, out var frame))
+                return GridFrame(frame);
             var a = Screen(new(bounds.Start, bounds.Left));
             var b = Screen(new(bounds.End, bounds.Right));
             float left = a.X, right = b.X;
@@ -92,7 +94,7 @@ public sealed partial class EditorView
     private static Rect SelectionScaleHandle(Rect bounds, int side)
         => new((side < 0 ? bounds.X : bounds.Right) - 9, bounds.Y + bounds.Height / 2 - 12, 18, 24);
 
-    public bool SelectionScaleCursor => !notesLocked && !LibraryVisible && !ExportVisible && !ErrorVisible
+    public bool SelectionScaleCursor => !notesLocked && SelectedDtb()?.Kind is not (DtbKind.Grid or DtbKind.Shape) && !LibraryVisible && !ExportVisible && !ErrorVisible
         && !DiscardConfirmationVisible && !SliderDialogVisible && !TimeJumpVisible && menu < 0
         && (drag == DragKind.Objects && selectionScaleSide != 0
             || drag == DragKind.None && plot.Contains(mouseX, mouseY) && SelectionTransformBounds is { Width: > 0 } bounds
@@ -101,8 +103,9 @@ public sealed partial class EditorView
     private void DrawSelectionTransform(ICanvas c, bool background)
     {
         var bounds = SelectionTransformBounds;
-        if (bounds.Width <= 0) return;
+        if (bounds.Width <= 0 || SelectedDtb()?.Kind == DtbKind.Shape) return;
         if (background) { c.Fill(bounds, SelectionTransformColour, opacity: .10f); return; }
+        if (SelectedDtb()?.Kind == DtbKind.Grid) return;
         c.Stroke(bounds, SelectionTransformColour, 1.5f);
         for (int side = -1; side <= 1; side += 2)
         {
@@ -132,7 +135,7 @@ public sealed partial class EditorView
         if (notesLocked) return false;
         var bounds = SelectionTransformBounds;
         if (bounds.Width <= 0) return false;
-        int side = SelectionScaleHandle(bounds, -1).Contains(x, y) ? -1
+        int side = SelectedDtb()?.Kind is DtbKind.Grid or DtbKind.Shape ? 0 : SelectionScaleHandle(bounds, -1).Contains(x, y) ? -1
             : SelectionScaleHandle(bounds, 1).Contains(x, y) ? 1 : 0;
         if (side == 0 && TryBeginSelectedSliderObjectDrag(x, y, requireSelectedFruit: true)) return true;
         if (HitSelectedSliderControl(x, y)) return false;
@@ -161,6 +164,8 @@ public sealed partial class EditorView
         factor = Math.Min(factor, selectionScaleMaximum);
         double Position(double value) => fixedX + (value - fixedX) * factor;
         MapPoint Offset(MapPoint value) => new(value.TimeMs, value.X * factor);
+        foreach (var (source, target) in dragGrids)
+            target.TransformFrom(source, t => t, Position, factor);
         foreach (var source in objectDragStart!.Fruits.Where(f => objectSelection.Contains(f.Id)))
             dragFruits[source.Id].X = Position(source.X);
         foreach (var source in objectDragStart.Tracks.Where(t => objectSelection.Contains(t.Id)))

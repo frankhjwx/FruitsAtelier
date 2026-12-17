@@ -20,16 +20,18 @@ internal static class LibraryFavouriteRenderCheck
             {
                 L.SetLanguage(locale);
                 string root = Path.GetFullPath(Path.Combine("artifacts", "tests", "favourites-native", Guid.NewGuid().ToString()));
-                WorkspaceProject.Create(root, BeatmapProject.FromDocuments([new MapDocument { Name = "Favourite card", IsDemo = false }]), "");
+                var map = new MapDocument { Name = "Favourite card", IsDemo = false };
+                SongSetup.Set(map, "Metadata", "Creator", "Local mapper");
+                WorkspaceProject.Create(root, BeatmapProject.FromDocuments([map]), "");
                 var view = new EditorView(false);
-                view.InitializeLibrary(true, new LibrarySettings { Workspace = root }); Wait();
-                Click(40, 150); Wait();
+                view.InitializeLibrary(true, new LibrarySettings { Workspace = root, MapperUsernames = ["Local mapper"] }); Wait(0);
+                Click(40, 150); Wait(1);
                 view.PointerDown(320, width < 1188 ? 222 : 190, 2, false, false); Paint();
-                Click(340, width < 1188 ? 242 : 210); Wait();
-                Click(40, 196); Wait();
+                Click(340, width < 1188 ? 242 : 210); Wait(1);
+                Click(40, 196); Wait(1);
                 if (view.LibrarySetTotal != 1) throw new InvalidOperationException("Native favourite category did not show its card.");
                 view.PointerDown(320, width < 1188 ? 222 : 190, 2, false, false); Paint();
-                Click(340, width < 1188 ? 242 : 210); Wait();
+                Click(340, width < 1188 ? 242 : 210); Wait(0);
                 if (view.LibrarySetTotal != 0 || view.IsDirty) throw new InvalidOperationException("Native favourite removal did not clear the list without content edits.");
                 view.CloseLibrary();
                 AppLog.Write($"Library favourites native check passed: {locale}, {width}x{height}, context action, star rendering and category removal.");
@@ -39,12 +41,12 @@ internal static class LibraryFavouriteRenderCheck
                 {
                     view.PointerDown(x, y, 0, false, false); view.PointerUp(x, y, 0); Paint();
                 }
-                void Wait()
+                void Wait(int expected)
                 {
                     for (int i = 0; i < 400; i++)
                     {
                         Paint();
-                        if (i > 80 && !view.LibraryLoading) return;
+                        if (!view.LibraryLoading && view.LibrarySetTotal == expected) return;
                         Thread.Sleep(10);
                     }
                     throw new InvalidOperationException("Native favourite library did not settle.");

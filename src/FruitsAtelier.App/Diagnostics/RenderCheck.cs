@@ -120,9 +120,10 @@ internal static class RenderCheck
                 throw new InvalidOperationException("Animated text retained unbounded native layouts.");
         }
         canvas.Begin();
-        canvas.Text("NC", 10, 10, 11, 0xFFFFFF, 64);
+        string nc = FruitsAtelier.Localization.Strings.Get("tools.newComboAbbreviation");
+        canvas.Text(nc, 10, 10, 11, 0xFFFFFF, 64);
         int builds = canvas.TextLayoutBuildCount;
-        for (int i = 0; i < 512; i++) canvas.TextOpacity("NC", 10 + i % 16, 10 + i / 16, 11, (uint)i, 64, false, .5f);
+        for (int i = 0; i < 512; i++) canvas.TextOpacity(nc, 10 + i % 16, 10 + i / 16, 11, (uint)i, 64, false, .5f);
         canvas.End();
         if (canvas.TextLayoutBuildCount != builds)
             throw new InvalidOperationException("Dense labels rebuilt text layouts when only position, colour or opacity changed.");
@@ -134,7 +135,13 @@ internal static class RenderCheck
     private static void CheckTimingSetup(D2DCanvas canvas, EditorView view, int width, int height)
     {
         string language = FruitsAtelier.Localization.Strings.Language;
-        string? audioPath = view.Document.AudioPath;
+        var project = view.CaptureProject();
+        // The Apply check needs a slider whose playable events survive SV compensation exactly.
+        var map = new MapDocument { DurationMs = 10000, SliderMultiplier = 1.4 };
+        var slider = new ImportedSlider { TimeMs = 1000, X = 100, Y = 192, PathType = 'L', PixelLength = 140 };
+        slider.ControlPoints.AddRange([new(100, 192), new(240, 192)]);
+        map.ImportedSliders.Add(slider);
+        view.LoadDocument(map); view.CloseLibrary();
         var decoder = view.RequestWaveform;
         view.Document.AudioPath = "render-waveform.wav";
         var peaks = Enumerable.Range(0, 12000).Select(i => (float)(.15 + .65 * Math.Abs(Math.Sin(i * .007)))).ToArray();
@@ -167,7 +174,7 @@ internal static class RenderCheck
                 var opening = Stopwatch.StartNew();
                 while (view.LibraryOpening && opening.ElapsedMilliseconds < 10000) { Thread.Sleep(1); Paint(); }
                 if (view.LibraryOpening) throw new InvalidOperationException("Timing fixture media preparation timed out.");
-                view.KeyDown(114, false, false); Paint();
+                view.KeyDown(114, false, false); view.KeyUp(114); Paint();
                 if (!view.TimingPageVisible) throw new InvalidOperationException("F3 failed to open timing page.");
                 var svRow = view.TimingSliderVelocityLinkBounds;
                 if (svRow.Bottom > height || view.TimingFields.Any(f => f.Key == "page.sliderMultiplier"))
@@ -232,7 +239,7 @@ internal static class RenderCheck
         }
         finally
         {
-            view.Document.AudioPath = audioPath; view.RequestWaveform = decoder;
+            view.LoadProject(project); view.CloseLibrary(); view.RequestWaveform = decoder;
             FruitsAtelier.Localization.Strings.SetLanguage(language); Paint();
         }
     }
@@ -389,10 +396,13 @@ internal static class RenderCheck
         var updateStatus = view.UpdateStatus;
         int[] volumes = [view.LibrarySettings.MasterVolume, view.LibrarySettings.SongVolume, view.LibrarySettings.HitsoundVolume];
         double startupDelay = view.LibrarySettings.TestplayStartupDelaySeconds;
+        var mods = view.LibrarySettings.TestplayMods;
+        var layout = view.CaptureDockLayouts();
         string language = FruitsAtelier.Localization.Strings.Language;
         try
         {
             view.LibrarySettings.TestplayStartupDelaySeconds = 0;
+            view.LibrarySettings.TestplayMods = CatchMods.None;
             view.RequestTogglePlayback = () => { }; view.RequestPausePlayback = () => { };
             view.RequestSeek = _ => { }; view.RequestHitsound = _ => { };
             view.RequestAuditionHitsound = _ => { };
@@ -406,7 +416,7 @@ internal static class RenderCheck
                 view.LoadDocument(map); view.CloseLibrary();
                 FruitsAtelier.Localization.Strings.SetLanguage(locale);
                 view.UpdateTransport(1000, 6000, true, false, false, null, null);
-                view.KeyDown(116, false, false);
+                view.KeyDown(116, false, false); view.KeyUp(116);
                 view.UpdateTransport(1001, 6000, true, true, false, null, null);
                 if (!view.IsTestplaying || view.TestplayCombo != 1) throw new InvalidOperationException("Native testplay failed to start or catch fruit.");
                 int channelBefore = (int)typeof(EditorView).GetField("volumeChannel", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
@@ -480,19 +490,25 @@ internal static class RenderCheck
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                 view.KeyDown(65, true, false); view.KeyDown(70, true, true);
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
-                if (!view.StreamDialogVisible) throw new InvalidOperationException("Native stream dialog did not open.");
-                view.KeyDown(39, false, false); view.KeyDown(13, false, false);
+                var snap = view.StreamSnapBounds;
+                if (view.StreamDialogVisible || snap.Width <= 0) throw new InvalidOperationException("Native stream dock did not open.");
+                float snapX = snap.X + 7 + (snap.Width - 62) / 3;
+                view.PointerDown(snapX, snap.Y + 16, 0, false, false);
+                view.PointerUp(snapX, snap.Y + 16, 0);
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
-                if (view.StreamDialogVisible || view.Document.Tracks[0].StreamSnapDivisor != 5)
-                    throw new InvalidOperationException("Native stream confirmation failed.");
+                if (view.Document.Tracks[0].StreamSnapDivisor != 5)
+                    throw new InvalidOperationException("Native stream snap change failed.");
                 view.KeyDown(65, true, false); view.OpenStackDialog();
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
-                if (!view.StreamDialogVisible) throw new InvalidOperationException("Native stack dialog did not open.");
+                if (view.StackGraphBounds.Width <= 0) throw new InvalidOperationException("Native stack dock did not open.");
+                view.Wheel(snap.X + 10, snap.Y + 16, -2400, false);
+                canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                 var graph = view.StackGraphBounds;
                 view.PointerDown(graph.X + graph.Width * .25f, graph.Bottom - graph.Height * 24 / 32, 0, false, false);
                 view.PointerMove(graph.X + graph.Width * .3f, graph.Bottom - graph.Height * .5f, false, false);
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                 view.PointerUp(graph.X + graph.Width * .3f, graph.Bottom - graph.Height * .5f, 0);
+                canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                 var numeric = view.StackDistanceFieldBounds;
                 view.PointerDown(numeric.X + 10, numeric.Y + 12, 0, false, false);
                 view.PointerUp(numeric.X + 10, numeric.Y + 12, 0);
@@ -506,17 +522,19 @@ internal static class RenderCheck
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                 view.KeyDown(65, true, false); view.OpenStackDialog();
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
-                var fruitPreview = view.StackPreviewBounds;
-                var editedFruit = view.Conversion.Objects[2];
-                double stackStart = view.Document.Tracks[0].Nodes[0].TimeMs;
-                float previewContentWidth = (float)((fruitPreview.Width - 12) / (1 + 2 * CatchSize.FruitRadius(view.Document.CircleSize) / 512));
-                float fruitPadding = (float)(CatchSize.FruitRadius(view.Document.CircleSize) / 512 * previewContentWidth) + 2;
-                float fruitX = fruitPreview.X + 2 + fruitPadding + (float)(editedFruit.X / 512) * previewContentWidth;
-                float fruitY = fruitPreview.Bottom - fruitPadding - (float)((editedFruit.TimeMs - stackStart) * CatchScrollTiming.PixelsPerMs(view.Document.ApproachRate, previewContentWidth));
-                view.PointerDown(fruitX, fruitY, 0, false, false);
-                view.PointerMove(fruitX + 12, fruitY - 20, false, false);
+                view.UpdateTransport(1000, 6000, true, false, false, null, null);
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
-                view.PointerUp(fruitX + 12, fruitY - 20, 0); view.KeyDown(13, false, false);
+                var editedFruit = view.Conversion.Objects[2];
+                var playfield = view.PlayfieldBounds;
+                float fruitX = playfield.X + (float)editedFruit.X / 512 * playfield.Width;
+                float fruitY = view.CanvasPlotBounds.Bottom - (float)((editedFruit.TimeMs - view.ViewStartMs) * view.PixelsPerMs);
+                view.PointerDown(fruitX, fruitY, 0, false, false); view.PointerUp(fruitX, fruitY, 0);
+                canvas.Begin(); view.Render(canvas, width, height); canvas.End();
+                view.PointerDown(fruitX, fruitY, 0, false, false);
+                view.PointerMove(fruitX + 32, fruitY, false, false);
+                canvas.Begin(); view.Render(canvas, width, height); canvas.End();
+                view.PointerUp(fruitX + 32, fruitY, 0);
+                canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                 if (view.Document.Tracks[0].Stack!.FruitAdjustments.Count != 1
                     || view.Conversion.Objects[2].TimeMs != editedFruit.TimeMs)
                     throw new InvalidOperationException("Native individual stack fruit drag failed.");
@@ -548,21 +566,29 @@ internal static class RenderCheck
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                 view.PointerDown(width - 160, 20, 0, false, false); view.PointerUp(width - 160, 20, 0);
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
-                view.PointerDown(view.SettingsBounds.X + 40, view.SettingsBounds.Y + 286, 0, false, false);
-                view.PointerUp(view.SettingsBounds.X + 40, view.SettingsBounds.Y + 286, 0);
-                canvas.Begin(); view.Render(canvas, width, height); canvas.End();
+                void Click(float x, float y)
+                {
+                    view.PointerDown(x, y, 0, false, false); view.PointerUp(x, y, 0);
+                    canvas.Begin(); view.Render(canvas, width, height); canvas.End();
+                }
+                var settings = view.SettingsBounds;
+                float categoryStep = Math.Min(48, (settings.Height - 108) / 10);
+                Click(settings.X + 40, settings.Y + 96 + 4 * categoryStep);
+                var movement = view.TestplayBindingBounds(0);
+                Click(movement.X + 10, movement.Y + 12);
+                if (!view.CapturingShortcut) throw new InvalidOperationException("Native binding capture did not open.");
                 foreach (int binding in new[] { 186, 222, 219, 221, 8, 17, 18, 96, 111, 121 })
                 {
-                    view.PointerDown(view.SettingsBounds.X + 238, view.SettingsBounds.Y + 200, 0, false, false);
-                    view.PointerUp(view.SettingsBounds.X + 238, view.SettingsBounds.Y + 200, 0);
-                    if (!view.CapturingTestplayKey) throw new InvalidOperationException("Native binding capture did not open.");
                     var down = new Native.Message { Window = window, Id = binding is 18 or 121 ? 0x0104u : 0x0100u, WParam = (nuint)binding };
                     Native.DispatchMessage(ref down);
-                    if (view.CapturingTestplayKey) throw new InvalidOperationException($"Native key {binding} did not bind.");
                     var up = new Native.Message { Window = window, Id = down.Id + 1, WParam = (nuint)binding };
                     Native.DispatchMessage(ref up);
                     canvas.Begin(); view.Render(canvas, width, height); canvas.End();
+                    if (view.ShortcutCandidate?.Same(ShortcutBinding.From(binding)) != true)
+                        throw new InvalidOperationException($"Native key {binding} did not record.");
                 }
+                Click(width / 2 + 40, height / 2 + 115);
+                if (view.CapturingShortcut) throw new InvalidOperationException("Native shortcut recorder did not close.");
                 view.KeyDown(27, false, false); view.LoadProject(project); view.CloseLibrary();
                 view.OpenVolumeDialog();
                 if (!view.VolumeDialogVisible) throw new InvalidOperationException("Native volume dialog did not open.");
@@ -643,10 +669,9 @@ internal static class RenderCheck
                 view.Document.DistanceSnapRatios.Clear(); view.Document.DistanceSnapRatios.AddRange(dsRatios);
                 view.OpenSettings();
                 canvas.Begin(); view.Render(canvas, width, height); canvas.End();
-                var settings = view.SettingsBounds;
-                foreach (int category in new[] { 0, 1, 2, 3, 4, 5, 6, 7 })
+                foreach (int category in Enumerable.Range(0, 10))
                 {
-                    float sx = settings.X + 40, sy = settings.Y + 96 + category * 48;
+                    float sx = settings.X + 40, sy = settings.Y + 96 + category * categoryStep;
                     view.PointerDown(sx, sy, 0, false, false); view.PointerUp(sx, sy, 0);
                     canvas.Begin(); view.Render(canvas, width, height); canvas.End();
                     if (category == 1)
@@ -699,7 +724,6 @@ internal static class RenderCheck
                 view.PointerDown(restartX, restartY, 0, false, false);
                 view.PointerUp(restartX, restartY, 0);
                 if (!restartPrepared) throw new InvalidOperationException("Update restart from Settings could not prepare saving.");
-                view.KeyDown(27, false, false);
                 view.KeyDown(27, false, false); view.CloseLibrary();
             }
         }
@@ -716,6 +740,8 @@ internal static class RenderCheck
             view.UpdateStatus = updateStatus;
             view.LibrarySettings.MasterVolume = volumes[0]; view.LibrarySettings.SongVolume = volumes[1]; view.LibrarySettings.HitsoundVolume = volumes[2];
             view.LibrarySettings.TestplayStartupDelaySeconds = startupDelay;
+            view.LibrarySettings.TestplayMods = mods;
+            view.LibrarySettings.DockLayouts = layout; view.RestoreDockLayouts();
             view.ApplyAudioVolume();
             FruitsAtelier.Localization.Strings.SetLanguage(language);
         }
@@ -892,6 +918,7 @@ internal static class RenderCheck
                 var slider = new ImportedSlider { TimeMs = 1000, X = 120, Y = 192, PathType = 'L', PixelLength = 280 };
                 slider.ControlPoints.AddRange([new(120, 192), new(400, 192)]);
                 sliderMap.ImportedSliders.Add(slider);
+                ImportedSliderEditing.ConvertToTrack(sliderMap, slider.Id);
                 view.LoadDocument(sliderMap); Paint();
                 view.Wheel(view.CanvasPlotBounds.X, view.CanvasPlotBounds.Bottom, -2400, false, false, true); Paint();
                 var lockButton = view.AssistButtonBounds[6];
@@ -918,7 +945,7 @@ internal static class RenderCheck
                 foreach (bool included in new[] { true, false })
                 {
                     view.PointerDown(235, 20, 0, false, false); view.PointerUp(235, 20, 0); Paint();
-                    view.PointerDown(235, 397, 0, false, false); view.PointerUp(235, 397, 0); Paint();
+                    view.PointerDown(235, 431, 0, false, false); view.PointerUp(235, 431, 0); Paint();
                     if (view.MovementIncludesTinyDroplets != included || !sliderMap.ContentEquals(view.Document))
                         throw new InvalidOperationException("Native tiny movement display toggle failed.");
                 }
@@ -943,25 +970,38 @@ internal static class RenderCheck
             foreach (var size in new[] { (980, 620), (1440, 900) })
             {
                 FruitsAtelier.Localization.Strings.SetLanguage(locale);
-                view.NewProject(); view.CloseLibrary(); view.SaveProject();
                 canvas.Resize(size.Item1, size.Item2, 96);
-                var deadline = Stopwatch.StartNew();
-                while (view.SynchronizationBusy && deadline.Elapsed.TotalSeconds < 15)
-                { canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End(); Thread.Sleep(5); }
-                if (!view.DiscardConfirmationVisible || view.IsDirty || view.WorkspaceSession is null)
+                view.NewProject(); view.CloseLibrary();
+                SaveAndWait();
+                if (!view.DiscardConfirmationVisible || view.WorkspaceSession?.Manifest.SongsExportOfferShown != true)
                     throw new InvalidOperationException("Workspace save did not precede the Songs export offer.");
-                canvas.Resize(size.Item1, size.Item2, 96);
-                canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End();
-                view.KeyDown(27, false, false);
+                view.KeyDown(27, false, false); view.KeyUp(27);
                 if (view.ExportVisible || view.DiscardConfirmationVisible)
                     throw new InvalidOperationException("Dismissing the Songs offer did not finish the workspace save.");
-                view.LoadWorkspace(WorkspaceProject.Open(view.WorkspaceSession.Directory));
-                view.SaveProject();
-                deadline.Restart();
-                while (view.SynchronizationBusy && deadline.Elapsed.TotalSeconds < 15)
-                { canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End(); Thread.Sleep(5); }
-                if (view.SynchronizationBusy || view.ExportVisible || view.DiscardConfirmationVisible || view.IsDirty)
+                var reopened = WorkspaceProject.Open(view.WorkspaceSession.Directory);
+                if (!reopened.Manifest.SongsExportOfferShown)
+                    throw new InvalidOperationException("Workspace did not persist the Songs export offer.");
+                view.LoadWorkspace(reopened);
+                SaveAndWait();
+                if (view.ExportVisible || view.DiscardConfirmationVisible)
                     throw new InvalidOperationException("Saving a reopened workspace repeated the Songs export offer.");
+
+                void SaveAndWait()
+                {
+                    view.SaveProject();
+                    if (!view.SynchronizationBusy) throw new InvalidOperationException("Workspace save did not start.");
+                    var deadline = Stopwatch.StartNew();
+                    // Media preparation also blocks input and shares the confirmation visibility flag.
+                    while (view.SynchronizationBusy || view.LibraryOpening)
+                    {
+                        if (deadline.Elapsed.TotalSeconds >= 15)
+                            throw new TimeoutException("Workspace save or media preparation did not finish.");
+                        canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End();
+                        if (view.ErrorVisible) throw new InvalidOperationException("Workspace save showed an error.");
+                        Thread.Sleep(5);
+                    }
+                    if (view.IsDirty) throw new InvalidOperationException("Workspace save left unsaved changes.");
+                }
             }
         }
         finally
@@ -1170,8 +1210,9 @@ internal static class RenderCheck
                     }
                     Paint(); editor.OpenSettings(); Paint();
                     var r = editor.SettingsBounds;
-                    editor.PointerDown(r.X + 40, r.Y + 96 + 6 * 48, 0, false, false);
-                    editor.PointerUp(r.X + 40, r.Y + 96 + 6 * 48, 0); Paint("off");
+                    var experimental = editor.ExperimentalSettingsBounds;
+                    editor.PointerDown(experimental.X + 8, experimental.Y + 8, 0, false, false);
+                    editor.PointerUp(experimental.X + 8, experimental.Y + 8, 0); Paint("off");
                     editor.PointerDown(r.X + 250, r.Y + 175, 0, false, false);
                     editor.PointerUp(r.X + 250, r.Y + 175, 0); Paint("on");
                     var preserve = editor.PreserveSameTimeObjectsToggleBounds;
@@ -1205,16 +1246,43 @@ internal static class RenderCheck
             foreach (int dpi in new[] { 96, 144, 192 })
             foreach (var size in new[] { (1440, 900), (980, 620) })
             {
-                // The Apply check needs a slider whose playable events survive SV compensation exactly.
-                var map = new MapDocument { DurationMs = 10000, SliderMultiplier = 1.4 };
-                var slider = new ImportedSlider { TimeMs = 1000, X = 100, Y = 192, PathType = 'L', PixelLength = 140 };
-                slider.ControlPoints.AddRange([new(100, 192), new(240, 192)]);
-                map.ImportedSliders.Add(slider);
-                view.LoadDocument(map); view.CloseLibrary();
                 canvas.Resize(size.Item1 * dpi / 96, size.Item2 * dpi / 96, dpi);
                 CheckTimingSetup(canvas, view, size.Item1, size.Item2);
             }
             AppLog.Write("SV/DPB controls passed at all sizes, DPI values and languages.");
+            return;
+        }
+        if (Environment.GetCommandLineArgs().Contains("--auto-nc-render-check"))
+        {
+            string directory = Path.GetFullPath("artifacts/tests/auto-nc/native");
+            Directory.CreateDirectory(directory);
+            foreach (var locale in new[] { "en", "zh-CN" })
+            foreach (int dpi in new[] { 96, 144, 192 })
+            {
+                FruitsAtelier.Localization.Strings.SetLanguage(locale);
+                var editor = new EditorView(false);
+                editor.LoadDocument(new MapDocument()); editor.CloseLibrary();
+                canvas.Resize(980 * dpi / 96, 620 * dpi / 96, dpi);
+                void Paint() { canvas.Begin(); editor.Render(canvas, 980, 620); canvas.End(); }
+                void Click(float x, float y)
+                {
+                    editor.PointerMove(x, y, false, false); Paint();
+                    editor.PointerDown(x, y, 0, false, false);
+                    editor.PointerUp(x, y, 0); Paint();
+                }
+                Paint();
+                var button = editor.AssistButtonBounds[0];
+                editor.PointerMove(button.X + 10, button.Y + 10, false, false); Paint();
+                Click(button.X - 50, button.Y + 16);
+                if (!editor.ComboDialogVisible) throw new InvalidOperationException("NC configuration did not open.");
+                var dialog = editor.ComboDialogBounds;
+                Click(dialog.Right - 54, dialog.Y + 70);
+                TestplayRenderCheck.Capture(canvas, editor, 980, 620, Path.Combine(directory, $"{locale}-{dpi}.bmp"));
+                Click(dialog.Right - 72, dialog.Bottom - 26);
+                if (editor.ComboDialogVisible || editor.Document.AutoCombo?.Enabled != true)
+                    throw new InvalidOperationException("Auto NC was not enabled.");
+            }
+            AppLog.Write("Auto NC configuration passed.");
             return;
         }
         if (Environment.GetCommandLineArgs().Contains("--bookmark-panel-render-check"))
@@ -1282,8 +1350,8 @@ internal static class RenderCheck
             {
                 view.PointerDown(235, 20, 0, false, false); view.PointerUp(235, 20, 0);
                 canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End();
-                view.PointerDown(235, 363, 0, false, false);
-                view.PointerUp(235, 363, 0);
+                view.PointerDown(235, 397, 0, false, false);
+                view.PointerUp(235, 397, 0);
                 if (!view.MovementAnalysisEnabled) throw new InvalidOperationException("Movement analysis menu did not enable connections.");
                 canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End();
             }
@@ -1324,7 +1392,7 @@ internal static class RenderCheck
                 canvas.Begin(); view.Render(canvas, size.Item1, size.Item2); canvas.End();
                 var curve = view.DifficultyCurveGraphBounds;
                 if (!view.DifficultyCurveVisible || curve.Width < 100
-                    || view.DifficultyCurvePanelBounds.Y != 84
+                    || view.DifficultyCurvePanelBounds.Y != 122
                     || view.CanvasPlotBounds.Width < EditorView.MinimumPlayfieldWidth)
                     throw new InvalidOperationException("Difficulty curve sidebar did not fit beside Catch preview.");
                 view.PointerDown(curve.X + curve.Width / 2, curve.Y + 2, 0, false, false);

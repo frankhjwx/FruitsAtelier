@@ -44,14 +44,16 @@ public sealed class EditorHistory
         if (!HasActiveTransaction || version != transactionVersion || !Document.ContentEquals(expected)) return false;
         if (CollaborationSectionEditing.ChangesLockedContent(transactionStart!, prepared)) { Cancel(); return false; }
         Document = prepared;
-        Commit(reconcileBreaks: false);
+        Commit(reconcileContent: false);
         return true;
     }
     public static bool PrepareDetachedCommit(MapDocument before, MapDocument prepared)
     {
         var breaks = OsuTimeline.Breaks(prepared);
-        OsuTimeline.ReconcileBreaks(before, prepared, new ImportedSliderLengthCache());
-        return !breaks.SequenceEqual(OsuTimeline.Breaks(prepared));
+        var lengths = new ImportedSliderLengthCache();
+        bool flagsChanged = AutoComboResolver.Reconcile(before, prepared, lengths);
+        OsuTimeline.ReconcileBreaks(before, prepared, lengths);
+        return flagsChanged || !breaks.SequenceEqual(OsuTimeline.Breaks(prepared));
     }
     public bool TransactionNeedsLegacyDropletRefresh => transactionStart is not null
         && SliderRepresentationEditing.NeedsLegacyDropletRefresh(transactionStart, Document);
@@ -139,15 +141,16 @@ public sealed class EditorHistory
         transactionRelated = restoreRelated;
     }
 
-    public void Commit() => Commit(reconcileBreaks: true);
+    public void Commit() => Commit(reconcileContent: true);
 
-    private void Commit(bool reconcileBreaks)
+    private void Commit(bool reconcileContent)
     {
         LastCommitBlockedBySectionLock = false;
         if (transactionStart is null) return;
+        if (reconcileContent) AutoComboResolver.Reconcile(transactionStart, Document, breakSliderLengths);
         if (RejectLockedSectionEdit()) { LastCommitBlockedBySectionLock = true; return; }
         // Break changes belong to the same undo step as the notes that occupy them.
-        if (reconcileBreaks) OsuTimeline.ReconcileBreaks(transactionStart, Document, breakSliderLengths);
+        if (reconcileContent) OsuTimeline.ReconcileBreaks(transactionStart, Document, breakSliderLengths);
         breakSliderLengths.Retain(Document);
         if (!Document.ContentEquals(transactionStart))
         {
@@ -167,6 +170,44 @@ public sealed class EditorHistory
         transactionStart = null;
         transactionLabel = "";
         transactionRelated = null;
+    }
+
+    // Each prepared document is detached and transfers to its history after every target passes validation.
+    public static void CommitPreparedVersions(string label, IReadOnlyList<(EditorHistory History, MapDocument Document)> versions)
+    {
+        foreach (var (history, document) in versions)
+        {
+            if (history.HasActiveTransaction) throw new InvalidOperationException(L.Get("core.history.activeEdit"));
+            OsuBeatmapReader.Validate(document);
+            if (CollaborationSectionEditing.ChangesLockedContent(history.Document, document))
+                throw new InvalidOperationException(L.Get("collab.locked"));
+        }
+
+        var owners = versions.Select(v => new WeakReference<EditorHistory>(v.History)).ToArray();
+        bool restoring = false;
+        void Follow(bool forward, MapDocument _, MapDocument __)
+        {
+            if (restoring) return;
+            restoring = true;
+            try
+            {
+                // Only follow this edit at the top of a sibling's stack. Later local edits take precedence.
+                foreach (var owner in owners)
+                {
+                    if (!owner.TryGetTarget(out var history) || history.HasActiveTransaction) continue;
+                    var stack = forward ? history.redo : history.undo;
+                    if (!stack.TryPeek(out var next) || next.RestoreRelated != Follow) continue;
+                    if (forward) history.Redo(); else history.Undo();
+                }
+            }
+            finally { restoring = false; }
+        }
+        foreach (var (history, document) in versions)
+        {
+            history.Begin(label, Follow);
+            history.Document = document;
+            history.Commit(reconcileContent: false);
+        }
     }
 
     public void RestoreVersion(string label, MapDocument document, Action<bool, MapDocument, MapDocument>? restoreRelated = null)

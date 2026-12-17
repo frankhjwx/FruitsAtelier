@@ -323,10 +323,24 @@ The worker sleeps until 0.2 ms before each deadline, then keeps checking message
 through the remaining bounded interval. This trades additional CPU time during
 testplay for lower timer wake-up delay; it does not change device polling rates.
 The UI draws detached session snapshots without holding the simulation lock.
-DXGI frame readiness directly wakes the UI message loop instead of being polled
-on a separate frame timer. The wait also wakes for window input and preserves a
-consumed frame-ready signal for WM_PAINT. Rendering submits with `Present(0,
-DoNotWait)` and a one-frame queue. GPU backpressure skips a draw. Mac processes key
+Immediate modes wait on DXGI readiness and window messages, preserving a consumed
+frame-ready signal for WM_PAINT. Capped modes add an interruptible deadline and
+refresh the target when changing monitors. Immediate submission uses a one-frame
+queue and `Present(0, DoNotWait)`. Only accelerated immediate modes request
+`AllowTearing` after a capability check. The swap chain is recreated when this
+flag changes, retaining device caches. Capability or driver rejection falls back
+to ordinary submission. VSync uses sync interval one.
+
+Windows [low-latency testplay](EDITOR_UI.md#testplay) signals the transport worker
+from music reads with a timeout for stalled playback. A separate shared
+`IAudioClient3` stream uses the endpoint's float mono or stereo mix format.
+The worker selects a supported integral period near 5 ms, at most 10 ms, checks
+buffer capacity and waits for a real callback before enabling device-time
+judgement. It resamples prepared voices at the output rate and aims to queue one
+period plus 2 ms. The audio worker owns its COM objects and stays independent of
+the UI and the music decoder.
+
+Mac processes key
 transitions on its UI thread and requests testplay redraws through Avalonia's
 display animation callback. Drawing frequency does not define input sampling.
 
@@ -349,14 +363,14 @@ See [Project Model](PROJECT_MODEL.md) for data and conversion flow, and [Catch R
 
 Core handles text and project serialization. Hosts handle dialogs, archive extraction, and resource copying. Workspace OSZ import preserves complete archives as described in [Workspace](WORKSPACE.md); the legacy supported-file importer extracts supported entries. `.osk` import extracts `skin.ini`, Catch PNGs and supported hitsound samples. Importers validate paths, duplicate entries, links, and extraction limits, and write temporary directories before publishing caches.
 
-Skin archives are limited to 256 MiB, selected files to 16 MiB each and 64 MiB total, and ZIP entries to 20000. Imported skin archives and extracted images are stored under `workspace/Skins`. Extraction preserves resource paths relative to a single `skin.ini`, including nested numeric fonts in lazer legacy exports; archives without configuration must keep selected resources in one folder. The versioned cache prevents reuse of older flattened extracts. Users configure their own default skin `.osk` file in Settings; no default skin is copied into build outputs or packages. See [Skins](../assets/skins/README.md).
+Skin archives are limited to 256 MiB, selected files to 16 MiB each and 64 MiB total, and ZIP entries to 20000. Under `workspace/Skins`, new archives use `Archives/<sha256>.osk` and extracted resources use `Imported/v<version>-<sha256>`. Cache upgrades reuse the original archive, including matching versioned archives in older workspaces. Existing extracts are left intact. Extraction preserves resource paths relative to a single `skin.ini`, including nested numeric fonts in lazer legacy exports. Archives without configuration must keep selected resources in one folder. Users configure their own default skin `.osk` file in Settings. No default skin is copied into build outputs or packages. See [Skins](../assets/skins/README.md).
 
 ## Audio and lifecycle
 
 Window shutdown stops testplay and releases music, setup preview and hitsound
 outputs before waiting for browser shutdown or filesystem cleanup on both platforms.
 
-Windows `AudioTransport` serializes load, play, pause, and seek operations on a worker; the UI reads immutable state snapshots. MP3 decoding fills a bounded PCM cache continuously. Pause holds the published position captured when requested and rebuilds output at that source frame; later seeks take precedence. Seek and EOF replay also rebuild output. SoundTouch.Net 2.3.2 preserves pitch for ordinary tempo changes and changes playback rate for Varispeed or DT/HT; timestamped hitsounds are mixed afterward at their original sample speed. Device elapsed time is multiplied by tempo to recover map time. Changing speed rebuilds output at its consumed position. See the [Windows audio reference](../src/FruitsAtelier.App/Audio/REFERENCE.md).
+Windows `AudioTransport` serializes load, play, pause, and seek operations on a worker; the UI reads immutable state snapshots. MP3 loading builds a bounded PCM cache, decoding eligible tracks in parallel with verified overlaps. Pause holds the published position captured when requested and rebuilds output at that source frame; later seeks take precedence. Seek and EOF replay also rebuild output. SoundTouch.Net 2.3.2 preserves pitch for ordinary tempo changes and changes playback rate for Varispeed or DT/HT; timestamped hitsounds are mixed afterward at their original sample speed. Device elapsed time is multiplied by tempo to recover map time. Changing speed rebuilds output at its consumed position. See the [Windows audio reference](../src/FruitsAtelier.App/Audio/REFERENCE.md).
 
 Mac schedules prepared PCM through an AVAudioPlayerNode in `Native/Audio.m`. SoundTouch.Net handles tempo changes with the Windows transport settings, bypassing processing at 100%. A bounded half-second queue is replenished off the render thread; music and scheduled hitsounds share a host-clock origin. Seek, pause/resume and speed changes retire buffered PCM and restart at the retained source position. NVorbis decodes OGG into capacity-limited PCM WAV. Hitsounds preload project PCM on a worker and submit timestamps to a persistent native mixer; see [Hitsounds](HITSOUNDS.md) and [Running on macOS](MACOS.md).
 

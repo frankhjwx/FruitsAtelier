@@ -43,11 +43,20 @@ internal static class TimingVelocityRenderCheck
                 if (view.TimingFields.Count != 0 || view.IsDirty) throw new InvalidOperationException("Pure SV is editable while locked.");
                 view.KeyDown(27, false, false);
                 var precise = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[TimingPoints]\n315,434.782608695652,4,2,1,50,1,0\n[HitObjects]\n100,192,1000,1,0\n");
-                view.LoadDocument(precise); view.CloseLibrary(); view.KeyDown(114, false, false); Paint();
+                view.LoadProject(BeatmapProject.FromDocuments([precise, precise.DeepClone()]));
+                view.CloseLibrary(); view.KeyDown(114, false, false); Paint();
                 var beforeFocus = view.Document.DeepClone();
                 Click(view.TimingFields.Single(f => f.Key == "page.bpm").Bounds);
                 view.KeyDown(9, false, false); Paint("unchanged-bpm");
                 if (view.IsDirty || !view.Document.ContentEquals(beforeFocus)) throw new InvalidOperationException("Unchanged BPM focus rewrote timing precision.");
+                view.KeyDown(27, false, false); Paint();
+                Click(view.TimingApplyAllBounds); Paint();
+                var offset = view.TimingFields.Single(f => f.Key == "page.offset").Bounds;
+                Click(new(offset.Right, offset.Y, 24, offset.Height)); Paint("shared-timing");
+                if (view.CaptureProject().Difficulties.Any(d => d.Document.TimingOffsetMs != 317))
+                    throw new InvalidOperationException("Timing offset step did not reach both difficulties.");
+                view.KeyDown('Z', true, false); Paint();
+                if (view.IsDirty) throw new InvalidOperationException("Undo left a shared timing change.");
                 view.OpenTimingSetup(); view.KeyDown(36, false, false); Paint();
                 var kiaiWindow = view.TimingSetupBounds;
                 float scale = kiaiWindow.Width / Math.Min(1000, width - 24);

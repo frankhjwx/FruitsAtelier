@@ -8,7 +8,7 @@
 
 [官网](https://fruitsatelier.himiko.moe/) · [下载](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**当前版本：1.5.1**
+**当前版本：1.6.0**
 
 ![水果工坊的编辑画布、物件时间轴与 Catch 预览](assets/screenshots/twin-bloom.png)
 
@@ -28,6 +28,8 @@
 
 ## 为 Catch 设计的工具
 
+- **自动 NC**：将鼠标悬停在新连击按钮上，打开「配置 NC…」，按小节或拍数自动分组。选中物件后按 Q 可手动调整。
+- **Aspire 作图**：在「设置 → 实验性功能」中开启「Aspire 作图模式」，再点击 Catch 画布上的「Aspire」。可以绘制躲避通道，用水果填充手绘轮廓和图像蒙版，或为单个滑条设置 BPM 倍率。
 - **FSlider**：用控制点、贝塞尔控制柄或手绘模式绘制随时间变化的水平运动。可以添加折返，也可以转换导入的 Legacy Slider。FSlider 导出为普通 osu! 滑条，工程中保留可编辑曲线。
 - **流向吸附**：在「配置 DS…」中开启后，虚线会预示下一拍的走向。沿着指引放置水果，或让新画的 FSlider 顺势弯曲。按住 Alt 可暂停流向吸附。
 - **直接编辑水滴**：选择滑条内的单个水果或水滴，水平拖动或输入 X 坐标，并用网格吸附、距离吸附调整间距。

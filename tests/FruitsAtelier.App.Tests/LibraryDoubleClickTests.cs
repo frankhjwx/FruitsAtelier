@@ -39,6 +39,8 @@ internal static class LibraryDoubleClickTests
             string? openedPath = null;
             view.RequestOpenExternalPath = path => openedPath = path;
             view.PointerDown(x, y, 2, false, false); Settle();
+            Check(canvas.Texts.Any(t => t.Value == L.Get("library.deleteProject")) && !canvas.Texts.Any(t => t.Value == L.Get("library.deleteSet")),
+                "a project card offers local project deletion only");
             Click("library.openProjectFolder");
             Check(openedPath == session.Directory, "context menu opens the clicked project's folder");
             openedPath = null;

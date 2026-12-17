@@ -94,12 +94,12 @@ an additional per-hit output buffer. UI stalls beyond the horizon can still omit
 Pause, seek, and content changes clear the event window. Pausing rebuilds music output
 at its consumed frame, so resume uses the same position for audio and the playhead.
 
-Testplay plays only caught objects. Windows measures submitted PCM ahead of the
-device clock and advances catch judgement by that lead plus 25 ms of output time.
-Each caught sample is placed at its original map timestamp in the music stream.
-A late catch starts its full sample at the next writable frame. The 10 ms WASAPI
-latency is a request; the actual buffer lead varies by device. Stop and seek clear
-testplay and preview events. macOS uses its existing persistent live mixer.
+Testplay plays only caught objects. On Windows, Compatibility schedules caught
+samples in the music stream. [Low-latency modes](EDITOR_UI.md#testplay) share
+prepared samples with a separate event-driven mixer. Both apply the hitsound gain
+and resample to the output rate. See [catch judgement timing](CATCH_RENDERING.md#testplay)
+for clock alignment and [architecture](ARCHITECTURE.md) for period negotiation.
+Stop and seek clear testplay and preview events. macOS uses its persistent live mixer.
 
 macOS uses one persistent
 `AVAudioEngine` / `AVAudioSourceNode` mixer with 128 voices and a bounded 2,047-command queue.

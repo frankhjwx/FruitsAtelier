@@ -402,7 +402,7 @@ internal static class TestplayTests
         var clock = new ManualTime(); var ui = new Ui(timeProvider: clock);
         var map = new MapDocument();
         map.Fruits.AddRange([new Fruit { TimeMs = 1000, X = 256 }, new Fruit { TimeMs = 2000, X = 256 },
-            new Fruit { TimeMs = 3000, X = 256, OriginalLine = "256,192,3000,21,0" }, new Fruit { TimeMs = 10000, X = 256 }]);
+            new Fruit { TimeMs = 3000, X = 256, OriginalLine = "256,192,3000,37,0" }, new Fruit { TimeMs = 10000, X = 256 }]);
         var colours = new OsuSection { Name = "Colours" };
         colours.Lines.Add("Combo1 : 255,0,0"); colours.Lines.Add("Combo2 : 0,255,0"); colours.Lines.Add("Combo3 : 0,0,255");
         map.OriginalSections.Add(colours);
@@ -410,9 +410,10 @@ internal static class TestplayTests
         clock.Advance(2000); ui.Paint();
         Check(ui.Canvas.Circles.Any(c => c.Color == 0x99FF99 && c.Filled), "first combo keeps the beatmap hue in the brighter fallback palette");
         clock.Advance(1000); ui.Paint();
-        Check(ui.Canvas.Circles.Count(c => c.Color == 0x99FF99 && c.Filled) >= 2, "objects in one combo retain their colour on the plate");
+        Check(ui.Canvas.Circles.Any(c => c.Color == 0x99FF99 && c.Filled)
+            && ui.Canvas.Circles.Any(c => c.Color == 0x9999FF && c.Filled), "successive fruits in one combo retain distinct colours on the plate");
         clock.Advance(1000); ui.Paint();
-        Check(ui.Canvas.Circles.Any(c => c.Color == 0xFF9999 && c.Filled), "new combo applies the stable colour skip offset");
+        Check(ui.Canvas.Circles.Any(c => c.Color == 0xFF9999 && c.Filled), "Catch cycles the palette independently of the NC skip");
         ui.View.StopTestplay();
         string folder = Path.GetFullPath("artifacts/tests/visual-rotation-skin"); Directory.CreateDirectory(folder);
         byte[] header = new byte[24]; new byte[] {137, 80, 78, 71, 13, 10, 26, 10}.CopyTo(header, 0);
@@ -430,19 +431,24 @@ internal static class TestplayTests
         Check(ui.Canvas.Sprites.Any(s => s.Rotation != 0), "F5 playtest applies the same fruit rotation");
         ui.View.StopTestplay();
         var catchMap = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1\nSliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n100,192,1000,1,0\n200,192,1100,1,0\n160,192,1200,22,0,L|300:192,1,140\n300,192,2000,1,0\n");
-        ui.LoadDocument(catchMap);
-        uint[] expected = [0x00CA00, 0x127CFF, 0xF21839, 0xFFC000];
         var parents = new[] { catchMap.Fruits[0].Id, catchMap.Fruits[1].Id,
             catchMap.ImportedSliders[0].Id, catchMap.Fruits[2].Id };
         var colourMethod = typeof(FruitsAtelier.App.Editor.EditorView).GetMethod("ObjectColour",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        for (int i = 0; i < parents.Length; i++)
+        CheckColours([0x00CA00, 0x127CFF, 0xF21839, 0xFFC000]);
+        catchMap.OriginalSections.Add(colours);
+        CheckColours([0x00FF00, 0x0000FF, 0xFF0000, 0x00FF00]);
+        void CheckColours(uint[] expected)
         {
-            var children = ui.View.Conversion.Objects.Where(o => o.SourceId == parents[i]).ToArray();
-            Check(children.Length > 0, "colour fixture has converted children");
-            foreach (var child in children)
-                Check((uint)colourMethod.Invoke(ui.View, [child])! == expected[i],
-                    "Catch skin colours advance per parent, including all slider children, independently of NC skips");
+            ui.LoadDocument(catchMap);
+            for (int i = 0; i < parents.Length; i++)
+            {
+                var children = ui.View.Conversion.Objects.Where(o => o.SourceId == parents[i]).ToArray();
+                Check(children.Length > 0, "colour fixture has converted children");
+                foreach (var child in children)
+                    Check((uint)colourMethod.Invoke(ui.View, [child])! == expected[i],
+                        "Catch colours advance once per circle or slider, independently of NC skips");
+            }
         }
         Check(ui.View.Conversion.Objects.Any(o => o.Kind == CatchObjectKind.Droplet)
             && ui.View.Conversion.Objects.Any(o => o.Kind == CatchObjectKind.TinyDroplet),
@@ -636,6 +642,95 @@ internal static class TestplayTests
         clock.Advance(1025); ui.Paint();
         Check(ui.View.PlayheadMs > 0 && ui.View.IsTestplaying, "silent clock advances through gaps");
         ui.View.StopTestplay(); Near(0, ui.View.PlayheadMs);
+    }
+
+    public static void Latency()
+    {
+        foreach (double rate in new[] { .75, 1, 1.5 })
+        {
+            var timer = new ManualTime();
+            var note = new ConvertedCatchObject(Guid.NewGuid(), 0, CatchObjectKind.Fruit, 1100, 256, 256, 256, 0);
+            var game = new CatchTestplay([note, note with { SourceId = Guid.NewGuid(), TimeMs = 2000 }], 5, 1000);
+            int caught = 0;
+            var session = new CatchTestplaySession(game, new CatchTestplayClock(1000, rate, 0, false),
+                1000, true, true, 37, 39, 16, timer, 5, [], _ => caught++) { UseDeviceTime = true };
+            timer.Advance(50);
+            session.UpdateAudio(1000 + 50 * rate, 50, 3000, true, true, false, false, 80);
+            Near(1000 + 50 * rate, session.Capture().TimeMs);
+            Check(caught == 0, "Future note was judged while buffering music.");
+            double paused = session.TogglePause();
+            timer.Advance(500); session.TogglePause();
+            session.UpdateAudio(paused, 550, 3000, true, true, false, false, 90);
+            Near(paused, session.Capture().TimeMs);
+            timer.Advance(100);
+            session.UpdateAudio(paused + 100 * rate, 650, 3000, true, true, false, false, 10);
+            Near(paused + 100 * rate, session.TransportPosition);
+            Check(caught == 1, "Resume must judge the note once.");
+        }
+#if WINDOWS
+        static int Limit(TestplayLatencyMode mode, int hz) => FruitsAtelier.App.Platform.EditorWindow.FrameLimit(mode, hz);
+        Check(Limit(TestplayLatencyMode.Optimal, 60) == 480 && Limit(TestplayLatencyMode.Optimal, 240) == 960 &&
+            Limit(TestplayLatencyMode.Optimal, 0) == 480 && Limit(TestplayLatencyMode.PowerSaving, 144) == 288 &&
+            Limit(TestplayLatencyMode.Unlimited, 120) == 0 && Limit(TestplayLatencyMode.Compatibility, 60) == 0,
+            "Refresh-aware Testplay limits");
+        string path = Path.GetFullPath("artifacts/tests/testplay-latency-settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Check(new LibrarySettings().TestplayLatency == TestplayLatencyMode.Optimal, "New testplay default.");
+        foreach (var (legacy, display) in new[]
+        {
+            ("{}", false),
+            ("""{"TestplayLatency":0,"LowLatencyDisplay":false}""", false),
+            ("""{"TestplayLatency":3,"LowLatencyDisplay":true}""", true)
+        })
+        {
+            File.WriteAllText(path, legacy);
+            var settings = LibrarySettings.Load(path);
+            Check(settings.TestplayLatency == TestplayLatencyMode.Optimal &&
+                settings.LowLatencyDisplay == display, "Upgrade changed the wrong settings.");
+        }
+        var ui = new Ui();
+        ui.View.LibrarySettings.TestplayLatency = (TestplayLatencyMode)99;
+        ui.View.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.testplay");
+        var bounds = ui.View.TestplayLatencyBounds;
+        ui.Click(bounds.X + 8, bounds.Y + 10); ui.ClickText(L.Get("testplay.optimal"));
+        Check(ui.View.LibrarySettings.TestplayLatency == TestplayLatencyMode.Compatibility, "Latency draft leaked.");
+        ui.View.ApplySettings(path);
+        Check(LibrarySettings.Load(path).TestplayLatency == TestplayLatencyMode.Optimal, "Latency setting not persisted.");
+        ui.Paint();
+        ui.Click(bounds.X + 8, bounds.Y + 10); ui.ClickText(L.Get("testplay.compatibility"));
+        ui.View.ApplySettings(path);
+        Check(LibrarySettings.Load(path).TestplayLatency == TestplayLatencyMode.Compatibility, "Compatibility restore failed.");
+        foreach (bool supported in new[] { true, false })
+        {
+            var timer = new ManualTime();
+            var test = new Ui(timeProvider: timer);
+            var map = new MapDocument { DurationMs = 10000 };
+            map.Fruits.AddRange([new() { TimeMs = 3000, X = 256 }, new() { TimeMs = 5000, X = 256 }]);
+            test.LoadDocument(map);
+            var view = test.View;
+            int live = 0, scheduled = 0, opens = 0;
+            view.RequestBeginLiveOutput = () => { opens++; return supported; };
+            view.RequestLiveHitsound = _ => live++;
+            view.RequestScheduleHitsound = (_, _) => scheduled++;
+            view.UpdateTransport(2950, 10000, true, true, false, null, null, 0, 40);
+            scheduled = 0;
+            view.StartTestplay();
+            timer.Advance(10);
+            view.UpdateTransport(2960, 10000, true, true, false, null, null, 10, 40);
+            test.Paint();
+            Near(supported ? 2960 : 3025, view.PlayheadMs);
+            timer.Advance(41);
+            view.UpdateTransport(3001, 10000, true, true, false, null, null, 51, 40);
+            test.Paint();
+            Check(supported ? live > 0 && scheduled == 0 : live == 0 && scheduled > 0, "Wrong catch output.");
+            view.StopTestplay(true);
+            Check(view.LibrarySettings.TestplayLatency == TestplayLatencyMode.Optimal, "Fallback rewrote user settings.");
+            view.LibrarySettings.TestplayLatency = TestplayLatencyMode.Compatibility;
+            view.StartTestplay();
+            Check(opens == 1 && view.ActiveTestplayLatency == TestplayLatencyMode.Compatibility, "Compatibility opened live audio.");
+            view.StopTestplay();
+        }
+#endif
     }
 
     public static void OutputBufferLead()

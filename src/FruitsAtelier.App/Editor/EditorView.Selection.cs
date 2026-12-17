@@ -17,7 +17,7 @@ public sealed partial class EditorView
     {
         get
         {
-            if (drag != DragKind.Marquee || !dragMoved || osuMarquee) return 0;
+            if (!dragMoved || !DraggingRect && (drag != DragKind.Marquee || osuMarquee)) return 0;
             var area = boxTimeline ? objectTimeline : plot;
             double position = boxTimeline ? mouseX : mouseY;
             double start = boxTimeline ? area.X : area.Y, end = boxTimeline ? area.Right : area.Bottom;
@@ -35,14 +35,14 @@ public sealed partial class EditorView
             return direction > 0 && playhead < TimelineDurationMs || direction < 0 && playhead > 0;
         }
     }
-    private bool ViewportFrozenByDrag => drag == DragKind.Objects && selectionScaleSide != 0
+    private bool ViewportFrozenByDrag => drag == DragKind.DtbPath || drag == DragKind.Objects && selectionScaleSide != 0
         || !AudioPlaying && (drag is DragKind.Objects or DragKind.SliderObject or DragKind.BananaStart or DragKind.BananaEnd
             || NavigationDuringDrag || drag == DragKind.Marquee);
     private sealed record SelectionSnapshot(Guid[] Objects, Guid[] Anchors, Guid Primary, Guid Track, DragKind Part);
     public IReadOnlyCollection<Guid> SelectedObjectIds => objectSelection.ToArray();
     public IReadOnlyCollection<Guid> SelectedAnchorIds => anchorSelection.ToArray();
     private bool SliderControlsActive => (tool == Tool.Select || draftTrack != Guid.Empty)
-        && objectSelection.Count <= 1 && SelectedTrack is not null;
+        && objectSelection.Count <= 1 && SelectedTrack is { Dtb: null };
     private bool IsObjectSelected(Guid id) => objectSelection.Contains(id) || selectedTrack == id;
 
     private bool ObjectExists(Guid id) => Document.Fruits.Any(f => f.Id == id)
@@ -51,21 +51,26 @@ public sealed partial class EditorView
 
     private void SelectObjects(IEnumerable<Guid> ids, Guid primary = default)
     {
+        emptyGridSelection = focusedCut = Guid.Empty;
         hitsoundingHighlightedNotes.Clear();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
-        var selected = ids.Where(CanSelectSlider).Distinct().ToArray();
+        var selected = ExpandDtbSelection(ids).Where(CanSelectSlider).Distinct().ToArray();
         if (temporarySnapSource != Guid.Empty && (selected.Length != 1 || selected[0] != temporarySnapSource)) RestoreTemporarySnap();
         objectSelection.Clear(); objectSelection.UnionWith(selected);
         anchorSelection.Clear();
         selection = objectSelection.Contains(primary) ? primary : selected.FirstOrDefault();
         selectedTrack = Document.Tracks.Any(t => t.Id == selection) ? selection : Guid.Empty;
         selectedPart = DragKind.None;
+        if (shapeOperation != default && DtbOf(selection)?.Group != shapeOperation.Group) shapeOperation = default;
+        if (DtbOf(selection) is { Kind: DtbKind.Grid } grid) gridTarget = grid.Group;
         editField = -1; fieldError = "";
     }
 
     private void SelectAnchors(CurveTrack track, IEnumerable<Guid> ids, Guid primary = default)
     {
+        focusedCut = Guid.Empty;
         if (!CanSelectCollaborationObject(track.Id)) { Select(Guid.Empty); return; }
+        if (track.Dtb is not null && draftTrack == Guid.Empty) { SelectObjects([track.Id]); return; }
         if (draftTrack == Guid.Empty) tool = Tool.Select;
         RestoreTemporarySnap();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
@@ -83,7 +88,11 @@ public sealed partial class EditorView
         if (toggle)
         {
             var ids = objectSelection.ToHashSet();
-            if (!ids.Add(id)) ids.Remove(id);
+            if (!ids.Add(id))
+            {
+                if (DtbOf(id) is { } element) ids.ExceptWith(dtbMembers[element.Group]);
+                else ids.Remove(id);
+            }
             SelectObjects(ids, id);
         }
         else if (!objectSelection.Contains(id)) SelectObjects([id], id);
@@ -114,7 +123,7 @@ public sealed partial class EditorView
 
     private void AdvanceBoxScroll()
     {
-        if (drag != DragKind.Marquee) return;
+        if (drag != DragKind.Marquee && !DraggingRect) return;
         long now = timeProvider.GetTimestamp();
         // Bound catch-up after a slow frame and keep speed independent of redraw frequency.
         double elapsed = Math.Clamp(timeProvider.GetElapsedTime(boxScrollTimestamp, now).TotalSeconds, 0, .05);
@@ -130,10 +139,11 @@ public sealed partial class EditorView
         double target = Math.Clamp(time, 0, TimelineDurationMs);
         double nextView = viewStart + target - playhead;
         SeekTo(target);
-        double padding = plot.Height * playbackLineFromBottom / pixelsPerMs;
+        double padding = plot.Height * (DraggingRect ? EffectivePlaybackLineFromBottom : playbackLineFromBottom) / pixelsPerMs;
         viewStart = Math.Clamp(nextView, -padding, Math.Max(-padding, TimelineDurationMs - padding));
         pinPlayhead = false;
         dragMoved = true;
+        if (DraggingRect) PointerMove(mouseX, mouseY, shiftHeld, placementCtrl);
     }
 
     private void MoveBox(float x, float y)
@@ -239,9 +249,14 @@ public sealed partial class EditorView
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty) return;
         var ids = objectSelection.ToHashSet();
         if (ids.Count == 0 && SelectedTrack is { } track) ids.Add(track.Id);
-        if (ids.Count == 0) return;
+        if (ids.Count == 0)
+        {
+            if (SelectedDtb() is { Kind: DtbKind.Grid or DtbKind.Shape } grid) BreakDtb(grid.Group);
+            return;
+        }
         if (!Edit(L.Get("editor.command.deleteObjects"), () =>
         {
+            RemoveDtbGrids(ids);
             Document.Fruits.RemoveAll(f => ids.Contains(f.Id));
             Document.Tracks.RemoveAll(t => ids.Contains(t.Id));
             Document.ImportedSliders.RemoveAll(s => ids.Contains(s.Id));

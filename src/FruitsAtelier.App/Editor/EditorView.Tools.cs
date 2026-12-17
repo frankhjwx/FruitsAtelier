@@ -19,22 +19,51 @@ public sealed partial class EditorView
     {
         toolButtons.Clear();
         float paletteHeight = plot.Height + PatternEditingBannerHeight;
-        float size = Math.Min(96, Math.Max(0, paletteHeight - 164) / 4);
-        float top = plot.Y - PatternEditingBannerHeight + (paletteHeight - size * 4 - 164) / 2;
-        top += 164;
-        const float selectorsHeight = 157;
+        bool showAspire = AspireEnabled && !IsOsuCanvas;
+        float reserved = showAspire ? 178 : 164;
+        float size = Math.Min(96, Math.Max(0, paletteHeight - reserved) / 4);
+        float top = plot.Y - PatternEditingBannerHeight + (paletteHeight - size * 4 + reserved) / 2;
+        float selectorsHeight = showAspire ? 171 : 157;
         float toolbarBottom = canvas.Y + 38;
         float selectorsTop = toolbarBottom + (top - toolbarBottom - selectorsHeight) / 2 + 20;
+        bool paired = false;
+        if (AspireActive)
+        {
+            float start = objectTimeline.Bottom + 7;
+            float controlsHeight = DodgeActive ? 240 : 154;
+            // Keep the Aspire and DTB toggles stationary when their options change.
+            float fullHeight = plot.Bottom - start - 240;
+            selectorsTop = start + Math.Max(0, fullHeight - (fullHeight < 208 ? 96 : 360)) / 2;
+            float available = plot.Bottom - selectorsTop - controlsHeight;
+            paired = available < 208;
+            size = Math.Clamp(available / (paired ? 2 : 4), 0, paired ? 48 : 90);
+            top = selectorsTop + controlsHeight;
+        }
         DrawMappingCanvasSelector(c, selectorsTop);
-        DrawSampleBankSelectors(c, selectorsTop + 64);
+        if (showAspire) DrawAspireTools(c, selectorsTop + 48);
+        else DrawSampleBankSelectors(c, selectorsTop + 64);
         for (int i = 0; i < 4; i++)
         {
             var mode = (Tool)i;
             string name = IsOsuCanvas && i > 0 ? i switch { 1 => "osu-circle", 2 => "osu-slider", _ => "osu-spinner" }
                 : i == 2 ? "fslider" : mode.ToString().ToLowerInvariant();
-            var bounds = new Rect(leftPanel.Right + (108 - size) / 2, top + i * size, size, size);
+            var bounds = paired
+                ? new Rect(leftPanel.Right + 6 + i % 2 * 48, top + i / 2 * size, size, size)
+                : new Rect(leftPanel.Right + (108 - size) / 2, top + i * size, size, size);
             toolButtons.Add(bounds);
-            bool active = mode == tool;
+            bool active = mode == tool && !FillingShape && !GridActive && shapeOperation == default;
+            if (DodgeActive && mode == Tool.Banana)
+            {
+                DrawGridTool(c, bounds);
+                hits.Add(new(bounds, () => SetGridTool(GridTool.Rect), draftTrack == Guid.Empty));
+                continue;
+            }
+            if (DodgeActive && mode is Tool.Fruit or Tool.Slider)
+            {
+                DrawDodgeTool(c, bounds, mode == Tool.Slider, active);
+                hits.Add(new(bounds, () => ChangeTool(mode), true));
+                continue;
+            }
             if (IsOsuCanvas && i > 0)
             {
                 float inset = size / 32;
@@ -60,13 +89,20 @@ public sealed partial class EditorView
 
     private void DrawToolFlyouts(ICanvas c)
     {
-        if (!IsOsuCanvas) DrawDrawingFlyout(c, toolButtons[2]);
+        if (!IsOsuCanvas)
+        {
+            DrawDtbInspector(c);
+            DrawAspireTooltip(c);
+            DrawDrawingFlyout(c, toolButtons[2]);
+            if (DodgeActive) DrawGridFlyout(c, toolButtons[3]);
+        }
         for (int i = 0; i < toolButtons.Count; i++)
-            if (toolButtons[i].Contains(mouseX, mouseY))
+            if (toolButtons[i].Contains(mouseX, mouseY) && !(DodgeActive && i == 3))
                 DrawPaletteTooltip(c, ShortcutHint(L.Get(IsOsuCanvas ? i switch
                 {
                     0 => "osu.hint.select", 1 => "osu.hint.circle", 2 => "osu.sliderDraft", _ => "osu.hint.spinner"
-                } : FreehandPlacement && i == 2 ? "pencil.hint" : IsLazerEditing && i < 3 ? i switch
+                } : DodgeActive && i is 1 or 2 ? i == 1 ? "aspire.rowHint" : "aspire.wallsHint"
+                    : FreehandPlacement && i == 2 ? "pencil.hint" : IsLazerEditing && i < 3 ? i switch
                 {
                     0 => "tools.hint.lazerSelect", 1 => "tools.hint.lazerFruit",
                     _ => LegacyMode ? "tools.hint.lazerSliderLegacy" : "tools.hint.lazerSliderPen"
@@ -178,6 +214,7 @@ public sealed partial class EditorView
             DurationMs = Math.Max(Document.DurationMs, point.Value.TimeMs), BeatLengthMs = Document.BeatLengthMs,
             TimingOffsetMs = Document.TimingOffsetMs, ApproachRate = Document.ApproachRate,
             CircleSize = Document.CircleSize, SliderMultiplier = Document.SliderMultiplier, LegacySliderTicks = Document.LegacySliderTicks, SliderTickRate = Document.SliderTickRate,
+            EnableSliderBpmMultiplier = Document.EnableSliderBpmMultiplier,
             SliderMultiplierOverride = Document.SliderMultiplierOverride,
             RandomizeDropletStrength = Document.RandomizeDropletStrength, RandomizeDropletSeed = Document.RandomizeDropletSeed
         };
@@ -247,9 +284,9 @@ public sealed partial class EditorView
             if (movementStates[i].IsHyperDash) placementHyperdash.Add((objects[i].SourceId, objects[i].EventIndex));
     }
 
-    private MapPoint? PlacementGhostPoint()
+    private MapPoint? PlacementGhostPoint(bool corridor = false)
     {
-        if (PointerOverCanvasBackgroundDim) return null;
+        if (AspirePlacement && !corridor || PointerOverCanvasBackgroundDim) return null;
         if (!IsOsuCanvas && tool == Tool.Fruit && !FruitPlacementContains(mouseX, mouseY)) return null;
         if (tool is not (Tool.Fruit or Tool.Slider) || !plot.Contains(mouseX, mouseY) || drag != DragKind.None && !DrawingStroke
             || menu >= 0 || contextItems.Count > 0 || editField >= 0 || !IsOsuCanvas && tool == Tool.Slider && draftTrack == Guid.Empty && SelectedTrack is not null) return null;
@@ -284,6 +321,7 @@ public sealed partial class EditorView
 
     private void DrawPlacementGhost(ICanvas c)
     {
+        if (AspirePlacement) { DrawAspirePlacement(c); return; }
         if (PointerOverCanvasBackgroundDim) return;
         if (tool == Tool.Banana && plot.Contains(mouseX, mouseY) && drag == DragKind.None
             && menu < 0 && contextItems.Count == 0 && editField < 0)
@@ -321,8 +359,16 @@ public sealed partial class EditorView
             bool snapped = point == target;
             c.Circle(guide.X, guide.Y, snapped ? diameter / 2 + 3 : 5, Gold, false, 1.5f, snapped ? .95f : .7f);
         }
-        if (tool == Tool.Fruit && nextFruitNewCombo)
-            c.Text(L.Get("tools.newComboAbbreviation"), p.X + diameter / 2 + 6, p.Y - 8, 11, Gold, 120);
+        var draft = draftTrack == Guid.Empty ? null : placementDraftTrack ?? SelectedTrack;
+        double head = draft?.Nodes[0].TimeMs ?? point.TimeMs;
+        bool manual = draft is null ? nextFruitNewCombo : SliderFruitStream.IsNewCombo(draft, 0, head);
+        if (manual || comboPreview?.Preview(head, draft is { Nodes.Count: >= 2 } ? CurveMath.EndTimeMs(draft) : point.TimeMs,
+            !LibrarySettings.PreserveSameTimeObjects) == true)
+        {
+            var at = draft is null ? p : Screen(Point(draft.Nodes[0]));
+            c.Text(L.Get("tools.newComboAbbreviation"), at.X + diameter / 2 + 6, at.Y - 8, 11,
+                manual ? LibrarySettings.ManualComboColour : LibrarySettings.AutoComboColour, 120);
+        }
     }
 
     private bool FruitPlacementContains(float x, float y)
@@ -431,6 +477,7 @@ public sealed partial class EditorView
     private void RightClickCanvas(float x, float y)
     {
         if (!plot.Contains(x, y)) return;
+        if (TryEditCorridorPoint(x, y, CorridorPointAction.RestoreOrRemove)) return;
         if (draftBanana != Guid.Empty) { FinishBanana(x, y); return; }
         if (draftTrack != Guid.Empty)
         {

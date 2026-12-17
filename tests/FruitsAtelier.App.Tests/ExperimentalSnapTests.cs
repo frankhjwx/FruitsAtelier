@@ -27,6 +27,17 @@ internal static class ExperimentalSnapTests
                     ? "settings.romanisedOn" : "settings.romanisedOff"));
                 ui.Click(label.X + 2, label.Y + 2);
             }
+            Settings();
+            var aspire = ui.View.AspireMappingToggleBounds;
+            Check(!ui.View.LibrarySettings.ExperimentalAspireMapping && aspire.Width > 0
+                && aspire.Y > ui.View.LazerEditingToggleBounds.Bottom && aspire.Bottom < ui.View.PreserveSameTimeObjectsToggleBounds.Y,
+                "Aspire starts off and fits between the other experimental controls");
+            ui.Click(aspire.X + 10, aspire.Y + 12);
+            ui.View.ApplySettings(config); ui.Paint(); ui.Key(27);
+            Check(LibrarySettings.Load(config).ExperimentalAspireMapping, "Aspire opt-in persists");
+            Settings(); ui.Click(aspire.X + 10, aspire.Y + 12);
+            ui.View.ApplySettings(config); ui.Paint(); ui.Key(27);
+            Check(!LibrarySettings.Load(config).ExperimentalAspireMapping, "Aspire opt-out persists");
             Settings(); ToggleSnap(); ui.Key(27);
             Check(!ui.View.LibrarySettings.ExperimentalSnapDivisions, "Cancel discards experimental snap draft");
             Settings(); ToggleSnap();

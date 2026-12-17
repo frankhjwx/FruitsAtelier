@@ -414,6 +414,7 @@ public sealed partial class EditorView
     private void InvalidateLibraryRatings() { libraryRatingRevision++; libraryRatings.Clear(); libraryRatingsToRefresh.Clear(); }
     private void PumpLibrary()
     {
+        PumpLibrarySetDeletion();
         if (libraryStartupTask is { IsCompleted: true } startup)
         {
             libraryStartupTask = null;
@@ -757,7 +758,8 @@ public sealed partial class EditorView
             else Button(c, browseBounds, L.Get("library.browse"), browse, fontSize: textSize);
         }
     }
-    public bool LibraryLoading => libraryStartupTask is not null || libraryStartupScan || osuCollectionsTask is not null || LibraryVisible && libraryDatabase is not null && searchTaskQuery != LibrarySearchKey || scanTask is not null || searchTask is not null || ratingTask is not null || libraryBrowser is { Loading: true };
+    public bool LibraryLoading => libraryDeleteCheck is { IsCompleted: false } || libraryRecycleTask is not null
+        || libraryStartupTask is not null || libraryStartupScan || osuCollectionsTask is not null || LibraryVisible && libraryDatabase is not null && searchTaskQuery != LibrarySearchKey || scanTask is not null || searchTask is not null || ratingTask is not null || libraryBrowser is { Loading: true };
     public bool LibraryTextFocused => (LibraryVisible || librarySettingsOpen || ExportVisible) && libraryField >= 0 && !ErrorVisible && !DiscardConfirmationVisible;
     public int LibraryInputField => LibraryTextFocused ? libraryField : -1;
     public Action? RequestPasteLibrary { get; set; }

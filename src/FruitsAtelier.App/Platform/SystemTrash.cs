@@ -36,7 +36,7 @@ internal static class SystemTrash
             }
             operation.PerformOperations();
             operation.GetAnyOperationsAborted(out bool aborted);
-            if (aborted || sink.Failed || paths.Any(Directory.Exists)) throw new IOException(L.Get("library.recycleFailed"));
+            if (aborted || sink.Failed || paths.Any(Path.Exists)) throw new IOException(L.Get("library.recycleFailed"));
         }
         finally
         {

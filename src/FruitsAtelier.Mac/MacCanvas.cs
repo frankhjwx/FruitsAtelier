@@ -277,6 +277,16 @@ internal sealed partial class MacCanvas(DrawingContext context, ImageCache image
         using var state = context.PushRenderOptions(new RenderOptions { BitmapBlendingMode = Avalonia.Media.Imaging.BitmapBlendingMode.Plus });
         return Image(filePath, destination, tint, opacity: opacity);
     }
+    public void MaskPreview(byte[] pixels, int width, int height, R destination)
+    {
+        using var bitmap = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using (var buffer = bitmap.Lock())
+            for (int y = 0; y < height; y++)
+                System.Runtime.InteropServices.Marshal.Copy(pixels, y * width * 4, buffer.Address + y * buffer.RowBytes, width * 4);
+        using var options = context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None });
+        context.DrawImage(bitmap, new Avalonia.Rect(bitmap.Size), Convert(destination));
+    }
+
     public bool Thumbnail(string filePath, R destination)
     {
         if (images.Thumbnail(filePath) is not { } bitmap) return false;

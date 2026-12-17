@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.5.1
+User Manual | Version 1.6.0
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.5.1. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.6.0. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -70,6 +70,10 @@ The Library is the entry point for maps and saved FA projects. **All songs** lis
 Search by title, artist, mapper, difficulty or tags. **Ctrl+F** focuses the search field; **F5** rescans the Library. Double-click a set to open it, or select it and press Enter with no text field focused. A single click selects a card without opening it.
 
 Use **← Library** to return from the editor. Unsaved changes offer Save, Discard or Cancel. Search text and list positions are remembered separately for each Library category.
+
+### Remove an unlinked set
+
+Right-click a set without a linked project and choose **Delete beatmap set…**. Check the folder and file count before confirming. All indexed `.osu` files in that folder go to the Recycle Bin or Trash, including hidden difficulties. Audio, images and other files stay in place. To restore the set, recover the files and press **F5**.
 
 ### Import files
 
@@ -180,7 +184,7 @@ Where supported, **Application updates** checks releases and downloads updates. 
 
 ### Settings categories
 
-UI scale and selection highlighting live in Appearance. Mapping Canvas contains its own background dim, reverse scrolling, movement colours and grid appearance. General includes mapper names, standard-map scanning and import preferences. Experimental contains lazer editing, fine snap choices and same-time placement behaviour. osu! Links & Web combines protocol handling and embedded browser controls.
+UI scale and selection highlighting live in Appearance. Mapping Canvas contains its own background dim, reverse scrolling, movement colours and grid appearance. General includes mapper names, standard-map scanning and import preferences. Experimental contains Aspire mapping mode, lazer editing, fine snap choices and same-time placement behaviour. osu! Links & Web combines protocol handling and embedded browser controls.
 
 Your osu! Web sign-in data, cookies and browser storage are kept only on your computer. You can clear them in **Settings → osu! Links & Web → Clear local user data and cookies**.
 
@@ -619,6 +623,17 @@ Confirming replaces the selection with one FSlider. Its generated catch events c
 
 FSlider shapes belong to Catch canvas; Legacy original geometry belongs to osu! canvas. Tab switches views without converting. Use an explicit conversion action when changing representation. Inspector distinguishes the original Drawn path from processed output and exposes independent Legacy SV. Follow map/Derandomize/Randomize overrides and manual droplet resets are described in Slider Inspector.
 
+## Aspire mapping
+
+Enable **Settings → Experimental → Aspire mapping mode**, click **Apply**, then click **Aspire** below the Catch canvas selector.
+
+- **DTB (Dodge the Beat).** Click **Gap row** where the catcher should pass, or draw a **Corridor** like an FSlider. To carve multiple routes, drag a **Fill rect** and use **Cut path** or **Brush**. Select a route to move or reshape it. Resize the grid by dragging a corner.
+- **Draw.** Trace one or more closed outlines. They share one fill per difficulty. Use **Fill Inspector** to change spacing and pattern. Use **Erase** to cut through earlier Draw and Image fills.
+- **Image.** Choose a PNG, JPEG or BMP. Select dark areas, light areas or transparency, refine the mask, click **Apply** and drag to place it. The project keeps the mask for later edits.
+- **BPM Multiplier.** Set a default for new sliders or select a single slider to change its multiplier in Slider Inspector. Check the generated timing before exporting. FSliders keep their movement over time. Native sliders keep their path and change duration.
+
+Turning off Aspire mapping mode hides the tools and keeps existing work active. To disable slider multipliers for export, turn them off under **Song Setup → FA Settings → Aspire Features** while Aspire mapping mode is enabled. See [Aspire controls](EDITOR_UI.md#aspire-mapping) for editing and export details.
+
 ## Streams and stacks
 
 Streams and stacks use a slider curve to generate fruits. They remain editable as one parent in FA and export as individual hit circles in `.osu`.
@@ -839,6 +854,8 @@ In Timing Panel, click a red line on the waveform to select its section. Edit **
 
 **Move notes with offset / BPM changes** keeps objects at their beat positions in the edited section. **Move greens / bookmarks with offset** separately moves inherited points and bookmarks by the offset change; it does not move them for BPM changes.
 
+To retime several difficulties together, check **Apply BPM/Offset changes to all diffs** before editing an existing red line. FA updates difficulties with [matching red lines](EDITOR_UI.md#timing-editing) and reports the count in the status bar. To shift the notes, green lines and bookmarks with the music, check both movement options as well.
+
 ### Tap timing and metronome
 
 Play the music and press **T** or click **Tap Here** on the beat. The tenth tap applies a fitted BPM and offset; subsequent taps refine them. **Apply timing** can apply a shorter measurement with at least two taps. **Reset taps** clears the measurement.
@@ -902,7 +919,7 @@ CS determines catcher size; AR affects the preview's approach timing. Preview mo
 
 In **Colors**, enable a custom palette, select a swatch and edit saturation/value, hue or its six-digit HEX value. Add up to eight colours or remove a swatch while keeping at least one.
 
-Disabling custom colours removes the map's combo overrides, allowing skin fallback. The confirmed palette applies to the canvas, preview and Testplay.
+Disabling custom colours removes the map's combo overrides, allowing skin fallback. The Catch canvas, Preview and Testplay advance one colour per circle or slider. All fruits and droplets on a slider share its colour. The object timeline and Hitsounding Notes follow New Combo groups.
 
 ### Design
 
@@ -917,6 +934,10 @@ Open the separate **Droplet Settings** dock for the difficulty default, HR compe
 Open Song Setup through Layout. Valid content edits apply with undo. FA-only difficulty settings are stored in the FA project. New difficulties can copy an existing difficulty or apply a global six-value template; see Difficulty templates.
 
 ## Combos and hitsounds
+
+Hover over **New Combo (Q)** and open **Configure NC…**. Enable **Auto NC** for this difficulty to start a combo on the first new note in each measure. Choose a different number of measures or switch to beats. Existing notes keep their flags.
+
+Select existing notes and choose **Selection** to keep manual choices or **Restore Auto** to clear overrides. Review the counts before you apply. Press **Q** on a selected note to override its automatic setting. See [Automatic New Combo](EDITOR_UI.md#automatic-new-combo) for crossing sliders and label colours.
 
 Use the right toolbar to set New Combo and additional hitsounds. Beatmap samples, skin samples and editor volume have separate roles.
 
@@ -1063,6 +1084,10 @@ Catch Preview shows the map while you edit; Testplay lets you try a section with
 ### Catch Preview
 
 Open it through **Layout → Preview**, or use the existing edge control. Choose the preview mod before starting Testplay. See Catch Preview for resizing, aspect ratios, mods and background settings.
+
+### Windows latency
+
+**Settings → Testplay → Testplay latency** defaults to **Low latency · Optimal** on first use or upgrade. This mode uses the music device clock for judgement and plays caught hitsounds on a separate output. If audio breaks up or the display stutters, choose **Compatibility** and click **Apply** before pressing F5. The editor and Library have a separate **General → Display mode** setting.
 
 ### Start a test
 
@@ -1417,7 +1442,7 @@ open it. Enter seeks; Esc cancels. Volume shortcuts also work during testplay.
 | Y | Toggle Distance Snap. |
 | Hold Alt | Temporarily invert Distance Snap and pause Flow Snap. |
 | Hold Shift | Temporarily invert horizontal Grid Snap, unless Alt is also held. |
-| Q | Toggle New Combo for the selection or placement state. |
+| Q | Toggle New Combo for the selection or placement state. On selected notes, Q overrides Auto NC. |
 | W / E / R | Toggle Whistle / Finish / Clap for the selection or placement state. |
 | Shift+Q/W/E/R | Set the normal sampleset to Auto / Normal / Soft / Drum for the selection or placement state, in both editing modes. |
 | Ctrl+Q/W/E/R | Set the additions sampleset to Auto / Normal / Soft / Drum for the selection or placement state, in both editing modes. |
@@ -1426,6 +1451,18 @@ The standard Snap choices are 1/1–1/9, 1/12 and 1/16. The last two are accessi
 the Snap slider or Ctrl+wheel. [Settings → Experimental](EDITOR_UI.md#settings)
 adds 1/24, 1/32 and 1/48; Ctrl+wheel can reach them within their doubling/halving
 families. Beat snapping is independent of Slider Tick Rate.
+
+### [Aspire mapping](EDITOR_UI.md#aspire-mapping)
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+click a Draw edge | Insert an anchor without changing the curve. |
+| Ctrl+click a corridor line / handle | Insert a control / create a red segment boundary. |
+| Double-click an interior corridor control | Toggle the segment boundary. |
+| Ctrl+C / Ctrl+V with a cut selected | Copy a path or brush stroke, then paste into the same grid or another selected grid. |
+| Delete with a cut selected | Remove only that path. |
+| Esc | Cancel the current drag or return from a selected path to its grid. |
+| Ctrl+Z / Ctrl+Y in Image mask | Undo / redo edits in the dialog. |
 
 ### Slider editing
 
@@ -1546,7 +1583,7 @@ to Compose before moving selected objects.
 | Alt+arrows | Select and adjust volume channels as above. |
 | Up / Down (active testplay) | Open volume controls and change the selected channel by five percentage points. |
 
-Combo visibility is configured in **Settings → Testplay keys** and has no shortcut.
+Combo visibility is configured in **Settings → Testplay** and has no shortcut.
 
 Change movement and dash in **Settings → Key Bindings → Testplay**. Choose Default or
 Lazer, click a binding, press a key combination, then **Use binding**. Confirm any

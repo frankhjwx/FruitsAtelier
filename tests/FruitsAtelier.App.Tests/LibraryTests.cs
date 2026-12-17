@@ -12,6 +12,7 @@ internal static class LibraryTests
         {
             StandaloneExport(root);
             ArchiveAndDelete(root);
+            LibrarySetDeletionTests.Run(root);
             ExportOverlay();
             OptionalSongs(root);
             var view = new EditorView(); view.NewProject();

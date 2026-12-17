@@ -77,6 +77,11 @@ internal static class SliderBpmTests
         AssertPairs(nativeOutput.ReadBack);
         Check(ImportedSliderConverter.Path(native.ImportedSliders[0]).SequenceEqual(geometry), "Native geometry changed");
         Near(new TimingMap.Lookup(nativeOutput.ReadBack).At(2000).BeatLengthMs, 500, "BPM leaked into native neighbour");
+        native.ImportedSliders[0].BpmMultiplier = .05;
+        var slow = OsuBeatmapWriter.Serialize(native);
+        Check(slow.ObjectSequenceMatches, "Slow native BPM export failed");
+        Near(new TimingMap.Lookup(slow.ReadBack).At(1000).BeatLengthMs, 10000, "Red line below 0.1x");
+        Near(new TimingMap.Lookup(slow.ReadBack).At(2000).BeatLengthMs, 500, "Slow BPM leaked into neighbour");
         foreach (double invalid in new[] { 0d, -1, double.NaN, double.PositiveInfinity })
         {
             map.DefaultSliderBpmMultiplier = invalid;

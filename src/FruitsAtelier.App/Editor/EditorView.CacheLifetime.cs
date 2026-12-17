@@ -53,7 +53,7 @@ public sealed partial class EditorView
         displayedTiming = []; timelineBpmPoints = []; timelineBpmTooltip = null; svOnlyTiming.Clear();
         hitsoundingBpmBoxes.Clear(); hitsoundingTimingTooltip = null;
         hitsoundingTimingRuns = []; hitsoundingRunSource = null; hitsoundingRunLanguage = null;
-        customBpmTarget = null; customDefaultBpm = false; BpmMultiplierBounds = default;
+        ResetAspireTools();
         CloseTimingSetup();
         timingEntries.Clear(); timingUndo.Clear(); timingRedo.Clear(); timingDisplayOriginals.Clear();
         renderedTiming = snapTiming = null;
@@ -76,6 +76,7 @@ public sealed partial class EditorView
         hitsoundConversion = null; hitsoundDocument = null; resolvedHitsounds = []; hitsoundEvents = [];
         distanceConversion = null; distanceReferences = []; distanceCurves = null; fruitFlowTarget = null;
         distanceLayoutSource = distanceLayoutAuthoredSource = null; distanceLayoutTiming = null;
+        distanceLabelEvents = [];
         distanceLayoutBreaks = null; distanceLayout.Clear();
         objectSnapConversion = null; objectSnapFruits = []; objectSnapTarget = null; EndObjectDragSnap();
         lazerDistanceConversion = null; lazerDistanceReferences = []; lazerDistanceParentEnds.Clear();
@@ -97,6 +98,7 @@ public sealed partial class EditorView
         rotationConversionCache = new(); rotationValidation = null; bananaEditCache = new(); bananaEditSnapshot = null;
         metronomeSnapshot = null; cachedCurveSamples = null;
         hyperdashObjects.Clear(); skinIndices.Clear(); comboEntries = [];
+        CloseComboDialog(); comboPreview = null; automaticLabels.Clear();
         collaborationSelectionConversion = null; collaborationSelectionRanges = null; collaborationSelectableParents.Clear();
     }
 }

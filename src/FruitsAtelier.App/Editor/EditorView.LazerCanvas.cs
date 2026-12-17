@@ -10,6 +10,7 @@ public sealed partial class EditorView
 {
     private IReadOnlyList<ConvertedCatchObject>? lazerVisualSource;
     private CatchAutoPreview? lazerAutoplay;
+    private bool lazerDodge;
     private CatchLightingEvent[] lazerLighting = [], previewLighting = [];
     private readonly Dictionary<(Guid SourceId, int EventIndex), bool> lazerCaught = [];
     private CatchConversionResult? lazerDistanceConversion;
@@ -89,10 +90,11 @@ public sealed partial class EditorView
 
     private void EnsureLazerCanvasVisuals()
     {
-        if (ReferenceEquals(lazerVisualSource, playableObjects)) return;
+        if (ReferenceEquals(lazerVisualSource, playableObjects) && lazerDodge == DodgeActive) return;
         lazerVisualSource = playableObjects;
-        var traversal = BuildLazerAutoplayTraversal();
-        lazerAutoplay = new(playableObjects, Document.CircleSize, traversal, lazerEditor: true);
+        lazerDodge = DodgeActive;
+        lazerAutoplay = lazerDodge ? CatchAutoPreview.Dodge(playableObjects, Document.CircleSize)
+            : new(playableObjects, Document.CircleSize, BuildLazerAutoplayTraversal(), lazerEditor: true);
         lazerLighting = BuildLighting(playableObjects, lazerAutoplay, Document.CircleSize);
         lazerCaught.Clear();
         double halfWidth = CatchSize.CatchWidth(Document.CircleSize) / 2;

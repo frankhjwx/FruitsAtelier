@@ -7,6 +7,23 @@ static class HitsoundMixerTests
 {
     public static void Run()
     {
+        if (TestplayOutput.SelectPeriod(48000, 48, 144, 480) != 240 ||
+            TestplayOutput.SelectPeriod(44100, 4, 48, 448) != 220 ||
+            TestplayOutput.SelectPeriod(48000, 480, 480, 480) != 480 ||
+            TestplayOutput.SelectPeriod(48000, 0, 1, 480) != 0 ||
+            TestplayOutput.SelectPeriod(48000, 128, 512, 1024) != 0)
+            throw new Exception("Testplay period selection ignored device bounds.");
+        using (var live = new HitsoundPlayer())
+        {
+            var pcm = new float[960];
+            live.Queue(new(CatchObjectKind.Fruit, null, .7f));
+            live.MixLive(pcm, 0, 480, 2, 48000);
+            if (pcm.All(v => v == 0) || Enumerable.Range(0, 480).Any(i => pcm[2*i] != pcm[2*i+1]))
+                throw new Exception("Live hitsound resampling must feed both channels.");
+            live.Stop(); Array.Clear(pcm);
+            live.MixLive(pcm, 0, 480, 2, 48000);
+            if (pcm.Any(v => v != 0)) throw new Exception("Live voices survived a stop.");
+        }
         ByteAdapterBuffers();
         ScheduledMusic();
         SpeedChangeSession();

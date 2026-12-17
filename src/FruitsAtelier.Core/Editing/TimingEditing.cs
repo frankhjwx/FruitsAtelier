@@ -151,6 +151,12 @@ public static class TimingEditing
         {
             double old = track.Nodes[0].TimeMs;
             var next = transform(old);
+            if (map.AutoCombo is { } combo && next.Scale != 1)
+            {
+                var targets = combo.Manual.Where(t => t.Id == track.Id && t.OffsetMs > 0).ToArray();
+                combo.Manual.ExceptWith(targets);
+                foreach (var t in targets) combo.Manual.Add(AutoComboState.Target(t.Id, t.OffsetMs * next.Scale));
+            }
             TransformTrack(track, old, next.Time, next.Scale);
         }
         foreach (var shower in map.BananaShowers.Where(s => transformSpinners && Contains(s.TimeMs)))

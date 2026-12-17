@@ -7,6 +7,8 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     public bool MergeDialogVisible { get; private set; }
+    internal Rect MergeConfirmBounds => hits.Last(h => h.Action == ApplyMerge).Bounds;
+    internal Rect BreakStreamBounds => hits.Last(h => h.Action == BreakSelectedStreams).Bounds;
     private Guid[] mergeTargets = [];
     private bool mergeCurved, mergeAllowsLinear;
     private string mergeError = "";

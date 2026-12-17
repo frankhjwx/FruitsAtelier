@@ -450,6 +450,38 @@ Timing presentation never starts an export or conversion from painting or pointe
 movement.
 
 
+Aspire row, corridor and shape previews use local candidates. A corridor
+uses the FSlider draft as a centre guide. Both walls share one sampled
+screen path while editing and retain the full curve geometry on commit.
+Corridor sides, grid rectangles and snapped shapes reuse a beat-grid
+buffer from the current timing lookup. Cut previews use a snapshot of
+the target grid and evaluate a curve once per occupied time. Brush moves
+test the latest stroke segment. A path or control drag snapshots the other
+cuts' combined coverage once. Moving a control evaluates the moving curve
+or the brush segments touching that point. Translating a path reuses a
+detached copy and applies the displacement to the original anchors on
+each move. Brush segments use binary search on the cells sorted by time
+and test only rows within reach. The gesture commits at pointer release.
+A grid corner drag retains existing cells and tests only newly exposed
+candidates against all cuts. The element, frame and wall index uses
+document identity and content revision. A pending droplet
+refresh also invalidates this index because the edited parents are visible
+to the selection and sound controls before the history revision advances.
+Shape gestures reuse scan-line and point buffers. Disconnected outlines
+share one sampling origin. Sampling merges overlapping time spans and skips
+the empty intervals between them. Erase gestures snapshot
+the other fills once and update the moving outline during preview. Content
+commits reconcile hidden cells against the current layer order.
+Image masks decode on a worker. The inspector caches the preview until
+the mask or view changes and
+copies the paint channel once per stroke. History and clipboard snapshots
+share the immutable mask channels. Edits resample the selected fill and
+commit at pointer release or mask confirmation. A pair of DTB sliders shares one SV and
+validates export at commit. The write cache retains the validated result for
+the next unchanged frame. Dodge routes depend on the playable snapshot,
+modded CS and preview mode. Each row uses two sliding minima over positions
+2 px apart. Playback and seeks query retained frames.
+
 Aspire BPM multipliers participate in each parent's conversion-cache identity.
 Timing export includes effective beat length and duration in its cache key;
 red-point restoration depends on the final slider end. Creation defaults do not

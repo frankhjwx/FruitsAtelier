@@ -263,6 +263,10 @@ internal static class DistanceEditingTests
             ui.Key('Z', ctrl: true);
             Check(original.ContentEquals(ui.View.Document), "Label calculation changed undo content");
             Check(ui.Canvas.Texts.Count(t => t.Value == expected) == 2, "Undo retained stale label spacing");
+            ui.View.ToggleOsuCanvas();
+            ui.View.UpdateTransport(1000, 10000, true, false, false, null, null); ui.Paint();
+            Check(ui.Canvas.Texts.Count(t => t.Value == expected) == 2,
+                "Switching to osu lost authored precision in movement labels");
         }
         Strings.SetLanguage("en");
     }

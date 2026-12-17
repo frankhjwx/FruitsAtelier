@@ -66,7 +66,7 @@ public sealed class AudioTransport : IDisposable
         public void Dispose() => Player.Dispose();
     }
 
-    private sealed class TrackedSampleProvider(ISampleProvider source, double startMs, double speed) : ISampleProvider
+    private sealed class TrackedSampleProvider(ISampleProvider source, double startMs, double speed, AudioTransport owner) : ISampleProvider
     {
         private long framesRead;
         public WaveFormat WaveFormat => source.WaveFormat;
@@ -75,10 +75,15 @@ public sealed class AudioTransport : IDisposable
         {
             int read = source.Read(buffer, offset, count);
             Interlocked.Add(ref framesRead, read / WaveFormat.Channels);
+            if (owner.LiveTestplay && Interlocked.Exchange(ref owner.callbackPending, 1) == 0)
+                owner.audioCallback.Release();
             return read;
         }
     }
 
+    internal volatile bool LiveTestplay;
+    private int callbackPending;
+    private readonly SemaphoreSlim audioCallback = new(0, 1);
     private readonly object stateLock = new();
     private readonly Channel<Command> commands = Channel.CreateUnbounded<Command>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource cancellation = new();
@@ -358,7 +363,12 @@ public sealed class AudioTransport : IDisposable
                     PublishError(loadedVersion, ex);
                     await TryReleaseAudioAsync();
                 }
-                if (playIntent) await Task.Delay(10, cancellation.Token);
+                // Poll on timeout too so a stalled endpoint or a queued stop never waits on a callback.
+                if (playIntent && LiveTestplay)
+                {
+                    if (await audioCallback.WaitAsync(10, cancellation.Token)) Interlocked.Exchange(ref callbackPending, 0);
+                }
+                else if (playIntent) await Task.Delay(10, cancellation.Token);
                 else await commands.Reader.WaitToReadAsync(cancellation.Token);
             }
         }
@@ -432,7 +442,7 @@ public sealed class AudioTransport : IDisposable
         if (Hitsounds is not null) samples = Hitsounds.MixWithMusic(samples, basePosition, playbackSpeed);
         var transition = new PlaybackTransition(samples, resumeFadeIn);
         samples = transition;
-        var buffered = new TrackedSampleProvider(samples, basePosition, playbackSpeed);
+        var buffered = new TrackedSampleProvider(samples, basePosition, playbackSpeed, this);
         var pcm = new SampleToWaveProvider16(buffered) { Volume = outputGain };
         long version = loadedVersion;
         var session = new OutputSession(pcm, () => commands.Writer.TryWrite(new(CommandKind.Refresh, version)), createPlayer, diagnostics, tempo, buffered, transition);

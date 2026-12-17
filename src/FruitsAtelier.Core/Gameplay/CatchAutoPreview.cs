@@ -6,7 +6,7 @@ namespace FruitsAtelier.Core;
 public readonly record struct CatchAutoFrame(double TimeMs, double X, bool Dashing);
 public readonly record struct CatchHyperInterval(double Start, double End);
 
-public sealed class CatchAutoPreview
+public sealed partial class CatchAutoPreview
 {
     private readonly CatchAutoFrame[] frames;
     private readonly bool[] facingLeft;
@@ -73,10 +73,15 @@ public sealed class CatchAutoPreview
         }
         if (result.Count == 0) result.Add(new(0, 256, false));
         frames = result.OrderBy(frame => frame.TimeMs).ToArray();
-        facingLeft = new bool[frames.Length];
-        for (int i = 1; i < frames.Length; i++)
-            facingLeft[i] = frames[i].X == frames[i - 1].X ? facingLeft[i - 1] : frames[i].X < frames[i - 1].X;
+        facingLeft = Facing(frames);
         void Add(double at, double x, bool dash = false) => result.Add(new(at, Math.Clamp(x, 0, 512), dash));
+    }
+    private static bool[] Facing(CatchAutoFrame[] frames)
+    {
+        var left = new bool[frames.Length];
+        for (int i = 1; i < frames.Length; i++)
+            left[i] = frames[i].X == frames[i - 1].X ? left[i - 1] : frames[i].X < frames[i - 1].X;
+        return left;
     }
     public bool HyperDashingAt(double time)
     {

@@ -13,7 +13,7 @@ public sealed partial class EditorView
     private bool CanUseVolumeWheel => !librarySettingsOpen && !LibraryVisible && !FirstRunSetupVisible && !ErrorVisible;
     private bool CanUseVolumePopover => CanUseVolumeWheel && !ExportVisible && !updatesPage
         && !DiscardConfirmationVisible && !SliderDialogVisible
-        && !SongSetupVisible && !DistanceSnapDialogVisible && !VolumeDialogVisible
+        && !SongSetupVisible && !ComboDialogVisible && !DistanceSnapDialogVisible && !VolumeDialogVisible
         && !(RotationVisible || TimeJumpVisible) && !BananaEditVisible && !StreamDialogVisible && !MergeDialogVisible && !IsEditingText && drag == DragKind.None;
 
     private double VolumeNowMs => timeProvider.GetTimestamp() * 1000d / timeProvider.TimestampFrequency;

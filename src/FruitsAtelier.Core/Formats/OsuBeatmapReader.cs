@@ -202,7 +202,15 @@ public static class OsuBeatmapReader
 
     public static void Validate(MapDocument document)
     {
+        if (!DtbGrid.Valid(document) || document.Fruits.Any(f => f.Dtb is { } element && !element.Valid())
+            || document.Tracks.Any(t => t.Dtb is { } element && (element.Kind != DtbKind.Corridor || !element.Valid())))
+            throw new InvalidDataException(L.Get("core.project.schema"));
         if (!Enum.IsDefined(document.SliderImportState)) throw new InvalidDataException(L.Get("core.project.schema"));
+        if (document.AutoCombo is { } combo && (combo.Measures < 1 || !double.IsFinite(combo.Beats)
+            || combo.Beats != 0 && combo.Beats is < .0625 or > 64
+            || combo.Manual.Any(t => !double.IsFinite(t.OffsetMs) || t.OffsetMs < 0)
+            || combo.Suppressed.Any(time => !double.IsFinite(time))))
+            throw new InvalidDataException(L.Get("core.project.schema"));
         document.ValidateCollaborationReferences();
         if (document.StoryboardAudio.Count > 4096 || document.StoryboardAudio.Any(p => !StoryboardAudio.ValidRelativePath(p.Key)
             || p.Value is null || string.IsNullOrWhiteSpace(p.Value.SourcePath)

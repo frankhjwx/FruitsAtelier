@@ -125,7 +125,7 @@ work. Resolve their display and session-state contracts before implementation.
 
 | ID | Task | Complexity | Design questions and dependencies |
 | --- | --- | --- | --- |
-| F23 | [ ] Apply New Combo patterns at configured beats while mapping. | Medium–high | Express examples such as every major white tick and third white tick as explicit positions within a measure. Define section origins, meter changes and existing NC handling. Consider previewed batch application to a selection before automatic placement rules. |
+| F23 | [x] Apply New Combo patterns at configured beats while mapping. | Medium–high | [Auto NC](EDITOR_UI.md#automatic-new-combo) supports beat intervals and measures, slider grouping, manual overrides and previewed selection changes. |
 | F24 | [ ] Detect spinner traps in Mapset Verifier. | Medium–high; investigation needed | Establish representative examples and inspect the pinned MV engine for an existing check first. If absent, define reachability, mods and false-positive handling before adding a diagnostic. |
 | F25 | [ ] Compare rhythm timelines across difficulties. | Medium–high | Start with read-only rows on a shared time axis and click-to-locate. Distinguish intentional omissions in lower difficulties from inconsistent snapping; avoid labeling every difference as an error. |
 | F26 | [ ] Gradually increase or decrease spacing in wiggles and repeated groups such as doubles or triplets. | High | Define horizontal versus temporal spacing, group boundaries and which centre or endpoints stay fixed. Reuse Stack width envelopes where applicable; arbitrary selections need grouping, boundary and preview rules. |
@@ -140,7 +140,7 @@ work. Resolve their display and session-state contracts before implementation.
 
 1. Reproduce and fix editing defects; improve tick hierarchy, BPM labels, time-difference readouts and difficulty navigation.
 2. Improve practice and inspection through scoped testplay seeking, canvas waveforms and basic statistics.
-3. Agree on content-editing semantics for NC patterns, spacing gradients, slider transformations and timing-line dragging.
+3. Agree on content-editing semantics for spacing gradients, slider transformations and timing-line dragging.
 4. Plan multi-difficulty comparison and SR/PP analysis as separate features.
 
 Use [editing performance](EDITING_PERFORMANCE.md) for interactive paths and

@@ -31,7 +31,14 @@ internal sealed class TestplayFramePacer : IDisposable
     }
 
     public bool FrameDue => Stopwatch.GetTimestamp() >= nextFrame;
-    public void FrameStarted() => nextFrame = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency / framesPerSecond);
+    public void FrameStarted(bool maintainCadence = false)
+    {
+        long now = Stopwatch.GetTimestamp();
+        long period = (long)(Stopwatch.Frequency / framesPerSecond);
+        // Absorb timer overshoot without accumulating missed frames after a stall.
+        nextFrame = maintainCadence && nextFrame > 0 && now - nextFrame < period
+            ? nextFrame + period : now + period;
+    }
 
     public void Wait()
     {

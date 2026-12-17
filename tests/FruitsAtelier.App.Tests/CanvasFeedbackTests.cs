@@ -295,14 +295,19 @@ internal static class CanvasFeedbackTests
     }
     private static void MovementGhost()
     {
-        var map = new MapDocument { DurationMs = 10000 };
-        map.Fruits.AddRange([new() { TimeMs = 1000, X = 100, Y = 100 }, new() { TimeMs = 1500, X = 300, Y = 200 }]);
-        var ui = NewUi(map, true);
-        var button = ui.View.OsuMovementAnalysisBounds; ui.Click(button.X + 5, button.Y + 5);
+        var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500, SliderMultiplier = 1.92 };
+        map.Fruits.AddRange([new() { TimeMs = 1000, X = 200, Y = 60 }, new() { TimeMs = 1500, X = 200, Y = 300 }]);
+        var ui = NewUi(map);
+        ui.ClickText(L.Get("movement.analysis"));
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("assist.ratio", 0)), "Aligned Catch fruits should show zero DS.");
+        ui.View.ToggleOsuCanvas(); ui.Paint();
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("assist.ratio", 0)), "Switching to osu changed DS for a vertical pair.");
         ui.View.UpdateTransport(1250, 10000, true, false, false, null, null); ui.Key('2');
-        var pointer = ui.View.OsuCanvasScreen(200, 150); ui.View.PointerMove(pointer.X, pointer.Y, false, false); ui.Paint();
+        var pointer = ui.View.OsuCanvasScreen(152, 150); ui.View.PointerMove(pointer.X, pointer.Y, false, false); ui.Paint();
         Check(ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == 2,
             "Native placement did not connect the ghost to both neighbours.");
+        Check(ui.Canvas.Texts.Count(t => t.Value == L.Get("assist.ratio", .5)) == 2,
+            "Both placement labels should measure the 48-unit horizontal displacement.");
         ui.View.PointerMove(0, 0, false, false); ui.Paint();
         Check(ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == 1,
             "Leaving native placement did not restore the committed connection.");
@@ -311,6 +316,8 @@ internal static class CanvasFeedbackTests
         Check(ui.View.Document.Fruits.Count == 3
             && ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == 2,
             "Committed placement retained a duplicate ghost or lost its movement connections.");
+        Check(ui.Canvas.Texts.Count(t => t.Value == L.Get("assist.ratio", .5)) == 2,
+            "Committing placement changed the horizontal DS labels.");
     }
     private static void MovementBeatRange()
     {

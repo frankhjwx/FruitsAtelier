@@ -6,11 +6,15 @@ public sealed class CatchPlatePreview
 {
     private readonly CatchPlate plate;
     public CatchPlatePreview(IReadOnlyList<ConvertedCatchObject> objects, CatchAutoPreview autoplay,
-        double circleSize, HashSet<(Guid SourceId, int EventIndex)> comboEnds)
+        double circleSize, HashSet<(Guid SourceId, int EventIndex)> comboEnds, bool judgePosition = false)
     {
         plate = new(circleSize);
+        double radius = CatchSize.CatchWidth(circleSize) / 2;
         foreach (var item in objects)
-            plate.Judge(item, autoplay.At(item.TimeMs).X, true, comboEnds.Contains((item.SourceId, item.EventIndex)));
+        {
+            double x = autoplay.At(item.TimeMs).X;
+            plate.Judge(item, x, !judgePosition || Math.Abs(x - item.X) <= radius, comboEnds.Contains((item.SourceId, item.EventIndex)));
+        }
     }
     public IEnumerable<CatchPlateSprite> At(double time, double catcherX) => plate.At(time, catcherX);
 }

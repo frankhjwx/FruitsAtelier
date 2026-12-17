@@ -66,7 +66,9 @@ public sealed partial class EditorView
     {
         var bookmarks = OsuTimeline.Bookmarks(Document);
         int target = next ? bookmarks.FirstOrDefault(t => t > playhead, -1) : bookmarks.LastOrDefault(t => t < playhead, -1);
-        if (target >= 0) SeekTo(target);
+        if (target < 0) return;
+        if (DraggingRect) ScrollBoxTo(target);
+        else SeekTo(target);
     }
 
     private void ResetBookmarks() => Edit(L.Get("timeline.bookmark.reset"), () => OsuTimeline.ClearBookmarks(Document));

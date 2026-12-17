@@ -26,6 +26,39 @@ It preserves stable's rounded event times across reloads without fixing the user
 SV: later edits can still require a higher automatic value. Explicit SV takes
 precedence. Older documents omit the floor and keep their original fitting behavior.
 
+DTB elements use schema 55 (single difficulty) or 56 (multiple difficulties).
+`Fruit.Dtb` and `CurveTrack.Dtb` store an immutable group ID, kind, spacing,
+distribution, filled sides, beat divisor and horizontal offset. A row fruit
+or surviving corridor wall retains the relative position needed to recover
+the centre after moving the group. Clipboard and pattern placement remap
+group IDs. Older projects without DTB membership retain independent objects.
+
+Editable rectangles use schema 57 (single difficulty) or 58 (multiple
+difficulties). Each entry in `MapDocument.DtbGrids` records the two corners,
+each cut's curve and width, and the fruits hidden by the union of the cuts.
+A positive brush scale identifies a freehand polyline and preserves its
+original distance metric. Only visible fruits enter gameplay conversion.
+Each hidden fruit retains its ID when restored. Breaking the group discards
+the frame, paths and hidden cells and releases the visible parents.
+For schema 55/56 grids, the editor infers a frame from the surviving cells.
+Those files do not record the earlier cuts or the removed cells.
+See [Dodge the Beat](EDITOR_UI.md#dodge-the-beat).
+
+[Editable shape fills](EDITOR_UI.md#shape-fills) use schema 59 for a
+single difficulty and 60 for a multi-difficulty project. A shape group
+stores its sampling origin, spacing, snap and pattern in `DtbGrid.Fill`.
+Draw layers are ordered closed contours with optional outgoing quadratic
+controls. Draw appends contours to one group per difficulty. Older
+drawings and pasted groups share a selection while retaining their
+sampling origins until a spacing, pattern or snap edit combines them.
+Layer order spans all fills in the difficulty. Erased cells
+stay in their source group's hidden list until they are uncovered.
+Image masks store premultiplied BGRA pixels and brush overrides at up to
+512 pixels on the longer side, along with the threshold, channel and
+inversion. These channels live in the difficulty document without an
+external image reference. The generated fruits remain ordinary playable
+parents. Editing retains the IDs of cells that remain in place.
+
 Horizontal slider-event edits retain event times and the supported 10x SV ceiling.
 The remaining time to the next event therefore limits horizontal movement, including
 the last droplet's distance to the tail. A fractional head snap can change that
@@ -492,6 +525,18 @@ comparison, history and representation conversion retain these values.
 The setting and creation default belong to each difficulty. Older schemas
 remain readable. See [Aspire controls](EDITOR_UI.md#aspire-slider-bpm-multipliers).
 
+
+## Automatic New Combo
+
+Schemas 53 (single difficulty) and 54 (multi-difficulty) store optional
+`AutoCombo` settings, managed parent IDs, manual overrides and suppressed
+intervals. Zero `Beats` uses the active meter multiplied by `Measures`,
+which defaults to one. A positive `Beats` value selects a beat interval.
+A manual target identifies the parent and the fruit's offset in
+milliseconds, with zero for the head. The actual NC flag remains in
+`OriginalLine` or `StreamNewComboOffsets`. Documents without this state use
+their existing schema. An imported .osu file preserves flags and has no
+automatic ownership. See [Automatic New Combo](EDITOR_UI.md#automatic-new-combo).
 
 ## Imported storyboard audio
 

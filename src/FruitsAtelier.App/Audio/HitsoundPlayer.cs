@@ -7,6 +7,37 @@ namespace FruitsAtelier.App.Audio;
 internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnosticDirectory = null,
     Func<IWavePlayer>? createAuditionOutput = null) : ISampleProvider, ILibraryMusicPlayer
 {
+    private HitsoundPlayer? liveMixer;
+    private TestplayOutput? liveOutput;
+    private double pendingLiveMs;
+    internal bool BeginLiveOutput()
+    {
+        if (liveOutput?.Running == true) return true;
+        EndLiveOutput();
+        try
+        {
+            liveMixer = new HitsoundPlayer(log) { Volume = Volume };
+            liveOutput = new TestplayOutput(liveMixer, log);
+            if (liveOutput.Running)
+            {
+                log?.Invoke($"Testplay WASAPI period={liveOutput.PeriodMs:F2}ms buffer={liveOutput.BufferMs:F2}ms");
+                return true;
+            }
+        }
+        catch (Exception error) { log?.Invoke($"Testplay audio fallback: {error.Message}"); }
+        EndLiveOutput();
+        return false;
+    }
+    internal void EndLiveOutput()
+    {
+        liveOutput?.Dispose(); liveOutput = null;
+        liveMixer?.Dispose(); liveMixer = null;
+    }
+    internal void PlayLive(Hitsound sound)
+    {
+        if (liveOutput?.Running == true) liveMixer!.QueueSamples(GetSamples(sound), sound.Volume, live: true);
+        else PlayImmediate(sound);
+    }
     private HitsoundPlayer? auditionMixer;
     private IWavePlayer? auditionOutput;
     private float[]? loopSamples;
@@ -36,6 +67,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
         set
         {
             Volatile.Write(ref volume, float.IsFinite(value) ? Math.Clamp(value, 0, 1) : 1);
+            if (liveMixer is not null) liveMixer.Volume = Volume;
             if (auditionMixer is not null) auditionMixer.Volume = Volume;
         }
     }
@@ -143,6 +175,38 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
         return new MusicMixer(this, music, startMs, speed);
     }
 
+    internal void MixLive(float[] buffer, int offset, int frames, int channels, int rate, int padding = 0)
+    {
+        lock (gate) MixLiveLocked(buffer, offset, frames, channels, rate, padding);
+    }
+
+    private void MixLiveLocked(float[] buffer, int offset, int frames, int channels, int rate, int padding = 0)
+    {
+        double liveStep = (double)HitsoundSamples.SampleRate / rate;
+        if (pendingLiveMs > 0)
+        {
+            diagnostics.Write("testplayMix", new { queueToMixMs = AudioDiagnosticLog.NowMs - pendingLiveMs,
+                paddingMs = padding * 1000d / rate, frames, rate });
+            pendingLiveMs = 0;
+        }
+        for (int v = voices.Count - 1; v >= 0; v--)
+        {
+            var voice = voices[v];
+            for (int frame = 0; frame < frames; frame++)
+            {
+                double position = voice.Position + frame * liveStep;
+                if (position >= voice.Samples.Length) break;
+                int index = (int)position;
+                float a = voice.Samples[index], b = voice.Samples[Math.Min(index + 1, voice.Samples.Length - 1)];
+                float sample = (a + (b - a) * (float)(position - index)) * voice.Volume * Volume;
+                for (int channel = 0; channel < channels; channel++)
+                    buffer[offset + frame * channels + channel] += sample;
+            }
+            voice.Position += frames * liveStep;
+            if (voice.Position >= voice.Samples.Length) voices.RemoveAt(v); else voices[v] = voice;
+        }
+    }
+
     private sealed class MusicMixer(HitsoundPlayer owner, ISampleProvider music, double startMs, double speed) : ISampleProvider
     {
         private long framesRead;
@@ -152,25 +216,9 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
             int read = music.Read(buffer, offset, count);
             int channels = WaveFormat.Channels, rate = WaveFormat.SampleRate;
             int frames = read / channels;
-            double liveStep = (double)HitsoundSamples.SampleRate / rate;
             lock (owner.gate)
             {
-                for (int v = owner.voices.Count - 1; v >= 0; v--)
-                {
-                    var voice = owner.voices[v];
-                    for (int frame = 0; frame < frames; frame++)
-                    {
-                        double position = voice.Position + frame * liveStep;
-                        if (position >= voice.Samples.Length) break;
-                        int index = (int)position;
-                        float a = voice.Samples[index], b = voice.Samples[Math.Min(index + 1, voice.Samples.Length - 1)];
-                        float sample = (a + (b - a) * (float)(position - index)) * voice.Volume * owner.Volume;
-                        for (int channel = 0; channel < channels; channel++)
-                            buffer[offset + frame * channels + channel] += sample;
-                    }
-                    voice.Position += frames * liveStep;
-                    if (voice.Position >= voice.Samples.Length) owner.voices.RemoveAt(v); else owner.voices[v] = voice;
-                }
+                owner.MixLiveLocked(buffer, offset, frames, channels, rate);
                 for (int v = owner.scheduled.Count - 1; v >= 0; v--)
                 {
                     var voice = owner.scheduled[v];
@@ -213,11 +261,12 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
     {
         QueueSamples(GetSamples(sound), sound.Volume);
     }
-    private void QueueSamples(float[] decoded, float gain)
+    private void QueueSamples(float[] decoded, float gain, bool live = false)
     {
         if (decoded.Length == 0) return;
         lock (gate)
         {
+            if (live && diagnostics.Enabled && pendingLiveMs == 0) pendingLiveMs = AudioDiagnosticLog.NowMs;
             immediateCount++;
             if (voices.Count == 32) { voices.RemoveAt(0); droppedVoices++; }
             voices.Add((decoded, 0, gain));
@@ -302,11 +351,11 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
         for (int i = offset; i < offset + count; i++) buffer[i] = Math.Clamp(buffer[i], -1, 1);
         return count;
     }
-    public void Stop() { lock (gate) { voices.Clear(); scheduled.Clear(); loopSamples = null; loopGain = loopTargetGain = 0; } auditionMixer?.Stop(); }
+    public void Stop() { lock (gate) { pendingLiveMs = 0; voices.Clear(); scheduled.Clear(); loopSamples = null; loopGain = loopTargetGain = 0; } liveMixer?.Stop(); auditionMixer?.Stop(); }
     public void Dispose()
     {
         unavailable = true;
         try { Stop(); }
-        finally { auditionOutput?.Dispose(); auditionMixer?.Dispose(); diagnostics.Dispose(); }
+        finally { EndLiveOutput(); auditionOutput?.Dispose(); auditionMixer?.Dispose(); diagnostics.Dispose(); }
     }
 }

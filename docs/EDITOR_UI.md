@@ -973,6 +973,17 @@ section, including its start and excluding the next red point. BPM changes do no
 move these markers; the audio preview point stays fixed. The option starts off.
 Offset buttons step by 2 ms, Ctrl by 1 ms and Shift by 10 ms.
 
+**Apply BPM/Offset changes to all diffs** starts off when a project opens.
+For an existing red section, the fields, arrows and tap timing compare the
+entire red-line sequence before each edit. Difficulties must match in offset,
+beat length and meter at every red line. Green lines, sample settings and Kiai
+may differ. Each matching difficulty, including FA-only difficulties, edits its
+own corresponding section using the two movement options. Difficulties awaiting
+conflict resolution are skipped. The status bar reports how many were updated.
+Undo and redo follow the same edit across difficulties where it is still the
+next history entry. A later local edit takes precedence. Timing Setup (F6)
+continues to edit the current difficulty independently.
+
 Below Slider Tick Rate, the single **Slider Velocity** row has an **Adjust**
 button that opens **Configure DS…**. Its upper section edits the difficulty's base SV and DPB
 through one numeric field. Select the visible **SV** or **DPB** buttons beside the field to switch units; DPB equals
@@ -1281,12 +1292,13 @@ snap controls to at most 1/16;
 saved Stream/Stack content retains its division.
 
 On Windows, **General → Display mode** uses a dropdown with a check beside the
-current draft choice, offering **Vertical sync (default)** and
-**Low latency**. The highlighted hint recommends trying this option for audio
-delay or sound/picture mismatch. **Apply** saves the preference and switches
-presentation immediately, including paused editing and Library; no diagnostic
-launcher or restart is needed. Closing without applying discards the draft.
-Testplay retains its low-latency presentation. Diagnostic display launchers
+current draft choice. New installations start with **Low latency (default)**.
+Existing installations keep their display preference, including **Vertical sync**
+for settings files that predate this option. The highlighted hint recommends
+trying the other mode for audio delay or sound/picture mismatch. **Apply** saves
+the preference and switches presentation immediately, including paused editing
+and Library. No diagnostic launcher or restart is needed. Closing without applying discards the draft.
+Testplay uses its [own display and audio setting](#testplay). Diagnostic display launchers
 override this preference for their run. macOS does not expose this Windows setting.
 
 **General → Fullscreen**, below Display mode on Windows, toggles fullscreen on
@@ -1323,6 +1335,29 @@ The top-bar **Settings** button is available in both Library and Editor. Setting
 **Appearance → Movement indicator colours** provides separate Stand, Walk, Dash, and HDash swatches. Click a swatch to drag within a saturation/value palette and hue bar, or enter an exact six-digit HEX value, as in Song Setup → Colors. The selected colour appears beside the HEX field. Done keeps the choice in the settings draft; Cancel or Esc restores the colour from before the picker opened. These preferences colour Movement Analysis connections, the floating movement indicator, and Distance Snap reference regions; they do not change skin rendering or beatmap content. **Reset colours** restores the original silver, green, amber, and rose drafts. **Apply** saves the colours across launches; leaving Settings before applying discards draft changes.
 
 ## Testplay
+
+On Windows, **Settings > Testplay > Testplay latency** defaults to **Low latency · Optimal**
+for new installations and for all existing users on their first upgrade to this default.
+If live audio breaks up or a graphics driver behaves unexpectedly, select
+**Compatibility** and click **Apply** before starting F5. FA remembers the selection
+across launches. Compatibility restores buffer-compensated judgement, music-stream
+hitsounds and uncapped DXGI submission.
+This setting leaves editor playback, Catch Preview and macOS unchanged.
+
+All four low-latency choices follow the music device clock and play caught samples
+on a separate shared output. If the live output cannot
+start, this session uses Compatibility and keeps your saved choice for the next
+attempt. If the output fails during play, subsequent sounds use the music mixer
+without moving the judgement clock mid-song.
+
+| Low latency option | Display behaviour |
+| --- | --- |
+| Optimal | Targets eight times the window monitor's refresh rate, up to 960 FPS. |
+| Power saving | Targets twice the refresh rate, up to 960 FPS. |
+| Unlimited | Removes the software frame limit. GPU and CPU use can increase. |
+| VSync | Synchronizes presentation to the display to avoid tearing. |
+
+The first three choices allow tearing on supported displays. Frame targets apply to the average cadence. Actual presentation depends on the driver, window and workload.
 
 **Settings > Testplay > Testplay speed** sets an independent starting speed from
 10% to 150% in 5% steps (default 100%). Apply saves it across launches. F5 uses this
@@ -1788,6 +1823,41 @@ Lock Notes prevents moving, reshaping or deleting existing objects, including ti
 
 The four left tool buttons show multiline operation hints. FSlider's hint follows the current editing mode. FSlider and Distance Snap display their hints above their hover buttons so the controls remain accessible.
 
+### Automatic New Combo
+
+Hover **New Combo (Q)** and click **Configure NC…**. The button and Q still
+toggle NC. **Enable Auto NC for this difficulty** starts managing new notes.
+Existing notes and their intervals stay protected. Turning Auto NC off
+leaves the current flags in place.
+
+The default interval is **1 measure**. Choose 1, 2, 3, 4 or 8 measures,
+or enter a positive whole number. Each measure follows the active meter.
+For shorter divisions, switch to **Beats** and select a preset or enter
+0.0625–64 beats. Each red timing point starts a fresh grid, independent
+of Beat Snap and SV. The first note in a nonempty
+interval starts a combo, including when it falls between grid lines. Positions
+within 2 ms of a boundary count as on it. The first note in the map and the
+first one after a banana shower already start combos.
+
+- **Join previous combo** groups a slider by its head. **Join next combo**
+  moves a crossed boundary to the head. A slider ending on a boundary stays
+  on its earlier side. The final repeat determines the end. Stream and Stack
+  fruits participate individually.
+- Placing an earlier note, moving notes or deleting an automatic start updates
+  grouping in the same undo step. Q on a selected note takes manual control
+  of its NC, even if pressed twice. Turning off the first note's NC leaves
+  that interval without an automatic start. Deleting a manual start leaves
+  its interval suppressed.
+- To include existing notes, select them and choose **Selection** to retain
+  manual choices, or **Restore Auto** to clear overrides on the selection.
+  The dialog shows how many NC flags would be added and removed. Apply
+  commits the change in one step. Cancel or Escape discards it.
+
+The two **NC label colours** are global display preferences. Choose a swatch,
+enter six hexadecimal digits, or reset either row independently. Manual labels
+default to gold and automatic labels to mint. Apply saves the colours without
+changing beatmap combo colours or adding an undo step.
+
 ## Fruits and beats
 
 The toolbar above the object timeline groups Zoom, curve visibility and beat Snap, with Snap at the right. Beat snapping offers 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, and 16 subdivisions using the active red point's BPM and offset. Holding the left mouse button stationary on a fruit for 300 ms identifies its nearest beat position, including slider heads, tails and repeats. If the enabled current Snap already matches within 2 ms, it stays unchanged. Otherwise the status shows the original time and nearest beat position and temporarily selects the nearest Snap subdivision while the parent remains selected. Continue dragging without releasing to use that subdivision. Releasing early, moving at least 2 DIP before activation, a key press or focus loss cancels recognition. Recognition uses the active red point and prefers the smaller divisor when grids are equally close. Automatic Snap uses at least 1/4 for whole/half beats and 1/6 for third beats; the displayed beat fraction remains reduced (for example, 2/3 with Snap 1/6). Finer subdivisions and matching manually chosen Snap values remain unchanged. A nearest-grid offset of at most 2 ms matches; larger offsets show as off-grid and restore any temporary Snap. Inspection preserves the original timestamp; vertical dragging snaps to the selected subdivision. Changing Snap manually keeps the chosen value. Horizontal dragging preserves the fruit's original time. In Select mode, a single click on empty canvas clears selection without seeking. Object selection, control-point interaction, and box drags preserve the playhead, including object selection in the timeline. Clicks on the upper object timeline ruler preserve the playhead. Changing snap settings does not move existing objects.
@@ -1998,7 +2068,7 @@ Notes editing has its own undo/redo; clicking references does not edit the map.
 
 The language dropdown in **Settings → General** lists the supported languages. Selecting a non-English language opens an AI-assisted machine translation notice before applying and saving it. Menu shortcut hints align to the right edge of each row. Existing beatmap titles and object names retain their values. The main canvas can hide curves and nodes. Catch Preview displays gameplay objects.
 
-The Skin selector to the left of **← Library** lists skins from the configured osu!stable `Skins` folder and offers `.osk` import. Imported archives and extracted Catch assets are kept under `workspace/Skins`; imported entries use gold text and an Imported label. Skin selection persists independently of beatmap edits. Library Settings accepts a user-owned default skin `.osk` file; each missing or unreadable custom image falls back to the default skin independently, then to geometric rendering. Long lists provide previous/next pages. Missing skins or textures fall back to basic shapes; see [Skins](../assets/skins/README.md). Drawing and hit-test sizes are described in [Catch Rendering and Conversion](CATCH_RENDERING.md).
+The Skin selector to the left of **← Library** lists skins from the configured osu!stable `Skins` folder and offers `.osk` import. Imported archives and extracted Catch assets are kept under `workspace/Skins`. Each distinct archive appears once in gold with an Imported label, even after cache upgrades. Different archives with the same skin name remain selectable. Skin selection persists independently of beatmap edits. Library Settings accepts a user-owned default skin `.osk` file. Each missing or unreadable custom image falls back to the default skin independently, then to geometric rendering. Long lists provide previous/next pages. Missing skins or textures fall back to basic shapes. See [Skins](../assets/skins/README.md). Drawing and hit-test sizes are described in [Catch Rendering and Conversion](CATCH_RENDERING.md).
 
 ## Multiple difficulties
 
@@ -2369,9 +2439,11 @@ Connections and the floating panel's corresponding previous/next values are hidd
 when the gap from the preceding object's end to the next object's head exceeds
 two beats, including placement previews. Beat lengths follow BPM changes across
 the gap; exactly two beats remains visible.
-The osu! DS ratio uses two-dimensional endpoint-to-head distance and the preceding
-object's SV, matching placement spacing independently of canvas zoom. Switching
-analysis does not change beatmap content.
+Movement Analysis uses the same horizontal displacement, elapsed time and base
+DPB as the Catch canvas, including during placement previews. Objects with the
+same X show 0.00x regardless of their Y coordinates. Distance Snap uses the
+two-dimensional endpoint-to-head distance and the preceding object's SV for
+placement and dragging. Toggling analysis does not change beatmap content.
 
 Hand-drawn Legacy Sliders also use Droplet Settings for Catch preview, Testplay
 and export. Their original two-dimensional controls and visible authored SV are retained
@@ -2418,12 +2490,181 @@ issues with grouped check titles and clickable timestamps. See
 [Mapset Verifier](MAPSET_VERIFIER.md) for refresh, upstream updates and engine setup.
 
 
+## Aspire mapping
+
+Turn on **Settings → Experimental → Aspire mapping mode** and click
+**Apply**. This application preference is off by default. Turning it off
+closes the palette and hides Aspire tools, DTB paths, grid handles, the
+DTB Element Inspector and slider BPM controls. Existing groups, cuts and
+slider timing are preserved for playback, export and later editing.
+
+Click **Aspire** below the Catch canvas selector. The left palette replaces
+the sample bank controls with **DTB**, **Draw** and **Image**. Click **Aspire**
+again to return to the regular palette. Tool choices and spacing are session
+settings. Each row, corridor or fill is one undo step. These tools preserve
+existing notes regardless of the [same-time replacement preference](#same-time-object-placement)
+and skip standalone fruits already at the same exported time and X.
+Press Esc to cancel a draft. Right-click during a shape drag to cancel the fill.
+
+### Dodge the Beat
+
+Click **DTB** to switch the Fruit and FSlider tools to **Gap row** and
+**Corridor**. Click where the catcher should pass to fill the rest of the row.
+
+Hover over **Corridor** to choose a [drawing mode](#fsliders). Draw the
+centre of the gap with Legacy control points, Pen anchors and handles, or
+a Freehand stroke. Finish with Enter or a right-click away from placed
+points, or release the Freehand stroke. Both walls follow the curve at the
+same horizontal distance from the centre. The right column of the flyout
+chooses the fill outside those walls. Fill both sides (the default), only
+the left, only the right, or neither. Fruits follow the curve at the head,
+each beat subdivision and the tail, including across timing changes. The
+passage stays open. A wall that leaves the playfield is omitted. If neither
+fits, the map stays unchanged.
+
+**Gap** is the distance between the innermost note centres, in playfield
+pixels. The default gap adds 32 px to catch width, then rounds each half
+up to the Medium grid (16 px). The default **Step** rounds the fruit
+diameter to the nearest Medium grid interval. At CS5 the defaults are
+128 px and 64 px. In **Even**
+mode, fruits start at each side of the gap and continue outwards by the
+same **Step** on both sides. If a step falls short of the edge and the
+next would overshoot, one extra fruit fills the edge. Click **Even** to
+cycle to denser spacing near the gap or near the edges. Click a number to
+enter a value, or use the minus and plus buttons for 8 px steps (Shift for 1 px).
+A gap narrower than the catch range can force a catch.
+
+Use **Select** to click any member of a row or corridor. The whole
+element moves, copies and deletes together. In the **DTB Element Inspector**,
+type a new gap or step and press Enter. Click the distribution or corridor
+fill button to cycle the choices. The element keeps its original beat
+divisor. **Break apart** releases individual fruits and wall sliders in one
+undo step. Project files retain grouping. Exported `.osu` files contain
+the resulting circles and sliders.
+
+In **Select**, click a corridor or its centre line. Drag an endpoint
+diamond or a red point to move an anchor. Drag a hollow handle to bend
+the curve. Ctrl+click between the start and end times to insert a control
+at the pointer. Ctrl+click a handle, including a straight segment's midpoint,
+to make it a red segment boundary. Double-click an interior point to toggle
+that boundary. Right-click a red point to restore a curved control, then
+right-click the control to remove it. Each edit updates both walls and the
+enabled side fills in one undo step, keeping the gap and beat subdivision.
+
+Hover over **Fill rect** in the fourth DTB tool slot. Drag a rectangle to
+fill the current beat subdivisions with columns spaced by **Step**.
+**Cut path** follows a slider centre line and **Brush** follows a painted
+stroke in any direction. **Gap** controls the width of both tools. The
+preview marks affected fruits with crosses. Repeat on the same grid for
+multiple routes. Each cut has its own undo step. Cuts only affect the
+most recently created or selected rectangular grid. To change targets,
+click inside a rectangle in **Fill rect** or click one of its fruits in
+**Select**. The **DTB Element Inspector** opens for that grid. **Step**
+changes the column spacing while keeping the row times, frame and paths
+fixed. **Gap** changes the width of every cut in the rectangle and sets
+the default for new cuts there. Editing just **Step** preserves individual
+path widths. Use the minus and plus buttons for 8 px changes, hold Shift
+for 1 px changes, or enter a value directly.
+
+The corner marks outline the authored rectangle. The highlighted part
+of a cut lies inside the frame. Dim extensions keep the endpoints
+accessible. In **Select**, click a route to edit that path independently.
+Use the arrows in **DTB Element Inspector** to switch between overlapping
+paths. Edit **Gap** and press Enter to change the selected width. Use
+**Delete path** or Delete to remove just that route. Each edit restores
+fruits only where no other path or brush stroke covers the cell.
+
+Drag the line of the selected path to move it as a unit. The first anchor
+follows the canvas beat and X snap settings. Brush strokes move freely.
+Drag a visible anchor or handle to reshape the path. Crosses mark fruits
+to remove and teal dots show fruits to restore. Escape cancels the drag.
+
+Press Ctrl+C on a selected path or brush stroke. Press Ctrl+V to duplicate
+it in the same rectangle, or select another rectangle before pasting.
+The copy keeps its shape, duration and **Gap** and becomes the selected
+path. In the same rectangle it shifts one **Step** toward the side with
+more room. Between rectangles it keeps its offset from the left edge and
+earliest time. If that puts the path centre outside the destination on
+either axis, the copy is centred on that axis. The playfield and song
+limits can shorten the shift. Moving or deleting the copy keeps all
+overlapping cuts intact.
+
+Click **Select grid** or press Escape to return to the rectangle. Its
+**Select path** button also reaches paths outside the current frame.
+In **Select** or **Fill rect**, drag any corner to resize the rectangle.
+The opposite corner and all paths stay fixed. While creating or resizing
+a rectangle, hold the pointer near the top or bottom of the canvas to
+scroll forward or backward. The wheel and time navigation shortcuts also
+work during the drag, including Left/Right, Shift+Left/Right and Z/V.
+The current Step and original beat divisor determine new columns and rows.
+Shrinking crops cells, and expanding reuses the paths in the newly
+exposed area. Release to apply the edit or press
+Escape during a drag to cancel. Even a fully carved grid retains its
+frame. Select the grid and press Delete to remove the entire rectangle.
+
+While DTB is active, the Catch preview and lazer canvas plan a route through
+the playable events. The catcher starts at the centre and can travel up to
+one playfield pixel per millisecond. It tries to minimize catches across all
+rows, including droplets and bananas. Unavoidable catches appear on the plate.
+Testplay keeps its usual controls.
+
+### Shape fills
+
+Choose **Draw** to open **Fill Inspector**. Each drag adds a closed
+outline to the same drawing in this difficulty, even when the outlines
+are separate. Return to **Draw** to continue the drawing after switching
+tools or reopening the difficulty. Click inside any region to select all
+outlines. **Step**, pattern, snapping and **Break apart** apply to the
+whole drawing. Images and DTB grids keep their own inspectors.
+
+In **Select**, drag a square anchor to move it or a round handle to bend
+its edge. Ctrl+click an edge to split it without changing
+its curve. Right-click an anchor to remove it. A closed outline needs at
+least three anchors.
+
+Use **Fill** or **Erase** in the inspector to edit the drawing. **Erase** clears all earlier Draw and Image fills in
+the outlined area. Manual notes and DTB elements stay in place. A later
+**Fill** can paint into the hole. The brush stays active across strokes.
+Switch back to **Select** to adjust anchors. Right-click away from an anchor to remove
+the topmost region under the pointer, including an erased region. The
+remaining regions determine the new fill. Each change has its own undo step.
+
+With **Image**, choose a PNG, JPEG or BMP. In **Image mask**, choose dark
+areas, light areas or the alpha channel and adjust the threshold.
+**Overlay** shows the source in colour, with red over excluded pixels.
+Mint marks painted additions and orange stripes mark erased areas.
+Adjust **Overlay opacity** to see more of the source. **Composed Silhouette**
+shows the resulting mask with white for fill and black for empty space.
+**Original** shows the source alone until the next brush stroke.
+Use **Fill** and **Erase** to refine the mask, or hold the right mouse
+button to erase. **Invert** swaps selected and unselected pixels.
+Ctrl+Z and Ctrl+Y operate within the dialog.
+Choose **Apply** and drag a rectangle to place the image at its original
+aspect ratio. On release, the editor switches to **Select** with the
+image selected. Choose **Edit mask** or drag a frame corner to resize it.
+To return to the image later, select one of its fruits. The difficulty
+embeds the mask, so the original file can move or disappear. Cancel or Escape discards the dialog edits.
+
+In **Fill Inspector**, click **Triangles** to switch between staggered
+triangular rows and a square **Grid**. **Step** sets the spacing in
+playfield pixels. Use the minus and plus buttons for 8 px changes, hold
+Shift for 1 px changes, or type a value. **Free** ignores beat and
+horizontal snapping. **Snap**
+samples every beat subdivision and aligns X to the chosen grid size even
+when canvas snapping is off. Choose settings before placement or select
+an existing fill to change its settings. **Break apart** releases the
+fruits as independent notes. A fill can contain up to 4,096 fruits.
+
 ## Aspire slider BPM multipliers
 
-Enable **Song Setup → FA Settings → Aspire Features → Enable BPM multiplier to
-modify slider behaviours** for the active difficulty. The upper-right **BPM
-Multiplier** control sets the multiplier for newly drawn FSliders and native
-sliders. Changing it leaves existing sliders unchanged. Select a single slider
+With [Aspire mapping](#aspire-mapping) enabled, click **Aspire** on the
+Catch canvas to expose the BPM controls. Applying a multiplier enables the
+difficulty's saved multipliers in the same undo step. Closing the palette
+keeps the timing in effect.
+The setting is also available under **Song Setup → FA Settings → Aspire
+Features → Enable BPM multiplier to modify slider behaviours**.
+The upper-right **BPM Multiplier** control sets the multiplier for newly
+drawn FSliders and native sliders. Changing it leaves existing sliders unchanged. Select a single slider
 in Slider Inspector to change its own multiplier. Both controls offer 0.125,
 0.25, 0.5, 1, 2, 4 and 8, followed by **Custom**, which reveals a numeric input.
 Custom values must be finite and greater than zero.
@@ -2438,10 +2679,14 @@ Export inserts a red timing point when a slider needs another BPM, together
 with a green point at the same timestamp. Their meter, sample bank, sample index,
 volume and effects match, including hitsound overrides. Subsequent sliders use
 their own starting BPM; matching effective BPMs can share a red point. The final
-slider restores authored BPM at its end. Generated red points are visible even
-with **Show SV** disabled. Their BPM/offset are derived from the slider and are
-read-only in Timing setup. Disabling the feature retains saved multipliers but
-uses the original BPM for conversion and export.
+slider restores authored BPM at its end. **Show SV** displays the exported
+timing. With Aspire mapping enabled, generated red points also appear when
+**Show SV** is off. Their BPM and offset are read-only in Timing setup.
+
+Turning off **Aspire mapping mode** leaves the difficulty's multipliers
+intact and uses 1× for new sliders. To use the original BPM for conversion
+and export, disable the multiplier in **Song Setup → FA Settings** while
+Aspire mapping is enabled. This keeps the stored values for later use.
 
 ## Hitsounding Panel
 

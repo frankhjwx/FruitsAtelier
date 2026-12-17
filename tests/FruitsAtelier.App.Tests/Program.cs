@@ -8,6 +8,14 @@ if (args.Contains("--romanised-metadata-check")) { AudioProjectTests.Run(); Song
 if (args.Contains("--library-exit-check")) { LibraryExitTests.ExitConfirmation(); LibraryNavigationTests.Run(); Console.WriteLine("PASS Library exit confirmation and navigation"); return 0; }
 if (args.Contains("--media-panel-check")) { MediaPanelTests.Run(); return 0; }
 if (args.Contains("--media-panel-performance")) { MediaPanelTests.Performance(); return 0; }
+if (args.Contains("--testplay-latency-check"))
+{
+    TestplayTests.Latency(); TestplayTests.OutputBufferLead(); TestplayTests.InputBetweenFrames();
+    TestplayTests.OpeningPreparation(); TestplayTests.EditorLifecycle(); TestplayStartupDelayTests.IndependentSpeed();
+    TestplayPresentationTests.ControlsAndBackground(); TestplayTests.LivePlate();
+    Console.WriteLine("PASS Testplay latency, compatibility and session regressions");
+    return 0;
+}
 if (args.Contains("--testplay-mods-check")) { TestplayModTests.Run(); PreviewSidebarTests.Sidebar(); TestplayStartupDelayTests.IndependentSpeed(); DockPersistenceTests.Run(); InspectorPanelsTests.Run(); TestplayTests.LivePlate(); DockingTests.Run(); PreviewSidebarTests.DisplayModesAndOverscan(); return 0; }
 if (args.Contains("--selection-gap-performance")) { SelectionGapTests.Performance(); return 0; }
 if (args.Contains("--selection-gap-check")) { SelectionGapTests.Run(); FruitStackSettingsTests.Run(); TestplayTests.LivePlate(); Console.WriteLine("PASS selection gaps and fruit stack preferences"); return 0; }
@@ -17,6 +25,13 @@ if (args.Contains("--timing-presentation-check")) { TimingPresentationTests.Run(
 if (args.Contains("--placement-bounds-check")) { FeedbackBugTests.PlacementBounds(); return 0; }
 if (args.Contains("--hidden-path-double-click-check")) { FeedbackBugTests.HiddenPathDoubleClick(); return 0; }
 if (args.Contains("--timeline-edge-drag-check")) { FeedbackBugTests.TimelineEdges(); return 0; }
+if (args.Contains("--auto-nc-check"))
+{
+    AutoComboTests.Run(); ComboGroupingTests.Run(); ToolPaletteTests.ComboLabels(); ToolPaletteTests.FruitCombo();
+    ToolPaletteTests.SliderCombo(); ObjectTimelineTests.PatternNewCombo();
+    Console.WriteLine("PASS Auto NC, manual overrides, labels and project export");
+    return 0;
+}
 if (args.Contains("--bookmark-panel-check")) { BookmarkPanelTests.Run(); return 0; }
 if (args.Contains("--hitsounding-mute-check")) { HitsoundingMuteTests.Run(); Console.WriteLine("PASS Hitsounding track mutes, transport, Mapping and Testplay isolation"); return 0; }
 if (args.Contains("--hitsound-library-files-check")) { HitsoundLibraryFileTests.Run(); Console.WriteLine("PASS hitsound library selection, file operations, context menus and hover navigation"); return 0; }
@@ -32,6 +47,8 @@ if (args.Contains("--storyboard-drop-check")) { StoryboardDropTests.Run(); retur
 if (args.Contains("--hitsounding-panel-check")) { HitsoundingNavigationTests.Run(); HitsoundingFeedbackTests.Run(); HitsoundingPanelTests.Run(); HitsoundingPanelTests.Editing(); HitsoundingPanelTests.DrawModes(); HitsoundingPanelTests.SampleSetCycling(); HitsoundingPanelTests.PlacementBanksAndHeadPriority(); HitsoundingPanelTests.PlacementBankIsolation(); HitsoundingPanelTests.SelectedBankSelectors(); HitsoundingPanelTests.KiaiStrip(); HitsoundingPanelTests.SpinnerEndSamples(); HitsoundingPanelTests.CrossDifficultyClipboard(); HitsoundingPanelTests.SelectionAndTiming(); HitsoundingPanelTests.LengthAndMove(); HitsoundingPanelTests.TransferTimingIndex(); HitsoundingPanelTests.TransferIndexInheritance(); HitsoundingPanelTests.StoryboardEditing(); HitsoundingPanelTests.PlayingSelectionAndSettings(); HitsoundingPanelTests.NearbyTiming(); HitsoundingPanelTests.CtrlSelection(); HitsoundingTimingDragTests.Run(); return 0; }
 if (args.Contains("--difficulty-import-check")) { DifficultyImportTests.Run(); Console.WriteLine("PASS difficulty imports use project resources and preserve metadata"); return 0; }
 if (args.Contains("--slider-bpm-performance")) { SliderBpmTests.Performance(); return 0; }
+if (args.Contains("--aspire-performance")) { AspireTests.Performance(); return 0; }
+if (args.Contains("--aspire-check")) { AspireTests.Run(); Console.WriteLine("PASS Aspire mapping"); return 0; }
 if (args.Contains("--slider-bpm-check")) { SliderBpmTests.Run(); Console.WriteLine("PASS slider BPM controls"); return 0; }
 if (args.Contains("--imported-curve-range-check")) { ImportedCurveRangeTests.Run(false); return 0; }
 if (args.Contains("--imported-curve-range-performance")) { ImportedCurveRangeTests.Run(true); return 0; }
@@ -383,6 +400,7 @@ var tests = new (string Name, Action Run)[]
     ("Draft double-click creates boundaries with hidden slider paths", FeedbackBugTests.HiddenPathDoubleClick),
     ("Timeline object drags scroll at edges and retain one undo", FeedbackBugTests.TimelineEdges),
     ("Timing clipboard menus preserve selection and copy feedback fades", TimingClipboardTests.Run),
+    ("Aspire mapping tools and dodge preview", AspireTests.Run),
     ("Slider BPM presets, custom input, placement, history and red visibility", SliderBpmTests.Run),
     ("Storyboard sources retain scenes across unrelated General edits", StoryboardSourceCacheTests.Run),
     ("Opening a map offers undoable object and timing alignment", TimingAlignmentUiTests.Run),
@@ -497,6 +515,7 @@ var tests = new (string Name, Action Run)[]
     ("Testplay Alt arrows show volume controls without moving the catcher", VolumePopoverTests.TestplayShortcuts),
     ("Testplay bound arrows control gameplay and movement preserves volume fading", VolumePopoverTests.GameplayBindingsAndFade),
     ("Testplay volume bars accept clicks and drags after keyboard and wheel shortcuts", VolumePopoverTests.TestplayPointer),
+    ("Automatic NC follows beat intervals, slider crossings and manual overrides", AutoComboTests.Run),
     ("New Combo grouping refreshes on first edit and undo/redo", ComboGroupingTests.Run),
     ("Completing an FSlider replaces same-time fruits across coordinates and undoes atomically", SliderHeadReplacementTests.OnCompletion),
     ("Final stream fruit accepts lower-half hit and box movement translates the stream", StreamFruitDragTests.Run),
@@ -566,6 +585,7 @@ var tests = new (string Name, Action Run)[]
     ("Testplay skip, pause menu, background and break dim", TestplayPresentationTests.ControlsAndBackground),
     ("Testplay caught stacks share preview effects and outlive final judgement", TestplayTests.LivePlate),
     ("Testplay input isolation and transport lifecycle", TestplayTests.EditorLifecycle),
+    ("Testplay latency modes, device clock and fallback", TestplayTests.Latency),
     ("Testplay compensates output buffer lead without shifting resume", TestplayTests.OutputBufferLead),
     ("Testplay subframe input and interpolated audio clock", TestplayTests.InputBetweenFrames),
     ("Missed testplay notes continue falling after judgement", TestplayTests.MissedObjectsFall),

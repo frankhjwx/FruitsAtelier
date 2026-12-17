@@ -16,8 +16,10 @@ public sealed class Fruit : IJsonOnDeserialized
 {
     private double y = 192;
     private bool hasY;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DtbElement? Dtb { get; set; }
     internal Fruit DeepClone() => (Fruit)MemberwiseClone();
-    internal bool ContentEquals(Fruit other) => Id == other.Id && TimeMs == other.TimeMs && X == other.X && Y == other.Y
+    internal bool ContentEquals(Fruit other) => Dtb == other.Dtb && Id == other.Id && TimeMs == other.TimeMs && X == other.X && Y == other.Y
         && SourceOrder == other.SourceOrder && OriginalLine == other.OriginalLine;
     public Guid Id { get; set; } = Guid.NewGuid();
     public double TimeMs { get; set; }
@@ -55,10 +57,12 @@ public enum SliderDropletMode { FollowMap, Derandomize, Randomize }
 
 public sealed class CurveTrack
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DtbElement? Dtb { get; set; }
     internal bool ContentEquals(CurveTrack other)
     {
         var a = this; var b = other;
-        if (a.Id != b.Id || a.Name != b.Name || a.Kind != b.Kind || a.SourceOrder != b.SourceOrder || a.Nodes.Count != b.Nodes.Count
+        if (a.Dtb != b.Dtb || a.Id != b.Id || a.Name != b.Name || a.Kind != b.Kind || a.SourceOrder != b.SourceOrder || a.Nodes.Count != b.Nodes.Count
             || a.DropletMode != b.DropletMode || a.SpanCount != b.SpanCount || a.OriginalLine != b.OriginalLine || a.CompensateTinyDroplets != b.CompensateTinyDroplets
             || a.BpmMultiplier != b.BpmMultiplier || a.SliderVelocityMultiplier != b.SliderVelocityMultiplier || a.MinimumSliderVelocityMultiplier != b.MinimumSliderVelocityMultiplier
             || a.EndpointSnap != b.EndpointSnap || a.StreamSnapDivisor != b.StreamSnapDivisor || !StackEnvelope.Equal(a.Stack, b.Stack)
@@ -245,6 +249,8 @@ public sealed class BananaShower
 
 public sealed partial class MapDocument
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AutoComboState? AutoCombo { get; set; }
     public string Name { get; set; } = L.Get("core.names.untitled");
     public double DurationMs { get; set; } = 30_000;
     public double BeatLengthMs { get; set; } = 500;
@@ -286,6 +292,7 @@ public sealed partial class MapDocument
     public List<double> DistanceSnapRatios { get; } = new();
     public Dictionary<string, StoryboardAudio> StoryboardAudio { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<EventHitsound> HitsoundOverrides { get; } = new();
+    public List<DtbGrid> DtbGrids { get; } = new();
     public List<Fruit> Fruits { get; } = new();
     public List<CurveTrack> Tracks { get; } = new();
     public List<TimingPoint> TimingPoints { get; } = new();
@@ -296,6 +303,7 @@ public sealed partial class MapDocument
     {
         var copy = new MapDocument
         {
+            AutoCombo = AutoCombo?.DeepClone(),
             EnableSliderBpmMultiplier = EnableSliderBpmMultiplier, DefaultSliderBpmMultiplier = DefaultSliderBpmMultiplier,
             Name = Name, DurationMs = DurationMs, CollaborationReferences = CollaborationReferences?.ToList(),
             CollaborationEditableRanges = CollaborationEditableRanges?.ToList(),
@@ -312,6 +320,7 @@ public sealed partial class MapDocument
         copy.DistanceSnapRatios.AddRange(DistanceSnapRatios);
         copy.HitsoundOverrides.AddRange(HitsoundOverrides);
         foreach (var pair in StoryboardAudio) copy.StoryboardAudio.Add(pair.Key, pair.Value);
+        copy.DtbGrids.AddRange(DtbGrids.Select(g => g.DeepClone()));
         copy.Fruits.AddRange(Fruits.Select(f => f.DeepClone()));
         copy.Tracks.AddRange(Tracks.Select(t => t.DeepClone()));
         copy.TimingPoints.AddRange(TimingPoints.Select(t => t.DeepClone()));
@@ -350,6 +359,7 @@ public sealed partial class MapDocument
     {
         // Audio registrations retain undo/save resources; event paths identify the audible content.
         if (EnableSliderBpmMultiplier != other.EnableSliderBpmMultiplier || DefaultSliderBpmMultiplier != other.DefaultSliderBpmMultiplier
+            || !AutoComboState.Equal(AutoCombo, other.AutoCombo)
             || BookmarkAppearances.Count != other.BookmarkAppearances.Count
             || BookmarkAppearances.Any(pair => !other.BookmarkAppearances.TryGetValue(pair.Key, out var value) || pair.Value != value)
             || !CollaborationReferencesEqual(other)
@@ -367,10 +377,11 @@ public sealed partial class MapDocument
             || DistanceSpacing != other.DistanceSpacing || (!ignoreOsuDistanceSpacing && OsuDistanceSpacing != other.OsuDistanceSpacing)
             || DerandomizeDroplets != other.DerandomizeDroplets || SliderImportState != other.SliderImportState
             || !HitsoundOverrides.SequenceEqual(other.HitsoundOverrides)
-            || Fruits.Count != other.Fruits.Count || Tracks.Count != other.Tracks.Count
+            || DtbGrids.Count != other.DtbGrids.Count || Fruits.Count != other.Fruits.Count || Tracks.Count != other.Tracks.Count
             || TimingPoints.Count != other.TimingPoints.Count || ImportedSliders.Count != other.ImportedSliders.Count
             || BananaShowers.Count != other.BananaShowers.Count || !FileStateEquals(other))
             return false;
+        for (int i = 0; i < DtbGrids.Count; i++) if (!DtbGrids[i].ContentEquals(other.DtbGrids[i])) return false;
         for (int i = 0; i < Fruits.Count; i++)
         {
             var a = Fruits[i]; var b = other.Fruits[i];

@@ -117,7 +117,8 @@ internal static class AudioDiagnosticTests
         if (closed.GetProperty("dropped").GetInt64() < 900) throw new Exception("Diagnostic queue was not bounded.");
 
         var textGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var textLog = new AsyncDiagnosticTextLog(Path.Combine(capture, "blocked-editor.log"), writerGate: textGate.Task);
+        var textLog = new AsyncDiagnosticTextLog(Path.Combine(capture, "blocked-editor.log"),
+            maximumBytes: 8192, writerGate: textGate.Task, rotate: true);
         timer.Restart();
         for (int i = 0; i < 3000; i++) textLog.Write("message\n");
         if (timer.ElapsedMilliseconds > 1000 || textLog.Dropped < 900) throw new Exception("Editor log blocked a caller or exceeded its queue.");
@@ -125,8 +126,10 @@ internal static class AudioDiagnosticTests
         if (timer.ElapsedMilliseconds > 1000) throw new Exception("Editor log blocked shutdown.");
         textGate.SetResult(true);
         await textLog.Completion.WaitAsync(TimeSpan.FromSeconds(10));
-        if (textLog.Failed || File.ReadAllLines(Path.Combine(capture, "blocked-editor.log")).Length != 2048)
+        if (textLog.Failed || File.ReadAllLines(Path.Combine(capture, "blocked-editor.log")).Length != 1024 ||
+            File.ReadAllLines(Path.Combine(capture, "blocked-editor.log.1")).Length != 1024)
             throw new Exception("Editor log failed to drain accepted records.");
+        await CheckEditorLogRotation(capture);
         using (var denied = new AsyncDiagnosticTextLog(Path.Combine(blocked, "editor.log")))
         {
             denied.Write("message\n");
@@ -151,6 +154,36 @@ internal static class AudioDiagnosticTests
         if (AudioDiagnosticCapture.Reserve(64 * 1024 * 1024 + 1) || !AudioDiagnosticCapture.LimitReached)
             throw new Exception("Audio event capture exceeded its shared byte budget.");
         Console.WriteLine("PASS Audio diagnostic command correlation, pause positions, hitsound encoding, and unwritable log isolation");
+    }
+
+    private static async Task CheckEditorLogRotation(string capture)
+    {
+        string path = Path.Combine(capture, "rolling.log");
+        async Task Append(long dropped, params string[] lines)
+        {
+            var log = new AsyncDiagnosticTextLog(path, maximumBytes: 8, rotate: true);
+            foreach (string line in lines) log.Write(line);
+            log.Dispose();
+            await log.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+            if (log.Failed || log.LimitReached || log.Dropped != dropped)
+                throw new Exception("Unexpected rolling log error or dropped entry.");
+        }
+
+        File.WriteAllText(path, "old data\n旧\n新\n");
+        await Append(0, "ABCD\n");
+        if (File.ReadAllText(path + ".1") != "旧\n新\n" || File.ReadAllText(path) != "ABCD\n")
+            throw new Exception("An oversized legacy log did not retain its recent lines.");
+
+        if (OperatingSystem.IsWindows())
+        {
+            using var reader = File.OpenRead(path);
+            await Append(1, "locked\n");
+        }
+        await Append(1, "猫猫猫\n", "猫\n", "狗\n", "latest\n");
+        if (Directory.GetFiles(capture, "rolling.log*").Length != 3 ||
+            File.ReadAllText(path + ".2") != "ABCD\n" || File.ReadAllText(path + ".1") != "猫\n狗\n" ||
+            File.ReadAllText(path) != "latest\n")
+            throw new Exception("Editor log did not respect UTF-8 byte limits and retention across restarts.");
     }
 
     private static async Task<JsonElement[]> ReadClosedLog(string path)

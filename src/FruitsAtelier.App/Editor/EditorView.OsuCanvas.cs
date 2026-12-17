@@ -353,7 +353,7 @@ public sealed partial class EditorView
     private void DrawOsuMovementConnections(ICanvas c)
     {
         if (!movementAnalysis) return;
-        EnsureOsuDistanceReferences();
+        EnsureDistanceLabelEvents();
         var objects = placementMovementObjects ?? playableObjects;
         EnsureMovementStates(objects);
         var breaks = MovementBreakPeriods();
@@ -362,9 +362,7 @@ public sealed partial class EditorView
         if (placementGhost is { } candidate && PlacementGhostPoint() is not null && osuDraftSlider is null)
         {
             var p = OsuInputPoint(mouseX, mouseY, useDistance: true, useObjects: true);
-            var state = timing.At(candidate.TimeMs);
-            ghost = new() { Id = candidate.SourceId, Start = candidate.TimeMs, End = candidate.TimeMs,
-                X = p.X, Y = p.Y, DistanceVelocity = 100 * Document.EffectiveSliderMultiplier * state.SliderVelocityMultiplier / state.BeatLengthMs };
+            ghost = new() { Id = candidate.SourceId, Start = candidate.TimeMs, End = candidate.TimeMs, X = p.X, Y = p.Y };
             int low = 0, high = osuCanvasObjects.Length;
             while (low < high) { int middle = low + (high - low) / 2; if (osuCanvasObjects[middle].Start <= ghost.Start) low = middle + 1; else high = middle; }
             int next = low < osuCanvasObjects.Length ? low : -1;
@@ -397,9 +395,7 @@ public sealed partial class EditorView
             var a = OsuCanvasScreen(tail.X + fromShift, tail.Y + fromShift);
             var b = OsuCanvasScreen(to.X + toShift, to.Y + toShift);
             c.Line(a.X, a.Y, b.X, b.Y, MovementColour(movement.Mode), 3, .65f);
-            double unit = (to.Start - from.End) * from.DistanceVelocity;
-            if (!(unit > 0) || !double.IsFinite(unit)) return;
-            double ratio = Distance(tail.X, tail.Y, to.X, to.Y) / unit;
+            if (MovementLabelValue(objects[movementIndices[low - 1]], objects[movementIndices[low]]) is not { } ratio) return;
             string label = L.Get("assist.ratio", ratio);
             float labelWidth = c.MeasureText(label, 11) + 10;
             var bounds = new Rect((a.X + b.X - labelWidth) / 2, (a.Y + b.Y) / 2 - 24, labelWidth, 20);
@@ -424,7 +420,10 @@ public sealed partial class EditorView
         }
         if (low == 0) return (OsuComboColour(0), 1);
         var previous = osuCanvasObjects[low - 1];
-        bool newCombo = nextFruitNewCombo || previous.Spinner;
+        double end = comboPreview is not null && osuDraftCandidate is { ControlPoints.Count: >= 2 } draft && draft.TimeMs == time
+            ? time + ImportedSliderConverter.DurationMs(Document, draft, SnapTiming()) : time;
+        bool newCombo = nextFruitNewCombo || previous.Spinner
+            || comboPreview?.Preview(time, end, !LibrarySettings.PreserveSameTimeObjects) == true;
         return (OsuComboColour(previous.Colour + (newCombo ? 1 : 0)), newCombo ? 1 : previous.Number + 1);
     }
 

@@ -23,7 +23,20 @@ public static class ObjectFlags
         return (banana.OriginalLine ?? $"256,192,{N(banana.TimeMs)},8,0,{N(banana.EndTimeMs)},0:0:0:0:", s => banana.OriginalLine = s, 0);
     }
 
-    public static bool NewCombo(MapDocument document, Guid id) => (I(Source(document, id).Line.Split(',')[3]) & 4) != 0;
+    internal static bool HasNewCombo(string? line)
+    {
+        var fields = line.AsSpan();
+        for (int i = 0; i < 3; i++)
+        {
+            int comma = fields.IndexOf(',');
+            if (comma < 0) return false;
+            fields = fields[(comma + 1)..];
+        }
+        int end = fields.IndexOf(',');
+        return int.TryParse(end < 0 ? fields : fields[..end], out int type) && (type & 4) != 0;
+    }
+
+    public static bool NewCombo(MapDocument document, Guid id) => HasNewCombo(Source(document, id).Line);
 
     public static int[] SampleBanks(MapDocument document, Guid id, bool additions, int? edge = null)
     {

@@ -20,7 +20,7 @@ public sealed partial class EditorView
     private void RefreshDisplayedTiming()
     {
         displayedTiming = (showTimingSv ? playableExport?.ReadBack.TimingPoints ?? []
-            : Document.EnableSliderBpmMultiplier && playableExport is not null
+            : UseAspireBpm && playableExport is not null
                 ? Document.TimingPoints.Where(p => !p.Uninherited).Concat(playableExport.ReadBack.TimingPoints.Where(p => p.Uninherited))
                 : Document.TimingPoints)
             .OrderBy(p => p.TimeMs).ThenBy(p => p.SourceOrder).ToArray();

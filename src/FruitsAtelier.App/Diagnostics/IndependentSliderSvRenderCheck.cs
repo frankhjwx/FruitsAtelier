@@ -98,18 +98,18 @@ internal static class IndependentSliderSvRenderCheck
                     throw new InvalidOperationException("Native drawn-path control editing did not retain the original arc controls.");
                 Paint("shift");
                 var distanceMap = new MapDocument { BeatLengthMs = 500, SliderMultiplier = 1.4, DurationMs = 5000 };
-                distanceMap.Fruits.Add(new() { TimeMs = 1000, X = 128, Y = 192 });
-                distanceMap.Fruits.Add(new() { TimeMs = 1500, X = 212, Y = 192 });
+                distanceMap.Fruits.Add(new() { TimeMs = 1000, X = 128, Y = 280 });
+                distanceMap.Fruits.Add(new() { TimeMs = 1500, X = 132, Y = 105 });
                 editor.LoadDocument(distanceMap); editor.UpdateTransport(900, 5000, true, false, false, null, null); Paint();
                 if (!editor.MovementAnalysisEnabled) ClickAnalysis();
                 Paint("ds");
                 editor.UpdateTransport(1500, 5000, true, false, false, null, null); Paint();
                 if (!editor.DistanceSnapEnabled) { editor.KeyDown('Y', false, false); editor.KeyUp('Y'); Paint(); }
-                var dragFrom = editor.OsuCanvasScreen(212, 192); var dragTo = editor.OsuCanvasScreen(400, 192);
+                var dragFrom = editor.OsuCanvasScreen(132, 105); var dragTo = editor.OsuCanvasScreen(400, 280);
                 editor.PointerDown(dragFrom.X, dragFrom.Y, 0, false, false);
                 editor.PointerMove(dragTo.X, dragTo.Y, false, false); editor.PointerUp(dragTo.X, dragTo.Y, 0); Wait();
                 var snappedFruit = editor.Document.Fruits.Last();
-                if (Math.Abs(snappedFruit.X - 268) > .001 || Math.Abs(snappedFruit.Y - 192) > .001)
+                if (Math.Abs(snappedFruit.X - 268) > .001 || Math.Abs(snappedFruit.Y - 280) > .001)
                     throw new InvalidOperationException("Native osu DS dragging missed the preceding object.");
                 Paint("ds-drag");
                 editor.ToggleOsuCanvas(); Paint();

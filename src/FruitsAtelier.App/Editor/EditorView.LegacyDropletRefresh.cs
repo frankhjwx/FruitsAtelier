@@ -18,6 +18,7 @@ public sealed partial class EditorView
     {
         PumpLegacyDropletRefresh();
         if (LegacyDropletRefreshBusy || !history.HasActiveTransaction) return;
+        ReconcileShapeErases(Document);
         if (!history.TransactionNeedsLegacyDropletRefresh)
         {
             history.Commit();
@@ -39,9 +40,9 @@ public sealed partial class EditorView
             {
                 var result = SliderRepresentationEditing.RefreshLegacyDroplets(candidate, compensation, before, cache);
                 if (!result.Success) return new LegacyDropletPrepared(candidate, cache, null, null, result.Diagnostics);
-                bool breaksChanged = EditorHistory.PrepareDetachedCommit(before, candidate);
+                bool outputChanged = EditorHistory.PrepareDetachedCommit(before, candidate);
                 var conversion = cache.Convert(candidate, compensation);
-                var exported = !breaksChanged && result.ValidatedOutput is { } output
+                var exported = !outputChanged && result.ValidatedOutput is { } output
                     ? output : OsuBeatmapWriter.Serialize(candidate, compensation, cache);
                 if (!conversion.Success || !exported.ObjectSequenceMatches)
                     return new LegacyDropletPrepared(candidate, cache, null, null, exported.Diagnostics);
@@ -50,6 +51,9 @@ public sealed partial class EditorView
             catch (Exception error)
             { return new LegacyDropletPrepared(candidate, cache, null, null, [error.Message]); }
         });
+        // The edited parents are already visible to selection and the sound palette,
+        // but the history revision advances only when the worker commits.
+        dtbDocument = null;
         legacyDropletJob = new(owner, version, expected, compensation, language, task);
         StatusMessage = L.Get("osu.updatingDroplets");
     }

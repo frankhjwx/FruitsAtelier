@@ -179,7 +179,7 @@ open it. Enter seeks; Esc cancels. Volume shortcuts also work during testplay.
 | Y | Toggle Distance Snap. |
 | Hold Alt | Temporarily invert Distance Snap and pause Flow Snap. |
 | Hold Shift | Temporarily invert horizontal Grid Snap, unless Alt is also held. |
-| Q | Toggle New Combo for the selection or placement state. |
+| Q | Toggle New Combo for the selection or placement state. On selected notes, Q overrides Auto NC. |
 | W / E / R | Toggle Whistle / Finish / Clap for the selection or placement state. |
 | Shift+Q/W/E/R | Set the normal sampleset to Auto / Normal / Soft / Drum for the selection or placement state, in both editing modes. |
 | Ctrl+Q/W/E/R | Set the additions sampleset to Auto / Normal / Soft / Drum for the selection or placement state, in both editing modes. |
@@ -188,6 +188,18 @@ The standard Snap choices are 1/1–1/9, 1/12 and 1/16. The last two are accessi
 the Snap slider or Ctrl+wheel. [Settings → Experimental](EDITOR_UI.md#settings)
 adds 1/24, 1/32 and 1/48; Ctrl+wheel can reach them within their doubling/halving
 families. Beat snapping is independent of Slider Tick Rate.
+
+## [Aspire mapping](EDITOR_UI.md#aspire-mapping)
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+click a Draw edge | Insert an anchor without changing the curve. |
+| Ctrl+click a corridor line / handle | Insert a control / create a red segment boundary. |
+| Double-click an interior corridor control | Toggle the segment boundary. |
+| Ctrl+C / Ctrl+V with a cut selected | Copy a path or brush stroke, then paste into the same grid or another selected grid. |
+| Delete with a cut selected | Remove only that path. |
+| Esc | Cancel the current drag or return from a selected path to its grid. |
+| Ctrl+Z / Ctrl+Y in Image mask | Undo / redo edits in the dialog. |
 
 ## Slider editing
 
@@ -308,7 +320,7 @@ to Compose before moving selected objects.
 | Alt+arrows | Select and adjust volume channels as above. |
 | Up / Down (active testplay) | Open volume controls and change the selected channel by five percentage points. |
 
-Combo visibility is configured in **Settings → Testplay keys** and has no shortcut.
+Combo visibility is configured in **Settings → Testplay** and has no shortcut.
 
 Change movement and dash in **Settings → Key Bindings → Testplay**. Choose Default or
 Lazer, click a binding, press a key combination, then **Use binding**. Confirm any

@@ -83,7 +83,7 @@ internal static class CacheLifetimeTests
             Capture("document", view.Document), Capture("conversion", view.Conversion), Capture("read-back", output.ReadBack),
             Capture("sampled standard geometry", geometry), Capture("distance label", labels[0])
         };
-        foreach (string name in new[] { "distanceLayoutSource", "distanceLayoutAuthoredSource", "distanceLayoutTiming", "distanceLayoutBreaks",
+        foreach (string name in new[] { "distanceLayoutSource", "distanceLayoutAuthoredSource", "distanceLabelEvents", "distanceLayoutTiming", "distanceLayoutBreaks",
             "placementBreakIntervalSource", "placementBreakObjects", "placementBreakPreview", "lazerGuideMovementSource",
             "lazerGuideMovementObjects", "lazerGuideMovementContexts", "osuDistanceSource", "osuObjectSnapSource",
             "collaborationSelectionConversion", "placementOrder", "movementStates", "movementIndices",

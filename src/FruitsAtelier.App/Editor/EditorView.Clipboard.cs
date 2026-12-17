@@ -10,13 +10,14 @@ public sealed partial class EditorView
     private Guid? clipboardDifficulty;
     public Action<string>? RequestCopyText { get; set; }
     public string ObjectClipboardText { get; private set; } = "";
-    private (Guid Id, int EventIndex, int Flags, bool IsBanana)[] comboEntries = [];
+    private (Guid Id, int EventIndex, int Flags, bool IsBanana, double Offset)[] comboEntries = [];
 
-    private void StoreClipboard(MapDocument snapshot, string text)
+    private void StoreClipboard(MapDocument? snapshot, string text, CutClipboard? path = null)
     {
         copiedPatternText = null;
+        copiedCut = path;
         objectClipboard = snapshot;
-        clipboardDifficulty = difficulties[activeDifficulty].Id;
+        clipboardDifficulty = snapshot is null ? null : difficulties[activeDifficulty].Id;
         ObjectClipboardText = text;
         RequestCopyText?.Invoke(text);
     }
@@ -58,9 +59,9 @@ public sealed partial class EditorView
         return result;
     }
 
-    private IReadOnlyList<(Guid Id, int EventIndex, int Flags, bool IsBanana)> ComboEntries() => comboEntries;
+    private IReadOnlyList<(Guid Id, int EventIndex, int Flags, bool IsBanana, double Offset)> ComboEntries() => comboEntries;
 
-    private IEnumerable<(Guid Id, int EventIndex, int Flags, bool IsBanana)> BuildComboEntries()
+    private IEnumerable<(Guid Id, int EventIndex, int Flags, bool IsBanana, double Offset)> BuildComboEntries()
     {
         var lines = Document.Fruits.Select(f => (f.Id, f.OriginalLine))
             .Concat(Document.Tracks.Select(t => (t.Id, t.OriginalLine)))
@@ -74,7 +75,7 @@ public sealed partial class EditorView
             {
                 var parts = lines[parent.Id]?.Split(',');
                 int flags = parts is { Length: > 3 } && int.TryParse(parts[3], out int value) ? value : 0;
-                yield return (parent.Id, 0, flags, spinners.Contains(parent.Id));
+                yield return (parent.Id, 0, flags, spinners.Contains(parent.Id), 0);
             }
             yield break;
         }
@@ -96,13 +97,16 @@ public sealed partial class EditorView
                 var parts = lines[parent.Id]?.Split(',');
                 flags = parts is { Length: > 3 } && int.TryParse(parts[3], out int value) ? value : 0;
             }
-            yield return (parent.Id, parent.EventIndex, flags, spinners.Contains(parent.Id));
+            double offset = parent.EventIndex > 0 && streams.TryGetValue(parent.Id, out var track) ? parent.TimeMs - track.Nodes[0].TimeMs : 0;
+            yield return (parent.Id, parent.EventIndex, flags, spinners.Contains(parent.Id), offset);
         }
     }
 
     private bool ClipboardInteractionReady => draftTrack == Guid.Empty && draftBanana == Guid.Empty && drag == DragKind.None && editField < 0;
 
-    public bool CanCopySelection
+    public bool CanCopySelection => CanCopyObjects || ClipboardInteractionReady && SelectedCutGrid() is not null;
+
+    private bool CanCopyObjects
     {
         get
         {
@@ -114,18 +118,24 @@ public sealed partial class EditorView
         }
     }
 
-    public bool CanPasteSelection => ClipboardInteractionReady && objectClipboard is not null;
+    public bool CanPasteSelection => ClipboardInteractionReady && (objectClipboard is not null || AspireEnabled && copiedCut is not null);
 
     private bool CanCopyTimestamp => ClipboardInteractionReady && tool == Tool.Select
         && ClipboardSelectedParentIds().Count == 0;
 
     public bool CopySelection()
     {
+        if (ClipboardInteractionReady && SelectedCutGrid() is { } grid && FocusedPath(grid) is { } cut)
+        {
+            var copy = cut with { Path = cut.Path.DeepClone() };
+            StoreClipboard(null, Time(cut.Path.Nodes[0].TimeMs) + " - " + L.Get(cut.BrushScale > 0 ? "dtb.brush" : "dtb.carve"),
+                new(copy, grid.Group, GridOrigin(grid)));
+            StatusMessage = L.Get("dtb.pathCopied");
+            return true;
+        }
         if (CanCopyTimestamp)
         {
-            objectClipboard = null; clipboardDifficulty = null; copiedPatternText = null;
-            ObjectClipboardText = Time(playhead) + " - ";
-            RequestCopyText?.Invoke(ObjectClipboardText);
+            StoreClipboard(null, Time(playhead) + " - ");
             StatusMessage = L.Get("editor.status.timestampCopied");
             return true;
         }
@@ -142,6 +152,7 @@ public sealed partial class EditorView
         string reference = SelectionReference(snapshot!);
         if (!Edit(L.Get("editor.command.cutObjects"), () =>
         {
+            RemoveDtbGrids(ids);
             Document.Fruits.RemoveAll(f => ids.Contains(f.Id));
             Document.Tracks.RemoveAll(t => ids.Contains(t.Id));
             Document.ImportedSliders.RemoveAll(s => ids.Contains(s.Id));
@@ -161,6 +172,10 @@ public sealed partial class EditorView
             StatusMessage = ClipboardInteractionReady ? L.Get("editor.error.clipboardEmpty") : L.Get("editor.status.finishBeforePaste");
             return false;
         }
+        if (objectClipboard is null && copiedCut is { } path) return PasteCut(path);
+        // A paste can be the first action after switching difficulties. The
+        // validation worker needs a committed canvas to display until it finishes.
+        if (renderedTiming is null) EnsureConversion();
         Guid[] pastedIds = [];
         if (!Edit(L.Get("editor.command.pasteObjects"), () =>
         {
@@ -177,6 +192,17 @@ public sealed partial class EditorView
             var replacements = parents.Select((parent, index) => (parent.Id, NewId: Guid.NewGuid(), Order: firstOrder + index))
                 .ToDictionary(p => p.Id);
             pastedIds = parents.Select(p => replacements[p.Id].NewId).ToArray();
+            if (Document.AutoCombo is { Enabled: true } target && pasted.AutoCombo is { } sourceCombos)
+            {
+                foreach (var (id, replacement) in replacements)
+                    if (sourceCombos.Managed.Contains(id)) target.Managed.Add(replacement.NewId);
+                foreach (var manual in sourceCombos.Manual)
+                    if (replacements.TryGetValue(manual.Id, out var replacement))
+                        target.Manual.Add(manual with { Id = replacement.NewId });
+            }
+            DtbElement.RemapGroups(pasted);
+            foreach (var grid in pasted.DtbGrids) grid.TransformFrom(grid, ShiftTime, x => x);
+            AppendFillLayers(Document, pasted);
             double end = playhead;
             foreach (var fruit in pasted.Fruits)
             {
@@ -301,7 +327,7 @@ public sealed partial class EditorView
     private bool TryCopySnapshot(out MapDocument? snapshot)
     {
         snapshot = null;
-        if (!CanCopySelection)
+        if (!CanCopyObjects)
         {
             StatusMessage = ClipboardInteractionReady ? L.Get("editor.error.incompleteSelection") : L.Get("editor.status.finishBeforeCopy");
             return false;
@@ -314,7 +340,14 @@ public sealed partial class EditorView
             LegacySliderTicks = Document.LegacySliderTicks, SliderTickRate = Document.SliderTickRate
         };
         var ids = ClipboardSelectedParentIds();
+        if (Document.AutoCombo is { } state)
+        {
+            selected.AutoCombo = new();
+            selected.AutoCombo.Managed.UnionWith(ids.Where(state.Managed.Contains));
+            selected.AutoCombo.Manual.UnionWith(state.Manual.Where(t => ids.Contains(t.Id)));
+        }
         selected.Fruits.AddRange(Document.Fruits.Where(f => ids.Contains(f.Id)));
+        selected.DtbGrids.AddRange(GridsFor(ids));
         selected.Tracks.AddRange(Document.Tracks.Where(t => ids.Contains(t.Id)));
         selected.ImportedSliders.AddRange(Document.ImportedSliders.Where(s => ids.Contains(s.Id)));
         selected.BananaShowers.AddRange(Document.BananaShowers.Where(s => ids.Contains(s.Id)));

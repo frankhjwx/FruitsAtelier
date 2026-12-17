@@ -200,7 +200,9 @@ internal static partial class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern bool SetWindowText(nint hwnd, string text);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] internal static extern nint GetModuleHandle(string? module);
     [DllImport("dwmapi.dll")] internal static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
-    internal static bool Control => GetKeyState(0x11) < 0;
-    internal static bool Shift => GetKeyState(0x10) < 0;
-    internal static bool Alt => GetKeyState(0x12) < 0;
+    // Synthetic window messages must not inherit modifiers held in another application.
+    [ThreadStatic] internal static bool SyntheticInput;
+    internal static bool Control => !SyntheticInput && GetKeyState(0x11) < 0;
+    internal static bool Shift => !SyntheticInput && GetKeyState(0x10) < 0;
+    internal static bool Alt => !SyntheticInput && GetKeyState(0x12) < 0;
 }

@@ -147,8 +147,8 @@ public sealed partial class EditorView
     public Action? RequestClose { get; set; }
     public Action? RequestLoadSkin { get; set; }
     public bool IsDirty => projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(DifficultyIsDirty);
-    public bool IsEditingText => MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
-    public bool WantsCapture => drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
+    public bool IsEditingText => ComboDialogVisible && comboField >= 0 || MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
+    public bool WantsCapture => maskEditor is { Drag: not MaskDrag.None } || drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
     public MapDocument Document => history.Document;
     public string? SkinName => skin?.Name;
     public double PlayheadMs => playhead;
@@ -204,7 +204,7 @@ public sealed partial class EditorView
         if (timingHelperVolumeDrag is not null && conversion is not null) return;
         if (draftTrack != Guid.Empty && draftBaseConversion is not null)
         {
-            UpdateDraftConversion();
+            if (!DodgeActive) UpdateDraftConversion();
             return;
         }
         if (deferredConversion)
@@ -281,7 +281,7 @@ public sealed partial class EditorView
     }
 
     private enum Tool { Select, Fruit, Slider, Banana }
-    private enum DragKind { None, PlaybackLine, Objects, SliderObject, Anchor, HandleIn, HandleOut, DraftHandle, BananaStart, BananaEnd, Pan, Timeline, Break, BreakEdge, Marquee, SnapDivisor, OsuDefaultSv, CanvasZoom, LegacyControl, TimelineTail, PreviewResize, DifficultySeek, TimelinePanelResize }
+    private enum DragKind { None, Aspire, DtbPath, PlaybackLine, Objects, SliderObject, Anchor, HandleIn, HandleOut, DraftHandle, BananaStart, BananaEnd, Pan, Timeline, Break, BreakEdge, Marquee, SnapDivisor, OsuDefaultSv, CanvasZoom, LegacyControl, TimelineTail, PreviewResize, DifficultySeek, TimelinePanelResize }
     private sealed record HitArea(Rect Bounds, Action Action, bool Enabled);
     private sealed record NumericField(Rect Bounds, string Label, double Value, Action<double> Apply, bool Timestamp, bool Preference = false);
     private float FullPlayfieldWidth => plot.Width * 512 / (512 + PlayfieldPadding * 2);
@@ -404,7 +404,10 @@ public sealed partial class EditorView
 
     private void Select(Guid id, Guid track = default)
     {
+        shapeOperation = default;
+        emptyGridSelection = focusedCut = Guid.Empty;
         if (!CanSelectSlider(track != Guid.Empty ? track : id)) { id = Guid.Empty; track = Guid.Empty; }
+        if (track == Guid.Empty && id != Guid.Empty && DtbOf(id) is not null) { SelectObjects([id], id); return; }
         if (id != temporarySnapSource || track != Guid.Empty) RestoreTemporarySnap();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;
         objectSelection.Clear(); anchorSelection.Clear();
@@ -430,6 +433,10 @@ public sealed partial class EditorView
         }
         if (draftTrack != Guid.Empty) FinishCurve();
         if (draftTrack != Guid.Empty) CancelInteraction();
+        if (aspireBrush is AspireBrush.Draw or AspireBrush.Image) ClearAspireBrush();
+        shapeOperation = default;
+        gridTool = GridTool.None;
+        focusedCut = Guid.Empty;
         tool = next;
         legacyDragStart = null;
         if (next != Tool.Select) Select(Guid.Empty);
@@ -474,6 +481,7 @@ public sealed partial class EditorView
             return;
         }
         SelectObjects(objectSelection.Where(unchanged.Contains), selection);
+        if (aspireBrush == AspireBrush.Draw && shapeOperation == default) ContinueDrawing();
     }
 
     private bool Edit(string label, Action change, Action<bool, MapDocument, MapDocument>? restoreRelated = null, bool allowSliderDeletion = false, bool allowTimingSv = false, bool allowDropletMode = false)
@@ -503,6 +511,7 @@ public sealed partial class EditorView
 
     private void DeleteSelection()
     {
+        if (SelectedCutGrid() is { } grid) { ChangeCut(grid, null); return; }
         if (LegacyMode && anchorSelection.Count > 0) { DeleteLegacyPoints(); return; }
         if (anchorSelection.Count > 0) DeleteSelectedAnchors();
         else DeleteSelectedObjects();
@@ -526,21 +535,31 @@ public sealed partial class EditorView
         if (LegacyMode && legacyDraft is not null && !legacyPreviewValid) { StatusMessage = L.Get("editor.status.needTwoAnchors"); return; }
         if (track.Nodes.Count < 2) { StatusMessage = L.Get("editor.status.needTwoAnchors"); return; }
         if (!LegacyMode) AssistPen(track, draftStraight);
-        var head = track.Nodes[0];
-        if (!LibrarySettings.PreserveSameTimeObjects)
-            Document.Fruits.RemoveAll(fruit => Math.Abs(fruit.TimeMs - head.TimeMs) <= 2);
-        Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(track));
-        // Completion can append an endpoint after the last render; retain that final draft while validation runs.
-        UpdateDraftConversion();
-        CommitContentHistory();
-        EndDraftConversion(cancelled: false);
+        bool corridor = DodgeActive;
+        if (corridor)
+        {
+            // The draft is only a centre guide. Place both walls and the row against the untouched map.
+            history.Cancel();
+        }
+        else
+        {
+            var head = track.Nodes[0];
+            if (!LibrarySettings.PreserveSameTimeObjects)
+                Document.Fruits.RemoveAll(fruit => Math.Abs(fruit.TimeMs - head.TimeMs) <= 2);
+            Document.DurationMs = Math.Max(Document.DurationMs, CurveMath.EndTimeMs(track));
+            // Completion can append an endpoint after the last render; retain that final draft while validation runs.
+            UpdateDraftConversion();
+            CommitContentHistory();
+        }
+        EndDraftConversion(cancelled: corridor);
         legacyDraft = null; legacyPreviewVertices = null;
         draftTrack = Guid.Empty;
         drag = DragKind.None;
         dragFruits.Clear(); dragTracks.Clear(); dragBananas.Clear();
         tool = Tool.Slider;
         Select(Guid.Empty);
-        StatusMessage = L.Get("editor.status.sliderFinished");
+        if (corridor) CommitAspirePlacement(track);
+        else StatusMessage = L.Get("editor.status.sliderFinished");
     }
 
     private void FinishForSelection()

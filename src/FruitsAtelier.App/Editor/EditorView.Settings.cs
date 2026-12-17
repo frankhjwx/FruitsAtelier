@@ -30,6 +30,7 @@ public sealed partial class EditorView
     private bool draftDerandomizeDroplets;
     private bool draftDerandomizeNewProjects;
     public bool SupportsDisplayMode { get; set; }
+    private TestplayLatencyMode draftTestplayLatency;
     private bool draftLowLatencyDisplay;
     private int draftUiScalePercent;
     private readonly record struct SeasonalEvent(DateOnly Today, DateOnly Holiday)
@@ -50,7 +51,9 @@ public sealed partial class EditorView
     public bool SupportsFullscreen { get; set; }
     public Action<bool>? RequestFullscreen { get; set; }
     private bool draftFullscreen, fullscreenShortcutHeld;
-    private bool draftExperimentalSnapDivisions;
+    private bool draftExperimentalSnapDivisions, draftAspireMapping;
+    internal Rect ExperimentalSettingsBounds { get; private set; }
+    internal Rect AspireMappingToggleBounds { get; private set; }
     private bool draftPreserveSameTimeObjects;
     public Rect PreserveSameTimeObjectsToggleBounds { get; private set; }
     private bool draftLazerEditing;
@@ -156,6 +159,7 @@ public sealed partial class EditorView
         draftDerandomizeDroplets = LibrarySettings.DerandomizeDroplets;
         draftDerandomizeNewProjects = LibrarySettings.DerandomizeNewProjects;
         draftExperimentalSnapDivisions = LibrarySettings.ExperimentalSnapDivisions;
+        draftAspireMapping = LibrarySettings.ExperimentalAspireMapping;
         draftPreserveSameTimeObjects = LibrarySettings.PreserveSameTimeObjects;
         draftLazerEditing = LibrarySettings.LazerEditing;
         draftCatchHitLighting = LibrarySettings.CatchHitLighting;
@@ -163,6 +167,7 @@ public sealed partial class EditorView
         draftFreehand = LibrarySettings.Freehand;
         drawingControl = -1;
         trialPoints.Clear();
+        draftTestplayLatency = LibrarySettings.TestplayLatency;
         draftLowLatencyDisplay = LibrarySettings.LowLatencyDisplay;
         draftUiScalePercent = LibrarySettings.UiScalePercent;
         draftEditorTheme = CurrentEditorTheme;
@@ -208,12 +213,14 @@ public sealed partial class EditorView
         draftConfirmCompensatedImports != LibrarySettings.ConfirmCompensatedImports ||
         FirstRunSetupVisible && (draftDerandomizeDroplets != LibrarySettings.DerandomizeDroplets ||
             draftDerandomizeNewProjects != LibrarySettings.DerandomizeNewProjects) ||
+        draftTestplayLatency != LibrarySettings.TestplayLatency ||
         draftLowLatencyDisplay != LibrarySettings.LowLatencyDisplay ||
         draftUiScalePercent != LibrarySettings.UiScalePercent ||
         draftEditorTheme != CurrentEditorTheme ||
         draftSettingsColours[6] != LibrarySettings.SelectionHighlightColour ||
         draftFullscreen != LibrarySettings.Fullscreen ||
         draftExperimentalSnapDivisions != LibrarySettings.ExperimentalSnapDivisions ||
+        draftAspireMapping != LibrarySettings.ExperimentalAspireMapping ||
         draftPreserveSameTimeObjects != LibrarySettings.PreserveSameTimeObjects ||
         draftLazerEditing != LibrarySettings.LazerEditing ||
         draftCatchHitLighting != LibrarySettings.CatchHitLighting ||
@@ -261,7 +268,9 @@ public sealed partial class EditorView
         {
             var category = SettingsNavigation[i];
             if (category == SettingsCategory.Updates && RequestUpdateCheck is null) continue;
-            Button(c, new(r.X + 16, r.Y + 78 + i * Math.Min(48, (r.Height - 108) / SettingsNavigation.Length), 182, 38), L.Get(SettingsCategoryKey(category)), () =>
+            var tab = new Rect(r.X + 16, r.Y + 78 + i * Math.Min(48, (r.Height - 108) / SettingsNavigation.Length), 182, 38);
+            if (category == SettingsCategory.Experimental) ExperimentalSettingsBounds = tab;
+            Button(c, tab, L.Get(SettingsCategoryKey(category)), () =>
             {
                 FinishVolumeDrag(); FinishBackgroundDimDrag(); libraryField = bindingCapture = -1; contextItems.Clear();
                 settingsCategory = category; workspaceScroll = 0; CancelShortcutCapture();
@@ -379,7 +388,11 @@ public sealed partial class EditorView
                 SettingsButton(c, LazerEditingToggleBounds,
                     L.Get("settings.lazerEditing", L.Get(draftLazerEditing ? "settings.romanisedOn" : "settings.romanisedOff")),
                     () => draftLazerEditing = !draftLazerEditing, draftLazerEditing);
-                float preserveToggleTop = SettingsParagraph(c, L.Get("settings.preserveSameTimeObjects"), snapToggleTop + 128, SettingsTextSize);
+                AspireMappingToggleBounds = new(SettingsContentX, LazerEditingToggleBounds.Bottom + 12, SettingsContentWidth, SettingsControlHeight);
+                SettingsButton(c, AspireMappingToggleBounds,
+                    L.Get("settings.aspireMapping", L.Get(draftAspireMapping ? "settings.romanisedOn" : "settings.romanisedOff")),
+                    () => draftAspireMapping = !draftAspireMapping, draftAspireMapping);
+                float preserveToggleTop = SettingsParagraph(c, L.Get("settings.preserveSameTimeObjects"), AspireMappingToggleBounds.Bottom + 20, SettingsTextSize);
                 PreserveSameTimeObjectsToggleBounds = new(SettingsContentX, preserveToggleTop + 12, SettingsContentWidth, SettingsControlHeight);
                 SettingsButton(c, PreserveSameTimeObjectsToggleBounds,
                     L.Get(draftPreserveSameTimeObjects ? "settings.romanisedOn" : "settings.romanisedOff"),
@@ -551,6 +564,7 @@ public sealed partial class EditorView
             settings.DefaultDropletHardRock = LibrarySettings.DefaultDropletHardRock;
             settings.DefaultDropletStrength = LibrarySettings.DefaultDropletStrength;
             settings.DefaultDropletSeed = LibrarySettings.DefaultDropletSeed;
+            settings.TestplayLatency = draftTestplayLatency;
             settings.LowLatencyDisplay = draftLowLatencyDisplay;
             settings.UiScalePercent = draftUiScalePercent;
             if (draftEditorTheme is { } theme) settings.EditorTheme = theme;
@@ -558,11 +572,14 @@ public sealed partial class EditorView
             settings.SelectionHighlightColour = draftSettingsColours[6];
             settings.Fullscreen = draftFullscreen;
             settings.ExperimentalSnapDivisions = draftExperimentalSnapDivisions;
+            settings.ExperimentalAspireMapping = draftAspireMapping;
             settings.PreserveSameTimeObjects = draftPreserveSameTimeObjects;
             settings.LazerEditing = draftLazerEditing;
             settings.MappingSpeedDistanceSnap = LibrarySettings.MappingSpeedDistanceSnap;
             settings.LazerSpeedDistanceSnap = LibrarySettings.LazerSpeedDistanceSnap;
             settings.LazerDistanceCustomSpeeds = LibrarySettings.LazerDistanceCustomSpeeds;
+            settings.ManualComboColour = LibrarySettings.ManualComboColour;
+            settings.AutoComboColour = LibrarySettings.AutoComboColour;
             settings.LazerDistanceGuidesVisible = LibrarySettings.LazerDistanceGuidesVisible;
             settings.RotationSelectionCentre = LibrarySettings.RotationSelectionCentre;
             settings.RotationClockwise = LibrarySettings.RotationClockwise;
@@ -609,6 +626,7 @@ public sealed partial class EditorView
                 InitializeSkin(); return;
             }
             bool fullscreenChanged = settings.Fullscreen != LibrarySettings.Fullscreen;
+            bool aspireChanged = settings.ExperimentalAspireMapping != LibrarySettings.ExperimentalAspireMapping;
             bool lazerEditingChanged = settings.LazerEditing != LibrarySettings.LazerEditing;
             if (lazerEditingChanged) CancelInteraction();
             bool mediaChanged = settings.EnableVideoStoryboard != LibrarySettings.EnableVideoStoryboard;
@@ -617,6 +635,16 @@ public sealed partial class EditorView
             if (mediaChanged) ApplyMediaPreference();
             if (workspaceChanged) ConfigurePatternGallery(Path.Combine(settings.Workspace, "Patterns"));
             if (lazerEditingChanged) ResetLazerPresentation();
+            if (aspireChanged)
+            {
+                if (!settings.ExperimentalAspireMapping)
+                {
+                    if (aspireBrush != AspireBrush.None) ChangeTool(Tool.Select);
+                    ResetAspireTools();
+                    StatusMessage = "";
+                }
+                if (HasEditorProject && Document.EnableSliderBpmMultiplier) RefreshDisplayedTiming();
+            }
             if (!settings.ExperimentalSnapDivisions)
             {
                 RestoreTemporarySnap();

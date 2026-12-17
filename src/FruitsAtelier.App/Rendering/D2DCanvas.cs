@@ -20,7 +20,8 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
     private readonly Audio.AudioDiagnosticLog? displayDiagnostics;
     internal bool? DiagnosticImmediatePresentation { get; }
     private double nextDisplaySampleMs, frameBeganMs;
-    private long diagnosticFrame;
+    private long diagnosticFrame, lastSubmittedInput;
+    private Core.CatchTestplayFrame? diagnosticTestplay;
     private object? diagnosticAudio;
     private bool forceDisplaySample, lastDiagnosticPlaying;
     private double lastDiagnosticPosition, previousFrameBeganMs, maximumFrameGapMs;
@@ -30,6 +31,9 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
     private ID3D11Device? device;
     private ID3D11DeviceContext? immediateContext;
     private IDXGISwapChain1? swapChain;
+    private const SwapChainFlags baseFlags = SwapChainFlags.FrameLatencyWaitableObject;
+    private SwapChainFlags chainFlags = baseFlags;
+    private bool tearingRejected;
     private SafeWaitHandle? frameReady;
     private readonly nint[] frameWaitHandles = new nint[1];
     private bool frameAcquired;
@@ -100,16 +104,7 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
             using var adapter = dxgiDevice.GetAdapter();
             AdapterName = adapter.Description.Description;
             using var dxgiFactory = DXGI.CreateDXGIFactory2<IDXGIFactory2>(false);
-            swapChain = dxgiFactory.CreateSwapChainForHwnd(device, hwnd, new SwapChainDescription1
-            {
-                Width = (uint)width, Height = (uint)height, Format = Format.B8G8R8A8_UNorm,
-                BufferCount = 2, BufferUsage = Usage.RenderTargetOutput,
-                SampleDescription = new SampleDescription(1, 0), SwapEffect = SwapEffect.FlipDiscard,
-                Scaling = Scaling.Stretch, AlphaMode = AlphaMode.Ignore, Flags = SwapChainFlags.FrameLatencyWaitableObject
-            });
-            using var latencyChain = swapChain.QueryInterface<IDXGISwapChain2>();
-            latencyChain.MaximumFrameLatency = 1;
-            frameReady = new(latencyChain.FrameLatencyWaitableObject, ownsHandle: true);
+            CreateChain(dxgiFactory, hwnd, width, height);
             dxgiFactory.MakeWindowAssociation(hwnd, WindowAssociationFlags.IgnoreAltEnter);
             factory = D2D1.D2D1CreateFactory<ID2D1Factory1>(Vortice.Direct2D1.FactoryType.SingleThreaded);
             drawingDevice = factory.CreateDevice(dxgiDevice);
@@ -122,6 +117,70 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         catch { Dispose(); throw; }
     }
 
+    private void CreateChain(IDXGIFactory2 dxgiFactory, nint hwnd, int width, int height)
+    {
+        swapChain = dxgiFactory.CreateSwapChainForHwnd(device!, hwnd, new SwapChainDescription1
+        {
+            Width = (uint)width, Height = (uint)height, Format = Format.B8G8R8A8_UNorm,
+            BufferCount = 2, BufferUsage = Usage.RenderTargetOutput,
+            SampleDescription = new SampleDescription(1, 0), SwapEffect = SwapEffect.FlipDiscard,
+            Scaling = Scaling.Stretch, AlphaMode = AlphaMode.Ignore, Flags = chainFlags
+        });
+        using var latencyChain = swapChain.QueryInterface<IDXGISwapChain2>();
+        latencyChain.MaximumFrameLatency = 1;
+        frameReady = new(latencyChain.FrameLatencyWaitableObject, ownsHandle: true);
+    }
+
+    internal bool ConfigureTearing(nint hwnd, bool requested)
+    {
+        bool enable = requested && !tearingRejected;
+        if (enable == chainFlags.HasFlag(SwapChainFlags.AllowTearing)) return enable;
+        using var factory = DXGI.CreateDXGIFactory2<IDXGIFactory2>(false);
+        if (enable)
+        {
+            try
+            {
+                using var caps = factory.QueryInterfaceOrNull<IDXGIFactory5>();
+                if (caps?.PresentAllowTearing != true)
+                {
+                    tearingRejected = true;
+                    AppLog.Write("Testplay: DXGI tearing unavailable, using regular presentation.");
+                    return false;
+                }
+            }
+            catch (Exception error)
+            {
+                tearingRejected = true;
+                AppLog.Write($"Testplay DXGI capability fallback: {error.Message}");
+                return false;
+            }
+        }
+        // ALLOW_TEARING is fixed at creation. Keep the Direct2D device and its caches across switches.
+        int w = width, h = height;
+        void Replace(SwapChainFlags flags)
+        {
+            context!.Target = null;
+            target?.Dispose(); target = null;
+            frameReady?.Dispose(); frameReady = null; frameAcquired = false;
+            swapChain?.Dispose(); swapChain = null;
+            immediateContext!.Flush();
+            chainFlags = flags;
+            CreateChain(factory, hwnd, w, h);
+            factory.MakeWindowAssociation(hwnd, WindowAssociationFlags.IgnoreAltEnter);
+            width = height = 0;
+            Resize(w, h, dpi);
+        }
+        try { Replace(enable ? baseFlags | SwapChainFlags.AllowTearing : baseFlags); }
+        catch (Exception error) when (enable)
+        {
+            tearingRejected = true;
+            AppLog.Write($"Testplay DXGI chain fallback: {error.Message}");
+            Replace(baseFlags);
+            return false;
+        }
+        return enable;
+    }
+
     public void Resize(int newWidth, int newHeight, float newDpi)
     {
         if (newWidth <= 0 || newHeight <= 0) return;
@@ -129,7 +188,7 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         // Back-buffer references must be released before DXGI can resize it.
         context!.Target = null;
         target?.Dispose(); target = null;
-        swapChain!.ResizeBuffers(2, (uint)newWidth, (uint)newHeight, Format.B8G8R8A8_UNorm, SwapChainFlags.FrameLatencyWaitableObject).CheckError();
+        swapChain!.ResizeBuffers(2, (uint)newWidth, (uint)newHeight, Format.B8G8R8A8_UNorm, chainFlags).CheckError();
         width = newWidth; height = newHeight; dpi = newDpi;
         if (displayDiagnostics is not null)
         {
@@ -156,7 +215,7 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
             if (previousFrameBeganMs != 0) maximumFrameGapMs = Math.Max(maximumFrameGapMs, frameBeganMs - previousFrameBeganMs);
             previousFrameBeganMs = frameBeganMs;
             diagnosticFrame++;
-            diagnosticAudio = null;
+            diagnosticAudio = null; diagnosticTestplay = null;
         }
         context!.BeginDraw();
         drawing = true;
@@ -187,7 +246,7 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
     [DllImport("kernel32.dll")]
     private static extern uint WaitForSingleObject(SafeWaitHandle handle, uint milliseconds);
 
-    public bool End(bool lowLatency = false, Action? capture = null)
+    public bool End(bool lowLatency = false, Action? capture = null, bool allowTearing = false)
     {
         frameAcquired = false;
         while (clipDepth > 0) Unclip();
@@ -198,7 +257,15 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         capture?.Invoke();
         double submitBeganMs = displayDiagnostics is null ? 0 : Audio.AudioDiagnosticLog.NowMs;
         long presentStart = Performance?.Start() ?? 0;
-        var result = swapChain!.Present(lowLatency ? 0u : 1u, lowLatency ? PresentFlags.DoNotWait : PresentFlags.None);
+        bool tear = lowLatency && allowTearing && !tearingRejected && (chainFlags & SwapChainFlags.AllowTearing) != 0;
+        var flags = lowLatency ? PresentFlags.DoNotWait : PresentFlags.None;
+        var result = swapChain!.Present(lowLatency ? 0u : 1u, tear ? flags | PresentFlags.AllowTearing : flags);
+        if (tear && result.Failure && result != Vortice.DXGI.ResultCode.WasStillDrawing)
+        {
+            tearingRejected = true;
+            AppLog.Write($"Testplay DXGI present fallback: {result.Code:X8}");
+            result = swapChain.Present(0, flags);
+        }
         Performance?.End(EditorPerformanceStage.Present, presentStart);
         if (result != Vortice.DXGI.ResultCode.WasStillDrawing) result.CheckError();
         if (displayDiagnostics is not null)
@@ -207,6 +274,15 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
             try
             {
                 uint lastSubmitted = swapChain.LastPresentCount;
+                if (diagnosticTestplay is { InputTimestamp: > 0 } frame && frame.InputTimestamp != lastSubmittedInput &&
+                    result != Vortice.DXGI.ResultCode.WasStillDrawing)
+                {
+                    lastSubmittedInput = frame.InputTimestamp;
+                    double ticksPerMs = System.Diagnostics.Stopwatch.Frequency / 1000d;
+                    displayDiagnostics.Write("testplayInput", new { diagnosticFrame, lastSubmitted, frame.X,
+                        inputToSnapshotMs = (frame.SnapshotTimestamp - frame.InputTimestamp) / ticksPerMs,
+                        inputToSubmitMs = sampledMs - frame.InputTimestamp / ticksPerMs });
+                }
                 if (result == Vortice.DXGI.ResultCode.WasStillDrawing) skippedFrames++;
                 else submittedFrames[lastSubmitted % submittedFrames.Length] = new(lastSubmitted, diagnosticFrame, frameBeganMs, sampledMs);
                 if (!forceDisplaySample && sampledMs < nextDisplaySampleMs) return result != Vortice.DXGI.ResultCode.WasStillDrawing;
@@ -230,14 +306,19 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         return result != Vortice.DXGI.ResultCode.WasStillDrawing;
     }
 
-    internal void DrawDisplayDiagnostics(double playheadMs, Audio.AudioState audio)
+    internal void DrawDisplayDiagnostics(double playheadMs, Audio.AudioState audio,
+        Core.CatchTestplayFrame? snapshot = null, double rate = 1)
     {
         if (displayDiagnostics is null) return;
         if (lastDiagnosticPlaying != audio.IsPlaying || Math.Abs(playheadMs - lastDiagnosticPosition) > 100)
             forceDisplaySample = true;
         lastDiagnosticPlaying = audio.IsPlaying;
         lastDiagnosticPosition = playheadMs;
+        diagnosticTestplay = snapshot;
+        double elapsed = Audio.AudioDiagnosticLog.NowMs - audio.PositionTimestampMs;
         diagnosticAudio = new { playheadMs, audio.PositionMs, audio.PositionTimestampMs,
+            testplayLeadMs = snapshot is not null && audio.IsPlaying && rate > 0
+                ? (snapshot.TimeMs - audio.PositionMs) / rate - elapsed : (double?)null,
             audio.IsPlaying, audio.OutputBufferAheadMs,
             frameSampleAgeMs = audio.PositionTimestampMs > 0 ? frameBeganMs - audio.PositionTimestampMs : (double?)null };
         float y = Math.Min(height * 96 / dpi - 24, height * 96 / dpi - 65 + 50 * 96 / dpi);
@@ -589,6 +670,16 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         var previous = context!.PrimitiveBlend;
         try { context.PrimitiveBlend = PrimitiveBlend.Add; return Image(filePath, destination, tint, opacity: opacity); }
         finally { context.PrimitiveBlend = previous; }
+    }
+
+    public void MaskPreview(byte[] pixels, int width, int height, Rect destination)
+    {
+        imagingFactory ??= new IWICImagingFactory();
+        using var source = imagingFactory.CreateBitmapFromMemory((uint)width, (uint)height,
+            Vortice.WIC.PixelFormat.Format32bppPBGRA, pixels, (uint)width * 4);
+        var properties = new BitmapProperties1(new PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied), 96, 96, BitmapOptions.None);
+        using var bitmap = context!.CreateBitmapFromWicBitmap(source, properties);
+        context.DrawBitmap(bitmap, Convert(destination), 1, Vortice.Direct2D1.BitmapInterpolationMode.NearestNeighbor, new DRect(0, 0, width, height));
     }
 
     public bool Thumbnail(string filePath, Rect destination)

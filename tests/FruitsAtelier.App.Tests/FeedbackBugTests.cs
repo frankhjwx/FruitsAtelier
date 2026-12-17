@@ -25,7 +25,7 @@ internal static class FeedbackBugTests
                 ui.View.PointerMove(x, y, false, false); ui.Paint();
                 var ghost = typeof(EditorView).GetMethod("PlacementGhostPoint",
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-                Check(ghost.Invoke(ui.View, null) is null, "Canvas padding must not show a placement preview");
+                Check(ghost.Invoke(ui.View, [Type.Missing]) is null, "Canvas padding must not show a placement preview");
                 ui.Click(x, y);
                 Check(ui.View.Document.Fruits.Count == 0 && !ui.View.IsDirty, "Canvas padding placed a fruit");
             }

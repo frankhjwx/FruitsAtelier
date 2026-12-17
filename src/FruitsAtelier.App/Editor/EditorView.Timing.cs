@@ -72,6 +72,7 @@ public sealed partial class EditorView
     private bool timingSetupFocused, timingWindowDragging;
     private TimingPoint[] timingSetupSource = [];
     private double timingSetupSourceSv, timingSetupSourceEffectiveSv;
+    private bool timingSetupUsesExport;
     private (float X, float Y)? timingWindowPosition;
     private (float X, float Y) timingWindowGrab;
     private int timingHitStart, timingHitEnd;
@@ -96,6 +97,8 @@ public sealed partial class EditorView
         timingSetupSourceSv = Document.SliderMultiplier; timingSetupSourceEffectiveSv = Document.EffectiveSliderMultiplier;
         timingEntries.Clear(); timingSelected.Clear(); timingUndo.Clear(); timingRedo.Clear();
         timingNextId = 0; timingTab = timingFilter = timingScroll = timingSort = 0; timingShiftMs = 0;
+        // The experimental preference can change while this timing draft is open.
+        timingSetupUsesExport = showTimingSv || UseAspireBpm;
         RefreshDisplayedTiming();
         var sourceRows = Document.TimingPoints.Select((p, i) => (Point: p, Index: i))
             .GroupBy(item => (Time: item.Point.TimeMs, item.Point.Uninherited))
@@ -244,7 +247,7 @@ public sealed partial class EditorView
         var pairs = timingEntries.Where(e => e.Original is not null).Select(e => (e.Original!, e.Point)).ToArray();
         if (!Edit(L.Get("timing.edit"), () =>
         {
-            if (showTimingSv || Document.EnableSliderBpmMultiplier) ApplyDisplayedTiming();
+            if (timingSetupUsesExport) ApplyDisplayedTiming();
             else
             {
                 foreach (var e in timingEntries.Where(e => !e.Point.Uninherited && e.Baseline is not null && e.Point.BeatLengthMs != e.Baseline.BeatLengthMs))
@@ -655,9 +658,7 @@ public sealed partial class EditorView
         if (key == "bpm") { if (value < 1 || value > 10000) throw new ArgumentException(L.Get("timing.range")); after.BeatLengthMs = 60000 / value; }
         else if (key == "meter") after.Meter = (int)value;
         else { if (Math.Abs(value) > int.MaxValue) throw new ArgumentException(L.Get("timing.range")); after.TimeMs = value; }
-        var points = Document.TimingPoints.Select(p => ReferenceEquals(p, before) ? after : p).ToList();
-        if (!Document.TimingPoints.Contains(before)) points.Add(after);
-        if (!Edit(L.Get("timing.edit"), () => TimingEditing.Apply(Document, points, [(before, after)], new(Scale: timingMoveNotes, OffsetMarkers: timingMoveMarkers))))
+        if (!ApplyPageTiming(L.Get("timing.edit"), before, after, share: key != "meter" && !retiming))
             throw new ArgumentException(StatusMessage);
         timingResetPoint = null;
         ResetHitsounds();
@@ -698,8 +699,7 @@ public sealed partial class EditorView
         var point = retiming ? TimingEditing.Copy(timingResetPoint!) : before is null ? TimingEditing.Create(Document, timingTaps[0], false) : TimingEditing.Copy(before);
         point.TimeMs = TimingPageValue("offset", offset);
         point.BeatLengthMs = 60000 / TimingPageValue("bpm", 60000 / beatLength);
-        var points = Document.TimingPoints.Select(p => p == before ? point : p).ToList(); if (before is null) points.Add(point);
-        if (Edit(L.Get("timing.tap"), () => TimingEditing.Apply(Document, points, before is null ? [] : [(before, point)], new(Scale: timingMoveNotes, OffsetMarkers: timingMoveMarkers)))) timingResetPoint = null;
+        if (ApplyPageTiming(L.Get("timing.tap"), before, point, share: !retiming)) timingResetPoint = null;
         ResetHitsounds();
     }
 
