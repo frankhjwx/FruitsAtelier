@@ -23,6 +23,8 @@ internal static class ConversionDockShortcutTests
             {
                 L.SetLanguage(locale);
                 CheckContextMenuParity();
+                CheckLegacySelection(mixed: false);
+                CheckLegacySelection(mixed: true);
                 var map = new MapDocument();
                 var track = new CurveTrack { Kind = CurveKind.Linear };
                 track.Nodes.AddRange([new() { TimeMs = 1000, X = 100 }, new() { TimeMs = 2000, X = 300 }]);
@@ -80,9 +82,66 @@ internal static class ConversionDockShortcutTests
         finally { L.SetLanguage(language); }
     }
 
+    private static MapDocument LegacyGroup() => OsuBeatmapReader.Read("""
+            osu file format v14
+            [General]
+            Mode:2
+            [Difficulty]
+            SliderMultiplier:1
+            SliderTickRate:1
+            [TimingPoints]
+            0,500,4,1,0,100,1,0
+            [HitObjects]
+            100,192,1000,2,0,L|200:192,2,100
+            220,192,2500,2,0,L|320:192,1,100
+            350,192,3500,2,0,L|450:192,1,100
+            """);
+
+    private static void CheckLegacySelection(bool mixed)
+    {
+        var map = LegacyGroup();
+        if (mixed) map.Fruits.Add(new() { TimeMs = 4500, X = 120 });
+        map.ImportedSliders[0].DropletMode = SliderDropletMode.Derandomize;
+        var ui = new Ui(false); ui.LoadDocument(map); ui.Key('1');
+        ui.ClickMap(1000, 100);
+        ui.ClickMap(3500, 350, ctrl: true);
+        if (mixed) ui.ClickMap(4500, 120, ctrl: true);
+        var selected = ui.View.SelectedObjectIds.ToHashSet();
+        var before = ui.View.Document.DeepClone();
+        var conversion = ui.View.Conversion;
+        if (mixed)
+        {
+            ui.View.ShowSliderInspector(); ui.Paint();
+        }
+        else
+        {
+            ui.View.LibrarySettings.LazerEditing = true;
+            var point = ui.ScreenAt(1000, 100);
+            ui.View.PointerDown(point.X, point.Y, 2, false, false);
+            ui.View.PointerUp(point.X, point.Y, 2); ui.Paint();
+        }
+        Check(selected.Count == (mixed ? 3 : 2) && ui.View.LegacyConversionBounds.Width > 0
+            && ReferenceEquals(conversion, ui.View.Conversion), "Selected Legacy Sliders must expose conversion without editing");
+        ui.ClickObjectAction(L.Get("preview.convertSlider"));
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (ui.View.SliderConversionBusy && DateTime.UtcNow < deadline) { Thread.Sleep(1); ui.Paint(); }
+        Check(!ui.View.SliderConversionBusy && !ui.View.SliderImportPromptVisible && selected.SetEquals(ui.View.SelectedObjectIds),
+            "Selection conversion must finish without an import prompt and keep the selected parents");
+        var after = ui.View.Document.DeepClone();
+        Check(after.ImportedSliders.Single().Id == before.ImportedSliders[1].Id && after.Tracks.Count == 2
+            && after.Tracks.All(t => selected.Contains(t.Id) && t.StreamSnapDivisor is null)
+            && after.Fruits.Select(f => f.Id).SequenceEqual(before.Fruits.Select(f => f.Id)), "Convert only the selected Legacy Sliders");
+        Check(after.Tracks.Single(t => t.Id == before.ImportedSliders[0].Id) is { SpanCount: 2, DropletMode: SliderDropletMode.Derandomize },
+            "Selection conversion must preserve repeats and droplet overrides");
+        Check(OsuBeatmapWriter.Serialize(after).ObjectSequenceMatches, "Selected FSliders must export and read back");
+        ui.Key('Z', ctrl: true); Check(ui.View.Document.ContentEquals(before), "One undo must restore the whole selection");
+        ui.Key('Y', ctrl: true); Check(ui.View.Document.ContentEquals(after), "One redo must restore both FSliders");
+        ui.View.NewProject();
+    }
+
     private static void CheckContextMenuParity()
     {
-        foreach (string kind in new[] { "fruit", "fruits", "slider", "legacy", "stream", "stack", "mixed", "banana" })
+        foreach (string kind in new[] { "fruit", "fruits", "slider", "legacy", "legacy group", "stream", "stack", "mixed", "banana" })
         {
             var map = new MapDocument { DurationMs = 6000, DerandomizeFSliderDroplets = true };
             if (kind is "fruit" or "fruits" or "mixed") map.Fruits.Add(new() { TimeMs = 1000, X = 100 });
@@ -95,6 +154,7 @@ internal static class ConversionDockShortcutTests
                 track.Nodes.AddRange([new() { TimeMs = kind == "mixed" ? 2000 : 1000, X = 100 }, new() { TimeMs = 3000, X = 300 }]);
                 map.Tracks.Add(track);
             }
+            if (kind == "legacy group") map = LegacyGroup();
             if (kind == "legacy")
             {
                 var slider = new ImportedSlider { TimeMs = 1000, X = 100, Y = 192, PathType = 'L', PixelLength = 200 };
@@ -115,6 +175,8 @@ internal static class ConversionDockShortcutTests
             RightClick(point.X, point.Y);
             string[] right = Items();
             Check(right.Any(s => s.StartsWith(L.Get("editor.command.copy") + "|")), kind + " right-click opens object commands");
+            Check(right.Any(s => s.StartsWith(L.Get("preview.convertSlider") + "|True|")) == (map.ImportedSliders.Count > 0),
+                kind + " offers FSlider conversion only for Legacy Sliders");
             ui.Key(27);
             ui.View.PointerDown(point.X, point.Y, 0, false, false); ui.Paint();
             clock.Ticks += 1000; ui.Paint();
@@ -125,7 +187,8 @@ internal static class ConversionDockShortcutTests
             ui.Key(27);
             var timeline = ((IEnumerable)Field("timelineObjects")!).Cast<object>().First();
             var bounds = (Rect)timeline.GetType().GetField("Item3")!.GetValue(timeline)!;
-            RightClick(bounds.X + 19 * ui.View.ObjectTimelineBounds.Height / 64, bounds.Y + bounds.Height / 2);
+            var viewport = ui.View.ObjectTimelineBounds;
+            RightClick(Math.Clamp(bounds.X + bounds.Height / 2, viewport.X + 1, viewport.Right - 1), bounds.Y + bounds.Height / 2);
             Check(right.SequenceEqual(Items()), kind + " timeline context menu matches canvas");
             Check(ui.View.Document.ContentEquals(before) && ReferenceEquals(conversion, ui.View.Conversion),
                 kind + " opening menus preserves content and conversion");

@@ -46,6 +46,13 @@ internal static class ConversionDockRenderCheck
                 view.PointerUp(x, y, 0); Paint("long-press");
                 if (!view.Document.ContentEquals(map)) throw new InvalidOperationException("Opening object menus must preserve content.");
                 view.KeyDown(27, false, false);
+                var legacy = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[TimingPoints]\n0,500\n[HitObjects]\n"
+                    + "100,192,1000,2,0,L|140:192,1,40\n220,192,1500,2,0,L|260:192,1,40\n340,192,2000,2,0,L|380:192,1,40\n");
+                view.LoadDocument(legacy); view.CloseLibrary(); Paint(); view.KeyDown(65, true, false); Paint();
+                view.KeyDown(70, false, true); Paint("legacy-selection");
+                if (view.SelectedObjectIds.Count != 3 || view.LegacyConversionBounds.Width <= 0)
+                    throw new InvalidOperationException("A Legacy Slider selection must offer conversion to FSliders.");
+                view.KeyDown(27, false, false);
                 view.LibrarySettings.LazerEditing = false;
                 var sliderMap = new MapDocument(); var track = new CurveTrack { Kind = CurveKind.Linear };
                 track.Nodes.AddRange([new() { TimeMs = 1000, X = 100 }, new() { TimeMs = 2000, X = 300 }]); sliderMap.Tracks.Add(track);

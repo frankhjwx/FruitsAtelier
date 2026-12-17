@@ -137,14 +137,17 @@ public static class ImportedSliderEditing
         var candidates = new Dictionary<Guid, CurveTrack>();
         var paths = new Dictionary<Guid, (ImportedSliderGeometry Path, double Velocity)>();
         var fallbackLevel = new Dictionary<Guid, int>();
+        TimingMap.Lookup? lookup = null;
         foreach (var slider in sources)
         {
             cancellation.ThrowIfCancellationRequested();
             try
             {
                 var path = slider.GetGeometry();
-                var timing = SliderBpm.Apply(document, TimingMap.At(document, slider.TimeMs), slider.BpmMultiplier);
-                double velocity = LegacyCatchRules.Velocity(timing.BeatLengthMs, document.EffectiveSliderMultiplier, ImportedSliderConverter.SliderVelocityAt(document, slider));
+                lookup ??= new TimingMap.Lookup(document);
+                var timing = SliderBpm.Apply(document, lookup.At(slider.TimeMs), slider.BpmMultiplier);
+                double sv = ImportedSliderConverter.SliderVelocityAt(document, slider, lookup);
+                double velocity = LegacyCatchRules.Velocity(timing.BeatLengthMs, document.EffectiveSliderMultiplier, sv);
                 if (!double.IsFinite(velocity) || velocity <= 0 || path.Distance <= 0)
                     throw new InvalidOperationException(L.Get("core.importEditing.invalidPath"));
                 if (path.Distance / velocity < .001) throw new InvalidOperationException(L.Get("core.importEditing.zeroDuration"));
@@ -153,7 +156,7 @@ public static class ImportedSliderEditing
                     BpmMultiplier = slider.BpmMultiplier, Id = slider.Id, EndpointSnap = slider.EndpointSnap, SourceOrder = slider.SourceOrder, OriginalLine = slider.OriginalLine,
                     Name = L.Get("core.names.importedSlider", slider.PathType, slider.TimeMs),
                     SpanCount = slider.SpanCount, CompensateTinyDroplets = true,
-                    SliderVelocitySeed = ImportedSliderConverter.SliderVelocityAt(document, slider)
+                    SliderVelocitySeed = sv
                 };
                 paths.Add(slider.Id, (path, velocity));
                 fallbackLevel[slider.Id] = 0;

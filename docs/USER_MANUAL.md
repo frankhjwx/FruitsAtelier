@@ -554,7 +554,9 @@ An **FSlider** is FA's editable slider. Its curve describes horizontal position 
 
 ### Convert Legacy Sliders
 
-Select an imported slider, press **Shift+F** and choose **Convert to FSlider**. For the active difficulty, use **Edit → Convert all sliders to FSliders**. The batch dialog offers a droplet policy; see Droplet randomization.
+Select one or more Legacy Sliders, press **Shift+F** and choose **Convert to FSlider**. You can also use Slider Inspector or, in lazer editing, right-click a selected object. Each selected Legacy Slider becomes a separate FSlider. Other objects in the selection stay unchanged. Press **Ctrl+Z** once to undo the batch.
+
+To convert every Legacy Slider in the active difficulty, use **Edit → Convert all sliders to FSliders**.
 
 Conversion constructs an editable catch path; it does not recover the original author's control points. Inspect the converted pattern and use Undo if needed. Selecting an imported slider without editing it preserves its Legacy representation.
 

@@ -5,7 +5,7 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
-    private sealed record SliderBatchItem(DifficultySession Session, MapDocument Before, MapDocument After, SliderBatchConversionResult Result);
+    private sealed record SliderBatchItem(DifficultySession Session, MapDocument Before, MapDocument After, SliderBatchConversionResult Result, bool SelectionOnly);
     private Task<SliderBatchItem[]>? sliderBatchTask;
     private CancellationTokenSource? sliderBatchCancellation;
     private int[] sliderImportTargets = [];
@@ -54,7 +54,7 @@ public sealed partial class EditorView
         sliderBatchCancellation?.Cancel();
         CancelLegacyDropletRefresh();
     }
-    private void StartSliderBatch(int[] targets)
+    private void StartSliderBatch(int[] targets, IReadOnlyCollection<Guid>? selectionIds = null)
     {
         if (notesLocked) { StatusMessage = L.Get("assist.locked"); return; }
         if (SliderDialogVisible || !PrepareFileOperation()) return;
@@ -68,8 +68,9 @@ public sealed partial class EditorView
         {
             token.ThrowIfCancellationRequested();
             var edited = input.Before.DeepClone();
-            var result = SliderImportEditing.ConvertFollowingMap(edited, edited.ImportedSliders.Select(s => s.Id).ToArray(), token);
-            return new SliderBatchItem(input.Session, input.Before, edited, result);
+            var ids = selectionIds ?? edited.ImportedSliders.Select(s => s.Id).ToArray();
+            var result = SliderImportEditing.ConvertFollowingMap(edited, ids, token);
+            return new SliderBatchItem(input.Session, input.Before, edited, result, selectionIds is not null);
         }).ToArray(), token);
     }
     private void PumpSliderBatch()
@@ -92,7 +93,8 @@ public sealed partial class EditorView
         {
             if (result.Result.Tracks.Count == 0) continue;
             var history = result.Session.History;
-            history.RestoreVersion(L.Get("sliderBatch.command"), result.After);
+            history.RestoreVersion(L.Get(result.SelectionOnly ? "preview.convertSlider" : "sliderBatch.command"), result.After);
+            if (result.SelectionOnly) SelectObjects(objectSelection, selection);
             count += result.Result.Tracks.Count;
         }
         sliderBatchErrors = results.SelectMany(r => r.Result.Failures.Select(f =>

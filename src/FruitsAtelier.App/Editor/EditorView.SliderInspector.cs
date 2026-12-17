@@ -104,7 +104,7 @@ public sealed partial class EditorView
         inspectorOnlySliders = tracks.Length + imported.Length == ids.Count;
         if (!inspectorOnlySliders)
         {
-            if (inspectorMerge) inspectorRows.Add(("inspector.selection", ids.Count.ToString()));
+            if (inspectorMerge || imported.Length > 0) inspectorRows.Add(("inspector.selection", ids.Count.ToString()));
             return;
         }
         var generated = conversion.Sliders.Where(s => ids.Contains(s.SourceId)).ToArray();
@@ -194,13 +194,14 @@ public sealed partial class EditorView
             actions.Add((L.Get("legacySv.label"), () => { }, !notesLocked && drag == DragKind.None
                 && draftTrack == Guid.Empty && draftBanana == Guid.Empty && !LegacyDropletRefreshBusy, 3));
         if (inspectorHasSliders) Section(2, "inspector.section.conversion");
-        if (IsOsuCanvas && Document.ImportedSliders.Any(s => inspectorTargetSet.Contains(s.Id)))
+        var legacySliders = inspectorHasSliders ? InspectorLegacySliders() : [];
+        if (IsOsuCanvas && legacySliders.Length > 0)
             actions.Add((L.Get("inspector.pathDisplay", L.Get(osuShowProcessedSliders ? "inspector.pathProcessed" : "inspector.pathDrawn")),
                 OpenOsuSliderDisplayMenu, drag == DragKind.None && osuDraftSlider is null, 0));
         if (inspectorTargets.Length == 1 && Document.Tracks.Any(s => s.Id == inspectorTargets[0] && s.StreamSnapDivisor is null))
             actions.Add((L.Get("osu.convertLegacy"), () => ConvertSelectedSliderRepresentation(inspectorTargets[0]), enabled, 0));
-        if (inspectorTargets.Length == 1 && Document.ImportedSliders.Any(s => s.Id == inspectorTargets[0]))
-            actions.Add((L.Get("preview.convertSlider"), () => EditImportedSlider(inspectorTargets[0]), enabled, 1));
+        if (legacySliders.Length > 0)
+            actions.Add((L.Get("preview.convertSlider"), ConvertSelectedImportedSliders, enabled, 1));
         if (inspectorHasSliders)
         {
             actions.Add((L.Get(SelectedStreamsOnly ? "conversion.editTitle" : "conversion.title"), ShowPatternDock, enabled && inspectorOnlySliders, 2));
@@ -210,11 +211,10 @@ public sealed partial class EditorView
                 actions.Add((L.Get("stream.convertBack"), ConvertStreamsBack, enabled, 0));
             }
             var dropletTracks = InspectorDropletTracks();
-            var dropletSliders = InspectorDropletSliders();
-            if (dropletTracks.Length + dropletSliders.Length > 0)
+            if (dropletTracks.Length + legacySliders.Length > 0)
             {
                 Section(3, "inspector.section.droplets");
-                var modes = dropletTracks.Select(InspectorDropletMode).Concat(dropletSliders.Select(InspectorDropletMode)).Distinct().ToArray();
+                var modes = dropletTracks.Select(InspectorDropletMode).Concat(legacySliders.Select(InspectorDropletMode)).Distinct().ToArray();
                 string mode = modes.Length == 1 ? L.Get("droplet.mode." + modes[0]) : L.Get("inspector.mixed");
                 actions.Add((L.Get("inspector.dropletMode", mode), OpenInspectorDropletMenu, enabled, 7));
                 if (dropletTracks.Length > 0)
@@ -239,7 +239,7 @@ public sealed partial class EditorView
     private CurveTrack[] InspectorDropletTracks() => Document.Tracks
         .Where(t => t.StreamSnapDivisor is null && inspectorTargetSet.Contains(t.Id)).ToArray();
 
-    private ImportedSlider[] InspectorDropletSliders() => Document.ImportedSliders
+    private ImportedSlider[] InspectorLegacySliders() => Document.ImportedSliders
         .Where(s => inspectorTargetSet.Contains(s.Id)).ToArray();
 
     private SliderDropletMode InspectorDropletMode(ImportedSlider slider) => slider.DropletMode
@@ -251,9 +251,9 @@ public sealed partial class EditorView
     private void OpenInspectorDropletMenu()
     {
         var targets = InspectorDropletTracks().Select(t => t.Id).ToHashSet();
-        var legacyTargets = InspectorDropletSliders().Select(s => s.Id).ToHashSet();
+        var legacyTargets = InspectorLegacySliders().Select(s => s.Id).ToHashSet();
         var modes = InspectorDropletTracks().Select(InspectorDropletMode)
-            .Concat(InspectorDropletSliders().Select(InspectorDropletMode)).Distinct().ToArray();
+            .Concat(InspectorLegacySliders().Select(InspectorDropletMode)).Distinct().ToArray();
         menu = -1; languageMenuOpen = false; contextItems.Clear();
         foreach (var mode in Enum.GetValues<SliderDropletMode>())
             contextItems.Add(new(L.Get("droplet.mode." + mode), () =>

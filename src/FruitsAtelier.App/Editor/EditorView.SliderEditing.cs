@@ -32,15 +32,12 @@ public sealed partial class EditorView
         tool = Tool.Select;
     }
 
-    private void EditImportedSlider()
+    private void ConvertSelectedImportedSliders()
     {
-        if (SelectedImportedSlider is { } slider) EditImportedSlider(slider.Id);
-    }
-
-    private void EditImportedSlider(Guid id)
-    {
-        if (!Document.ImportedSliders.Any(slider => slider.Id == id)) return;
-        ConvertSelectedImportedSlider(id);
+        if (!ClipboardInteractionReady || notesLocked) return;
+        var ids = ClipboardSelectedParentIds();
+        if (ids.Count > 1) StartSliderBatch([activeDifficulty], ids);
+        else if (SelectedImportedSlider is { } slider) ConvertSelectedImportedSlider(slider.Id);
     }
 
     private ImportedSliderEditResult ConvertImportedSlider(Guid id, CatchConversionCache? cache = null)
