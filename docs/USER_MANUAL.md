@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.6.0
+User Manual | Version 1.6.1
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.6.0. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.6.1. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -1245,6 +1245,8 @@ Unavailable sample files are skipped during playback. Library audition and file-
 
 Select red and green timing points with Ctrl-click or a marquee. **Ctrl+C**, then **Ctrl+V** in another difficulty, pastes at the original timestamps and replaces timing points of the same type at those timestamps in one undo step. Other timestamps remain unchanged. **5** adds an inherited point at the playhead. A selection containing red points cannot be dragged.
 
+Select a single timing point and click its **Hitsound Set** or **Volume** row. Type a bank and index such as `S:2` for Soft 2, or a volume from 5 to 100 without the percent sign. Press **Enter** to apply. Click the **Kiai** switch on the left of the selected interval to toggle it immediately. Only the selected point changes.
+
 At a time without a timing point, edit the draft and choose **Apply to affecting timing line** or insert a new inherited point. Volume track clicks step by five percentage points; dragging and numeric input retain one-percent precision.
 
 Select exactly two adjacent green points with different volumes and matching SV, meter, sample bank/index and effects to show **Volume Ramp Generation**. Choose a beat interval and Generate. The endpoints stay unchanged, intermediate volume follows time across BPM changes, and the operation supports one-step undo.
@@ -1298,6 +1300,8 @@ and proposed additions, see the [compatibility review](KEY_BINDINGS_REVIEW.md).
 - Keyboard command bindings are configurable in **Settings → Key Bindings**, independently for Default and Lazer. The tables below describe factory defaults.
 
 ### Hitsounding
+
+When editing **Hitsound Set** or **Volume** on a selected timing interval, **Enter** applies a valid value and **Esc** cancels the edit.
 
 In the Hitsounding workspace, **5** adds an inherited timing point at the playhead.
 **F** toggles Notes highlights for the selected sound tags.
@@ -1372,7 +1376,7 @@ Compose shortcut remain accessible through their existing menus and controls.
 | Ctrl+S | Save the project; also update linked exported difficulties. |
 | Ctrl+L | Confirm rollback of the current difficulty to its previous saved version. Requires a workspace save history; unavailable after only the first save. Undo restores the edits from before rollback. |
 | Ctrl+Alt+E | Open export choices from Compose or Timing, outside focused Timing fields and modal dialogs. |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. Press Esc to collapse expanded difficulty tabs. |
 | F1 | Return from Timing to Compose / Details. |
 | F3 | Open the Timing page. |
 | F4 | Open Song Setup. |
@@ -1488,7 +1492,7 @@ families. Beat snapping is independent of Slider Tick Rate.
 | Ctrl+right-click the tail after placing the head | Draw a straight FSlider in Legacy or Pen mode with Flow Snap enabled. |
 | Hold Ctrl when releasing a Freehand stroke | With Flow Snap enabled, join the endpoints with a straight line. |
 | Esc | Cancel a draft or active gesture. |
-| Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. |
+| Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. **Convert to FSlider** converts each selected Legacy Slider separately in one undo step. |
 | Edit → Toggle straight / curved point | Toggle the selected control between straight and curved. |
 | Ctrl+Shift+I | Insert a control on the curve under the pointer in Compose. |
 | Ctrl+= / Ctrl+- | In Compose, add or remove a reverse on each selected slider. With no slider selected, change UI scale by 25 percentage points within 50%–200%. |

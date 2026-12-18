@@ -22,6 +22,8 @@ and proposed additions, see the [compatibility review](KEY_BINDINGS_REVIEW.md).
 
 ## Hitsounding
 
+When editing **Hitsound Set** or **Volume** on a selected timing interval, **Enter** applies a valid value and **Esc** cancels the edit.
+
 In the Hitsounding workspace, **5** adds an inherited timing point at the playhead.
 **F** toggles Notes highlights for the selected sound tags.
 **Ctrl+Left/Right** selects the previous or next sound-editable note beyond the
@@ -95,7 +97,7 @@ Compose shortcut remain accessible through their existing menus and controls.
 | Ctrl+S | Save the project; also update linked exported difficulties. |
 | Ctrl+L | Confirm rollback of the current difficulty to its previous saved version. Requires a workspace save history; unavailable after only the first save. Undo restores the edits from before rollback. |
 | Ctrl+Alt+E | Open export choices from Compose or Timing, outside focused Timing fields and modal dialogs. |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. Press Esc to collapse expanded difficulty tabs. |
 | F1 | Return from Timing to Compose / Details. |
 | F3 | Open the Timing page. |
 | F4 | Open Song Setup. |
@@ -211,7 +213,7 @@ families. Beat snapping is independent of Slider Tick Rate.
 | Ctrl+right-click the tail after placing the head | Draw a straight FSlider in Legacy or Pen mode with Flow Snap enabled. |
 | Hold Ctrl when releasing a Freehand stroke | With Flow Snap enabled, join the endpoints with a straight line. |
 | Esc | Cancel a draft or active gesture. |
-| Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. |
+| Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. **Convert to FSlider** converts each selected Legacy Slider separately in one undo step. |
 | Edit → Toggle straight / curved point | Toggle the selected control between straight and curved. |
 | Ctrl+Shift+I | Insert a control on the curve under the pointer in Compose. |
 | Ctrl+= / Ctrl+- | In Compose, add or remove a reverse on each selected slider. With no slider selected, change UI scale by 25 percentage points within 50%–200%. |
