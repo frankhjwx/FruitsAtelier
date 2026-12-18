@@ -1,3 +1,4 @@
+using System.Globalization;
 using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
@@ -15,6 +16,56 @@ public sealed partial class EditorView
     private HitsoundingTimingLabel[]? hitsoundingRunSource;
     private double hitsoundingRunDelta;
     private string? hitsoundingRunLanguage;
+
+    private const string HitsoundingSetField = "hitsounding:set", HitsoundingVolumeField = "hitsounding:volume";
+    private Rect hitsoundingTimingInputBounds;
+    private string hitsoundingTimingInitial = "";
+    private bool HitsoundingTimingFocused => textEditor.Field is HitsoundingSetField or HitsoundingVolumeField
+        && HitsoundingPageVisible && DockContentInputAvailable;
+
+    private void BeginHitsoundingTimingInput(bool sampleSet, string bank, TimingPoint point)
+    {
+        editBuffer = hitsoundingTimingInitial = sampleSet ? $"{bank}:{point.SampleIndex}" : point.Volume.ToString(CultureInfo.InvariantCulture);
+        SelectInput(sampleSet ? HitsoundingSetField : HitsoundingVolumeField, editBuffer);
+    }
+
+    private void EndHitsoundingTimingInput(bool commit = false)
+    {
+        if (textEditor.Field is not (HitsoundingSetField or HitsoundingVolumeField)) return;
+        bool sampleSet = textEditor.Field == HitsoundingSetField;
+        textEditor.Field = "";
+        textSelecting = false;
+        hitsoundingTimingInputBounds = default;
+        // An unchanged displayed bank may be inherited from the map.
+        if (!commit || editBuffer == hitsoundingTimingInitial || hitsoundingSelectedTiming is not { } point
+            || !Document.TimingPoints.Contains(point)) return;
+        if (sampleSet)
+        {
+            if (editBuffer.Length < 3 || editBuffer[1] != ':') return;
+            int bank = editBuffer[0] switch { 'N' or 'n' => 1, 'S' or 's' => 2, 'D' or 'd' => 3, _ => 0 };
+            if (bank == 0 || !int.TryParse(editBuffer.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int index)
+                || index > MaxHitsoundIndex) return;
+            EditTimingHelperPoint(() => { point.SampleSet = bank; point.SampleIndex = index; });
+        }
+        else if (int.TryParse(editBuffer, NumberStyles.None, CultureInfo.InvariantCulture, out int volume) && volume is >= 5 and <= 100)
+            EditTimingHelperPoint(() => point.Volume = volume);
+    }
+
+    private void DrawHitsoundingTimingInput(ICanvas c, Rect selection)
+    {
+        if (!HitsoundingTimingFocused) return;
+        if (selection.Width <= 0) { EndHitsoundingTimingInput(); return; }
+        bool sampleSet = textEditor.Field == HitsoundingSetField;
+        float inputWidth = Math.Clamp(c.MeasureText(editBuffer, 12) + 14, 32, 68);
+        float w = Math.Min(hitsoundingGridBounds.Width, Math.Max(selection.Width, inputWidth));
+        float x = Math.Min(selection.X, hitsoundingGridBounds.Right - w);
+        float y = selection.Y + (sampleSet ? 0 : HitsoundingTimingRowHeight);
+        var box = hitsoundingTimingInputBounds = new Rect(x, y, w, HitsoundingTimingRowHeight - 2);
+        hitsoundingTimingTooltip = null;
+        c.Fill(box, Chrome(0x273638, SelectedSurface), 3);
+        c.Stroke(box, Accent, 1.5f, 3);
+        DrawInputText(c, new(x + 5, y + 3, Math.Max(1, w - 10), 16), editBuffer, 12, true, textEditor.Field);
+    }
 
     private void RefreshHitsoundingTimingRuns()
     {
@@ -44,7 +95,7 @@ public sealed partial class EditorView
         }
     }
 
-    private void DrawHitsoundingTimingTracks(ICanvas c, double start, double end)
+    private void DrawHitsoundingTimingTracks(ICanvas c, double start, double end, Rect selection)
     {
         RefreshHitsoundingTimingRuns();
         hitsoundingBpmBoxes.Clear(); hitsoundingTimingTooltip = null;
@@ -62,8 +113,17 @@ public sealed partial class EditorView
                 var box = new Rect(left, hitsoundingBounds.Y + 53 + lane * HitsoundingTimingRowHeight, right - left, HitsoundingTimingRowHeight - 2);
                 bool hovered = DockContentInputAvailable && box.Contains(mouseX, mouseY);
                 c.Fill(box, Panel, 3); c.Fill(box, run.Colour, 3, hovered ? .4f : .25f); c.Stroke(box, run.Colour, 1, 3);
-                if (c.MeasureText(run.Text, 11, true) <= box.Width - 10)
-                    c.Text(run.Text, box.X + 6, box.Y + 4, 11, 0xFFFFFF, box.Width - 10, true);
+                float labelX = box.X + 6, textWidth = c.MeasureText(run.Text, 11, true);
+                if (lane == 3 && selection.Width >= 32 && box.Contains(selection.X + selection.Width / 2, box.Y))
+                {
+                    float toggleX = selection.X + 3;
+                    if (labelX + textWidth + 4 > toggleX) labelX = toggleX + 30;
+                    c.Fill(new(toggleX, box.Y + 4, 26, 14), run.Value != 0 ? HitsoundingKiaiOn : HitsoundingKiaiOff, 7);
+                    c.Circle(toggleX + (run.Value != 0 ? 19 : 7), box.Y + 11, 5, 0xFFFFFF);
+                }
+                float labelWidth = box.Right - labelX - 4;
+                if (textWidth <= labelWidth)
+                    c.Text(run.Text, labelX, box.Y + 4, 11, 0xFFFFFF, labelWidth, true);
                 else if (hovered) hitsoundingTimingTooltip = (box, run.Text);
             }
         }

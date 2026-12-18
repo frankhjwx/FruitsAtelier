@@ -61,6 +61,16 @@ internal static class CollaborationRenderCheck
                 editor.PointerUp(moved.X + 25, moved.Y + 110, 0); Paint("report-source");
                 if (editor.CurrentDifficultyName != "Mapper A" || editor.PlayheadMs != 500) throw new InvalidOperationException("Native report navigation failed.");
                 editor.KeyDown(27, false, false);
+                editor.SwitchDifficulty(2); Paint();
+                editor.SynchronizeCollaboration(); watch.Restart();
+                while (editor.CollaborationBusy && watch.Elapsed.TotalSeconds < 15) { Paint(); Thread.Sleep(1); }
+                report = editor.CollaborationReportBounds;
+                editor.PointerDown(report.X + 25, report.Y + 70, 0, false, false);
+                editor.PointerUp(report.X + 25, report.Y + 70, 0); watch.Restart();
+                while (editor.CollaborationBusy && watch.Elapsed.TotalSeconds < 15) { Paint(); Thread.Sleep(1); }
+                if (editor.CollaborationBusy || editor.CollaborationReportVisible || editor.Document.BananaShowers.Single().EndTimeMs != 1500)
+                    throw new InvalidOperationException("Native resync did not include the full spinner.");
+                Paint("included");
                 editor.SwitchDifficulty(0); Paint("source");
                 editor.ToggleCollaborationSectionLock(d.Id); Paint("locked");
                 if (editor.Document.CollaborationEditableRanges?.Count != 2) throw new InvalidOperationException("Native section lock failed.");

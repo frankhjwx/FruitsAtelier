@@ -112,7 +112,6 @@ public sealed partial class EditorView
             return;
         }
         fileSyncPending = true;
-        fileSearchMissing |= changes.FullScan || session.Manifest.Difficulties.Select(WorkspaceSynchronization.Target)
-            .OfType<string>().Any(p => !File.Exists(p));
+        fileSearchMissing |= changes.FullScan || session.Manifest.Difficulties.Any(WorkspaceSynchronization.NeedsReferenceSearch);
     }
 }

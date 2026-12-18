@@ -75,6 +75,7 @@ public sealed partial class EditorView
         if (PatternNameVisible && !ErrorVisible) { PatternNameText(text); return; }
         if (GalleryTagsVisible) { GalleryTagsText(text); return; }
         if (HitsoundingNameFocused) { HitsoundingNameText(text); return; }
+        if (HitsoundingTimingFocused) { editBuffer = InsertInput(textEditor.Field, editBuffer, text, 30); return; }
         if (HitsoundingSearchFocused) { HitsoundingSearchText(text); return; }
         if (GallerySearchFocused) { GallerySearchText(text); return; }
         if (MapTemplatesVisible && !ErrorVisible) { MapTemplatesText(text); return; }
@@ -153,7 +154,7 @@ public sealed partial class EditorView
             "gallery:tag-name" => galleryTagName,
             "gallery:tag-hex" => galleryTagHex,
             _ when key.StartsWith("collab:") => collaborationText,
-            "distance" => editBuffer,
+            "distance" or HitsoundingSetField or HitsoundingVolumeField => editBuffer,
             "ds:base" => dsBaseText,
             "stack:0" or "stack:1" => stackNumericText,
             _ when key.StartsWith("song:") => songValues.GetValueOrDefault(key[5..], ""),

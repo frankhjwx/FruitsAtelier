@@ -67,6 +67,7 @@ public sealed class LibrarySettings
         set => importSliderConversion = Enum.IsDefined(value) ? value : ImportSliderConversionMode.Ask;
     }
     public bool ConfirmCompensatedImports { get; set; } = true;
+    public bool WarnOnTimingOffsets { get; set; }
     public bool DerandomizeDroplets { get; set; } = true;
     public bool DerandomizeNewProjects { get; set; } = true;
     public bool DefaultDropletHardRock { get; set; }

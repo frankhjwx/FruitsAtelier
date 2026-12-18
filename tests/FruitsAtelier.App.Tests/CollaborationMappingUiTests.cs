@@ -257,9 +257,7 @@ internal static class CollaborationMappingUiTests
         target.Document.CollaborationReferences = [new(Guid.NewGuid(), source.Id, 0, 1000)];
         var ui = new Ui(); ui.View.LoadProject(new() { Name = "exclusions", Difficulties = [source, target] });
         ui.View.SwitchDifficulty(1); ui.View.ShowCollaborationPanel(); ui.Resize(980, 620);
-        ui.View.SynchronizeCollaboration();
-        var watch = Stopwatch.StartNew();
-        while (ui.View.CollaborationBusy && watch.Elapsed.TotalSeconds < 15) { ui.Paint(); Thread.Sleep(1); }
+        Sync();
         Check(ui.View.Document.Fruits.Count == 2 && ui.View.Document.BananaShowers.Count == 0 && ui.View.CollaborationReportVisible,
             "Successful sync presents partial-object exclusions");
         var before = ui.View.Document.DeepClone(); var r = ui.View.CollaborationReportBounds;
@@ -274,14 +272,39 @@ internal static class CollaborationMappingUiTests
         ui.Click(moved.X + 25, moved.Y + 110);
         Check(ui.View.CurrentDifficultyName == "Source" && ui.View.PlayheadMs == 801
             && ui.View.SelectedObjectIds.Contains(source.Document.BananaShowers[1].Id), "Scrolling and clicking an exclusion locates the source object");
+        Check(!ui.Canvas.Texts.Any(t => t.Value == L.Get("collab.syncAgainPastEnd")), "Source inspection cannot resync into the wrong difficulty");
         ui.Key(27); Check(!ui.View.CollaborationReportVisible, "Escape closes the report");
         ui.View.SwitchDifficulty(1); ui.Paint(); ui.Key('Z', ctrl: true);
         Check(ui.View.Document.Fruits.Count == 1, "Navigation and popup do not add undo history");
-        ui.Key('Y', ctrl: true); ui.View.SynchronizeCollaboration();
-        watch.Restart();
-        while (ui.View.CollaborationBusy && watch.Elapsed.TotalSeconds < 15) { ui.Paint(); Thread.Sleep(1); }
+        ui.Key('Y', ctrl: true); Sync();
         r = ui.View.CollaborationReportBounds; ui.Click(r.Right - 20, r.Y + 16);
         Check(!ui.View.CollaborationReportVisible, "Report close button");
+        ui.ClickText(L.Get("collab.includePastEnd"));
+        Check(ui.View.Document.ContentEquals(before), "Changing the boundary option leaves the map untouched");
+        Sync();
+        Check(ui.View.Document.BananaShowers.Count == 12 && !ui.View.CollaborationReportVisible, "Sync includes every spinner starting in the section");
+        ui.Key('Z', ctrl: true); Check(ui.View.Document.ContentEquals(before), "One undo removes the included spinners");
+        ui.Key('Y', ctrl: true); Check(ui.View.Document.BananaShowers.Count == 12, "Redo restores the full spinners");
+        ui.ClickText(L.Get("collab.includePastEnd")); Sync();
+        Check(ui.View.CollaborationReportVisible && ui.View.Document.BananaShowers.Count == 0, "Disabling the option restores exclusions");
+        ui.ClickText(L.Get("collab.syncAgainPastEnd")); Wait();
+        Check(ui.View.Document.BananaShowers.Count == 12 && !ui.View.CollaborationReportVisible, "Report can resync with full objects");
+        Sync();
+        Check(ui.View.Document.BananaShowers.Count == 12 && !ui.View.CollaborationReportVisible, "Retry keeps the option on for subsequent syncs");
+        ui.View.LoadProject(ui.View.CaptureProject(), source.Id); ui.View.ShowCollaborationPanel(); ui.PaintUntilReady();
+        ui.View.SynchronizeCollaborationFrom(target.Id); Wait();
+        Check(ui.View.CollaborationReportVisible && ui.View.Document.BananaShowers.Count == 0, "Opening a project resets the sync option");
+        ui.ClickText(L.Get("collab.syncAgainPastEnd")); Wait();
+        Check(!ui.View.CollaborationReportVisible && ui.View.Document.BananaShowers.Count == 12
+            && ui.View.Document.CollaborationEditableRanges?.Single().EndMs == 1000, "Reverse retry keeps the guest lock at the section end");
+
+        void Sync() { ui.ClickText(L.Get("collab.sync")); Wait(); }
+        void Wait()
+        {
+            var watch = Stopwatch.StartNew();
+            while (ui.View.CollaborationBusy && watch.Elapsed.TotalSeconds < 15) { ui.Paint(); Thread.Sleep(1); }
+            Check(!ui.View.CollaborationBusy, "Boundary sync completed");
+        }
     }
     private static ProjectDifficulty Difficulty(string name, double time)
     {

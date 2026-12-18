@@ -8,6 +8,7 @@ public sealed partial class EditorView
 {
     internal Rect ImportSliderModeBounds { get; private set; }
     internal Rect ConfirmFaImportBounds { get; private set; }
+    internal Rect TimingOffsetWarningBounds { get; private set; }
 
     private static string ImportSliderModeKey(ImportSliderConversionMode mode) => mode switch
     {
@@ -32,6 +33,9 @@ public sealed partial class EditorView
         ConfirmFaImportBounds = new(SettingsContentX, top + 84, SettingsContentWidth, SettingsControlHeight);
         TimingCheck(c, ConfirmFaImportBounds, "settings.importConfirmFa", draftConfirmCompensatedImports,
             () => draftConfirmCompensatedImports = !draftConfirmCompensatedImports);
-        return top + 116;
+        TimingOffsetWarningBounds = new(SettingsContentX, top + 124, SettingsContentWidth, SettingsControlHeight);
+        TimingCheck(c, TimingOffsetWarningBounds, "settings.warnOnTimingOffsets", draftWarnOnTimingOffsets,
+            () => draftWarnOnTimingOffsets = !draftWarnOnTimingOffsets);
+        return TimingOffsetWarningBounds.Bottom;
     }
 }

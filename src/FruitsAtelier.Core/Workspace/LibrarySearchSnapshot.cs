@@ -280,7 +280,7 @@ public sealed class LibrarySearchSnapshot : IDisposable
         if (manifest.ExternalSourceDirectory is { } external) folders.Add(external);
         var missing = new HashSet<Guid>();
         bool searching = false;
-        if (targets.Values.OfType<string>().Any(p => !File.Exists(p)))
+        if (manifest.Difficulties.Any(WorkspaceSynchronization.NeedsReferenceSearch))
         {
             if (!discoveries.TryGetValue(project, out var task))
             {
@@ -354,7 +354,7 @@ public sealed class LibrarySearchSnapshot : IDisposable
             }
             entries.Add(metadata with { Path = Path.Combine(project, difficulty.File), Directory = project,
                 Difficulty = difficulty.Name, ProjectPath = project, ExternalMissing = missing.Contains(difficulty.Id),
-                ReferenceSearching = searching && targets[difficulty.Id] is { } absent && !File.Exists(absent) });
+                ReferenceSearching = searching && WorkspaceSynchronization.NeedsReferenceSearch(difficulty) });
         }
         entries.AddRange(live.Values.OrderBy(m => m.Path, WorkspaceSynchronization.Paths).Select(m => m with { ProjectPath = project }));
         if (creators is not null)

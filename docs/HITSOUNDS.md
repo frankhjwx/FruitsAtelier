@@ -173,6 +173,15 @@ Kiai shows only On or Off: On uses the overview timeline's orange and Off uses
 blue-grey. Timing edits and drag previews refresh these intervals. Red timing
 points can be selected but cannot be dragged in Hitsounding.
 
+With a single timing point selected, click its **Hitsound Set** or **Volume**
+row to replace the value in place. A double-click also opens the field.
+Enter a bank and index such as `S:2` (Soft), `N:0` (Normal) or `D:68` (Drum).
+Bank letters are case-insensitive and indices range from 0 to 10000.
+Volume accepts whole numbers from 5 to 100 without a percent sign.
+Press Enter to apply. Invalid input, Escape or clicking elsewhere keeps the
+old value. Click **Kiai** on the selected interval to toggle it immediately.
+Each change affects only that point, even within a merged track, and can be undone.
+
 Clicking a Notes object or an existing sound tag selects its event.
 Selecting a note in the Notes lane or stepping to it with Ctrl+Left/Right
 highlights its existing sound tags. A selected slider edge highlights its own

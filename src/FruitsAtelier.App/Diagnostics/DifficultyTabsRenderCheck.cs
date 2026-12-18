@@ -42,6 +42,34 @@ internal static class DifficultyTabsRenderCheck
                 if (view.DifficultyTabBounds(2).X >= view.DifficultyTabBounds(0).X || view.IsDirty || view.WantsCapture)
                     throw new InvalidOperationException("Native tab drag crossed the pin boundary or changed content.");
 
+                var large = BeatmapProject.FromDocuments(Enumerable.Range(0, 96).Select(_ => new MapDocument { IsDemo = false }));
+                for (int i = 0; i < large.Difficulties.Count; i++)
+                    large.Difficulties[i].Name = i % 4 == 0 ? $"Collaboration Extra {i:00}" : $"Guest {i:00}";
+                large.Difficulties[7].FaOnly = true;
+                view.LoadProject(large); Paint();
+                until = DateTime.UtcNow.AddSeconds(30);
+                while (view.StarRatingsRefreshing && DateTime.UtcNow < until) { Thread.Sleep(10); Paint(); }
+                var toggle = view.DifficultyRowsButton;
+                view.PointerMove(toggle.X + 8, toggle.Y + 8, false, false); Paint("expand");
+                Click(toggle); Paint("rows");
+                if (view.DifficultyTabBounds(9).Y < 84 || view.DifficultyTabBounds(95).Width > 0)
+                    throw new InvalidOperationException("Native difficulty rows did not wrap or exceeded their height limit.");
+                for (int i = 0; i < 96; i++) view.Wheel(400, 160, -120, false);
+                Paint();
+                var last = view.DifficultyTabBounds(95);
+                if (last.Y < 84 || last.Bottom > 40 + size.Item2 * .6 || view.DifficultyRowsButton != toggle)
+                    throw new InvalidOperationException("Native overflow scrolling lost the last row or the collapse control.");
+                Click(last); Paint("last-row");
+                Click(toggle); Paint("collapsed");
+                if (view.ActiveDifficultyIndex != 95 || view.DifficultyTabBounds(95).Y != 46 || view.IsDirty)
+                    throw new InvalidOperationException("Native collapse failed to retain the selected difficulty.");
+
+                void Click(Rect bounds)
+                {
+                    view.PointerDown(bounds.X + 8, bounds.Y + 8, 0, false, false);
+                    view.PointerUp(bounds.X + 8, bounds.Y + 8, 0);
+                }
+
                 void Paint(string? name = null)
                 {
                     canvas.Begin(); view.Render(canvas, size.Item1, size.Item2);

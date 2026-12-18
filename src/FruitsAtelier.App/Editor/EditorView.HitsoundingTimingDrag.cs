@@ -47,6 +47,18 @@ public sealed partial class EditorView
         }
         bool strip = HitsoundingTimingStrip.Contains(x, y);
         var block = hitsoundingTimingBoxes.LastOrDefault(t => t.Bounds.Contains(x, y));
+        if (button == 0 && !ctrl && !shift && block.Point is { } target
+            && hitsoundingTimingSelection.Count == 1 && hitsoundingTimingSelection.Contains(target))
+        {
+            int row = (int)((y - block.Bounds.Y) / HitsoundingTimingRowHeight);
+            if (row == 2) EditTimingHelperPoint(() => target.Effects ^= 1);
+            else if (CommitField())
+            {
+                hitsoundingSelectedTiming = target;
+                BeginHitsoundingTimingInput(row == 0, block.Bank, target);
+            }
+            return true;
+        }
         if (!strip && (block.Point is null || button != 2 && !(button == 0 && ctrl))) return false;
         var hit = strip ? hitsoundingTimingBoxes.Where(t => Math.Abs(t.Anchor - x) <= 4).OrderBy(t => Math.Abs(t.Anchor - x)).ThenBy(t => t.Point.Uninherited).FirstOrDefault() : block;
         if (button == 2)

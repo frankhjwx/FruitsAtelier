@@ -70,6 +70,7 @@ public sealed partial class EditorView
         CloseTimingSetup(); TimingPageVisible = false; timingApplyAll = false; timingBatch = null;
         collaborationField = collaborationError = "";
         collaborationSyncObjectSounds = true;
+        collaborationIncludePastEnd = false;
         CloseCollaborationReport();
         if (collaborationTask is { } retiredCollaboration) _ = retiredCollaboration.ContinueWith(t => { _ = t.Exception; }, TaskScheduler.Default);
         collaborationTask = null; collaborationSnapshot = null; collaborationOwner = null;
@@ -119,6 +120,7 @@ public sealed partial class EditorView
         difficulties.AddRange(project.Difficulties.Select(d => new DifficultySession(d)));
         activeDifficulty = Math.Max(0, difficulties.FindIndex(d => d.Id == initialDifficultyId));
         firstDifficultyTab = 0;
+        difficultyTabsExpanded = false;
         difficultyTabOrder = []; difficultySortPending = true;
         difficultyTabsManuallyOrdered = false; pinnedDifficulties.Clear();
         RestoreMapEditingPreferences();
@@ -219,7 +221,7 @@ public sealed partial class EditorView
         if (workspaceSaveTask is not null || syncCommitTask is not null) { NotifySynchronizationBlocked(); return false; }
         if (index < 0 || index >= difficulties.Count) return false;
         if (!syncBypass && WorkspaceSession?.Manifest.Difficulties.FirstOrDefault(d => d.Id == difficulties[index].Id) is { } linked
-            && WorkspaceSynchronization.Target(linked) is { } target && !File.Exists(target)
+            && WorkspaceSynchronization.NeedsReferenceSearch(linked)
             && DifficultySyncState(index) is WorkspaceSyncState.Local or WorkspaceSyncState.Current)
         {
             if (!SynchronizationBusy) RefreshSynchronization(quiet: true);

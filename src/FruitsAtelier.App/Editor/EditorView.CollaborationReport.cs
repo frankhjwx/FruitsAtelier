@@ -12,6 +12,12 @@ public sealed partial class EditorView
     private (float X, float Y) collaborationReportDragOffset;
     private bool collaborationReportDragging;
     private float collaborationReportScroll;
+    private bool collaborationReportHasOverruns;
+    private bool CollaborationRetryVisible => collaborationReportHasOverruns && difficulties[activeDifficulty].Id == collaborationTarget;
+    private Rect CollaborationRetryBounds => new(CollaborationReportBounds.X + 12, CollaborationReportBounds.Y + 56,
+        CollaborationReportBounds.Width - 24, 28);
+    private void RetryCollaborationSync() => StartCollaborationSync(collaborationReverseSource, includePastEnd: true);
+
     internal Rect CollaborationReportBounds
     {
         get
@@ -27,7 +33,8 @@ public sealed partial class EditorView
 
     private void CloseCollaborationReport()
     {
-        collaborationExcluded = []; collaborationReportDragging = false; collaborationReportScroll = 0;
+        collaborationExcluded = []; collaborationReportHasOverruns = false;
+        collaborationReportDragging = false; collaborationReportScroll = 0;
     }
 
     private void DrawCollaborationReport(ICanvas c)
@@ -38,7 +45,9 @@ public sealed partial class EditorView
         c.Fill(r, Panel, 6); c.Stroke(r, Grid, radius: 6);
         c.Text(L.Get("collab.excludedTitle", collaborationExcluded.Count), r.X + 12, r.Y + 12, 15, Foreground, r.Width - 56, true);
         c.Text("×", r.Right - 29, r.Y + 10, 18, Foreground, 24);
-        c.Text(L.Get("collab.excludedHelp"), r.X + 12, r.Y + 44, 12, Muted, r.Width - 24);
+        c.Text(L.Get("collab.excludedHelp"), r.X + 12, r.Y + 36, 12, Muted, r.Width - 24);
+        if (CollaborationRetryVisible)
+            Button(c, CollaborationRetryBounds, L.Get("collab.syncAgainPastEnd"), RetryCollaborationSync, active: true);
         c.Clip(list);
         int first = Math.Max(0, (int)(collaborationReportScroll / 58));
         for (int i = first; i < collaborationExcluded.Count; i++)
@@ -67,6 +76,7 @@ public sealed partial class EditorView
         if (button != 0) return;
         var r = CollaborationReportBounds;
         if (new Rect(r.Right - 40, r.Y, 40, 36).Contains(x, y)) { CloseCollaborationReport(); return; }
+        if (CollaborationRetryVisible && CollaborationRetryBounds.Contains(x, y)) { RetryCollaborationSync(); return; }
         if (new Rect(r.X, r.Y, r.Width, 36).Contains(x, y))
         {
             collaborationReportDragging = true; collaborationReportDragOffset = (x - r.X, y - r.Y); return;

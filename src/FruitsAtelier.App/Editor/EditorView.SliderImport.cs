@@ -12,6 +12,8 @@ public sealed partial class EditorView
     private int sliderSourceIndex;
     private int[]? sliderSourceQuestions;
     private bool[]? sliderSourceCompensated;
+    private bool applySourceAnswerToRemaining;
+    private bool? remainingSourceAnswer;
     private bool sliderImportWizard;
     public bool SliderImportSourcePromptVisible { get; private set; }
 
@@ -22,6 +24,8 @@ public sealed partial class EditorView
         sliderSourceIndex = 0;
         sliderSourceQuestions = null;
         sliderSourceCompensated = null;
+        applySourceAnswerToRemaining = false;
+        remainingSourceAnswer = null;
         rememberSliderImportChoice = false;
         sliderImportWizard = sliderSourceTargets.Length > 0;
         StartSliderImport();
@@ -30,6 +34,7 @@ public sealed partial class EditorView
     public void AnswerSliderImportSource(bool compensated)
     {
         if (!SliderImportSourcePromptVisible || sliderImportTask is not null) return;
+        remainingSourceAnswer = applySourceAnswerToRemaining ? compensated : null;
         sliderBatchErrors = [];
         sliderDialogHits.Clear();
         StartSliderImport(compensated);
@@ -51,6 +56,7 @@ public sealed partial class EditorView
             d.Id == owner.Id && d.Document.SliderImportState == SliderImportState.Pending) ? session : null;
         var questions = sliderSourceQuestions;
         var classifications = sliderSourceCompensated;
+        var batchAnswer = remainingSourceAnswer;
         bool confirmCompensated = LibrarySettings.ConfirmCompensatedImports;
         var inputs = questions is null ? sliderSourceTargets.Select(i => difficulties[i].History.Document.DeepClone()).ToArray() : [];
         sliderImportTask = Task.Run(() =>
@@ -63,10 +69,11 @@ public sealed partial class EditorView
                     classifications = ratios.Select(ratio => !confirmCompensated && ratio >= .95).ToArray();
                     questions = Enumerable.Range(0, inputs.Length).Where(i => ratios[i] > .8 && !classifications[i]).ToArray();
                 }
-                if (compensated is null && questions.Contains(sourceIndex))
+                bool? source = compensated ?? (questions.Contains(sourceIndex) ? batchAnswer : classifications![sourceIndex]);
+                if (source is null)
                     return new SliderImportPrepared(owner, before, null, true, [], questions, classifications!);
                 var edited = before.DeepClone();
-                var result = SliderImportEditing.Initialize(edited, compensated ?? classifications![sourceIndex]);
+                var result = SliderImportEditing.Initialize(edited, source.Value);
                 // Persist the resolved initial state before offering edits, so reopening or exporting
                 // a sibling difficulty cannot restore an unanswered import. Existing projects never enter here.
                 var saved = result.Success && workspace is not null
@@ -88,6 +95,7 @@ public sealed partial class EditorView
         if (result.Ask) { SliderImportSourcePromptVisible = true; return; }
         if (result.After is null)
         {
+            applySourceAnswerToRemaining = false;
             sliderBatchErrors = result.Errors;
             SliderImportSourcePromptVisible = true;
             return;

@@ -96,6 +96,8 @@ internal static class FaOnlyUiTests
                     ui.View.OpenSongSetup(); ui.Paint(); ClickFaSettings();
                     ui.ClickText(L.Get("song.syncToOsu")); ui.ClickText(L.Get("song.ok")); Wait(ui);
                     Check(!ui.View.CurrentDifficultyFaOnly && exports == 3, "modal Song Setup applies sync and recreates the deleted osu file");
+                    MissingSources(ui, source);
+                    Check(exports == 3, "marking missing difficulties never requests a Songs export");
                     Console.WriteLine($"PASS FA-only UI {locale} {size.Item1}x{size.Item2}: defaults, creation, settings, keep/delete/cancel and restart");
                 }
                 finally { ui.View.StopFileMonitoring(); }
@@ -103,6 +105,71 @@ internal static class FaOnlyUiTests
         }
         finally { L.SetLanguage(language); }
     }
+
+    private static void MissingSources(Ui ui, string source)
+    {
+        var view = ui.View;
+        var session = view.WorkspaceSession!;
+        int active = view.ActiveDifficultyIndex;
+        string current = WorkspaceSynchronization.Target(session.Manifest.Difficulties[active])!;
+        string original = File.ReadAllText(source);
+        string action = L.Get("sync.markFaOnly");
+        void OpenMenu(int index)
+        {
+            var tab = view.DifficultyTabBounds(index);
+            view.PointerDown(tab.X + 10, tab.Y + 10, 2, false, false);
+            view.PointerUp(tab.X + 10, tab.Y + 10, 2);
+            ui.Paint();
+        }
+
+        File.Delete(source);
+        view.RefreshSynchronization(); Wait(ui);
+        Check(active != 0 && view.DifficultySyncState(0) == WorkspaceSyncState.Missing, "inactive deleted source shows as missing");
+        OpenMenu(active);
+        Check(!ui.Canvas.Texts.Any(t => t.Value == action), "a live source has no missing-file action");
+        ui.Key(27);
+        view.ChangeAudioPath(Path.Combine(Path.GetDirectoryName(current)!, "local.ogg"));
+        OpenMenu(0);
+        ui.ClickText(action); Wait(ui);
+        Check(view.ActiveDifficultyIndex == active && !view.CurrentDifficultyFaOnly && File.Exists(current)
+            && view.DifficultySyncState(0) == WorkspaceSyncState.Local && !File.Exists(source)
+            && ui.Canvas.Texts.Any(t => t.Value == L.Get("song.faOnly")) && !ui.Canvas.Texts.Any(t => t.Value == L.Get("sync.missingBadge")),
+            "marking an inactive tab changes only the missing difficulty and preserves the active tab");
+        Check(view.IsDirty && view.WorkspaceSession!.Manifest.Difficulties[active].PendingExport,
+            "another linked difficulty keeps its pending edits");
+
+        File.Delete(current);
+        view.SaveProject(); Wait(ui);
+        Check(view.SynchronizationVisible && view.IsDirty, "a pending save opens missing-file review");
+        ui.ClickText(action); Wait(ui);
+        Check(view.CurrentDifficultyFaOnly && !view.SynchronizationVisible && !view.IsDirty && !File.Exists(current),
+            "FA only resolves the pending save without recreating the source");
+        ui.Key('Z', ctrl: true);
+        Check(view.Document.AudioPath is null && view.CurrentDifficultyFaOnly, "authoring remains undoable independently of the policy");
+
+        var reopened = WorkspaceProject.Open(session.Directory);
+        Check(reopened.Manifest.Difficulties.Count(d => d.FaOnly) == 2 && !reopened.Manifest.Difficulties.Any(d => d.PendingExport)
+            && reopened.Project.Difficulties[active].Document.AudioPath!.EndsWith("local.ogg"), "restart retains saved edits and clears pending exports");
+        File.WriteAllText(source, original.Replace("Title:Title", "Title:Returned"));
+        view.LoadWorkspace(reopened, checkAdditionalDifficulties: true); Wait(ui);
+        Check(view.DifficultyCount == reopened.Project.Difficulties.Count && view.CurrentDifficultyFaOnly
+            && SongSetup.Get(view.Document, "Metadata", "Title") == "Title" && !ui.Canvas.Texts.Any(t => t.Value == L.Get("sync.missingBadge")),
+            "a returning file neither replaces nor duplicates the FA-only difficulty");
+        OpenMenu(0);
+        Check(!ui.Canvas.Texts.Any(t => t.Value == action), "a local difficulty has no missing-file action");
+        ui.Key(27);
+
+        int remaining = reopened.Manifest.Difficulties.FindIndex(d => !d.FaOnly);
+        view.SwitchDifficulty(remaining); Wait(ui);
+        string target = WorkspaceSynchronization.Target(reopened.Manifest.Difficulties[remaining])!;
+        File.Delete(target);
+        view.ShowWorkspaceExport(); ui.Paint(); ui.Key(13); Wait(ui);
+        Check(view.SynchronizationVisible, "explicit export offers missing-file review");
+        ui.ClickText(action); Wait(ui);
+        Check(view.CurrentDifficultyFaOnly && !view.ExportVisible && !view.SynchronizationVisible && !File.Exists(target),
+            "FA only cancels the requested Songs export");
+    }
+
     private static void Wait(Ui ui)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);

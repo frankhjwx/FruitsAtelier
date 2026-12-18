@@ -7,7 +7,7 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private int firstDifficultyTab;
-    private float tabRemainder, tabDragX, tabAvailable;
+    private float tabRemainder, tabDragX, tabDragY, tabAvailable;
     private float[] tabWidths = [];
     private bool tabPointer, tabMoved, tabOverflow;
     private int tabPressed;
@@ -19,6 +19,46 @@ public sealed partial class EditorView
     private int[]? tabOrderBeforeDrag;
     private int tabFirstBeforeDrag;
     private float tabRemainderBeforeDrag;
+    private const int DifficultyRowHeight = 44;
+    private int DifficultyRowLimit => (int)(height * .6f / DifficultyRowHeight);
+    private bool difficultyTabsExpanded;
+    private readonly List<int> difficultyRowStarts = [];
+    private int firstDifficultyRow, visibleDifficultyRows, tabRowBeforeDrag;
+    private int tabControlsStart, tabControlsEnd;
+    internal Rect DifficultyRowsButton { get; private set; }
+    private bool DifficultyRowsInput => difficultyTabsExpanded && DockContentInputAvailable
+        && !AcknowledgementsVisible && !updatesPage && (!mediaOpening || mediaPreparationInEditor) && !OsuLinkPickerVisible;
+
+    private void ToggleDifficultyRows()
+    {
+        difficultyTabsExpanded = !difficultyTabsExpanded;
+        firstDifficultyRow = 0;
+        tabRemainder = 0;
+        RevealDifficultyTab();
+    }
+
+    private void ScrollDifficultyRows(int delta) =>
+        firstDifficultyRow = Math.Clamp(firstDifficultyRow + delta, 0, Math.Max(0, difficultyRowStarts.Count - visibleDifficultyRows));
+
+    private void DifficultyRowsPointerDown(float x, float y, int button)
+    {
+        if (contextItems.Count > 0)
+        {
+            if (button == 0) ActivateContextMenu(x, y);
+            else contextItems.Clear();
+            return;
+        }
+        if (!difficultyTabStrip.Contains(x, y))
+        {
+            ToggleDifficultyRows();
+            return;
+        }
+        if (button == 2) { DifficultyTabContext(x, y); return; }
+        if (button != 0 || BeginTabPointer(x, y)) return;
+        for (int i = tabControlsStart; i < tabControlsEnd && i < hits.Count; i++)
+            if (hits[i].Bounds.Contains(x, y)) { if (hits[i].Enabled) hits[i].Action(); return; }
+    }
+
     private bool IsDifficultyPinned(int index) => pinnedDifficulties.Contains(difficulties[index].Id);
     private int[] DifficultyTabOrder
     {
@@ -62,7 +102,7 @@ public sealed partial class EditorView
         if (!pinnedDifficulties.Remove(difficulties[index].Id)) pinnedDifficulties.Add(difficulties[index].Id);
         difficultyTabOrder = DifficultyTabOrder.OrderByDescending(IsDifficultyPinned).ToArray();
         difficultySortPending = true;
-        firstDifficultyTab = 0; tabRemainder = 0; revealDifficultyTabs = false;
+        firstDifficultyTab = firstDifficultyRow = 0; tabRemainder = 0; revealDifficultyTabs = false;
     }
 
     private bool BeginTabPointer(float x, float y)
@@ -71,16 +111,22 @@ public sealed partial class EditorView
         int hit = difficultyTabTargets.FindIndex(t => t.Bounds.Contains(x, y));
         if (hit < 0 || !CommitField()) return false;
         tabPointer = true; tabMoved = false; tabPressed = difficultyTabTargets[hit].Index;
-        tabDragX = x; tabOrderBeforeDrag = (int[])DifficultyTabOrder.Clone();
+        tabDragX = x; tabDragY = y; tabOrderBeforeDrag = (int[])DifficultyTabOrder.Clone();
+        tabRowBeforeDrag = firstDifficultyRow;
         tabFirstBeforeDrag = firstDifficultyTab; tabRemainderBeforeDrag = tabRemainder;
         return true;
     }
 
-    private void MoveTabPointer(float x)
+    private void MoveTabPointer(float x, float y)
     {
-        if (Math.Abs(x - tabDragX) > 4) tabMoved = true;
+        if (Math.Abs(x - tabDragX) > 4 || difficultyTabsExpanded && Math.Abs(y - tabDragY) > 4) tabMoved = true;
         if (!tabMoved) return;
-        if (tabOverflow && difficultyTabTargets.Count > 0)
+        if (difficultyTabsExpanded)
+        {
+            if (y < difficultyTabStrip.Y + 10) ScrollDifficultyRows(-1);
+            if (y >= difficultyTabStrip.Bottom - 10) ScrollDifficultyRows(1);
+        }
+        else if (tabOverflow && difficultyTabTargets.Count > 0)
         {
             float left = difficultyTabStrip.X + 32, right = left + tabAvailable;
             float offset = tabWidths.Take(firstDifficultyTab).Sum(w => w + 6) + tabRemainder;
@@ -98,8 +144,10 @@ public sealed partial class EditorView
             if (target.Index == tabPressed || IsDifficultyPinned(target.Index) != IsDifficultyPinned(tabPressed)) continue;
             int position = order.IndexOf(target.Index);
             float centre = target.Bounds.X + target.Bounds.Width / 2;
-            if (position < from && x < centre) { to = position; break; }
-            if (position > from && x > centre) to = position;
+            bool above = difficultyTabsExpanded && y < target.Bounds.Y - 3;
+            bool below = difficultyTabsExpanded && y >= target.Bounds.Bottom + 3;
+            if (position < from && (above || !below && x <= centre)) { to = position; break; }
+            if (position > from && (below || !above && x >= centre)) to = position;
         }
         if (to != from)
         {
@@ -115,6 +163,7 @@ public sealed partial class EditorView
         if (cancel && tabOrderBeforeDrag is not null)
         {
             difficultyTabOrder = tabOrderBeforeDrag;
+            firstDifficultyRow = tabRowBeforeDrag;
             firstDifficultyTab = tabFirstBeforeDrag; tabRemainder = tabRemainderBeforeDrag;
         }
         else if (tabMoved && tabOrderBeforeDrag is not null && !DifficultyTabOrder.SequenceEqual(tabOrderBeforeDrag))
@@ -150,6 +199,8 @@ public sealed partial class EditorView
         contextItems.Add(new(L.Get("project.openOsu"), () => RequestOpenExternalPath?.Invoke(osu!), File.Exists(osu)));
         contextItems.Add(new(L.Get("project.openSongsFolder"), () => RequestOpenExternalPath?.Invoke(songsFolder!), Directory.Exists(songsFolder)));
         contextItems.Add(new(L.Get("sync.refresh"), () => { syncDifficulty = difficulty.Id; RefreshSynchronization(reviewResolved: true); }));
+        if (!SearchingReference(index) && DifficultySyncState(index) == WorkspaceSyncState.Missing)
+            contextItems.Add(new(L.Get("sync.markFaOnly"), () => MarkMissingDifficultyFaOnly(difficulty.Id)));
         contextItems.Add(new(L.Get("sync.delete"), () => ShowDeleteDifficulty(index)));
         float menuHeight = ContextMenuHeight;
         contextBounds = new(Math.Clamp(x, 0, Math.Max(0, width - 240)), Math.Clamp(y, 0, Math.Max(0, height - menuHeight)), 240, menuHeight);
@@ -160,6 +211,12 @@ public sealed partial class EditorView
     {
         if (LibraryVisible || ExportVisible || ErrorVisible || DiscardConfirmationVisible || SliderDialogVisible
             || TimeJumpVisible || languageMenuOpen || menu >= 0 || contextItems.Count > 0 || drag != DragKind.None) return;
+        if (!tabPointer && DockContentInputAvailable && DifficultyRowsButton.Contains(mouseX, mouseY))
+        {
+            DrawPaletteTooltip(c, L.Get(difficultyTabsExpanded ? "project.collapseDifficultyTabs" : "project.expandDifficultyTabs"),
+                DifficultyRowsButton, left: true, above: false, centered: true);
+            return;
+        }
         int hovered = difficultyTabTargets.FindIndex(t => t.Bounds.Contains(mouseX, mouseY));
         if (hovered < 0) return;
         string name = difficulties[difficultyTabTargets[hovered].Index].Name;
@@ -371,18 +428,31 @@ public sealed partial class EditorView
         CompleteDifficultySort();
         var order = DifficultyTabOrder;
         difficultyTabTargets.Clear();
-        difficultyTabStrip = new(12, 40, Math.Max(220, width - 24), 44);
-        c.Fill(new(0, 40, width, 44), Chrome(0x191E26, Panel));
-        c.Line(0, 83, width, 83, Grid);
         truncatedTabs.Clear();
-        string[] names = order.Select(i => difficulties[i].Name).ToArray();
-        float[] pinPadding = order.Select(i => IsDifficultyPinned(i) ? 20f : 0f).ToArray();
-        float[] widths = names.Select((name, i) => (float)Math.Ceiling(c.MeasureText(name, 12, true)) + 102 + pinPadding[i]).ToArray();
-        float budget = difficultyTabStrip.Width - 38 - (widths.Length - 1) * 6;
-        if (widths.Sum() > budget)
+        float TabWidth(int target, string name) =>
+            MathF.Ceiling(c.MeasureText(name, 12, true)) + 102 + (IsDifficultyPinned(target) ? 20 : 0);
+        if (tabWidths.Length != order.Length) tabWidths = new float[order.Length];
+        var widths = tabWidths;
+        for (int i = 0; i < order.Length; i++) widths[i] = TabWidth(order[i], difficulties[order[i]].Name);
+        float stripWidth = Math.Max(220, width - 24);
+        float fullWidth = widths.Sum() + (widths.Length - 1) * 6;
+        bool canExpand = widths.Length > 1 && fullWidth > stripWidth - 38 && DifficultyRowLimit >= 2;
+        if (!canExpand && difficultyTabsExpanded) ToggleDifficultyRows();
+        DifficultyRowsButton = canExpand ? new(width - 42, 48, 30, 28) : default;
+        float available = stripWidth - (canExpand ? 70 : 38);
+        if (difficultyTabsExpanded)
+        {
+            DrawDifficultyRows(c, order, widths, available);
+            return;
+        }
+        difficultyTabStrip = new(12, 40, stripWidth, DifficultyRowHeight);
+        c.Fill(new(0, 40, width, DifficultyRowHeight), Chrome(0x191E26, Panel));
+        float budget = available - (widths.Length - 1) * 6;
+        if (fullWidth > available)
         {
             if (difficulties.Count > 8)
-                for (int i = 0; i < names.Length; i++) widths[i] = Math.Min(widths[i], (float)Math.Ceiling(c.MeasureText(TabName(names[i]), 12, true)) + 102 + pinPadding[i]);
+                for (int i = 0; i < order.Length; i++)
+                    widths[i] = Math.Min(widths[i], TabWidth(order[i], TabName(difficulties[order[i]].Name)));
             else
             {
                 float low = 132, high = widths.Max();
@@ -394,15 +464,10 @@ public sealed partial class EditorView
                 for (int i = 0; i < widths.Length; i++) widths[i] = Math.Min(widths[i], low);
             }
         }
-        bool overflow = widths.Sum() + (widths.Length - 1) * 6 > difficultyTabStrip.Width - 38;
-        float available = difficultyTabStrip.Width - (overflow ? 102 : 38);
-        for (int i = 0; i < widths.Length; i++)
-        {
-            widths[i] = Math.Min(widths[i], available);
-            names[i] = FitTabName(c, names[i], widths[i] - 102 - pinPadding[i]);
-            if (names[i] != difficulties[order[i]].Name) truncatedTabs.Add(order[i]);
-        }
-        tabWidths = widths; tabAvailable = available; tabOverflow = overflow;
+        bool overflow = widths.Sum() > budget;
+        if (overflow) available -= 64;
+        for (int i = 0; i < widths.Length; i++) widths[i] = Math.Min(widths[i], available);
+        tabAvailable = available; tabOverflow = overflow;
         if (!overflow) { firstDifficultyTab = 0; tabRemainder = 0; }
         firstDifficultyTab = Math.Clamp(firstDifficultyTab, 0, difficulties.Count - 1);
         int CountVisible(int first)
@@ -436,37 +501,9 @@ public sealed partial class EditorView
         x -= tabRemainder;
         for (int index = firstDifficultyTab; index < difficulties.Count && x < tabLeft + available; index++)
         {
-            int target = order[index];
-            bool active = target == activeDifficulty;
             var rect = new Rect(x, 46, widths[index], 38);
             var hitRect = new Rect(Math.Max(tabLeft, rect.X), rect.Y, Math.Max(0, Math.Min(tabLeft + available, rect.Right) - Math.Max(tabLeft, rect.X)), rect.Height);
-            difficultyTabTargets.Add((hitRect, target));
-            double? stars = DifficultyRating(target);
-            uint colour = DifficultyColour(stars);
-            bool searching = SearchingReference(target);
-            bool missing = searching || DifficultySyncState(target) == WorkspaceSyncState.Missing;
-            if (missing) colour = 0xC4CAD2;
-            bool hover = rect.Contains(mouseX, mouseY);
-            if (tabPointer && tabMoved && target == tabPressed) c.Fill(rect, Chrome(0x2B3542, HoverSurface));
-            if (active || hover) DrawChromeTab(c, rect, active ? Panel : Chrome(0x2B3542, HoverSurface));
-            else if (index + 1 >= order.Length || order[index + 1] != activeDifficulty) c.Line(rect.Right + 3, 56, rect.Right + 3, 73, Grid);
-            float iconX = x + 9 + pinPadding[index];
-            if (IsDifficultyPinned(target)) DrawDifficultyPin(c, x + 8, 53, active ? Foreground : Muted);
-            // A light backing keeps even the official black (9★+) icon readable on dark chrome.
-            if (stars >= 6.7) c.Circle(iconX + 10, 62, 10, 0xE7EBF2);
-            c.Image(catchIconPath, new(iconX, 52, 20, 20), colour);
-            c.Text(names[index], x + 36 + pinPadding[index], 54, 12, missing ? Chrome(0x718092, Muted) : active ? Foreground : Muted,
-                rect.Width - 101 - pinPadding[index], active);
-            if (difficulties[target].FaOnly) c.Text(L.Get("song.faOnly"),
-                x + 36 + pinPadding[index], 69, 9, Muted, rect.Width - 45 - pinPadding[index]);
-            else if (missing) c.Text(L.Get(searching ? "sync.searchingReference" : "sync.missingBadge"),
-                x + 36 + pinPadding[index], 69, 9, Chrome(0x718092, Muted), rect.Width - 45 - pinPadding[index]);
-            c.Text(stars is null ? L.Get("project.starsUnavailable") : L.Get("project.stars", stars.Value),
-                rect.Right - 59, 55, 10, active ? Foreground : Muted, 47);
-            if (RatingRefreshing(target)) DrawRatingSpinner(c, rect.Right - 9, 106);
-            if (DifficultyIsDirty(difficulties[target])) c.Circle(rect.Right - 9, 62, 2.5f, Gold);
-            else if (difficulties[target].RatingFailed) c.Text("!", rect.Right - 12, 54, 12, Error, 10, true);
-            hits.Add(new(hitRect, () => SwitchDifficulty(target), true));
+            DrawDifficultyTab(c, order[index], rect, hitRect, index + 1 >= order.Length || order[index + 1] != activeDifficulty);
             x = rect.Right + 6;
         }
         if (overflow)
@@ -476,7 +513,112 @@ public sealed partial class EditorView
                 enabled: firstDifficultyTab + visibleDifficultyTabs < difficulties.Count);
             x += 32;
         }
+        DrawDifficultyTabButtons(c, canExpand ? DifficultyRowsButton.X - 32 : x);
+    }
+
+    private void DrawDifficultyRows(ICanvas c, int[] order, float[] widths, float available)
+    {
+        difficultyRowStarts.Clear();
+        float used = 0;
+        int activeRow = 0;
+        for (int i = 0; i < order.Length; i++)
+        {
+            widths[i] = Math.Min(widths[i], available);
+            if (i == 0 || used + widths[i] > available)
+            {
+                difficultyRowStarts.Add(i);
+                used = 0;
+            }
+            if (order[i] == activeDifficulty) activeRow = difficultyRowStarts.Count - 1;
+            used += widths[i] + 6;
+        }
+        visibleDifficultyRows = Math.Min(DifficultyRowLimit, difficultyRowStarts.Count);
+        if (revealDifficultyTabs)
+        {
+            firstDifficultyRow = Math.Clamp(firstDifficultyRow, activeRow - visibleDifficultyRows + 1, activeRow);
+            revealDifficultyTabs = false;
+        }
+        ScrollDifficultyRows(0);
+        difficultyTabStrip = new(0, 40, width, visibleDifficultyRows * DifficultyRowHeight);
+        c.Fill(difficultyTabStrip, Chrome(0x191E26, Panel));
+        for (int row = firstDifficultyRow; row < firstDifficultyRow + visibleDifficultyRows; row++)
+        {
+            float x = 12, y = difficultyTabStrip.Y + (row - firstDifficultyRow) * DifficultyRowHeight;
+            int end = row + 1 < difficultyRowStarts.Count ? difficultyRowStarts[row + 1] : order.Length;
+            for (int i = difficultyRowStarts[row]; i < end; i++)
+            {
+                var rect = new Rect(x, y + 6, widths[i], 38);
+                DrawDifficultyTab(c, order[i], rect, rect, i + 1 < end && order[i + 1] != activeDifficulty);
+                x = rect.Right + 6;
+            }
+            c.Line(0, y + DifficultyRowHeight - 1, width, y + DifficultyRowHeight - 1, Grid);
+        }
+        DrawDifficultyTabButtons(c, DifficultyRowsButton.X - 32);
+    }
+
+    private void DrawDifficultyTabButtons(ICanvas c, float x)
+    {
+        tabControlsStart = hits.Count;
         difficultyAddButton = new(x, 48, 30, 28);
-        Button(c, difficultyAddButton, "+", () => menu = menu == 3 ? -1 : 3, menu == 3);
+        Button(c, difficultyAddButton, "+", () =>
+        {
+            if (difficultyTabsExpanded) ToggleDifficultyRows();
+            menu = menu == 3 ? -1 : 3;
+        }, menu == 3);
+        if (DifficultyRowsButton.Width > 0)
+        {
+            Button(c, DifficultyRowsButton, "", ToggleDifficultyRows, difficultyTabsExpanded);
+            float cx = DifficultyRowsButton.X + 15, direction = difficultyTabsExpanded ? -1 : 1;
+            uint colour = difficultyTabsExpanded ? Accent : Foreground;
+            for (int y = 59; y <= 65; y += 6)
+            {
+                c.Line(cx - 5, y - 2 * direction, cx, y + 2 * direction, colour, 1.6f);
+                c.Line(cx, y + 2 * direction, cx + 5, y - 2 * direction, colour, 1.6f);
+            }
+            if (difficultyTabsExpanded && difficultyRowStarts.Count > visibleDifficultyRows)
+            {
+                float bottom = difficultyTabStrip.Bottom - 36;
+                Button(c, new(x, bottom, 30, 28), "▲", () => ScrollDifficultyRows(-1), enabled: firstDifficultyRow > 0);
+                Button(c, new(x + 32, bottom, 30, 28), "▼", () => ScrollDifficultyRows(1),
+                    enabled: firstDifficultyRow + visibleDifficultyRows < difficultyRowStarts.Count);
+            }
+        }
+        tabControlsEnd = hits.Count;
+    }
+
+    private void DrawDifficultyTab(ICanvas c, int target, Rect rect, Rect hitRect, bool separator)
+    {
+        difficultyTabTargets.Add((hitRect, target));
+        bool active = target == activeDifficulty;
+        float x = rect.X, y = rect.Y, pin = IsDifficultyPinned(target) ? 20 : 0;
+        string name = FitTabName(c, difficulties[target].Name, rect.Width - 102 - pin);
+        if (name != difficulties[target].Name) truncatedTabs.Add(target);
+        double? stars = DifficultyRating(target);
+        uint colour = DifficultyColour(stars);
+        bool searching = SearchingReference(target);
+        bool missing = searching || DifficultySyncState(target) == WorkspaceSyncState.Missing;
+        if (missing) colour = 0xC4CAD2;
+        bool hover = hitRect.Contains(mouseX, mouseY);
+        if (tabPointer && tabMoved && target == tabPressed) c.Fill(rect, Chrome(0x2B3542, HoverSurface));
+        if (active || hover) DrawChromeTab(c, rect, active ? Panel : Chrome(0x2B3542, HoverSurface));
+        else if (separator) c.Line(rect.Right + 3, y + 10, rect.Right + 3, y + 27, Grid);
+        if (active && difficultyTabsExpanded) c.Line(x + 5, rect.Bottom - 2, rect.Right - 5, rect.Bottom - 2, Accent, 2);
+        float iconX = x + 9 + pin;
+        if (pin > 0) DrawDifficultyPin(c, x + 8, y + 7, active ? Foreground : Muted);
+        // A light backing keeps even the official black (9★+) icon readable on dark chrome.
+        if (stars >= 6.7) c.Circle(iconX + 10, y + 16, 10, 0xE7EBF2);
+        c.Image(catchIconPath, new(iconX, y + 6, 20, 20), colour);
+        c.Text(name, x + 36 + pin, y + 8, 12, missing ? Chrome(0x718092, Muted) : active ? Foreground : Muted,
+            rect.Width - 101 - pin, active);
+        if (difficulties[target].FaOnly) c.Text(L.Get("song.faOnly"),
+            x + 36 + pin, y + 23, 9, Muted, rect.Width - 45 - pin);
+        else if (missing) c.Text(L.Get(searching ? "sync.searchingReference" : "sync.missingBadge"),
+            x + 36 + pin, y + 23, 9, Chrome(0x718092, Muted), rect.Width - 45 - pin);
+        c.Text(stars is null ? L.Get("project.starsUnavailable") : L.Get("project.stars", stars.Value),
+            rect.Right - 59, y + 9, 10, active ? Foreground : Muted, 47);
+        if (RatingRefreshing(target)) DrawRatingSpinner(c, rect.Right - 9, y + 29);
+        if (DifficultyIsDirty(difficulties[target])) c.Circle(rect.Right - 9, y + 16, 2.5f, Gold);
+        else if (difficulties[target].RatingFailed) c.Text("!", rect.Right - 12, y + 8, 12, Error, 10, true);
+        if (!difficultyTabsExpanded) hits.Add(new(hitRect, () => SwitchDifficulty(target), true));
     }
 }

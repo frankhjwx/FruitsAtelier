@@ -22,7 +22,7 @@ internal static class HitsoundingRenderCheck
             foreach (string locale in new[] { "en", "zh-CN" })
             foreach (var size in new[] { (980, 620), (1440, 900) })
             foreach (bool precise in new[] { false, true })
-            foreach (string scenario in new[] { "-storyboard-drop", "", "-mapping", "-timing", "-flash", "-sets", "-muted", "-dense", "-green-drag", "-green-menu", "-green-hover", "-red-selected", "-spinner", "-draw", "-notes", "-notes-drag", "-edge-drag", "-pan-zoom", "-sound-drag", "-sound-group-drag", "-sound-group-draw", "-notes-preview", "-locked", "-tool-select", "-tool-draw", "-tool-soft", "-tool-normal", "-tool-drum", "-audition", "-audition-failed", "-auto-banks", "-sampleset-hint", "-additions-hint", "-volume-ramp", "-volume-ramp-menu", "-volume-ramp-generated" })
+            foreach (string scenario in new[] { "-storyboard-drop", "", "-mapping", "-timing", "-timing-input", "-flash", "-sets", "-muted", "-dense", "-green-drag", "-green-menu", "-green-hover", "-red-selected", "-spinner", "-draw", "-notes", "-notes-drag", "-edge-drag", "-pan-zoom", "-sound-drag", "-sound-group-drag", "-sound-group-draw", "-notes-preview", "-locked", "-tool-select", "-tool-draw", "-tool-soft", "-tool-normal", "-tool-drum", "-audition", "-audition-failed", "-auto-banks", "-sampleset-hint", "-additions-hint", "-volume-ramp", "-volume-ramp-menu", "-volume-ramp-generated" })
             {
                 if (scenario.StartsWith("-audition", StringComparison.Ordinal) && (!precise || size.Item2 < 900)) continue;
                 L.SetLanguage(locale);
@@ -231,6 +231,16 @@ internal static class HitsoundingRenderCheck
                     var saved = ProjectSerializer.Read(ProjectSerializer.Serialize(editor.Document));
                     if (saved.HitsoundOverrides.Count == 0 || saved.HitsoundOverrides.Any(s => !s.InheritedFields.HasFlag(InheritedSampleFields.NormalSet | InheritedSampleFields.AdditionSet)))
                         throw new InvalidOperationException("Auto bank selection did not retain saveable inheritance.");
+                }
+                if (scenario == "-timing-input")
+                {
+                    var point = editor.Document.TimingPoints.First(p => p.TimeMs == 3000);
+                    var handle = editor.HitsoundingTimingHandleBounds(point);
+                    float x = handle.X + 10, y = handle.Y - (precise ? 42 : 66);
+                    editor.PointerDown(x, y, 0, false, false); editor.PointerUp(x, y, 0);
+                    editor.PointerDoubleClick(x, y, false, false); editor.PointerUp(x, y, 0);
+                    editor.Render(canvas, size.Item1, size.Item2);
+                    if (!editor.IsEditingText || editor.IsDirty) throw new InvalidOperationException("Timing input must open without editing the map.");
                 }
                 if (scenario == "-green-hover")
                 {

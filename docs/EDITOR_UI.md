@@ -133,8 +133,9 @@ project from the Library displays its loading screen until resources are ready.
 
 ## 1 ms alignment on open
 
-Opening a map checks each difficulty when it is first shown, after slider import
-questions finish. Suspected one-millisecond offsets open a prompt with separate
+**Settings → General → Map Import → Warn about possible 1 ms offsets when opening
+a difficulty** is off by default. When enabled, the editor checks each difficulty
+after slider import questions finish. Suspected one-millisecond offsets open a prompt with separate
 hit-object and timing-line counts. **Align automatically** applies the changes as
 one undo step and marks that difficulty as edited; it does not save automatically.
 FSlider and banana-shower heads move with their endpoints. Red-line checks use the
@@ -143,8 +144,8 @@ preceding red line's grid and retain the first red line as the timing anchor.
 **Keep original** or Escape keeps the opened data. A difficulty is asked once per
 project open, including when switching away and back. Reopening the project checks
 again. Objects with larger offsets and corrections that would merge distinct
-parent heads or timing lines retain their times. Export's automatic correction of
-standalone circles remains independent of this optional authoring-data alignment.
+parent heads or timing lines retain their times. This preference leaves
+[manual Mapset Verifier fixes](MAPSET_VERIFIER.md) and [export timing](STABLE_FORMAT.md#writer-behavior) unchanged.
 
 ## osu! Web
 
@@ -409,8 +410,9 @@ Locked time uses warm pink rectangles at 30% opacity in both timelines and insid
 the canvas playfield. The Catch canvas limits shading to X=0–512; the geometric
 osu! canvas shades its playfield when the playhead is in locked time.
 
-The full-width **Sync references** button and **Sync object hitsounds** option form
-the sync group. A separator divides it from **Generate sections from bookmarks**,
+**Sync references**, **Sync object hitsounds** and **Include sliders and spinners
+that cross the end** form the sync group. Both options apply to forward and reverse
+sync and reset when a project opens. **Generate sections from bookmarks** sits above
 the section list. **Add Section** sits below all section rows. Use it, select the source, and
 edit **Start** and **End** on one row.
 New references start **Unassigned**. The source menu can also clear an existing
@@ -436,12 +438,20 @@ sections exclude End, so adjacent sections share no objects or timing lines.
 This applies to assigned and unassigned sections. Overlaps and self-references
 are rejected;
 adjacent ranges are allowed. Objects belong to the range
-containing their start time. Sliders (including FSliders and repeated spans) and
-spinners must fit completely inside one section; an end exactly at the section
-end is allowed. Partially intersecting sliders and spinners are skipped while
-other objects and timing still synchronize. Streams retain start-time ownership.
+containing their start time. By default, sliders (including FSliders and repeated
+spans) and spinners must fit completely inside one section. An object ending
+exactly at End fits. Streams retain start-time ownership.
+
+Enable **Include sliders and spinners that cross the end** to copy each whole object
+from the section containing its start, even when its tail extends into another
+section. A later section using the same source neither duplicates the object nor
+reports it as skipped. Objects starting outside all assigned ranges for that
+source remain excluded. Timing, cleanup and edit locks keep their original ranges.
+
 After a successful sync with exclusions, a draggable popup lists each skipped
-object and its source difficulty, object time range and section range. Click a row
+object and its source difficulty, object time range and section range. When any
+skipped object starts inside its section, the popup offers to enable the option
+and sync again in a separate undo step. Click a row
 to switch to that source and select and seek to the object. Scroll the list for
 more entries; use the close button or Escape to dismiss it. Removing a reference
 detaches it and leaves the merged content in place.
@@ -1888,7 +1898,7 @@ Select an FSlider and click its controls, or double-click its track, to edit anc
 
 In Select mode, the first click selects the whole slider; the second click on a head, tail or repeat selects that fruit with an individual outer ring. Dragging that selected fruit inside the selection box edits the fruit instead of moving the whole slider. Horizontal dragging changes its X while preserving its time. Dragging a selected FSlider fruit at a base-path endpoint vertically edits that red anchor in time and X, with endpoint beat snapping and a single undo step. This works in both editing modes, including paths with only two red anchors; the opposite endpoint stays fixed. Other slider events keep their time during dragging; repeated traversals share the same endpoint geometry. Legacy Sliders remain read-only in the Catch canvas until explicitly converted to FSliders. Clicking outside a selected child returns to whole-slider selection; a subsequent outside click clears it. Dragging the body selects and moves the whole slider. In anchor edit mode, dragging an anchor changes that anchor. Ctrl+click at a new position inside the slider's time range inserts a curved anchor; Ctrl+click on an existing anchor makes it straight. Right-click a straight anchor to restore a curved anchor, then right-click the curved anchor to delete it. These rules apply in both editing modes, including points exposed in Select mode. In legacy mode, an interior straight anchor is a segment boundary; restoring it to curved merges it back into the control polygon. Right-click the slider body away from anchors to delete the parent. Ctrl+Shift+I inserts on the curve under the pointer; Ctrl+L opens confirmation to restore the previous saved version. Ordinary insertion may change shape; the shape-preserving split action retains it. Batch deletion may include endpoints. Fewer than two remaining anchors deletes the complete track.
 
-Selecting or double-clicking a Legacy Slider in Catch preserves its representation. Editing requires the explicit Convert to FSlider action; the conversion and subsequent edits have separate undo steps. Legacy geometry can instead be edited directly in the osu! canvas. B / 3 selects the current canvas's slider tool.
+Selecting or double-clicking a Legacy Slider in Catch preserves its representation. **Convert to FSlider** in Slider Inspector or the object action list converts each selected Legacy Slider separately in one undo step. The selection can include nonconsecutive sliders and other objects. Only the selected Legacy Sliders change. Legacy geometry can also be edited directly in the osu! canvas. B / 3 selects the current canvas's slider tool.
 
 Span count applies to the entire FSlider; later traversals reuse the first span's nodes in alternating directions. Hold the left mouse button stationary on a Legacy Slider to open its conversion actions beside the pointer. Holding a slider fruit first identifies its beat at 300 ms. Continuing to hold stationary opens conversion actions at 1000 ms; a small progress ring fills during the final 700 ms. Moving at least 2 DIP or releasing before completion cancels the hold; ordinary selection and dragging remain available. The buttons stay open until an action, another click, a key, or focus loss dismisses them. Conversion preserves start time, total duration, and span count. Ordinary geometric conversion first fits straight/Bezier anchors within 0.25 playfield units, then relaxes TinyDroplet alignment or uses a linear approximation if needed to complete conversion. Its nested-object positions need not match the randomized source. Confirmed compensated imports use the playback-preserving recovery described below. Invalid or unrepresentable input retains its original object with a reason.
 
@@ -1896,7 +1906,11 @@ Fresh `.osu`/`.osz`, Songs and folder imports capture **Global Derandomize → I
 
 Detection requires **more than 80% of sliders containing droplets or tiny droplets** to consist of straight segments with an actual anchor at every droplet and tiny-droplet position. It checks the nested event timing, SV and all repeated traversals against cumulative anchor distances, allowing up to 1.5 playfield pixels for integer-coordinate rounding. Both linear paths and the exporter's Bezier encoding with repeated internal anchors qualify. Y coordinates and standalone fruit positions do not affect detection. Sliders without droplets are excluded from both the matching count and denominator; maps without any droplets have no compensation evidence. Dense but misaligned anchors and ordinary Bezier curves do not qualify.
 
-The import dialog shows each suspected difficulty's name and a page counter, asking **Was this beatmap exported by Fruits Atelier or Derandomizer?**. **Yes** initializes Droplet Settings to Derandomize and retains the current playback while recovering a reusable baseline. **No** uses the captured global import mode and the file's geometric path. **Settings → General → Map Import** defaults to user confirmation for suspected maps.
+The import dialog shows each suspected difficulty's name and a page counter, asking **Was this beatmap exported by Fruits Atelier or Derandomizer?** **Yes** initializes Droplet Settings to Derandomize and retains the current playback while recovering a reusable baseline. **No** uses the captured global import mode and the file's geometric path.
+
+When more source questions follow, select **Use this answer for all remaining source questions in this import** before choosing **Yes** or **No**. The answer applies to the current and remaining questions. Earlier answers, automatic classifications, the final FSlider conversion choice and future imports stay independent.
+
+**Settings → General → Map Import** defaults to user confirmation for suspected maps.
 Disable **Confirm suspected FA / Derandomizer maps** to accept the FA interpretation
 automatically when at least 95% of sliders containing droplets or tiny droplets match. Suspected maps above 80% but below
 95% still require a choice; ordinary maps continue without the source question. Import preparation runs in the background before editing and export. A workspace import saves its resolved initial state locally before offering conversion; existing difficulties are not reinitialized. The saved state and baselines survive reloads, and an interrupted, unresolved import resumes preparation.
@@ -2076,10 +2090,18 @@ The Skin selector to the left of **← Library** lists skins from the configured
 
 A separate row below the main toolbar displays Chrome-style difficulty tabs with the official Catch icon, Version, live No Mod stars, and an unsaved dot. Icon color follows stars. Active tabs have rounded top corners and spread outward at the bottom to join the content below. Tabs use actual text widths rather than filling the row. Tabs first use full difficulty names. When space is insufficient, up to eight tabs share the available width by shortening the longest names; more than eight tabs use compact names and a horizontally scrollable strip. Arrow buttons and the wheel also scroll overflowing tabs. Stored names remain complete. Hovering a truncated tab shows its full name in a pointer-following tooltip that wraps and stays within the window. Click to switch; use arrows or the tab-row wheel when tabs overflow. Ctrl+Tab / Ctrl+Shift+Tab cycle and reveal the active tab. The **+** button opens the add/import menu. A new blank difficulty inherits the active difficulty's audio, timing, settings, and resource context but clears objects. Importing an `.osu` adds one file. Difficulties may reference different audio.
 
+When full names no longer fit on one row, the double chevron beside **+** expands
+the tabs over the workspace. Names wrap as whole tabs in display order. The panel
+fits complete rows up to 60% of the editor window height. Use the wheel or the
+arrows at the bottom right to scroll additional rows. Selecting a difficulty
+keeps the rows open. Click the double chevron again, press Escape or click outside
+to return to one row with the active difficulty visible.
+
 Difficulty tabs initially sort by completed No Mod SR from low to high.
-Equal ratings retain their display order; failed ratings appear last. Drag a tab
-horizontally to reorder it, with live feedback; dragging near either edge scrolls
-an overflowing strip. Escape or lost pointer capture restores the previous order.
+Equal ratings retain their display order and failed ratings appear last. Drag a tab
+within or across rows to reorder it. Drag near the left or right edge of a single
+row, or the top or bottom edge of expanded rows, to scroll. Escape or lost pointer
+capture during a drag restores the previous order and scroll position.
 After a manual reorder, rating changes from edits and undo/redo preserve that order.
 Right-click a tab and choose **Pin difficulty** or **Unpin difficulty**. Pinned tabs
 show a pushpin icon to the left of the Catch icon and always precede ordinary tabs.

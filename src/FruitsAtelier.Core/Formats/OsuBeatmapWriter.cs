@@ -255,6 +255,8 @@ public static class OsuBeatmapWriter
         if (timingSliders.Length > 0) timing = RemoveUnusedInheritedTiming(timing, converted, document);
         var output = document.DeepClone();
         foreach (var section in output.OriginalSections.Where(s => s.Name == "Events"))
+        {
+            BeatmapMedia.AlignHeader(section.Lines);
             for (int i = 0; i < section.Lines.Count; i++)
             {
                 string line = section.Lines[i];
@@ -266,6 +268,7 @@ public static class OsuBeatmapWriter
                 if (line.AsSpan(first + 1, second - first - 1).IndexOfAny('.', 'e', 'E') >= 0)
                     section.Lines[i] = line[..(first + 1)] + Number(QuantizeTime(time)) + line[second..];
             }
+        }
         SetNumber(output, "Editor", "DistanceSpacing", document.DistanceSpacing);
         Set(output, "General", "Mode", "2");
         string? originalAudio = OsuBeatmapReader.Setting(output, "General", "AudioFilename");

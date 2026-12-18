@@ -20,6 +20,9 @@ internal static class TimingAlignmentUiTests
                 var before = map.DeepClone();
                 var ui = new Ui(false); ui.View.LoadDocument(map); ui.View.CloseLibrary();
                 ui.View.CheckTimingAlignmentOnOpen(); ui.Paint();
+                Check(!ui.View.TimingAlignmentPromptVisible && !ui.View.IsDirty && ui.View.Document.ContentEquals(before),
+                    "Opening a difficulty keeps suspected offsets silently by default");
+                ui.View.LibrarySettings.WarnOnTimingOffsets = true; ui.Paint();
                 Check(ui.View.TimingAlignmentPromptVisible && ui.View.TimingAlignmentObjectCount == 1
                     && ui.View.TimingAlignmentPointCount == 1 && !ui.View.IsDirty,
                     $"Open prompt reports counts without editing: visible={ui.View.TimingAlignmentPromptVisible}, objects={ui.View.TimingAlignmentObjectCount}, timing={ui.View.TimingAlignmentPointCount}, dirty={ui.View.IsDirty}, library={ui.View.LibraryVisible}");
@@ -43,7 +46,10 @@ internal static class TimingAlignmentUiTests
                 Check(ui.View.SwitchDifficulty(1), "Initial difficulty selection completes before prompting");
                 ui.PaintUntilReady(); Check(ui.View.TimingAlignmentPromptVisible, "Workspace opening automatically requests the check");
                 ui.View.AnswerTimingAlignment(false); ui.Paint();
+                ui.View.LibrarySettings.WarnOnTimingOffsets = false;
                 Check(ui.View.SwitchDifficulty(0), "Difficulty navigation resumes after answering");
+                ui.PaintUntilReady(); Check(!ui.View.TimingAlignmentPromptVisible && !ui.View.IsDirty, "Disabling warnings takes effect within an open workspace");
+                ui.View.LibrarySettings.WarnOnTimingOffsets = true;
                 ui.PaintUntilReady(); Check(ui.View.TimingAlignmentPromptVisible, "Another difficulty gets its own first-open check");
                 ui.View.AnswerTimingAlignment(false); ui.Paint(); ui.View.SwitchDifficulty(1); ui.PaintUntilReady();
                 Check(!ui.View.TimingAlignmentPromptVisible, "Previously answered difficulties do not repeat");

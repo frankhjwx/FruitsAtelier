@@ -1,4 +1,5 @@
 using FruitsAtelier.App.Editor;
+using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
 
@@ -167,8 +168,10 @@ internal static class DifficultyTabTests
         Check(a.Y >= 40 && a.Y < 84 && a.Y == b.Y, "Tabs must be below the toolbar");
         Check(emoji.X - b.X > b.X - a.X, "Tab widths must follow name width");
         Check(canvas.Texts.Single(t => t.Value == "+" && t.Y < 128).X < 1100, "Tabs must not stretch across the row");
+        Check(view.DifficultyRowsButton.Width == 0, "A row of full names needs no expansion control");
         Check(view.CaptureProject().Difficulties[1].Name.Length == 20, "Truncation must not alter project names");
         canvas.Clear(); view.Render(canvas, 600, 620);
+        Check(view.DifficultyRowsButton.Width > 0, "Truncated names can be expanded before horizontal scrolling is necessary");
         b = canvas.Texts.Single(t => t.Y == 54 && t.Value.StartsWith("123") && t.Value.EndsWith("…"));
         view.PointerMove(b.X + 2, b.Y + 2, false, false);
         canvas.Clear(); view.Render(canvas, 600, 620);
@@ -314,5 +317,97 @@ internal static class DifficultyTabTests
         view.PointerDown(add.X + 2, add.Y + 2, 0, false, false);
         Check(view.DifficultyCount == 13 && view.ActiveDifficultyIndex == 12, "Plus menu adds and selects a difficulty");
     }
+    public static void MultipleRows()
+    {
+        var language = L.Language;
+        try
+        {
+            foreach (var locale in new[] { "en", "zh-CN" })
+            {
+                L.SetLanguage(locale);
+                var view = new EditorView(false);
+                var canvas = new RecordingCanvas();
+                Load(16);
+                var toggle = view.DifficultyRowsButton;
+                Check(toggle.Width > 0 && Tab(15).Width == 0, "Large sets start in one row");
+                view.PointerMove(toggle.X + 4, toggle.Y + 4, false, false); Paint();
+                Check(canvas.Texts.Any(t => t.Value == L.Get("project.expandDifficultyTabs")), "Expand hint follows the language");
+                Click(toggle);
+                Check(Enumerable.Range(0, 16).All(i => Tab(i).Width > 0) && Tab(15).Y > 84
+                    && canvas.Texts.Any(t => t.Value == L.Get("project.collapseDifficultyTabs")), "Expanded rows reveal full names and the collapse hint");
+                var start = Tab(15); var end = Tab(0);
+                view.PointerDown(start.X + 10, start.Y + 10, 0, false, false);
+                view.PointerMove(end.X + 4, end.Y + 10, false, false); Paint();
+                Check(Tab(15) == end, "A drag crosses rows in display order");
+                Escape();
+                Check(Tab(15) == start && !view.WantsCapture, "Escape cancels a multi-row drag without closing the rows");
+                Click(Tab(15), 2);
+                var pin = canvas.Texts.Single(t => t.Value == L.Get("project.pinDifficulty"));
+                Click(new(pin.X, pin.Y, 8, 8));
+                Check(Tab(15).X == end.X && Tab(15).Y == end.Y, "A lower-row context menu pins its own tab");
+                Click(Tab(14));
+                Check(view.ActiveDifficultyIndex == 14 && Tab(14).Y > 84 && !view.IsDirty, "A lower row switches without closing or editing");
+                Click(toggle);
+                Check(Tab(14).Y == 46 && Tab(15).Width == 0, "Collapse reveals the selected difficulty");
+                Click(toggle); Click(new(450, 550, 8, 8));
+                Check(Tab(14).Y == 46 && !view.WantsCapture && !view.IsDirty, "Outside click dismisses without starting an edit");
+
+                Load(96);
+                Click(toggle);
+                var rows = Visible().Select(r => r.Y).Distinct().Count();
+                Check(rows == (int)(620 * .6 / 44) && Visible().Max(r => r.Bottom) <= 40 + 620 * .6
+                    && Tab(95).Width == 0 && view.DifficultyRowsButton == toggle, "Only complete rows fit within 60% and the toggle stays fixed");
+                var playhead = view.PlayheadMs;
+                view.Wheel(400, 160, -120, false); Paint();
+                Check(Tab(0).Width == 0 && view.PlayheadMs == playhead, "Wheel scrolls one row without moving playback");
+                var up = canvas.Texts.Single(t => t.Value == "▲" && t.X > 900 && t.Y < 400);
+                Click(new(up.X, up.Y, 8, 8));
+                Check(Tab(0).Y == 46, "The row arrow returns to the top");
+                for (int i = 0; i < 96; i++) view.Wheel(400, 160, -120, false);
+                Paint();
+                Check(Tab(95).Width > 0 && Visible().Select(r => r.Y).Distinct().Count() == rows, "Last page remains filled");
+                Click(Tab(95));
+                view.KeyDown(9, true, false); view.KeyUp(9); Paint();
+                Check(view.ActiveDifficultyIndex == 0 && Tab(0).Y == 46, "Ctrl+Tab reveals the first row on wrap");
+                view.KeyDown(9, true, true); view.KeyUp(9); Paint(1440, 900);
+                Check(view.ActiveDifficultyIndex == 95 && Tab(95).Y > 84 && Tab(95).Bottom <= 40 + 900 * .6, "Resize retains the active row");
+                Paint(); Escape();
+                Check(Tab(95).Y == 46 && !view.LibraryVisible && !view.IsDirty, "Escape returns to one row at the active tab");
+                Click(toggle); Load(16);
+                Check(Tab(15).Width == 0, "Opening another project resets expansion");
+                Click(view.WorkspaceSelectorBounds);
+                var timing = canvas.Texts.Single(t => t.Value == L.Get("timing.panel") && t.X < 180);
+                Click(new(timing.X, timing.Y, 8, 8));
+                Click(toggle); Click(Tab(15));
+                Check(view.TimingPageVisible && view.ActiveDifficultyIndex == 15 && !view.IsDirty, "Rows take priority over Timing controls");
+                Escape(); view.ShowHitsoundingPage(); Paint();
+                Click(toggle); Click(Tab(10));
+                Check(view.HitsoundingPageVisible && view.ActiveDifficultyIndex == 10 && !view.IsDirty, "Rows take priority over Hitsounding controls");
+
+                Rect Tab(int index) => view.DifficultyTabBounds(index);
+                IEnumerable<Rect> Visible() => Enumerable.Range(0, view.DifficultyCount).Select(Tab).Where(r => r.Width > 0);
+                void Load(int count)
+                {
+                    var project = BeatmapProject.FromDocuments(Enumerable.Range(0, count).Select(_ => new MapDocument { IsDemo = false }));
+                    for (int i = 0; i < count; i++) project.Difficulties[i].Name = $"Collab {i:00}";
+                    view.LoadProject(project);
+                    var until = DateTime.UtcNow.AddSeconds(30);
+                    do { Paint(); if (!view.StarRatingsRefreshing) return; Thread.Sleep(10); } while (DateTime.UtcNow < until);
+                    throw new Exception("Multi-row difficulty ratings did not settle.");
+                }
+                void Paint(int width = 980, int height = 620) { canvas.Clear(); view.Render(canvas, width, height); }
+                void Escape() { view.KeyDown(27, false, false); view.KeyUp(27); Paint(); }
+                void Click(Rect r, int button = 0)
+                {
+                    Check(r.Width > 0, "Click target must be visible");
+                    view.PointerDown(r.X + 4, r.Y + 4, button, false, false);
+                    view.PointerUp(r.X + 4, r.Y + 4, button);
+                    Paint();
+                }
+            }
+        }
+        finally { L.SetLanguage(language); }
+    }
+
     private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
 }

@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.6.0
+User Manual | Version 1.6.1
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.6.0. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.6.1. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -89,6 +89,8 @@ Only Catch difficulties are indexed. Importing a set does not export it to Songs
 ### Work with difficulties
 
 Click a difficulty tab to switch. **Ctrl+Tab** moves to the next tab; **Ctrl+Shift+Tab** moves to the previous one. The **+** button adds a blank difficulty or imports an existing one. A blank difficulty inherits the active difficulty's audio, timing and settings.
+
+When full names no longer fit, click the double chevron next to **+** to see [multiple rows of tabs](EDITOR_UI.md#multiple-difficulties). You can switch between difficulties while the rows stay open. Use the wheel to see more rows. Click the chevron again or press **Esc** to return to one row.
 
 Importing an `.osu` difficulty preserves its metadata, including different or empty artist and title fields. A file from another directory is copied into the active difficulty's resource directory without overwriting existing files. Its relative audio, background, storyboard and sample references resolve there, including after saving and reopening. The imported file's original directory is not used as a fallback; missing project resources remain missing.
 
@@ -554,7 +556,9 @@ An **FSlider** is FA's editable slider. Its curve describes horizontal position 
 
 ### Convert Legacy Sliders
 
-Select an imported slider, press **Shift+F** and choose **Convert to FSlider**. For the active difficulty, use **Edit → Convert all sliders to FSliders**. The batch dialog offers a droplet policy; see Droplet randomization.
+Select one or more Legacy Sliders, press **Shift+F** and choose **Convert to FSlider**. You can also use Slider Inspector or, in lazer editing, right-click a selected object. Each selected Legacy Slider becomes a separate FSlider. Other objects in the selection stay unchanged. Press **Ctrl+Z** once to undo the batch.
+
+To convert every Legacy Slider in the active difficulty, use **Edit → Convert all sliders to FSliders**.
 
 Conversion constructs an editable catch path; it does not recover the original author's control points. Inspect the converted pattern and use Undo if needed. Selecting an imported slider without editing it preserves its Legacy representation.
 
@@ -696,6 +700,8 @@ On a supported slider, Inspector offers **Follow map**, **Derandomize** and **Ra
 Unlock droplet selection from the Lock Notes flyout when required. Select the parent, then the event; horizontal dragging or X input stores a supported manual adjustment while retaining time. Repeated geometry and slider speed can constrain a move.
 
 ### Legacy conversion
+
+When several difficulties prompt you to confirm whether Fruits Atelier or Derandomizer exported them, check **Use this answer for all remaining source questions in this import** and choose **Yes** or **No**. Leave it unchecked to answer one difficulty at a time.
 
 Use explicit conversion when an FSlider is needed. Import questions can recover compensated paths where representable, retaining unsupported Legacy geometry. Global import defaults and preferred new-slider mode are remembered separately from existing project data. Old project output remains retained until an edit rebuilds it. Preview NM/HR after changing representation, timing or policy.
 
@@ -897,7 +903,9 @@ Enable **Show SV lines** to display exported timing, including SV-only changes. 
 
 ### Optional one-millisecond alignment
 
-Opening a difficulty may offer Align automatically or Keep original after import questions. Alignment shows separate hit-object/timing-line counts, commits one undo step and marks the difficulty edited without automatically saving. Keep original or Escape retains the source timing. The first red line remains the anchor. Larger offsets and collisions are not indiscriminately snapped. Mapset Verifier describes the available alignment fixes.
+To check for possible 1 ms offsets when opening a difficulty, enable **Settings → General → Map Import → Warn about possible 1 ms offsets when opening a difficulty** and click **Apply**. The warning is off by default. You can still check offsets manually in Mapset Verifier.
+
+After import questions, the warning lists separate counts for hit objects and timing lines. **Align automatically** applies the corrections in one undo step without saving. **Keep original** or Escape retains the source timing. The first red line remains the anchor.
 
 ## Song Setup
 
@@ -930,6 +938,8 @@ Design stores countdown speed and offset, widescreen storyboard support, letterb
 Open the separate **Droplet Settings** dock for the difficulty default, HR compensation, Strength and Seed; Slider Inspector holds supported per-slider overrides. See Droplet randomization for the effect of each option and the defaults for new sliders.
 
 ### FA-only settings
+
+If you deleted a difficulty from osu! Songs, right-click its **Missing in osu!** tab and choose **Mark as FA only**. You can also choose this in the missing-file dialog. The difficulty stays in your FA project and saving it leaves Songs untouched. To resume synchronization, open **Song Setup → FA Settings**.
 
 Open Song Setup through Layout. Valid content edits apply with undo. FA-only difficulty settings are stored in the FA project. New difficulties can copy an existing difficulty or apply a global six-value template; see Difficulty templates.
 
@@ -1009,7 +1019,11 @@ Generate sections from bookmarks creates unassigned ranges from zero through the
 
 **Sync references** reads current source documents, including unsaved edits, and replaces target objects in assigned sections. Sources are not synchronized recursively. Enable **Sync object hitsounds** to copy source sounds; disable it to retain matching target sounds at the same exported time/event kind. New unmatched events use target merged-timeline defaults.
 
-Actual source red points, BPM, meter and sample transitions are used. A section boundary does not invent a red point. Sliders and spinners must fit wholly inside a section; partial intersections are skipped and reported. Click an exclusion to inspect its source. Earlier ranges include Start and exclude End; the final range includes End. An object may end exactly at a section boundary.
+Sync uses actual source red points, BPM, meter and sample transitions. Earlier ranges include Start and exclude End. The final range includes End. An object may end exactly at a section boundary.
+
+If a bookmark falls just before a slider or spinner ends, enable **Include sliders and spinners that cross the end**. Sync copies the whole object from the section where it starts, without moving bookmarks or extending the section's timing. Check the next section for overlaps. The option is off by default each time you open a project.
+
+By default, sync skips and reports objects that cross a boundary. From the report, you can enable the option and sync again in one click if any skipped objects start inside their section. Click a row to inspect its source.
 
 Each successful synchronization is one undo step. Review timing, movement and hitsounds before saving or exporting. Changes to a referenced difficulty are not automatically copied merely because the reference exists.
 
@@ -1231,6 +1245,8 @@ Unavailable sample files are skipped during playback. Library audition and file-
 
 Select red and green timing points with Ctrl-click or a marquee. **Ctrl+C**, then **Ctrl+V** in another difficulty, pastes at the original timestamps and replaces timing points of the same type at those timestamps in one undo step. Other timestamps remain unchanged. **5** adds an inherited point at the playhead. A selection containing red points cannot be dragged.
 
+Select a single timing point and click its **Hitsound Set** or **Volume** row. Type a bank and index such as `S:2` for Soft 2, or a volume from 5 to 100 without the percent sign. Press **Enter** to apply. Click the **Kiai** switch on the left of the selected interval to toggle it immediately. Only the selected point changes.
+
 At a time without a timing point, edit the draft and choose **Apply to affecting timing line** or insert a new inherited point. Volume track clicks step by five percentage points; dragging and numeric input retain one-percent precision.
 
 Select exactly two adjacent green points with different volumes and matching SV, meter, sample bank/index and effects to show **Volume Ramp Generation**. Choose a beat interval and Generate. The endpoints stay unchanged, intermediate volume follows time across BPM changes, and the operation supports one-step undo.
@@ -1284,6 +1300,8 @@ and proposed additions, see the [compatibility review](KEY_BINDINGS_REVIEW.md).
 - Keyboard command bindings are configurable in **Settings → Key Bindings**, independently for Default and Lazer. The tables below describe factory defaults.
 
 ### Hitsounding
+
+When editing **Hitsound Set** or **Volume** on a selected timing interval, **Enter** applies a valid value and **Esc** cancels the edit.
 
 In the Hitsounding workspace, **5** adds an inherited timing point at the playhead.
 **F** toggles Notes highlights for the selected sound tags.
@@ -1358,7 +1376,7 @@ Compose shortcut remain accessible through their existing menus and controls.
 | Ctrl+S | Save the project; also update linked exported difficulties. |
 | Ctrl+L | Confirm rollback of the current difficulty to its previous saved version. Requires a workspace save history; unavailable after only the first save. Undo restores the edits from before rollback. |
 | Ctrl+Alt+E | Open export choices from Compose or Timing, outside focused Timing fields and modal dialogs. |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. Press Esc to collapse expanded difficulty tabs. |
 | F1 | Return from Timing to Compose / Details. |
 | F3 | Open the Timing page. |
 | F4 | Open Song Setup. |
@@ -1474,7 +1492,7 @@ families. Beat snapping is independent of Slider Tick Rate.
 | Ctrl+right-click the tail after placing the head | Draw a straight FSlider in Legacy or Pen mode with Flow Snap enabled. |
 | Hold Ctrl when releasing a Freehand stroke | With Flow Snap enabled, join the endpoints with a straight line. |
 | Esc | Cancel a draft or active gesture. |
-| Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. |
+| Shift+F | Immediately open the long-press actions for a slider under the canvas pointer, or a selected slider visible on the canvas. Selection from the upper object timeline is supported; a selected target retains the complete selection. **Convert to FSlider** converts each selected Legacy Slider separately in one undo step. |
 | Edit → Toggle straight / curved point | Toggle the selected control between straight and curved. |
 | Ctrl+Shift+I | Insert a control on the curve under the pointer in Compose. |
 | Ctrl+= / Ctrl+- | In Compose, add or remove a reverse on each selected slider. With no slider selected, change UI scale by 25 percentage points within 50%–200%. |

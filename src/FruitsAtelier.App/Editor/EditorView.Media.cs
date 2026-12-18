@@ -494,9 +494,7 @@ public sealed partial class EditorView
     {
         foreach (var section in document.OriginalSections.Where(s => s.Name == "Events"))
             section.Lines.RemoveAll(line => MediaEventLine(line, video));
-        if (lines.Length == 0) return;
-        var events = document.OriginalSections.First(s => s.Name == "Events");
-        for (int i = lines.Length - 1; i >= 0; i--) events.Lines.Insert(0, lines[i]);
+        for (int i = lines.Length - 1; i >= 0; i--) BeatmapMedia.InsertEvent(document, lines[i]);
     }
 
     private void GenerateMediaPalette()

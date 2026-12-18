@@ -388,7 +388,8 @@ selection, switching levels and clicking the active level to restore all issues.
 `Core.Tests --timing-alignment-check` covers read-only detection, red-line chains,
 parent movement, spinner head/tail alignment, positive-duration guards, idempotence
 and undo. `App.Tests
---timing-alignment-check` checks workspace opening, initial difficulty selection,
+--timing-alignment-check` checks the default-off warning, toggling it within an
+open workspace, initial difficulty selection,
 localized counts, modal input, keep/align choices, undo/redo, project replacement
 and one prompt per difficulty per open, including spinner-only offsets. Windows `--render-check
 --timing-alignment-render-check` renders and operates the dialog in English and
@@ -768,14 +769,16 @@ fractional beat-grid precision, boundary sample inheritance, repeated sliders,
 FSliders, streams, banana showers, custom
 samples, target STR precedence, cross-folder sample conflicts, project schemas
 and undo/redo, bookmark section generation, unassigned section persistence and
-strict overlap validation, complete slider/spinner section containment, exclusion
+strict overlap validation, complete slider/spinner section containment, optional
+start-time ownership across adjacent sections, exclusion
 reports, per-object SV across different BPM/base SV, section sample transitions
 without source SV-only lines, and optional same-position target hitsound
 preservation. Repeated synchronization and moved/deleted source red points check
 that section replacement never accumulates timing lines.
 `App.Tests --collaboration-check` checks the dockable panel, active-difficulty
 configuration, reverse references, osu! timestamps, integer milliseconds,
-clipboard input, manual synchronization and automatic AiMod refresh after sync.
+clipboard input, manual synchronization, resync from the exclusion report and
+automatic AiMod refresh after sync.
 It also checks grouped incoming ranges, reverse synchronization, cleanup and lock
 undo, saved locks and 30% pink overlays confined to the canvas playfield. The
 Formats collaboration suite checks reverse timing and metadata, disjoint-range
@@ -821,7 +824,7 @@ outlines and applying mixed FA/osu! break choices.
 additions/deletions, native and baseline-free comparisons, restart retention and
 later edits, alongside the break writeback and save-rewrite regressions.
 
-`Formats.Tests --fa-only-check` checks default compatibility, per-difficulty persistence, source exclusion, portable snapshots, individual saves, stale export rejection, source-change and deletion-failure isolation, and reenabling generation. `App.Tests --fa-only-check` checks new-difficulty defaults and FA-only selection, Song Setup dock and modal controls, keep/delete/cancel choices, independent policies and restart in English and Chinese at two sizes. Native synchronization checks capture the creation choice, FA Settings and file-removal confirmation.
+`Formats.Tests --fa-only-check` checks default compatibility, per-difficulty persistence, source exclusion, portable snapshots, individual saves, stale export rejection, source-change and deletion-failure isolation, and reenabling generation. `App.Tests --fa-only-check` checks new-difficulty defaults and FA-only selection, Song Setup dock and modal controls, keep/delete/cancel choices, independent policies and restart in English and Chinese at two sizes. It also covers marking missing difficulties from an inactive tab and during save or export, pending edits, undo and returning files. Native synchronization checks capture the creation choice, FA Settings, file-removal confirmation and missing-file dialog.
 
 `Formats.Tests --full-sync-check` runs the focused connection-retention and version-history checks. `App.Tests --full-sync-check` checks full-sync confirmation and cancellation without writes, backup failure isolation, unchanged Stream retention, external object replacement, the named working snapshot, direct recovery, expired recovery points, undo and project isolation in English and Chinese at two window sizes. It also runs the synchronization and version-history UI regressions. Native synchronization rendering captures the full-sync confirmation. `Formats.Tests --semantic-sync-check` additionally verifies complete stream retention, edited/deleted/ambiguous stream rejection, external timing changes and project round trips.
 
@@ -1840,9 +1843,11 @@ and Chinese at two sizes and three DPI values under
 
 `App.Tests --difficulty-tabs-check` verifies initial SR sorting, manual tab ordering,
 pin/unpin, group boundaries, cancellation, rating refresh, keyboard navigation,
-new difficulties and overflow in English and Chinese.
+new difficulties and overflow in English and Chinese. It covers wrapping, cross-row
+dragging, scrolling within the height limit, active-tab visibility on collapse,
+and input over Mapping, Timing and Hitsounding.
 `FruitsAtelier.App.exe --render-check --difficulty-tabs-render-check` checks native
-dragging and pinned tabs at two sizes and three DPI values in both languages,
+dragging, pinned tabs, expanded rows and collapse at two sizes and three DPI values in both languages,
 with captures under `artifacts/tests/difficulty-tabs-native`.
 
 `App.Tests --independent-sv-check` checks Legacy Inspector SV editing, undo/redo,
@@ -2026,6 +2031,7 @@ and playhead position. Native render checks include the active Precise control.
 
 `App.Tests --timing-presentation-check` covers Mapping BPM flags, the four
 Hitsounding timing tracks, independent merging of equal values, Kiai colours,
+inline bank and volume validation, Kiai toggling, undo at tied timestamps,
 original timing handles, red-point drag prevention, exact ruler seeking while
 playing or paused, and content/conversion reuse
 in English and Chinese at two window sizes.

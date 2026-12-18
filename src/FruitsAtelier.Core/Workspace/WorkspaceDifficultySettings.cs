@@ -33,6 +33,7 @@ public static class WorkspaceDifficultySettings
                     throw new IOException(L.Get("library.exportConflict", source));
             }
             entry.FaOnly = difficulty.FaOnly = faOnly;
+            if (faOnly) entry.PendingExport = false;
             if (deleteOsu)
             {
                 entry.Source = entry.SourceHash = entry.ExportTarget = entry.ExportHash = null;

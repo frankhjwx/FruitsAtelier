@@ -20,10 +20,12 @@ public sealed partial class EditorView
     private Task<CollaborationPrepared>? collaborationTask;
     private BeatmapProject? collaborationSnapshot;
     private Guid collaborationTarget;
+    private Guid? collaborationReverseSource;
     private Guid[] collaborationParticipants = [];
     private EditorHistory? collaborationOwner;
     private bool collaborationCompensation;
     private bool collaborationSyncObjectSounds = true;
+    private bool collaborationIncludePastEnd;
     private string collaborationLanguage = "";
     private string collaborationError = "", collaborationField = "", collaborationText = "";
     private Guid collaborationFieldId;
@@ -67,11 +69,11 @@ public sealed partial class EditorView
         }).ToList() };
     }
 
-    public void SynchronizeCollaboration() => StartCollaborationSync(null);
+    public void SynchronizeCollaboration() => StartCollaborationSync(null, collaborationIncludePastEnd);
 
-    public void SynchronizeCollaborationFrom(Guid difficultyId) => StartCollaborationSync(difficultyId);
+    public void SynchronizeCollaborationFrom(Guid difficultyId) => StartCollaborationSync(difficultyId, collaborationIncludePastEnd);
 
-    private void StartCollaborationSync(Guid? sourceId)
+    private void StartCollaborationSync(Guid? sourceId, bool includePastEnd)
     {
         if (CollaborationBusy || !CommitCollaborationField() || !PrepareFileOperation()) return;
         var references = sourceId is { } source
@@ -81,6 +83,8 @@ public sealed partial class EditorView
         if (!references.Any(r => r.DifficultyId != Guid.Empty)) return;
         collaborationSnapshot = CollaborationProjectSnapshot(Document, references);
         collaborationTarget = difficulties[activeDifficulty].Id; collaborationOwner = history;
+        collaborationReverseSource = sourceId;
+        collaborationIncludePastEnd = includePastEnd;
         collaborationParticipants = references.Select(r => r.DifficultyId).Append(collaborationTarget).Distinct().ToArray();
         var snapshot = collaborationSnapshot; var target = collaborationTarget; bool compensate = compensateTinyDroplets;
         bool syncObjectSounds = collaborationSyncObjectSounds;
@@ -92,8 +96,8 @@ public sealed partial class EditorView
         {
             var cache = new OsuWriteCache();
             var candidate = sourceId is { } from
-                ? CollaborationMapping.SynchronizeFromReferencingDifficulty(snapshot, target, from, compensate, cache, syncObjectSounds)
-                : CollaborationMapping.Synchronize(snapshot, target, references, compensate, cache, syncObjectSounds);
+                ? CollaborationMapping.SynchronizeFromReferencingDifficulty(snapshot, target, from, compensate, cache, syncObjectSounds, includePastEnd)
+                : CollaborationMapping.Synchronize(snapshot, target, references, compensate, cache, syncObjectSounds, includePastEnd: includePastEnd);
             return new CollaborationPrepared(candidate.Document, candidate.Resources, cache, cache.Convert(candidate.Document, compensate), OsuBeatmapWriter.Serialize(candidate.Document, compensate, cache), candidate.ExcludedObjects);
         });
     }
@@ -137,6 +141,7 @@ public sealed partial class EditorView
             if (DockPanelExists(DockPanel.Aimod)) RefreshAimod();
             collaborationError = ""; SetNotice(L.Get("collab.done"));
             collaborationExcluded = result.ExcludedObjects;
+            collaborationReportHasOverruns = collaborationExcluded.Any(item => item.StartMs >= item.SectionStartMs);
             collaborationReportPosition = null; collaborationReportScroll = 0;
         }
         catch (Exception error) { collaborationError = error.Message; SetNotice(error.Message); }
@@ -285,7 +290,7 @@ public sealed partial class EditorView
         var incoming = difficulties.SelectMany(d => (d.History.Document.CollaborationReferences ?? [])
             .Where(r => r.DifficultyId == difficulties[activeDifficulty].Id).Select(r => (Difficulty: d, Reference: r)))
             .GroupBy(item => item.Difficulty).ToArray();
-        collaborationContentHeight = (references.Count == 0 ? 250 : 308 + references.Count * 40)
+        collaborationContentHeight = (references.Count == 0 ? 276 : 308 + references.Count * 40)
             + 60 + (incoming.Length == 0 ? 68 : incoming.Sum(g => 154 + g.Count() * 24)) + 60;
         collaborationPanelScroll = Math.Clamp(collaborationPanelScroll, 0, Math.Max(0, collaborationContentHeight - collaborationBounds.Height));
         float x = bounds.X - horizontal.Offset, w = horizontal.ContentWidth;
@@ -297,17 +302,15 @@ public sealed partial class EditorView
         c.Text(CurrentDifficultyName, x, y + 4, 15, Foreground, sectionLock ? w - 120 : w, true);
         if (sectionLock) Button(c, new(x + w - 116, y, 116, 28), L.Get("collab.unlockSections"), UnlockCollaborationSections,
             enabled: !CollaborationBusy, fontSize: 11);
-        if (references.Count > 0)
-        {
-            c.Text(L.Get("collab.completeObjects"), x, y + 34, 12, Muted, w);
-        }
-        float controlsY = y + (references.Count == 0 ? 38 : 64);
+        float controlsY = y + 38;
         Button(c, new(x, controlsY, w, 32), L.Get("collab.sync"), SynchronizeCollaboration,
             enabled: !CollaborationBusy && references.Any(r => r.DifficultyId != Guid.Empty));
         TimingCheck(c, new(x, controlsY + 36, w, 28), "collab.syncObjectSounds", collaborationSyncObjectSounds,
             () => { if (CommitCollaborationField()) collaborationSyncObjectSounds = !collaborationSyncObjectSounds; }, enabled: !CollaborationBusy);
-        c.Line(x, controlsY + 76, x + w, controlsY + 76, Grid);
-        Button(c, new(x, controlsY + 88, w, 32), L.Get("collab.fromBookmarks"), GenerateCollaborationSections,
+        TimingCheck(c, new(x, controlsY + 64, w, 28), "collab.includePastEnd", collaborationIncludePastEnd,
+            () => { if (CommitCollaborationField()) collaborationIncludePastEnd = !collaborationIncludePastEnd; }, enabled: !CollaborationBusy);
+        c.Line(x, controlsY + 102, x + w, controlsY + 102, Grid);
+        Button(c, new(x, controlsY + 114, w, 32), L.Get("collab.fromBookmarks"), GenerateCollaborationSections,
             enabled: !CollaborationBusy && Document.DurationMs > 0);
         float timeWidth = 90, numberWidth = 24, sourceX = x + numberWidth + 6;
         float sourceWidth = w - timeWidth * 2 - 50 - numberWidth - 6;
@@ -319,7 +322,7 @@ public sealed partial class EditorView
             c.Text(L.Get("collab.start"), sourceX + sourceWidth + 6, y + 232, 11, Muted, timeWidth);
             c.Text(L.Get("collab.end"), sourceX + sourceWidth + timeWidth + 12, y + 232, 11, Muted, timeWidth);
         }
-        y += references.Count == 0 ? 162 : 256;
+        y += references.Count == 0 ? 188 : 256;
         if (references.Count == 0)
         {
             c.Text(L.Get("collab.emptyShort"), x, y + 8, 12, Muted, w);

@@ -156,7 +156,11 @@ internal static class SynchronizationRenderCheck
                 view.LoadWorkspace(WorkspaceProject.Open(session.Directory));
                 File.Delete(source); view.RefreshSynchronization(reviewResolved: true); Wait();
                 if (view.DifficultySyncState(0) != WorkspaceSyncState.Missing) throw new InvalidOperationException("Native missing difficulty state was not shown.");
-                view.KeyDown(27, false, false);
+                CaptureTiming("missing");
+                float markX = (width - 820) / 2 + 352, markY = (height + 500) / 2 - 88;
+                view.PointerDown(markX, markY, 0, false, false); view.PointerUp(markX, markY, 0); Wait();
+                if (!view.CurrentDifficultyFaOnly || view.SynchronizationVisible || File.Exists(source))
+                    throw new InvalidOperationException("Marking a missing difficulty FA only did not preserve the local copy.");
                 view.LoadWorkspace(WorkspaceProject.Open(session.Directory));
                 view.ShowDeleteDifficulty(0); Paint(); view.KeyDown(27, false, false);
                 view.ShowDeleteDifficulty(0, localOnly: true); Paint(); view.KeyDown(27, false, false);

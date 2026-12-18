@@ -21,22 +21,26 @@ internal static class SliderImportRenderCheck
                 var track = new CurveTrack { Kind = CurveKind.Linear, DropletMode = SliderDropletMode.Derandomize };
                 track.Nodes.AddRange([new() { TimeMs = 1000, X = 100 }, new() { TimeMs = 2000, X = 400 }]);
                 map.Tracks.Add(track);
-                var imported = OsuBeatmapReader.Read(OsuBeatmapWriter.Serialize(map).Text);
+                var text = OsuBeatmapWriter.Serialize(map).Text;
+                var imported = BeatmapProject.FromDocuments([OsuBeatmapReader.Read(text), OsuBeatmapReader.Read(text)]);
+                foreach (var difficulty in imported.Difficulties) difficulty.Document.SliderImportState = SliderImportState.Pending;
                 var editor = new EditorView(false);
                 editor.LibrarySettings.DerandomizeDroplets = false;
-                editor.NewProject(); editor.AddDifficulty(imported);
+                editor.LoadWorkspace(WorkspaceProject.Create(Path.Combine(folder, "imports"), imported, ""));
                 canvas.Resize(size.Item1 * dpi / 96, size.Item2 * dpi / 96, dpi);
                 Wait();
                 if (!editor.SliderImportSourcePromptVisible) throw new InvalidOperationException("Missing compensation source prompt.");
                 Paint("source");
+                float left = (size.Item1 - Math.Min(700, size.Item1 - 40)) / 2f;
                 float right = (size.Item1 + Math.Min(700, size.Item1 - 40)) / 2f;
                 float buttonY = (size.Item2 + 300) / 2f - 40;
+                editor.PointerDown(left + 30, (size.Item2 - 300) / 2f + 194, 0, false, false);
+                editor.PointerUp(left + 30, (size.Item2 - 300) / 2f + 194, 0); Paint("apply-to-remaining");
                 editor.PointerDown(right - 90, buttonY, 0, false, false);
                 editor.PointerUp(right - 90, buttonY, 0); Wait();
-                if (!editor.Document.DerandomizeFSliderDroplets || !editor.SliderImportPromptVisible)
-                    throw new InvalidOperationException("Source Yes did not initialize Derandomize.");
+                if (!editor.SliderImportPromptVisible || editor.CaptureProject().Difficulties.Any(d => !d.Document.DerandomizeFSliderDroplets))
+                    throw new InvalidOperationException("Source Yes did not initialize Derandomize for both difficulties.");
                 Paint("conversion");
-                float left = (size.Item1 - Math.Min(700, size.Item1 - 40)) / 2f;
                 editor.PointerDown(left + 30, (size.Item2 - 300) / 2f + 194, 0, false, false);
                 editor.PointerUp(left + 30, (size.Item2 - 300) / 2f + 194, 0); Paint("remember");
                 editor.PointerDown(right - 90, buttonY, 0, false, false);

@@ -82,6 +82,13 @@ public sealed partial class EditorView
         }
         ResetTextCaret();
         mouseX = x; mouseY = y;
+        if (HitsoundingTimingFocused)
+        {
+            if (button == 0 && !ctrl && hitsoundingTimingInputBounds.Contains(x, y))
+            { FocusInput(textEditor.Field, editBuffer, x, shift); return; }
+            EndHitsoundingTimingInput();
+        }
+        if (DifficultyRowsInput) { DifficultyRowsPointerDown(x, y, button); return; }
         timingPointerShift = shift;
         if (contextItems.Count == 0 && !hitsoundingLibrarySection.Contains(x, y))
         {
@@ -546,6 +553,12 @@ public sealed partial class EditorView
     private void PointerMoveCore(float x, float y, bool shift, bool ctrl)
     {
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible) { mouseX = x; mouseY = y; return; }
+        if (tabPointer || DifficultyRowsInput)
+        {
+            mouseX = x; mouseY = y;
+            if (tabPointer) MoveTabPointer(x, y);
+            return;
+        }
         if (MoveHitsoundingSetScroll(y)) return;
         if (volumePopoverDrag >= 0) { MoveVolumePopoverPointer(x, y); return; }
         if (HitsoundingPointerMove(x, y)) return;
@@ -614,7 +627,6 @@ public sealed partial class EditorView
             else MoveLibraryPointer(y);
             return;
         }
-        if (tabPointer) { MoveTabPointer(x); return; }
         if (DrawingStroke) { MoveStroke(x, y, false, modifierChanged); return; }
         if (OsuPointerMove(x, y, shift)) return;
         if (drag == DragKind.TimelinePanelResize) { MoveTimelinePanelResize(y); return; }
@@ -732,6 +744,13 @@ public sealed partial class EditorView
     private void PointerUpCore(float x, float y, int button, bool shift = false)
     {
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible) return;
+        if (tabPointer && button == 0)
+        {
+            MoveTabPointer(x, y); FinishTabPointer(cancel: false);
+            if (!tabMoved) SwitchDifficulty(tabPressed);
+            return;
+        }
+        if (DifficultyRowsInput) return;
         if (hitsoundingSetDragging && button == 0) { MoveHitsoundingSetScroll(y); hitsoundingSetDragging = false; return; }
         if (EndVolumePopoverPointer(x, y, button)) return;
         if (HitsoundingPointerUp(x, y, button)) return;
@@ -793,12 +812,6 @@ public sealed partial class EditorView
             if (sliderHoldConsumed) { sliderHoldConsumed = false; return; }
         }
         if (IsTestplaying) return;
-        if (tabPointer && button == 0)
-        {
-            MoveTabPointer(x); FinishTabPointer(cancel: false);
-            if (!tabMoved) SwitchDifficulty(tabPressed);
-            return;
-        }
         if ((StreamDialogVisible || PatternDockEditing) && stackFruitDragging >= 0 && button == 0)
         { MoveStackFruit(x, y); stackFruitDragging = -1; RecordStackDraft(); return; }
         if ((StreamDialogVisible || PatternDockEditing) && stackPointDragging >= 0 && button == 0)
@@ -898,6 +911,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
+        if (DifficultyRowsInput) return;
         if (ComboDialogVisible) return;
         if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) return;
         if (syncModePrompt && SynchronizationVisible) return;
@@ -913,7 +927,13 @@ public sealed partial class EditorView
         if (AcknowledgementsVisible) return;
         if (TogglePaneSeparator(x, y)) return;
         if (HitsoundingLibraryDoubleClick(x, y)) return;
-        if (HitsoundingPageVisible && DockContentInputAvailable && y >= 122 && y < TransportTop) return;
+        if (HitsoundingPageVisible && DockContentInputAvailable && y >= 122 && y < TransportTop)
+        {
+            if (HitsoundingTimingFocused && hitsoundingTimingInputBounds.Contains(x, y)) SelectInput(textEditor.Field, editBuffer);
+            else if (!ctrl && !shift && menu < 0 && contextItems.Count == 0 && hitsoundingTimingBoxes.Any(t => t.Bounds.Contains(x, y)))
+                PointerDown(x, y, 0, shift, ctrl);
+            return;
+        }
         if (AimodDocked && DockContentInputAvailable && aimodPanelBounds.Contains(x, y))
         {
             var row = aimodRowBounds.FirstOrDefault(r => r.Bounds.Contains(x, y));
@@ -1029,6 +1049,12 @@ public sealed partial class EditorView
 
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)
     {
+        if (DifficultyRowsInput)
+        {
+            if (contextItems.Count > 0) contextItems.Clear();
+            else if (difficultyTabStrip.Contains(x, y)) ScrollDifficultyRows(-Math.Sign(delta));
+            return;
+        }
         if (ComboDialogVisible) return;
         if (libraryExitConfirmation) return;
         if (MaskEditorVisible) return;
@@ -1422,9 +1448,22 @@ public sealed partial class EditorView
 
     private void KeyDownCore(int virtualKey, bool ctrl, bool shift)
     {
+        if (DifficultyRowsInput && virtualKey == 27)
+        {
+            if (tabPointer) FinishTabPointer(cancel: true);
+            else if (contextItems.Count > 0) contextItems.Clear();
+            else ToggleDifficultyRows();
+            return;
+        }
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible)
         { if (virtualKey == 27) CancelSynchronization(); return; }
         if (HitsoundingLibraryKey(virtualKey, ctrl, shift)) return;
+        if (HitsoundingTimingFocused)
+        {
+            if (virtualKey is 27 or 13) EndHitsoundingTimingInput(commit: virtualKey == 13);
+            else InputKey(textEditor.Field, ref editBuffer, virtualKey, ctrl, shift, 30, RequestPasteField);
+            return;
+        }
         if (HitsoundingSearchFocused)
         {
             if (virtualKey is 27 or 13) textEditor.Field = "";
@@ -1840,6 +1879,11 @@ public sealed partial class EditorView
     {
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible) return;
         if (HitsoundingNameFocused) { HitsoundingNameText(value.ToString()); return; }
+        if (HitsoundingTimingFocused)
+        {
+            if (!char.IsControl(value)) editBuffer = InsertInput(textEditor.Field, editBuffer, value.ToString(), 30);
+            return;
+        }
         if (HitsoundingSearchFocused) { HitsoundingSearchText(value.ToString()); return; }
         if (PatternNameVisible && !ErrorVisible) { PatternNameText(value.ToString()); return; }
         if (GalleryTagsVisible) { GalleryTagsText(value.ToString()); return; }
@@ -1908,6 +1952,7 @@ public sealed partial class EditorView
         gridFlyoutOpen = false;
         sliderModeFlyoutOpen = false;
         drawingControl = -1;
+        EndHitsoundingTimingInput();
         CancelHitsoundingTimingPointer();
         FinishTimingHelperVolume(cancel: true);
         timingHelperScrolling = false;
