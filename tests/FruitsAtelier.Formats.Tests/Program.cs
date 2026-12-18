@@ -103,6 +103,7 @@ var tests = new (string Name, Action Run)[]
     ("Fractional FSlider heads preserve exported tiny counts, NM/HR RNG, editing and undo", FractionalSliderQuantizationTests.Run),
     ("Export keeps timing data below its header and a blank before Colours", TimingSectionSpacing),
     ("Export uses stable metadata order, setting spacing and section separation", MetadataLayout),
+    ("Background and video events follow their section comment", MediaEventLayout),
     ("All standard sections and fields normalize without changing values or gameplay", StandardExportLayout),
     ("Cached export matches full serialization across edits, order, RNG, timing and streams", WriteCacheTests.MatchesUncached),
     ("Equal-time/order fruits, streams and random parents retain converter order through export and undo", WriteCacheTests.StableParentOrder),
@@ -192,6 +193,38 @@ static void MetadataLayout()
     Check(text.Contains("\r\n\r\n[Colours]\r\nCombo1 : 0,128,255\r\n\r\n[HitObjects]"), "Colour setting or section spacing differs from stable layout");
     Check(OsuBeatmapWriter.Serialize(OsuBeatmapReader.Read(text)).Text == text, "Metadata layout changes on repeated export");
     Check(document.ContentEquals(before), "Export formatting changed authored content");
+}
+static void MediaEventLayout()
+{
+    const string header = "//Background and Video events";
+    const string background = "0,0,\"BG.jpg\",0,0";
+    const string video = "Video,-30,\"clip.mp4\",10,20";
+    string[] remaining = ["//Break Periods", "2,3000,4000", "//Storyboard Layer 0 (Background)",
+        "Sprite,Background,Centre,\"sprite.png\",320,240", " F,0,0,500,0,1"];
+    var fresh = new MapDocument();
+    new BeatmapMedia("BG.jpg", "clip.mp4", -30).Apply(fresh);
+    Check(fresh.OriginalSections.Single(s => s.Name == "Events").Lines.SequenceEqual([header, background, "Video,-30,\"clip.mp4\""]),
+        "New media section is out of order");
+    var map = new MapDocument();
+    var events = new OsuSection { Name = "Events", Lines = { header } };
+    map.OriginalSections.Add(events);
+    events.Lines.AddRange(remaining);
+    new BeatmapMedia("BG.jpg", null, 0).Apply(map);
+    Check(events.Lines.SequenceEqual([header, background, .. remaining]), "Background insertion crossed the media comment");
+    events.Lines.Insert(2, video);
+    OsuTimeline.SetBackgroundFilename(map, "other.jpg");
+    Check(events.Lines.SequenceEqual([header, "0,0,\"other.jpg\",0,0", video, .. remaining]), "Background replacement moved the video");
+    new BeatmapMedia("BG.jpg", "clip.mp4", -30).Apply(map);
+    (BeatmapMedia.Read(map) with { OffsetMs = 15 }).Apply(map);
+    Check(events.Lines.SequenceEqual([header, background, "Video,15,\"clip.mp4\",10,20", .. remaining]), "Video offset edit changed media order or coordinates");
+
+    events.Lines.Clear();
+    events.Lines.AddRange([background, header, .. remaining]);
+    var output = OsuBeatmapWriter.Serialize(map);
+    string[] expected = ["[Events]", header, background, .. remaining];
+    Check(output.Text.Contains(string.Join("\r\n", expected)), "Export left the background above its comment");
+    Check(events.Lines[0] == background, "Export rewrote the source events");
+    Equal(output.Text, OsuBeatmapWriter.Serialize(output.ReadBack).Text);
 }
 static void StandardExportLayout()
 {

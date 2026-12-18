@@ -209,10 +209,10 @@ internal static class MediaPanelTests
                     && BackgroundPalette.PerceivedBrightness(c) is >= 60 and <= 225), "Solid/extreme backgrounds produce safe variants");
             }
             var preserved = new MapDocument();
-            preserved.OriginalSections.Add(new OsuSection { Name = "Events", Lines = { "0,0,\"bg.png\",10,20", "1,10,\"v.mp4\",30,40", "// storyboard" } });
+            preserved.OriginalSections.Add(new OsuSection { Name = "Events", Lines = { "//Background and Video events", "0,0,\"bg.png\",10,20", "1,10,\"v.mp4\",30,40", "// storyboard" } });
             (BeatmapMedia.Read(preserved) with { OffsetMs = -20 }).Apply(preserved);
-            Check(preserved.OriginalSections[0].Lines.Contains("0,0,\"bg.png\",10,20")
-                && preserved.OriginalSections[0].Lines.Contains("Video,-20,\"v.mp4\",30,40"), "Offset edit preserves media placement");
+            string[] expected = ["//Background and Video events", "0,0,\"bg.png\",10,20", "Video,-20,\"v.mp4\",30,40", "// storyboard"];
+            Check(preserved.OriginalSections[0].Lines.SequenceEqual(expected), "Offset edit preserves media placement");
             preserved.SourcePath = Path.Combine(first, "positioned.osu");
             var clear = new Ui(false); clear.View.LoadProject(BeatmapProject.FromDocuments([new MapDocument(), preserved])); clear.PaintUntilReady();
             clear.View.LibrarySettings.Workspace = root; clear.View.ShowMediaPanel(); clear.Paint();
@@ -220,7 +220,7 @@ internal static class MediaPanelTests
             Check(BeatmapMedia.Read(clear.View.CaptureProject().Difficulties[1].Document).Background is null, "Sync propagates unbound state");
             clear.Key('Z', ctrl: true);
             var restored = clear.View.CaptureProject().Difficulties[1].Document.OriginalSections.Single(s => s.Name == "Events").Lines;
-            Check(restored.Contains("0,0,\"bg.png\",10,20") && restored.Contains("Video,-20,\"v.mp4\",30,40"), "Sync undo restores original media placement");
+            Check(restored.SequenceEqual(expected), "Sync undo restores original media placement");
             var local = new Ui(false); local.LoadDocument(new MapDocument { IsDemo = false });
             local.View.LibrarySettings.Workspace = Path.Combine(root, "workspace"); local.View.LibrarySettings.OsuRoot = "";
             local.View.DropLibraryFiles([image]);

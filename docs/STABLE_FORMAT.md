@@ -14,6 +14,7 @@ The project implements its own `.osu` reader/writer for the beatmap format used 
 - A confirmed Timing-panel SV override replaces exported SliderMultiplier and compensates inherited SV at red resets and green points. Export keeps the generated object lines and validates NM/HR playback before returning text. The authoring multiplier and DPB remain unchanged; see [Timing editing](EDITOR_UI.md#timing-editing).
 - Base-SV compensation starts at existing timing points. If a slider starts before all timing points, export writes its implicit BPM followed by the compensated green at that slider's head; it does not add an unused green at 0 ms.
 - Read and edit `[Editor] Bookmarks` and `[Events]` break periods as difficulty-local timeline content. Unrelated event lines retain their source text and order.
+- In `[Events]`, media edits place the background before the video under `//Background and Video events`. Empty sections get this comment when media is added. Export moves a misplaced comment above the preceding media lines while preserving their text and order.
 - Project files preserve raw source sections. `.osu` exports normalize section spacing and setting layout while retaining comments, unknown content, and unedited object lines; unsupported object types are errors.
 - Synchronization compares osu! save representations: truncated object start/end
   milliseconds, 15-significant-digit slider lengths and timing values, and implicit
