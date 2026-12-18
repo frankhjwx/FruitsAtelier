@@ -278,9 +278,10 @@ public sealed partial class EditorView
         while (lo < hi) { int mid = (lo + hi) / 2; if (points[mid].TimeMs <= time) lo = mid + 1; else hi = mid; }
         return lo > 0 ? points[lo - 1] : null;
     }
+    private const int MaxHitsoundIndex = 10000;
     private static int ValidHsIndex(double value)
     {
-        if (!double.IsFinite(value) || value < 0 || value > 10000 || value != Math.Truncate(value)) throw new ArgumentException(L.Get("timing.range"));
+        if (!double.IsFinite(value) || value < 0 || value > MaxHitsoundIndex || value != Math.Truncate(value)) throw new ArgumentException(L.Get("timing.range"));
         return (int)value;
     }
     private void ApplyHitsoundingTiming()

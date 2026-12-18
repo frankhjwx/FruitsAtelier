@@ -2031,6 +2031,7 @@ and playhead position. Native render checks include the active Precise control.
 
 `App.Tests --timing-presentation-check` covers Mapping BPM flags, the four
 Hitsounding timing tracks, independent merging of equal values, Kiai colours,
+inline bank and volume validation, Kiai toggling, undo at tied timestamps,
 original timing handles, red-point drag prevention, exact ruler seeking while
 playing or paused, and content/conversion reuse
 in English and Chinese at two window sizes.

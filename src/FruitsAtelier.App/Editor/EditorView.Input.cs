@@ -82,6 +82,12 @@ public sealed partial class EditorView
         }
         ResetTextCaret();
         mouseX = x; mouseY = y;
+        if (HitsoundingTimingFocused)
+        {
+            if (button == 0 && !ctrl && hitsoundingTimingInputBounds.Contains(x, y))
+            { FocusInput(textEditor.Field, editBuffer, x, shift); return; }
+            EndHitsoundingTimingInput();
+        }
         if (DifficultyRowsInput) { DifficultyRowsPointerDown(x, y, button); return; }
         timingPointerShift = shift;
         if (contextItems.Count == 0 && !hitsoundingLibrarySection.Contains(x, y))
@@ -921,7 +927,13 @@ public sealed partial class EditorView
         if (AcknowledgementsVisible) return;
         if (TogglePaneSeparator(x, y)) return;
         if (HitsoundingLibraryDoubleClick(x, y)) return;
-        if (HitsoundingPageVisible && DockContentInputAvailable && y >= 122 && y < TransportTop) return;
+        if (HitsoundingPageVisible && DockContentInputAvailable && y >= 122 && y < TransportTop)
+        {
+            if (HitsoundingTimingFocused && hitsoundingTimingInputBounds.Contains(x, y)) SelectInput(textEditor.Field, editBuffer);
+            else if (!ctrl && !shift && menu < 0 && contextItems.Count == 0 && hitsoundingTimingBoxes.Any(t => t.Bounds.Contains(x, y)))
+                PointerDown(x, y, 0, shift, ctrl);
+            return;
+        }
         if (AimodDocked && DockContentInputAvailable && aimodPanelBounds.Contains(x, y))
         {
             var row = aimodRowBounds.FirstOrDefault(r => r.Bounds.Contains(x, y));
@@ -1446,6 +1458,12 @@ public sealed partial class EditorView
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible)
         { if (virtualKey == 27) CancelSynchronization(); return; }
         if (HitsoundingLibraryKey(virtualKey, ctrl, shift)) return;
+        if (HitsoundingTimingFocused)
+        {
+            if (virtualKey is 27 or 13) EndHitsoundingTimingInput(commit: virtualKey == 13);
+            else InputKey(textEditor.Field, ref editBuffer, virtualKey, ctrl, shift, 30, RequestPasteField);
+            return;
+        }
         if (HitsoundingSearchFocused)
         {
             if (virtualKey is 27 or 13) textEditor.Field = "";
@@ -1861,6 +1879,11 @@ public sealed partial class EditorView
     {
         if (syncModePrompt && SynchronizationVisible && !ErrorVisible) return;
         if (HitsoundingNameFocused) { HitsoundingNameText(value.ToString()); return; }
+        if (HitsoundingTimingFocused)
+        {
+            if (!char.IsControl(value)) editBuffer = InsertInput(textEditor.Field, editBuffer, value.ToString(), 30);
+            return;
+        }
         if (HitsoundingSearchFocused) { HitsoundingSearchText(value.ToString()); return; }
         if (PatternNameVisible && !ErrorVisible) { PatternNameText(value.ToString()); return; }
         if (GalleryTagsVisible) { GalleryTagsText(value.ToString()); return; }
@@ -1929,6 +1952,7 @@ public sealed partial class EditorView
         gridFlyoutOpen = false;
         sliderModeFlyoutOpen = false;
         drawingControl = -1;
+        EndHitsoundingTimingInput();
         CancelHitsoundingTimingPointer();
         FinishTimingHelperVolume(cancel: true);
         timingHelperScrolling = false;

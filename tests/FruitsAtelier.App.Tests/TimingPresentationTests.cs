@@ -58,10 +58,74 @@ internal static class TimingPresentationTests
                     Check(ui.View.AudioPlaying == playing && original.ContentEquals(ui.View.Document) && !ui.View.IsDirty
                         && ReferenceEquals(seekConversion, ui.View.Conversion), "Ruler seeking must preserve playback state, content and conversion");
                 }
+                InlineTiming(size.Item1, size.Item2);
             }
         }
         finally { L.SetLanguage(language); }
         MergedTracks();
+    }
+
+    private static void InlineTiming(int width, int height)
+    {
+        var map = new MapDocument { DurationMs = 10000 };
+        map.TimingPoints.AddRange([
+            new() { TimeMs = 0, SampleSet = 2, SampleIndex = 2, Volume = 45 },
+            new() { TimeMs = 1000, SampleSet = 1, Volume = 80, SourceOrder = 1 },
+            new() { TimeMs = 1000, Uninherited = false, BeatLengthMs = -50, SampleSet = 2, SampleIndex = 2, Volume = 45, Effects = 8, SourceOrder = 2 },
+            new() { TimeMs = 2000, Volume = 45 }]);
+        var ui = new Ui(false); ui.LoadDocument(map); ui.Resize(width, height); ui.View.ShowHitsoundingPage();
+        var view = ui.View;
+        view.UpdateTransport(1200, 10000, true, false, false, null, null); ui.Paint();
+        var expected = view.Document.DeepClone(); var conversion = view.Conversion;
+        var handle = view.HitsoundingTimingHandleBounds(view.Document.TimingPoints[2]);
+        float x = (handle.X + view.HitsoundingTimingHandleBounds(view.Document.TimingPoints[3]).X) / 2 + 4;
+        float set = handle.Y - 66, volume = set + 24, kiai = set + 48;
+        ui.Click(x, set);
+        Check(!view.IsEditingText && !view.IsDirty, "The first click selects one timing interval");
+        view.PointerDoubleClick(x, set, false, false); view.PointerUp(x, set, 0); ui.Paint();
+        Check(view.IsEditingText && ui.Canvas.Texts.Any(t => t.Value == "S:2" && t.X > handle.X && Math.Abs(t.Y - set) < 12),
+            "A double-click opens the selected point inside a merged sample run");
+        ui.Key('D'); ui.Type("d:68"); ui.Paint();
+        Check(expected.ContentEquals(view.Document) && ReferenceEquals(conversion, view.Conversion), "Typing must leave conversion and content untouched");
+        ui.Key(13);
+        expected.TimingPoints[2].SampleSet = 3; expected.TimingPoints[2].SampleIndex = 68;
+        Check(!view.IsEditingText && expected.ContentEquals(view.Document), "Enter edits the owning green point and preserves its simultaneous red point");
+        conversion = view.Conversion;
+        foreach (string invalid in new[] { "S", "S:", "X:3", "N:-1", "S:2:3", "D:10001", "4", "101", "5.5", "63%", "7x0" })
+        {
+            ui.Click(x, char.IsAsciiDigit(invalid[0]) ? volume : set);
+            Check(view.IsEditingText, "The selected interval remains editable");
+            view.PasteFieldText(invalid); ui.Key(13);
+            Check(!view.IsEditingText && expected.ContentEquals(view.Document) && ReferenceEquals(conversion, view.Conversion),
+                $"Invalid timing input '{invalid}' must be discarded in full");
+        }
+        ui.Click(x, volume); ui.Type("90"); ui.Key(27);
+        ui.Click(x, set); ui.Type("N:1"); ui.Click(x, volume);
+        Check(view.IsEditingText && expected.ContentEquals(view.Document), "Escape and switching rows discard pending changes");
+        view.PasteFieldText("5"); ui.Key(13);
+        expected.TimingPoints[2].Volume = 5;
+        Check(expected.ContentEquals(view.Document), "Minimum volume must apply to one point only");
+        ui.Click(x, volume); ui.Type("100"); ui.Key(13);
+        expected.TimingPoints[2].Volume = 100;
+        Check(expected.ContentEquals(view.Document), "Maximum volume is inclusive");
+        ui.Click(x, kiai); expected.TimingPoints[2].Effects = 9;
+        Check(!view.IsEditingText && expected.ContentEquals(view.Document), "The Kiai switch preserves unrelated effects");
+        ui.Key('Z', ctrl: true); expected.TimingPoints[2].Effects = 8;
+        Check(expected.ContentEquals(view.Document), "Kiai is one undo step");
+        ui.Key('Y', ctrl: true); expected.TimingPoints[2].Effects = 9;
+        Check(expected.ContentEquals(view.Document), "Redo restores the timing edit");
+        for (int i = 0; i < 4; i++) ui.Key('Z', ctrl: true);
+        Check(!view.IsDirty && map.ContentEquals(view.Document), "Only successful timing changes enter history");
+
+        float red = view.HitsoundingTimingHandleBounds(view.Document.TimingPoints[3]).X + 16;
+        ui.Click(red, kiai); ui.Click(red, set); ui.Key(13);
+        Check(!view.IsDirty && view.Document.TimingPoints[3].SampleSet == 0, "Confirming an unchanged inherited bank preserves inheritance");
+        ui.Click(red, set); ui.Type("N:10000"); ui.Key(13);
+        Check(view.Document.TimingPoints[3] is { SampleSet: 1, SampleIndex: 10000 }, "Normal accepts the maximum custom index");
+        ui.Click(red, set); ui.Key(46); ui.Key(13);
+        Check(view.Document.TimingPoints[3].SampleIndex == 10000, "Deleting selected text and confirming an empty field keeps the current value");
+        ui.Click(red, set); ui.Type("S:0"); ui.Key(13);
+        Check(view.Document.TimingPoints[3] is { SampleSet: 2, SampleIndex: 0 }, "Soft accepts the default index");
     }
 
     private static void MappingFlagEdges(int width, int height)

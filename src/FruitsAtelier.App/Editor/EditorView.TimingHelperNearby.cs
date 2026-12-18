@@ -14,6 +14,7 @@ public sealed partial class EditorView
     private void ResumeTimingHelperFollow()
     {
         if (hitsoundingSelectedTiming is null && hitsoundingTimingSelection.Count == 0) return;
+        EndHitsoundingTimingInput();
         hitsoundingSelectedTiming = null;
         hitsoundingTimingSelection.Clear();
         timingHelperNearbyFirst = null;

@@ -172,6 +172,7 @@ public sealed partial class EditorView
         float gridX = r.X + labelWidth, gridWidth = Math.Max(10, r.Width - labelWidth);
         float X(double time) => gridX + (float)((time - start) / hitsoundingSpan * gridWidth);
         hitsoundingTimingBoxes.Clear();
+        Rect selectedInterval = default;
         var timingLabels = hitsoundingTimingPreview ?? hitsoundingTimingLabels;
         int timingLow = 0, timingHigh = timingLabels.Length;
         while (timingLow < timingHigh) { int mid = (timingLow + timingHigh) / 2; if (timingLabels[mid].Time < start) timingLow = mid + 1; else timingHigh = mid; }
@@ -181,8 +182,9 @@ public sealed partial class EditorView
             double until = i + 1 < timingLabels.Length ? timingLabels[i + 1].Time : Math.Max(end, TimelineDurationMs);
             if (until < start || until < point.Time) continue;
             float anchor = X(point.Time), left = Math.Max(gridX, anchor), rightEdge = Math.Min(gridX + gridWidth, X(until));
-            hitsoundingTimingBoxes.Add((new(left, r.Y + 53 + HitsoundingTimingRowHeight, Math.Max(0, rightEdge - left), HitsoundingTimingRowHeight * 3), anchor,
-                point.Red ? 0xE77785u : 0x72C686u, point.Bank, point.Index, point.Point.Volume, point.Point));
+            var bounds = new Rect(left, r.Y + 53 + HitsoundingTimingRowHeight, Math.Max(0, rightEdge - left), HitsoundingTimingRowHeight * 3);
+            hitsoundingTimingBoxes.Add((bounds, anchor, point.Red ? 0xE77785u : 0x72C686u, point.Bank, point.Index, point.Point.Volume, point.Point));
+            if (hitsoundingTimingSelection.Count == 1 && hitsoundingTimingSelection.Contains(point.Point)) selectedInterval = bounds;
         }
         float top = r.Y + 53 + HitsoundingTimingRowHeight * 4 + 33;
         hitsoundingGridBounds = new(gridX, top, gridWidth, Math.Max(7, r.Bottom - top));
@@ -209,7 +211,7 @@ public sealed partial class EditorView
             if (tick.IsMeasure) c.Text(Time(tick.TimeMs), x + 3, r.Y, 10, Muted, 82);
         }
         c.Clip(new(g.X, r.Y, g.Width, r.Height));
-        DrawHitsoundingTimingTracks(c, start, end);
+        DrawHitsoundingTimingTracks(c, start, end, selectedInterval);
         TimingPoint? hoveredTiming = null;
         if (DockContentInputAvailable && menu < 0 && contextItems.Count == 0 && !hitsoundingTimingBox)
         {
@@ -334,6 +336,7 @@ public sealed partial class EditorView
         if (selectedAudition is { } audition) DrawHitsoundingPreciseAudition(c, audition.Bounds, audition.Sound);
         c.Unclip();
         float head = X(playhead); c.Line(head, r.Y, head, g.Bottom, HitsoundingHeadHovered(mouseX, mouseY) || hitsoundingHeadDrag ? 0xFFF0A6u : 0xE9CA64u, 2);
+        DrawHitsoundingTimingInput(c, selectedInterval);
         c.Unclip();
         void DrawTags(SoundTag[] tags, double offset = 0, bool preview = false)
         {
