@@ -113,16 +113,17 @@ public sealed partial class EditorView
                 var box = new Rect(left, hitsoundingBounds.Y + 53 + lane * HitsoundingTimingRowHeight, right - left, HitsoundingTimingRowHeight - 2);
                 bool hovered = DockContentInputAvailable && box.Contains(mouseX, mouseY);
                 c.Fill(box, Panel, 3); c.Fill(box, run.Colour, 3, hovered ? .4f : .25f); c.Stroke(box, run.Colour, 1, 3);
-                float labelWidth = box.Width - 10;
+                float labelX = box.X + 6, textWidth = c.MeasureText(run.Text, 11, true);
                 if (lane == 3 && selection.Width >= 32 && box.Contains(selection.X + selection.Width / 2, box.Y))
                 {
-                    float toggleX = selection.Right - 29;
-                    labelWidth = toggleX - box.X - 8;
+                    float toggleX = selection.X + 3;
+                    if (labelX + textWidth + 4 > toggleX) labelX = toggleX + 30;
                     c.Fill(new(toggleX, box.Y + 4, 26, 14), run.Value != 0 ? HitsoundingKiaiOn : HitsoundingKiaiOff, 7);
                     c.Circle(toggleX + (run.Value != 0 ? 19 : 7), box.Y + 11, 5, 0xFFFFFF);
                 }
-                if (c.MeasureText(run.Text, 11, true) <= labelWidth)
-                    c.Text(run.Text, box.X + 6, box.Y + 4, 11, 0xFFFFFF, labelWidth, true);
+                float labelWidth = box.Right - labelX - 4;
+                if (textWidth <= labelWidth)
+                    c.Text(run.Text, labelX, box.Y + 4, 11, 0xFFFFFF, labelWidth, true);
                 else if (hovered) hitsoundingTimingTooltip = (box, run.Text);
             }
         }

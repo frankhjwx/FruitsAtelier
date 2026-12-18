@@ -82,6 +82,7 @@ internal static class TimingPresentationTests
         float set = handle.Y - 66, volume = set + 24, kiai = set + 48;
         ui.Click(x, set);
         Check(!view.IsEditingText && !view.IsDirty, "The first click selects one timing interval");
+        CheckSwitch(0x54728C);
         view.PointerDoubleClick(x, set, false, false); view.PointerUp(x, set, 0); ui.Paint();
         Check(view.IsEditingText && ui.Canvas.Texts.Any(t => t.Value == "S:2" && t.X > handle.X && Math.Abs(t.Y - set) < 12),
             "A double-click opens the selected point inside a merged sample run");
@@ -110,6 +111,7 @@ internal static class TimingPresentationTests
         Check(expected.ContentEquals(view.Document), "Maximum volume is inclusive");
         ui.Click(x, kiai); expected.TimingPoints[2].Effects = 9;
         Check(!view.IsEditingText && expected.ContentEquals(view.Document), "The Kiai switch preserves unrelated effects");
+        CheckSwitch(0xD89532);
         ui.Key('Z', ctrl: true); expected.TimingPoints[2].Effects = 8;
         Check(expected.ContentEquals(view.Document), "Kiai is one undo step");
         ui.Key('Y', ctrl: true); expected.TimingPoints[2].Effects = 9;
@@ -126,6 +128,16 @@ internal static class TimingPresentationTests
         Check(view.Document.TimingPoints[3].SampleIndex == 10000, "Deleting selected text and confirming an empty field keeps the current value");
         ui.Click(red, set); ui.Type("S:0"); ui.Key(13);
         Check(view.Document.TimingPoints[3] is { SampleSet: 2, SampleIndex: 0 }, "Soft accepts the default index");
+
+        void CheckSwitch(uint colour)
+        {
+            var toggle = ui.Canvas.Fills.Single(f => f.Color == colour && f.Bounds.Height == 14 && Math.Abs(f.Bounds.Y - kiai) < 10).Bounds;
+            float offset = toggle.X - (handle.X + 4);
+            Check(offset is >= 0 and <= 4, "The Kiai switch aligns with the selected point even in a merged run");
+            var canvas = (FruitsAtelier.App.Rendering.ICanvas)ui.Canvas;
+            Check(!ui.Canvas.Texts.Any(t => Math.Abs(t.Y - kiai) < 10 && t.X < toggle.Right && t.X + canvas.MeasureText(t.Value, t.Size, t.Bold) > toggle.X),
+                "The Kiai label must leave room for the switch");
+        }
     }
 
     private static void MappingFlagEdges(int width, int height)
