@@ -46,6 +46,7 @@ internal static class CollaborationMappingTests
         Check(Synchronize(project, c.Id, references).CollaborationReferences!.Count == 2, "Manual synchronization reads direct snapshots even with reverse references");
         a.Document.CollaborationReferences = null;
         Sliders();
+        LegacySliderGeometry();
         CustomSamples();
         TickRateAndResources();
         MultipleRanges();
@@ -467,6 +468,44 @@ internal static class CollaborationMappingTests
         Check(Synchronize(project, target.Id, refs).ContentEquals(merged), "Mixed-object idempotence");
         var single = ProjectSerializer.Read(ProjectSerializer.Serialize(merged));
         Check(single.ContentEquals(merged), "Mixed authoring roundtrip");
+    }
+
+    private static void LegacySliderGeometry()
+    {
+        const string line = "64,260,1000,6,2,B|130:20|130:20|240:350|340:35,2,503.125,2|4|8,1:2|2:3|3:1,1:2:3:60:";
+        var original = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\n"
+            + "SliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n" + line);
+        original.DurationMs = 6000;
+        original.SliderImportState = SliderImportState.Native;
+        original.DerandomizeFSliderDroplets = false;
+        foreach (var state in new[] { SliderImportState.Native, SliderImportState.Compensated })
+        foreach (var mode in new[] { "retained", "follow", "drawn" })
+        {
+            var source = new ProjectDifficulty { Name = "Part", Document = original.DeepClone() };
+            var slider = source.Document.ImportedSliders.Single();
+            if (mode == "follow") slider.DropletMode = SliderDropletMode.FollowMap;
+            if (mode == "drawn") slider.PreserveNativeGeometry = true;
+            var target = Difficulty("Merged", 500, 1, 40);
+            target.Document.SliderImportState = state;
+            target.Document.DerandomizeFSliderDroplets = true;
+            var project = new BeatmapProject { Difficulties = [source, target] };
+            CollaborationReference[] refs = [new(Guid.NewGuid(), source.Id, 0, 5500)];
+            target.Document = Synchronize(project, target.Id, refs);
+            var repeated = Synchronize(project, target.Id, refs);
+            Check(repeated.ContentEquals(target.Document), "Repeated Legacy sync changed the copied path or mode.");
+            var history = new EditorHistory(ProjectSerializer.Read(ProjectSerializer.Serialize(repeated)));
+            history.Begin("Place fruit");
+            history.Document.Fruits.Add(new() { TimeMs = 5600, X = 300 });
+            var refresh = history.RefreshLegacyDroplets();
+            Check(refresh.Success, string.Join("; ", refresh.Diagnostics));
+            history.Commit();
+            var written = OsuBeatmapWriter.Serialize(history.Document).ReadBack.ImportedSliders.Single();
+            Check(written.ControlPoints.SequenceEqual(slider.ControlPoints) && written.PixelLength == slider.PixelLength
+                && written.SpanCount == slider.SpanCount && written.PathType == slider.PathType,
+                $"A target edit reapplied the target droplet mode to {mode} Legacy geometry in {state}.");
+            history.Undo();
+            Check(history.Document.ContentEquals(repeated), "Undo changed the synchronized Legacy slider.");
+        }
     }
 
     private static void CustomSamples()

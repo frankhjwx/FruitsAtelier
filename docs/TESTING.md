@@ -774,7 +774,8 @@ strict overlap validation, complete slider/spinner section containment, optional
 start-time ownership across adjacent sections, exclusion
 reports, per-object SV across different BPM/base SV, section sample transitions
 without source SV-only lines, and optional same-position target hitsound
-preservation. Repeated synchronization and moved/deleted source red points check
+preservation. Legacy path tests cover opposite difficulty defaults, repeated
+sync, project reload, unrelated edits and export. Repeated synchronization and moved/deleted source red points check
 that section replacement never accumulates timing lines.
 `App.Tests --collaboration-check` checks the dockable panel, active-difficulty
 configuration, reverse references, osu! timestamps, integer milliseconds,

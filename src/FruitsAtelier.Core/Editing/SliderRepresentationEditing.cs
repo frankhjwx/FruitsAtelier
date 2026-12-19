@@ -62,7 +62,8 @@ public static class SliderRepresentationEditing
             var managed = candidate.ImportedSliders.Where(s => !s.KeepsImportedGeometry(document)).ToArray();
             // Converted FSliders assign the mode after capturing generated output, which still needs its track.
             var nativeIds = managed.Where(s => (s.PreserveNativeGeometry
-                    || document.SliderImportState == SliderImportState.Native && (s.RandomizationSource ?? s).DropletMode is not null)
+                    || document.SliderImportState is SliderImportState.Native or SliderImportState.Compensated
+                        && (s.RandomizationSource ?? s).DropletMode is not null)
                 && (s.DropletMode is null ? !document.DerandomizeFSliderDroplets : s.RandomizesDroplets(document))
                 && document.RandomizeDropletStrength == 20 && document.RandomizeDropletSeed == 1337
                 && (s.RandomizationTrack?.DropletRandomization?.Adjustments.Count ?? 0) == 0).Select(s => s.Id).ToHashSet();
@@ -70,12 +71,7 @@ public static class SliderRepresentationEditing
             {
                 // Native randomization operates directly on the authored osu! path.
                 if (slider.RandomizationSource is not { } source) continue;
-                slider.X = source.X; slider.Y = source.Y; slider.PathType = source.PathType;
-                slider.PixelLength = source.PixelLength;
-                slider.ControlPoints.Clear(); slider.ControlPoints.AddRange(source.ControlPoints);
-                slider.SyncGeometryLine();
-                slider.SliderVelocityMultiplier ??= slider.RandomizationBaseVelocity;
-                slider.ProcessedSliderVelocityMultiplier = null;
+                slider.RestoreSourceGeometry(source);
                 slider.RandomizationSource = null; slider.RandomizationTrack = null; slider.RandomizationBaseVelocity = null;
             }
             var sources = managed.Where(s => !nativeIds.Contains(s.Id)).ToArray();

@@ -116,6 +116,9 @@ public static class CollaborationMapping
             foreach (var slider in source.ImportedSliders.Where(s => selected.Contains(s.Id)))
             {
                 var copy = slider.DeepClone(); copy.Id = Remap(copy.Id);
+                // A later edit in the target must not resolve the source's Follow map against a different default.
+                if (slider.DropletMode == SliderDropletMode.FollowMap || slider.DropletMode is null && slider.PreserveNativeGeometry)
+                    copy.DropletMode = source.DerandomizeFSliderDroplets ? SliderDropletMode.Derandomize : SliderDropletMode.Randomize;
                 if (copy.RandomizationSource is { } baseline) baseline.Id = copy.Id;
                 if (copy.RandomizationTrack is { } track) RemapTrack(track, Remap);
                 if (!synchronizeObjectHitsounds)

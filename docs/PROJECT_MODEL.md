@@ -109,6 +109,10 @@ geometry and emitted timing are validated through NM and HR export/read-back
 before replacement. A failure retains the original objects and reports its reason.
 Confirmed compensated imports retain all original Legacy geometry. Parents with
 recoverable playback also retain their fitted baselines for later conversion.
+When an older import contains an implicitly fitted FollowMap path and its
+processed SV, loading restores the stored source geometry and authored SV.
+This requires an unedited import with no explicit mode or droplet adjustments.
+The recovered track, current timing, combo flags and samples remain available.
 Legacy sliders authored or manually edited in the osu! canvas persist `PreserveNativeGeometry`.
 Their original two-dimensional controls and authored SV remain separate from the
 materialized droplet path and processed SV, including after reopening. Failed
