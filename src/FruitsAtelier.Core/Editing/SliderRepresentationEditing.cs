@@ -48,6 +48,27 @@ public static class SliderRepresentationEditing
 
     public static SliderRepresentationResult RefreshLegacyDroplets(MapDocument document, bool compensateTinyDroplets = true,
         MapDocument? previous = null, OsuWriteCache? cache = null)
+        => RefreshLegacyDroplets(document, compensateTinyDroplets, previous, cache, null);
+
+    private static bool UsesNativeRandomization(ImportedSlider slider, MapDocument document)
+        => (slider.DropletMode is null ? !document.DerandomizeFSliderDroplets : slider.RandomizesDroplets(document))
+            && document.RandomizeDropletStrength == 20 && document.RandomizeDropletSeed == 1337
+            && (slider.RandomizationTrack?.DropletRandomization?.Adjustments.Count ?? 0) == 0;
+
+    internal static SliderRepresentationResult RefreshMergedLegacyDroplets(MapDocument document, bool compensateTinyDroplets,
+        OsuWriteCache? cache)
+    {
+        bool NeedsRefresh(ImportedSlider slider)
+            => (slider.DropletMode is not null || slider.PreserveNativeGeometry)
+                && (slider.RandomizationSource is not null || !UsesNativeRandomization(slider, document));
+
+        return document.ImportedSliders.Any(NeedsRefresh)
+            ? RefreshLegacyDroplets(document, compensateTinyDroplets, null, cache, NeedsRefresh)
+            : new(true, []);
+    }
+
+    private static SliderRepresentationResult RefreshLegacyDroplets(MapDocument document, bool compensateTinyDroplets,
+        MapDocument? previous, OsuWriteCache? cache, Predicate<ImportedSlider>? include)
     {
         try
         {
@@ -59,14 +80,12 @@ public static class SliderRepresentationEditing
             if (previous is { DerandomizeFSliderDroplets: false } && document.DerandomizeFSliderDroplets)
                 foreach (var slider in candidate.ImportedSliders.Where(s => s.KeepsImportedGeometry(document)))
                     slider.DropletMode = SliderDropletMode.FollowMap;
-            var managed = candidate.ImportedSliders.Where(s => !s.KeepsImportedGeometry(document)).ToArray();
+            var managed = candidate.ImportedSliders.Where(s => !s.KeepsImportedGeometry(document) && (include is null || include(s))).ToArray();
             // Converted FSliders assign the mode after capturing generated output, which still needs its track.
             var nativeIds = managed.Where(s => (s.PreserveNativeGeometry
                     || document.SliderImportState is SliderImportState.Native or SliderImportState.Compensated
                         && (s.RandomizationSource ?? s).DropletMode is not null)
-                && (s.DropletMode is null ? !document.DerandomizeFSliderDroplets : s.RandomizesDroplets(document))
-                && document.RandomizeDropletStrength == 20 && document.RandomizeDropletSeed == 1337
-                && (s.RandomizationTrack?.DropletRandomization?.Adjustments.Count ?? 0) == 0).Select(s => s.Id).ToHashSet();
+                && UsesNativeRandomization(s, document)).Select(s => s.Id).ToHashSet();
             foreach (var slider in managed.Where(s => nativeIds.Contains(s.Id)))
             {
                 // Native randomization operates directly on the authored osu! path.
@@ -191,6 +210,7 @@ public static class SliderRepresentationEditing
                 slider.SliderVelocityMultiplier = source.SliderVelocityMultiplier;
                 slider.RandomizationSource = (source.RandomizationSource ?? source).DeepClone();
                 slider.RandomizationTrack = baselineTracks[source.Id];
+                slider.RandomizationTrack.OriginalLine = slider.OriginalLine;
                 slider.RandomizationBaseVelocity = initialVelocities[source.Id];
                 candidate.ImportedSliders.Add(slider);
             }

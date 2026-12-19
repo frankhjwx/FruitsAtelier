@@ -1029,6 +1029,8 @@ Use **Export CSV…** to share the section list. Each row contains `diffname,sta
 
 Sync uses actual source red points, BPM, meter and sample transitions. Earlier ranges include Start and exclude End. The final range includes End. An object may end exactly at a section boundary.
 
+Sync keeps untouched Legacy Slider paths and each slider's explicit droplet mode. **Follow map** uses the source difficulty's default. Sync recalculates compensation for the merged object order, so you can export immediately.
+
 If a bookmark falls just before a slider or spinner ends, enable **Include sliders and spinners that cross the end**. Sync copies the whole object from the section where it starts, without moving bookmarks or extending the section's timing. Check the next section for overlaps. The option is off by default each time you open a project.
 
 By default, sync skips and reports objects that cross a boundary. From the report, you can enable the option and sync again in one click if any skipped objects start inside their section. Click a row to inspect its source.

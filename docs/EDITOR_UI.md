@@ -481,9 +481,10 @@ actual red points and sample transitions. Source red points retain their exact
 timestamps, BPM and meter. Section boundaries do not create red points; the beat
 grid follows the actual red points, including across End. Repeated synchronization
 rebuilds the section rather than appending lines. Unchanged Legacy Sliders keep
-their imported paths. For Legacy Sliders following the source difficulty's
-droplet mode, sync copies the effective mode so later edits in the target
-preserve that choice. Legacy slider SV is adjusted per
+their imported paths. Sync preserves individual droplet overrides and resolves
+**Follow map** using each source difficulty's default. It recalculates droplet
+compensation in the merged object order before export, including for affected
+sliders after the last synchronized section. Legacy slider SV is adjusted per
 object to preserve its duration under the merged BPM and target base SV;
 unrepresentable SV rejects the synchronization. Export generates SV changes from
 the objects.

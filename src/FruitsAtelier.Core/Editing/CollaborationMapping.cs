@@ -115,6 +115,10 @@ public static class CollaborationMapping
             }
             foreach (var slider in source.ImportedSliders.Where(s => selected.Contains(s.Id)))
             {
+                // A blank older target has no import policy to protect these paths on subsequent edits.
+                if (result.SliderImportState == SliderImportState.None
+                    && source.SliderImportState is SliderImportState.Native or SliderImportState.Compensated)
+                    result.SliderImportState = SliderImportState.Native;
                 var copy = slider.DeepClone(); copy.Id = Remap(copy.Id);
                 // A later edit in the target must not resolve the source's Follow map against a different default.
                 if (slider.DropletMode == SliderDropletMode.FollowMap || slider.DropletMode is null && slider.PreserveNativeGeometry)
@@ -144,7 +148,10 @@ public static class CollaborationMapping
         }
         var ordered = result.TimingPoints.OrderBy(p => p.TimeMs).ThenBy(p => p.SourceOrder).ToArray();
         result.TimingPoints.Clear(); result.TimingPoints.AddRange(ordered);
-        var merged = OsuBeatmapWriter.Serialize(result, compensateTinyDroplets, outputCache);
+        // Earlier sections advance the random sequence for both copied sliders and later target sliders.
+        var refresh = SliderRepresentationEditing.RefreshMergedLegacyDroplets(result, compensateTinyDroplets, outputCache);
+        if (!refresh.Success) throw new InvalidDataException(string.Join(Environment.NewLine, refresh.Diagnostics));
+        var merged = refresh.ValidatedOutput ?? OsuBeatmapWriter.Serialize(result, compensateTinyDroplets, outputCache);
         if (!synchronizeObjectHitsounds)
         {
             PreserveTargetHitsounds(target, result, merged.PlayableObjects, origins.Keys.ToHashSet(), compensateTinyDroplets);
