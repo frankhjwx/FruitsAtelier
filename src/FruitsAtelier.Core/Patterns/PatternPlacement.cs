@@ -73,8 +73,7 @@ public sealed class PreparedPatternPlacement
             slider.Id = id; slider.SourceOrder = order; slider.X += offsetX;
             for (int i = 0; i < slider.ControlPoints.Count; i++)
                 slider.ControlPoints[i] = slider.ControlPoints[i] with { X = slider.ControlPoints[i].X + offsetX };
-            // Retained source lines carry samples and combo flags; geometry is emitted from the model.
-            slider.OriginalLine = PatternPlacement.UpdateLine(slider.OriginalLine, (0, slider.X), (2, slider.TimeMs));
+            slider.SyncGeometryLine();
             if (slider.RandomizationSource is { } source) RemapSlider(source, id, order);
             if (slider.RandomizationTrack is { } track) RemapTrack(track, id, order);
         }

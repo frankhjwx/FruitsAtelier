@@ -46,6 +46,11 @@ public sealed partial class EditorView
 
     private void SetCollaborationReferences(List<CollaborationReference> references)
     {
+        if ((Document.CollaborationReferences ?? []).SequenceEqual(references))
+        {
+            collaborationError = "";
+            return;
+        }
         try
         {
             var candidate = Document.DeepClone(); candidate.CollaborationReferences = references.Count == 0 ? null : references;
@@ -155,7 +160,7 @@ public sealed partial class EditorView
         double start = references.Select(r => r.EndMs).DefaultIfEmpty(0).Max();
         references.Add(new(Guid.NewGuid(), Guid.Empty, start, Math.Min(int.MaxValue, Math.Max(start + 1000, Math.Ceiling(Document.DurationMs)))));
         SetCollaborationReferences(references);
-        collaborationPanelScroll = Math.Max(0, 296 + references.Count * 40 - collaborationBounds.Height);
+        collaborationPanelScroll = Math.Max(0, 336 + references.Count * 40 - collaborationBounds.Height);
     }
 
     private void GenerateCollaborationSections()
@@ -290,7 +295,7 @@ public sealed partial class EditorView
         var incoming = difficulties.SelectMany(d => (d.History.Document.CollaborationReferences ?? [])
             .Where(r => r.DifficultyId == difficulties[activeDifficulty].Id).Select(r => (Difficulty: d, Reference: r)))
             .GroupBy(item => item.Difficulty).ToArray();
-        collaborationContentHeight = (references.Count == 0 ? 276 : 308 + references.Count * 40)
+        collaborationContentHeight = (references.Count == 0 ? 316 : 348 + references.Count * 40)
             + 60 + (incoming.Length == 0 ? 68 : incoming.Sum(g => 154 + g.Count() * 24)) + 60;
         collaborationPanelScroll = Math.Clamp(collaborationPanelScroll, 0, Math.Max(0, collaborationContentHeight - collaborationBounds.Height));
         float x = bounds.X - horizontal.Offset, w = horizontal.ContentWidth;
@@ -312,6 +317,12 @@ public sealed partial class EditorView
         c.Line(x, controlsY + 102, x + w, controlsY + 102, Grid);
         Button(c, new(x, controlsY + 114, w, 32), L.Get("collab.fromBookmarks"), GenerateCollaborationSections,
             enabled: !CollaborationBusy && Document.DurationMs > 0);
+        float csvWidth = (w - 8) / 2;
+        Button(c, new(x, controlsY + 154, csvWidth, 32), L.Get("collab.exportCsv"), () => ChooseCollaborationCsv(export: true),
+            enabled: !CollaborationBusy && references.Count > 0);
+        Button(c, new(x + csvWidth + 8, controlsY + 154, csvWidth, 32), L.Get("collab.importCsv"), () => ChooseCollaborationCsv(export: false),
+            enabled: !CollaborationBusy);
+        y += 40;
         float timeWidth = 90, numberWidth = 24, sourceX = x + numberWidth + 6;
         float sourceWidth = w - timeWidth * 2 - 50 - numberWidth - 6;
         if (references.Count > 0)
@@ -357,7 +368,7 @@ public sealed partial class EditorView
             }
         }
         Button(c, new(x, y, w, 32), L.Get("collab.add"), AddCollaborationReference,
-            enabled: !CollaborationBusy && references.Count < 256);
+            enabled: !CollaborationBusy && references.Count < CollaborationMapping.MaxReferences);
         y += 40;
         c.Line(x, y, x + w, y, Grid);
         c.Text(L.Get("collab.targets"), x, y + 16, 14, Foreground, w, true);

@@ -426,6 +426,17 @@ audio duration). Duplicate and endpoint bookmarks do not create empty sections;
 without bookmarks, one section covers the timeline. Generation is undoable.
 Choose each source manually before synchronizing the sections you want to copy.
 
+**Export CSV…** writes one UTF-8 row per section in panel order, without a
+header. The fields are `diffname,startTime,endTime`. An empty first field means
+**Unassigned**. Quote names that contain commas or double quotes and double
+each embedded quote. **Import CSV…** also accepts the field names as a header
+and whole milliseconds in either time column. Each nonempty name must match
+exactly one other difficulty in this project, ignoring case.
+
+Import validates all 1–256 sections before replacing the active difficulty's
+list in one undo step. Identical time ranges keep their section IDs. Use
+**Sync references** separately to copy objects.
+
 Inputs
 display osu! timestamps such as `01:24:771`; typed or pasted integer milliseconds
 such as `84771` are also accepted. Clipboard timestamps with an osu! object-list
@@ -469,7 +480,11 @@ target's timing and sample lines within each assigned section with the source's
 actual red points and sample transitions. Source red points retain their exact
 timestamps, BPM and meter. Section boundaries do not create red points; the beat
 grid follows the actual red points, including across End. Repeated synchronization
-rebuilds the section rather than appending lines. Legacy slider SV is adjusted per
+rebuilds the section rather than appending lines. Unchanged Legacy Sliders keep
+their imported paths. Sync preserves individual droplet overrides and resolves
+**Follow map** using each source difficulty's default. It recalculates droplet
+compensation in the merged object order before export, including for affected
+sliders after the last synchronized section. Legacy slider SV is adjusted per
 object to preserve its duration under the merged BPM and target base SV;
 unrepresentable SV rejects the synchronization. Export generates SV changes from
 the objects.
@@ -583,8 +598,8 @@ Catch edits FSlider shapes; osu! edits Legacy Slider shapes. The other
 representation remains visible and selectable for hitsound, sample-bank and NC
 changes. Shape edits require the explicit conversion action.
 Conversion is undoable, validates playback and preserves the original object on
-failure. Global droplet settings can rebuild Legacy paths to match their exported
-fruit targets; this can change their two-dimensional shape.
+failure. See [Legacy Sliders on import](#legacy-sliders-on-import) for how to
+preserve imported paths or opt into droplet processing.
 
 With Movement Analysis enabled, osu! placement connects the pending note to its
 previous and next objects. Leaving placement restores the committed connections.
@@ -1902,7 +1917,21 @@ Selecting or double-clicking a Legacy Slider in Catch preserves its representati
 
 Span count applies to the entire FSlider; later traversals reuse the first span's nodes in alternating directions. Hold the left mouse button stationary on a Legacy Slider to open its conversion actions beside the pointer. Holding a slider fruit first identifies its beat at 300 ms. Continuing to hold stationary opens conversion actions at 1000 ms; a small progress ring fills during the final 700 ms. Moving at least 2 DIP or releasing before completion cancels the hold; ordinary selection and dragging remain available. The buttons stay open until an action, another click, a key, or focus loss dismisses them. Conversion preserves start time, total duration, and span count. Ordinary geometric conversion first fits straight/Bezier anchors within 0.25 playfield units, then relaxes TinyDroplet alignment or uses a linear approximation if needed to complete conversion. Its nested-object positions need not match the randomized source. Confirmed compensated imports use the playback-preserving recovery described below. Invalid or unrepresentable input retains its original object with a reason.
 
-Fresh `.osu`/`.osz`, Songs and folder imports capture **Global Derandomize → Imported maps**. Ordinary imports use that mode immediately: Randomize retains native offsets, while Derandomize targets the original slider path and generates compensation for export. In the Catch canvas, ordinary imported Legacy Sliders continue to draw and hit-test their original path after processing; waterdrop positions and export use the effective mode. Changing Global settings does not reinitialize existing workspace difficulties or `.catchproj` files.
+### Legacy Sliders on import
+
+**Keep Legacy Sliders** preserves the imported path, including its start Y,
+control points, length and repeats. Slider Inspector shows **Unchanged**.
+Source confirmation, reopening the project and editing other objects leave
+these paths intact. This also applies to **Always keep imported Legacy Sliders**.
+
+Fresh `.osu`/`.osz`, Songs and folder imports capture **Global Derandomize → Imported maps**
+as the ordinary difficulty default for FSliders and conversion. To process selected
+Legacy Sliders, choose **Derandomize** or **Follow map** in Slider Inspector.
+Switching the current difficulty from **Randomize** to **Derandomize** also opts
+unchanged Legacy Sliders into **Follow map**. Processing can change the exported
+two-dimensional path. In the Catch canvas, ordinary imported Legacy Sliders continue
+to draw and hit-test their original path after processing. Changing Global settings
+does not reinitialize existing workspace difficulties or `.catchproj` files.
 
 Detection requires **more than 80% of sliders containing droplets or tiny droplets** to consist of straight segments with an actual anchor at every droplet and tiny-droplet position. It checks the nested event timing, SV and all repeated traversals against cumulative anchor distances, allowing up to 1.5 playfield pixels for integer-coordinate rounding. Both linear paths and the exporter's Bezier encoding with repeated internal anchors qualify. Y coordinates and standalone fruit positions do not affect detection. Sliders without droplets are excluded from both the matching count and denominator; maps without any droplets have no compensation evidence. Dense but misaligned anchors and ordinary Bezier curves do not qualify.
 

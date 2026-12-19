@@ -107,9 +107,12 @@ Legacy sliders can retain detached `RandomizationSource` geometry and a fitted
 repeated strength or seed changes do not compound previous effects. Materialized
 geometry and emitted timing are validated through NM and HR export/read-back
 before replacement. A failure retains the original objects and reports its reason.
-Confirmed compensated imports retain original Legacy geometry for parents whose
-playback cannot be recovered as a baseline. Other parents retain their recovered
-baselines, and source confirmation completes for the difficulty.
+Confirmed compensated imports retain all original Legacy geometry. Parents with
+recoverable playback also retain their fitted baselines for later conversion.
+When an older import contains an implicitly fitted FollowMap path and its
+processed SV, loading restores the stored source geometry and authored SV.
+This requires an unedited import with no explicit mode or droplet adjustments.
+The recovered track, current timing, combo flags and samples remain available.
 Legacy sliders authored or manually edited in the osu! canvas persist `PreserveNativeGeometry`.
 Their original two-dimensional controls and authored SV remain separate from the
 materialized droplet path and processed SV, including after reopening. Failed
@@ -342,8 +345,13 @@ the parent is converted to Stream/Stack. Breaking transfers the flags to the fru
 
 `ImportedSlider.DropletMode` stores the same FollowMap, Derandomize and Randomize
 overrides as FSliders. Non-null Legacy modes require schema 43 (single difficulty)
-or 44 (multiple difficulties). Earlier schemas remain readable and missing Legacy
-modes retain their existing baseline behavior. Mode changes rebuild the processed
+or 44 (multiple difficulties). For Native and Compensated imports, a missing mode
+on an unedited Legacy slider keeps its geometry out of droplet fitting, even
+when another object requires a refresh. A recovered track alone does not opt
+the slider into processing. Enabling difficulty derandomization explicitly
+sets these sliders to FollowMap in the same transaction. Hand-drawn sliders
+and projects without import provenance retain their existing behavior.
+Mode changes rebuild the processed
 Legacy geometry at the detached content commit boundary, preserving the original
 source and fitting baseline. Conversion between Legacy and FSlider retains the
 chosen mode. Explicit overrides take precedence over the difficulty default.

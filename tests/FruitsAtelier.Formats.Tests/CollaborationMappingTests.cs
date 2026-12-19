@@ -46,6 +46,8 @@ internal static class CollaborationMappingTests
         Check(Synchronize(project, c.Id, references).CollaborationReferences!.Count == 2, "Manual synchronization reads direct snapshots even with reverse references");
         a.Document.CollaborationReferences = null;
         Sliders();
+        LegacySliderGeometry();
+        MixedDropletModes();
         CustomSamples();
         TickRateAndResources();
         MultipleRanges();
@@ -467,6 +469,97 @@ internal static class CollaborationMappingTests
         Check(Synchronize(project, target.Id, refs).ContentEquals(merged), "Mixed-object idempotence");
         var single = ProjectSerializer.Read(ProjectSerializer.Serialize(merged));
         Check(single.ContentEquals(merged), "Mixed authoring roundtrip");
+    }
+
+    private static void LegacySliderGeometry()
+    {
+        const string line = "64,260,1000,6,2,B|130:20|130:20|240:350|340:35,2,503.125,2|4|8,1:2|2:3|3:1,1:2:3:60:";
+        var original = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\n"
+            + "SliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n" + line);
+        original.DurationMs = 6000;
+        original.SliderImportState = SliderImportState.Native;
+        original.DerandomizeFSliderDroplets = false;
+        foreach (var state in new[] { SliderImportState.None, SliderImportState.Native, SliderImportState.Compensated })
+        foreach (var mode in new[] { "retained", "follow", "drawn" })
+        {
+            var source = new ProjectDifficulty { Name = "Part", Document = original.DeepClone() };
+            var slider = source.Document.ImportedSliders.Single();
+            if (mode == "follow") slider.DropletMode = SliderDropletMode.FollowMap;
+            if (mode == "drawn") slider.PreserveNativeGeometry = true;
+            var target = Difficulty("Merged", 500, 1, 40);
+            target.Document.SliderImportState = state;
+            target.Document.DerandomizeFSliderDroplets = true;
+            var project = new BeatmapProject { Difficulties = [source, target] };
+            CollaborationReference[] refs = [new(Guid.NewGuid(), source.Id, 0, 5500)];
+            target.Document = Synchronize(project, target.Id, refs);
+            var repeated = Synchronize(project, target.Id, refs);
+            Check(repeated.ContentEquals(target.Document), "Repeated Legacy sync changed the copied path or mode.");
+            var history = new EditorHistory(ProjectSerializer.Read(ProjectSerializer.Serialize(repeated)));
+            history.Begin("Place fruit");
+            history.Document.Fruits.Add(new() { TimeMs = 5600, X = 300 });
+            var refresh = history.RefreshLegacyDroplets();
+            Check(refresh.Success, string.Join("; ", refresh.Diagnostics));
+            history.Commit();
+            var written = OsuBeatmapWriter.Serialize(history.Document).ReadBack.ImportedSliders.Single();
+            Check(written.ControlPoints.SequenceEqual(slider.ControlPoints) && written.PixelLength == slider.PixelLength
+                && written.SpanCount == slider.SpanCount && written.PathType == slider.PathType,
+                $"A target edit reapplied the target droplet mode to {mode} Legacy geometry in {state}.");
+            history.Undo();
+            Check(history.Document.ContentEquals(repeated), "Undo changed the synchronized Legacy slider.");
+        }
+    }
+
+    private static void MixedDropletModes()
+    {
+        static ProjectDifficulty Part(string name, int start, bool derandomize)
+        {
+            var map = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\n"
+                + "SliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n"
+                + string.Concat(Enumerable.Range(0, 4).Select(i => $"256,64,{start + 1000 + i * 1800},2,0,L|256:264,1,200\n")));
+            map.DurationMs = 30000;
+            map.SliderImportState = SliderImportState.Native;
+            map.DerandomizeFSliderDroplets = derandomize;
+            map.ImportedSliders[1].DropletMode = SliderDropletMode.FollowMap;
+            map.ImportedSliders[2].DropletMode = SliderDropletMode.Randomize;
+            map.ImportedSliders[3].DropletMode = SliderDropletMode.Derandomize;
+            var track = new CurveTrack { Kind = CurveKind.Linear, DropletMode = SliderDropletMode.FollowMap };
+            track.Nodes.AddRange([new() { TimeMs = start + 8200, X = 256 }, new() { TimeMs = start + 9200, X = 256 }]);
+            map.Tracks.Add(track);
+            var refresh = SliderRepresentationEditing.RefreshLegacyDroplets(map);
+            Check(refresh.Success, string.Join("; ", refresh.Diagnostics));
+            return new() { Name = name, Document = map };
+        }
+
+        foreach (bool derandomize in new[] { false, true })
+        foreach (bool hardRock in new[] { false, true })
+        {
+            var first = Part("First", 0, !derandomize);
+            var second = Part("Second", 10000, derandomize);
+            var target = Part("Target", 20000, !derandomize);
+            target.Document.DerandomizeDropletsForHardRock = hardRock;
+            var project = new BeatmapProject { Difficulties = [first, second, target] };
+            CollaborationReference[] refs = [new(Guid.NewGuid(), first.Id, 0, 10000), new(Guid.NewGuid(), second.Id, 10000, 20000)];
+            var cache = new OsuWriteCache();
+            MapDocument Sync() => CollaborationMapping.Synchronize(project, target.Id, refs, outputCache: cache,
+                synchronizeObjectHitsounds: !hardRock).Document;
+            target.Document = Sync();
+            var output = OsuBeatmapWriter.Serialize(target.Document);
+            Check(output.ObjectSequenceMatches && output.ReadBack.ImportedSliders.Count == 15, "Mixed slider export sequence");
+            foreach (var slider in output.ReadBack.ImportedSliders)
+            {
+                double local = slider.TimeMs % 10000;
+                bool followsDerandomize = slider.TimeMs is >= 10000 and < 20000 ? derandomize : !derandomize;
+                bool compensated = local == 6400 || (local is 2800 or 8200 && followsDerandomize);
+                var tiny = (hardRock ? output.PlayableHardRockObjects : output.PlayableObjects)
+                    .Where(o => o.SourceId == slider.Id && o.Kind == CatchObjectKind.TinyDroplet).ToArray();
+                Check(tiny.Length > 0 && tiny.All(o => Math.Abs(o.X - 256) <= 1) == compensated,
+                    $"Wrong tiny droplet positions immediately after sync at {slider.TimeMs} (HR={hardRock}).");
+                if (local == 1000 || local == 4600 || local == 2800 && !compensated)
+                    Check(slider.PathType == 'L' && slider.Y == 64 && slider.PixelLength == 200 && slider.ControlPoints.Count == 2,
+                        "A mixed-mode sync changed a native Legacy path.");
+            }
+            Check(Sync().ContentEquals(target.Document), "Repeated sync changed mixed droplet compensation.");
+        }
     }
 
     private static void CustomSamples()

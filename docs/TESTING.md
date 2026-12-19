@@ -740,7 +740,8 @@ FA decision threshold. Uncertain suspected maps still require a source choice.
 
 `Formats.Tests --slider-import-policy-check` checks ordinary import modes, confirmed
 compensation, source detection with head/tail-only sliders excluded from its denominator,
-curved nonmatching evidence, one to three traversals, repeated refreshes, conversion, mode toggles,
+curved nonmatching evidence, retained L/B/P/C paths in mixed selections and after
+banana shower edits, one to three traversals, repeated refreshes, conversion, mode toggles,
 project persistence and undo against exported playback. `App.Tests --slider-batch-check`
 checks localized source confirmation, Global import defaults, Ctrl+D, conversion,
 cancellation, original Catch path display and existing-workspace isolation.
@@ -773,11 +774,16 @@ strict overlap validation, complete slider/spinner section containment, optional
 start-time ownership across adjacent sections, exclusion
 reports, per-object SV across different BPM/base SV, section sample transitions
 without source SV-only lines, and optional same-position target hitsound
-preservation. Repeated synchronization and moved/deleted source red points check
+preservation. Legacy path tests cover opposite difficulty defaults, blank targets
+without an import policy, repeated sync, project reload and unrelated edits.
+Mixed-mode tests check NM and HR tiny droplet positions on immediate export,
+including sliders after the synchronized sections.
+Repeated synchronization and moved/deleted source red points check
 that section replacement never accumulates timing lines.
 `App.Tests --collaboration-check` checks the dockable panel, active-difficulty
 configuration, reverse references, osu! timestamps, integer milliseconds,
-clipboard input, manual synchronization, resync from the exclusion report and
+clipboard input, CSV round trips, invalid imports, undo and redo,
+manual synchronization, resync from the exclusion report and
 automatic AiMod refresh after sync.
 It also checks grouped incoming ranges, reverse synchronization, cleanup and lock
 undo, saved locks and 30% pink overlays confined to the canvas playfield. The

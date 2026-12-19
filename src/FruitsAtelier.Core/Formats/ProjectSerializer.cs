@@ -95,6 +95,12 @@ public static partial class ProjectSerializer
                 document.StoryboardAudio[pair.Key] = pair.Value with { SourcePath = OsuBeatmapReader.ResolveResource(projectPath, pair.Value.SourcePath) };
         }
         OsuBeatmapReader.Validate(document);
+        // Older imports could display the source while exporting a fitted copy. A recovered track alone is still valid.
+        foreach (var slider in document.ImportedSliders)
+            if (slider.KeepsImportedGeometry(document) && slider.ProcessedSliderVelocityMultiplier is not null
+                && slider.RandomizationTrack is { DropletMode: SliderDropletMode.FollowMap, DropletRandomization.Adjustments.Count: 0 }
+                && slider.RandomizationSource is { DropletMode: null, PreserveNativeGeometry: false } source)
+                slider.RestoreSourceGeometry(source);
         return document;
     }
 

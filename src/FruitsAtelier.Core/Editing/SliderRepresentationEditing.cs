@@ -17,9 +17,8 @@ public static class SliderRepresentationEditing
             || before.RandomizeDropletStrength != after.RandomizeDropletStrength
             || before.RandomizeDropletSeed != after.RandomizeDropletSeed
             || before.EnableSliderBpmMultiplier != after.EnableSliderBpmMultiplier;
-        bool managed = after.DerandomizeFSliderDroplets || after.DerandomizeDropletsForHardRock
-            || after.RandomizeDropletStrength != 20 || after.RandomizeDropletSeed != 1337
-            || after.ImportedSliders.Any(s => s.RandomizationSource is not null || s.DropletMode is not null);
+        bool mapEffect = after.DerandomizeFSliderDroplets || after.DerandomizeDropletsForHardRock
+            || after.RandomizeDropletStrength != 20 || after.RandomizeDropletSeed != 1337;
         var oldSliders = before.ImportedSliders.ToDictionary(s => s.Id);
         if (after.ImportedSliders.Any(s => s.DropletMode != (oldSliders.TryGetValue(s.Id, out var old) ? old.DropletMode : null))) return true;
         if (after.ImportedSliders.Any(s => s.SliderVelocityMultiplier is not null
@@ -31,7 +30,9 @@ public static class SliderRepresentationEditing
         if (after.Tracks.Any(t => t.StreamSnapDivisor is null && t.Nodes.Count > 0
             && (fixedHeads.Contains(t.Nodes[0].TimeMs) || fixedHeads.Contains(Math.Truncate(t.Nodes[0].TimeMs)))
             && (!oldTracks.TryGetValue(t.Id, out var old) || !t.ContentEquals(old)))) return true;
-        if (!managed) return false;
+        if (!before.DerandomizeFSliderDroplets && after.DerandomizeFSliderDroplets) return true;
+        if (!after.ImportedSliders.Any(s => !s.KeepsImportedGeometry(after)
+            && (mapEffect || s.RandomizationSource is not null || s.DropletMode is not null))) return false;
         if (settingsChanged || before.SliderTickRate != after.SliderTickRate
             || before.LegacySliderTicks != after.LegacySliderTicks || before.BeatLengthMs != after.BeatLengthMs
             || before.TimingOffsetMs != after.TimingOffsetMs || before.CircleSize != after.CircleSize
@@ -47,6 +48,27 @@ public static class SliderRepresentationEditing
 
     public static SliderRepresentationResult RefreshLegacyDroplets(MapDocument document, bool compensateTinyDroplets = true,
         MapDocument? previous = null, OsuWriteCache? cache = null)
+        => RefreshLegacyDroplets(document, compensateTinyDroplets, previous, cache, null);
+
+    private static bool UsesNativeRandomization(ImportedSlider slider, MapDocument document)
+        => (slider.DropletMode is null ? !document.DerandomizeFSliderDroplets : slider.RandomizesDroplets(document))
+            && document.RandomizeDropletStrength == 20 && document.RandomizeDropletSeed == 1337
+            && (slider.RandomizationTrack?.DropletRandomization?.Adjustments.Count ?? 0) == 0;
+
+    internal static SliderRepresentationResult RefreshMergedLegacyDroplets(MapDocument document, bool compensateTinyDroplets,
+        OsuWriteCache? cache)
+    {
+        bool NeedsRefresh(ImportedSlider slider)
+            => (slider.DropletMode is not null || slider.PreserveNativeGeometry)
+                && (slider.RandomizationSource is not null || !UsesNativeRandomization(slider, document));
+
+        return document.ImportedSliders.Any(NeedsRefresh)
+            ? RefreshLegacyDroplets(document, compensateTinyDroplets, null, cache, NeedsRefresh)
+            : new(true, []);
+    }
+
+    private static SliderRepresentationResult RefreshLegacyDroplets(MapDocument document, bool compensateTinyDroplets,
+        MapDocument? previous, OsuWriteCache? cache, Predicate<ImportedSlider>? include)
     {
         try
         {
@@ -55,31 +77,23 @@ public static class SliderRepresentationEditing
                 && document.RandomizeDropletStrength == 20 && document.RandomizeDropletSeed == 1337
                 && document.ImportedSliders.All(s => s.RandomizationSource is null && s.DropletMode is null)) return new(true, []);
             var candidate = document.DeepClone();
-            var nativeIds = candidate.ImportedSliders.Where(s => s.PreserveNativeGeometry
-                && (s.DropletMode is null ? !document.DerandomizeFSliderDroplets : s.RandomizesDroplets(document))
-                && document.RandomizeDropletStrength == 20 && document.RandomizeDropletSeed == 1337
-                && (s.RandomizationTrack?.DropletRandomization?.Adjustments.Count ?? 0) == 0).Select(s => s.Id).ToHashSet();
-            foreach (var slider in candidate.ImportedSliders.Where(s => nativeIds.Contains(s.Id)))
+            if (previous is { DerandomizeFSliderDroplets: false } && document.DerandomizeFSliderDroplets)
+                foreach (var slider in candidate.ImportedSliders.Where(s => s.KeepsImportedGeometry(document)))
+                    slider.DropletMode = SliderDropletMode.FollowMap;
+            var managed = candidate.ImportedSliders.Where(s => !s.KeepsImportedGeometry(document) && (include is null || include(s))).ToArray();
+            // Converted FSliders assign the mode after capturing generated output, which still needs its track.
+            var nativeIds = managed.Where(s => (s.PreserveNativeGeometry
+                    || document.SliderImportState is SliderImportState.Native or SliderImportState.Compensated
+                        && (s.RandomizationSource ?? s).DropletMode is not null)
+                && UsesNativeRandomization(s, document)).Select(s => s.Id).ToHashSet();
+            foreach (var slider in managed.Where(s => nativeIds.Contains(s.Id)))
             {
                 // Native randomization operates directly on the authored osu! path.
                 if (slider.RandomizationSource is not { } source) continue;
-                slider.X = source.X; slider.Y = source.Y; slider.PathType = source.PathType;
-                slider.PixelLength = source.PixelLength;
-                slider.ControlPoints.Clear(); slider.ControlPoints.AddRange(source.ControlPoints);
-                if (slider.OriginalLine is { } line)
-                {
-                    static string N(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-                    var fields = line.Split(',');
-                    fields[0] = N(slider.X); fields[1] = N(slider.Y);
-                    fields[5] = slider.PathType + string.Concat(slider.ControlPoints.Skip(1).Select(p => "|" + N(p.X) + ":" + N(p.GeometryY)));
-                    fields[7] = N(slider.PixelLength);
-                    slider.OriginalLine = string.Join(',', fields);
-                }
-                slider.SliderVelocityMultiplier ??= slider.RandomizationBaseVelocity;
-                slider.ProcessedSliderVelocityMultiplier = null;
+                slider.RestoreSourceGeometry(source);
                 slider.RandomizationSource = null; slider.RandomizationTrack = null; slider.RandomizationBaseVelocity = null;
             }
-            var sources = candidate.ImportedSliders.Where(s => !nativeIds.Contains(s.Id)).ToArray();
+            var sources = managed.Where(s => !nativeIds.Contains(s.Id)).ToArray();
             var timingLookup = new TimingMap.Lookup(document);
             var previousLookup = previous is null ? null : new TimingMap.Lookup(previous);
             var previousSliders = previous?.ImportedSliders.ToDictionary(s => s.Id);
@@ -196,6 +210,7 @@ public static class SliderRepresentationEditing
                 slider.SliderVelocityMultiplier = source.SliderVelocityMultiplier;
                 slider.RandomizationSource = (source.RandomizationSource ?? source).DeepClone();
                 slider.RandomizationTrack = baselineTracks[source.Id];
+                slider.RandomizationTrack.OriginalLine = slider.OriginalLine;
                 slider.RandomizationBaseVelocity = initialVelocities[source.Id];
                 candidate.ImportedSliders.Add(slider);
             }

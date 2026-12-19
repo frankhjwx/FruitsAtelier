@@ -70,6 +70,7 @@ internal static class CollaborationMappingUiTests
                 Check(ui.Canvas.Texts.Count(t => t.Value == "C") >= 1 && ui.Canvas.Texts.Count(t => t.Value == "D") >= 1, "Reverse graph updates after restart");
                 Console.WriteLine("PASS Collab Mapping UI " + locale);
                 BookmarkSections();
+                CsvSections();
                 ExclusionReport();
                 ObjectSoundsOption();
                 AimodAfterSync();
@@ -200,6 +201,70 @@ internal static class CollaborationMappingUiTests
         ui.Click(second.X + 10, second.Y + 50); ui.Key('A', ctrl: true); ui.Type("499"); ui.Key(13);
         Check(ui.View.Document.CollaborationReferences![1].StartMs == 500, "Empty sections reject overlap in the UI"); ui.Key(27);
     }
+    private static void CsvSections()
+    {
+        var source = Difficulty("雨, \"Rain\"", 250); var target = Difficulty("Merged", 1250);
+        var other = Difficulty("Hard", 500);
+        target.Document.CollaborationReferences = [new(Guid.NewGuid(), source.Id, 0, 12521), new(Guid.NewGuid(), Guid.Empty, 12521, 84771)];
+        var ui = new Ui();
+        ui.View.LoadProject(new() { Difficulties = [target, source, other, Difficulty("Twin", 300), Difficulty("Twin", 400)] });
+        ui.View.ShowCollaborationPanel(); ui.Resize(980, 620);
+        var original = ui.View.Document.DeepClone();
+        string directory = Directory.CreateDirectory("artifacts/tests/collaboration").FullName;
+        string path = Path.Combine(directory, Guid.NewGuid() + ".csv");
+        string export = L.Get("collab.exportCsv"), import = L.Get("collab.importCsv");
+        ui.View.RequestCollaborationCsv = (title, filename, answer) =>
+        {
+            Check(title == (filename is null ? import : export) && filename is null or "Merged.csv", "CSV picker mode and filename");
+            answer(path);
+        };
+        try
+        {
+            ui.ClickText(export);
+            Check(File.ReadAllLines(path).SequenceEqual(["\"雨, \"\"Rain\"\"\",00:00:000,00:12:521", ",00:12:521,01:24:771"]),
+                "Export preserves Unicode, escapes quoted names and leaves unassigned sources blank");
+            ui.ClickText(import);
+            Check(ui.View.StatusMessage == L.Get("collab.csvImported", 2) && ui.View.Document.ContentEquals(original) && !ui.View.IsDirty,
+                "Reimport preserves section identities and clean state");
+
+            File.WriteAllText(path, "diffname,startTime,endTime\nhard,0,12521\n,00:12:521,26000\nHard,26000,30000\n");
+            ui.ClickText(import);
+            var imported = ui.View.Document.DeepClone();
+            var rows = imported.CollaborationReferences!;
+            Check(rows.Count == 3 && rows[0].Id == original.CollaborationReferences![0].Id && rows[0].DifficultyId == other.Id
+                && rows[1] is { StartMs: 12521, EndMs: 26000 } && rows[1].DifficultyId == Guid.Empty && rows[2].DifficultyId == other.Id,
+                "Import accepts a header, mixed timestamp forms and repeated sources");
+            Check(ui.View.IsDirty && !ui.View.CollaborationBusy && imported.Fruits.Single().Id == original.Fruits.Single().Id,
+                "Import replaces references without synchronizing objects");
+            ui.Key('Z', ctrl: true); Check(ui.View.Document.ContentEquals(original) && !ui.View.IsDirty, "CSV import is one undo step");
+            foreach (string invalid in new[] { "", "diffname,startTime,endTime", "Hard,0", "Hard,0,1,2", "\"Hard,0,1", "Hard,1.5,2",
+                "Hard,100,100", "Hard,0,100\n,99,200", "Hard,\"0\n\",100", "Merged,0,100", "Twin,0,100",
+                string.Join('\n', Enumerable.Range(0, 257).Select(i => $",{i},{i + 1}")) })
+            {
+                File.WriteAllText(path, invalid);
+                ui.ClickText(import);
+                Check(ui.View.Document.ContentEquals(original) && !ui.View.IsDirty, "Invalid CSV leaves all sections intact");
+            }
+            File.WriteAllText(path, "Hard,0,100\n\nUnknown,100,200");
+            ui.ClickText(import);
+            Check(ui.View.StatusMessage == L.Get("collab.csvSource", 3, "Unknown") && ui.View.Document.ContentEquals(original),
+                "Missing sources report the physical line without applying earlier rows");
+            ui.View.RequestCollaborationCsv = (_, _, answer) => answer(null);
+            ui.ClickText(import);
+            ui.Key('Y', ctrl: true); Check(ui.View.Document.ContentEquals(imported), "Invalid and cancelled imports preserve redo");
+
+            ui.View.SwitchDifficulty(1); ui.Paint();
+            int requests = 0;
+            ui.View.RequestCollaborationCsv = (_, _, answer) => { requests++; answer(path); };
+            ui.ClickText(export); Check(requests == 0, "Empty list disables CSV export");
+            File.WriteAllText(path, ",0,500\n,500,1000");
+            ui.ClickText(import);
+            Check(ui.View.Document.CollaborationReferences is { Count: 2 } unassigned && unassigned.All(r => r.DifficultyId == Guid.Empty),
+                "An empty list can import unassigned sections");
+        }
+        finally { File.Delete(path); }
+    }
+
     private static void ResourceUndo()
     {
         string root = Path.GetFullPath(Path.Combine("artifacts/tests/collaboration", "ui-resources-" + Guid.NewGuid().ToString("N")));

@@ -6,6 +6,8 @@ internal static class SliderImportPolicyTests
     {
         SliderImportDetectionTests.Run();
         MixedCompensatedImport();
+        KeepLegacyGeometry();
+        RestorePreviouslyProcessedImports();
         foreach (bool derandomize in new[] { false, true })
         {
             var map = Native();
@@ -16,15 +18,22 @@ internal static class SliderImportPolicyTests
             var initialized = SliderImportEditing.Initialize(map, false);
             Check(initialized.Success, string.Join("; ", initialized.Diagnostics));
             var imported = OsuBeatmapWriter.Serialize(map);
-            if (!derandomize) Equivalent(original.PlayableObjects, imported.PlayableObjects, 0);
-            else Check(imported.PlayableObjects.Where(o => o.Kind == CatchObjectKind.TinyDroplet)
-                .All(o => Math.Abs(o.X - 256) <= 1), "Native derandomized import did not follow the source path.");
+            Equivalent(original.PlayableObjects, imported.PlayableObjects, 0);
             var before = map.DeepClone();
             var result = SliderImportEditing.ConvertFollowingMap(map, map.ImportedSliders.Select(s => s.Id).ToArray());
             Check(result.Tracks.Count == 1 && result.Failures.Count == 0, "Native conversion failed.");
             Check(map.Tracks[0].RandomizesDroplets(map) == !derandomize, "Converted mode disagrees with the map.");
-            Equivalent(imported.PlayableObjects, OsuBeatmapWriter.Serialize(map).PlayableObjects, 1);
+            var converted = OsuBeatmapWriter.Serialize(map);
+            if (!derandomize) Equivalent(imported.PlayableObjects, converted.PlayableObjects, 1);
+            else Check(converted.PlayableObjects.Where(o => o.Kind == CatchObjectKind.TinyDroplet)
+                .All(o => Math.Abs(o.X - 256) <= 1), "Derandomized FSlider did not follow the source path.");
             Check(ProjectSerializer.Read(ProjectSerializer.Serialize(before)).ContentEquals(before), "Import state/baseline lost in persistence.");
+            Check(SliderRepresentationEditing.ConvertToLegacy(map, map.Tracks.Single().Id).Success,
+                "Could not convert an imported FSlider back to Legacy.");
+            map.DerandomizeFSliderDroplets = false;
+            Check(SliderRepresentationEditing.RefreshLegacyDroplets(map).Success
+                && map.ImportedSliders.Single().RandomizationTrack is not null,
+                "Native randomization discarded the converted FSlider baseline.");
         }
 
         foreach (int spans in new[] { 1, 2, 3 })
@@ -76,6 +85,98 @@ internal static class SliderImportPolicyTests
                 "Legacy refresh replaced the slider's explicit mode with the map mode.");
             Equivalent(imported.PlayableObjects, OsuBeatmapWriter.Serialize(history.Document).PlayableObjects, 4);
             Console.WriteLine($"PASS compensated import, refresh and modes: spans={spans}, curved={curved}");
+        }
+    }
+
+    private static void KeepLegacyGeometry()
+    {
+        const string text = "osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\nSliderTickRate:1\n"
+            + "[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n"
+            + "256,64,1000,2,0,L|256:344,1,280\n"
+            + "64,260,3000,6,2,B|130:20|130:20|240:350|340:35,2,503.125,2|4|8,1:2|2:3|3:1,1:2:3:60:slide.wav\n"
+            + "200,95,8000,2,0,P|260:150|334:90,1,210\n"
+            + "84,61,10000,2,0,C|170:160|340:64,1,256\n";
+        foreach (bool compensated in new[] { false, true })
+        foreach (bool mapDefault in new[] { false, true })
+        {
+            var map = OsuBeatmapReader.Read(text);
+            var lines = map.ImportedSliders.Select(s => s.OriginalLine).ToArray();
+            map.DerandomizeFSliderDroplets = mapDefault;
+            map.SliderImportState = SliderImportState.Pending;
+            Check(SliderImportEditing.Initialize(map, compensated).Success, "Legacy import failed.");
+            var history = new EditorHistory(ProjectSerializer.Read(ProjectSerializer.Serialize(map)));
+            var cache = new OsuWriteCache();
+            string?[] Export()
+            {
+                var output = OsuBeatmapWriter.Serialize(history.Document, cache: cache);
+                Check(output.Text == OsuBeatmapWriter.Serialize(history.Document).Text, "Cached Legacy output diverged.");
+                return output.ReadBack.ImportedSliders.Select(s => s.OriginalLine).ToArray();
+            }
+            Check(Export().SequenceEqual(lines), "Import or reload changed Legacy geometry.");
+            history.Begin("Add banana shower");
+            history.Document.BananaShowers.Add(new() { TimeMs = 0, EndTimeMs = 700 });
+            Check(!history.TransactionNeedsLegacyDropletRefresh, "Unrelated edits scheduled Legacy fitting.");
+            history.Commit();
+            Check(Export().SequenceEqual(lines), "Earlier RNG changes rewrote retained paths.");
+            history.Begin("Derandomize first slider");
+            history.Document.ImportedSliders[0].DropletMode = SliderDropletMode.Derandomize;
+            var result = history.RefreshLegacyDroplets();
+            Check(result.Success, string.Join("; ", result.Diagnostics));
+            history.Commit();
+            var processed = Export();
+            Check(processed[0] != lines[0] && processed.Skip(1).SequenceEqual(lines.Skip(1)),
+                "Explicit derandomization must affect only the chosen Legacy slider.");
+            history.Begin("Delete banana shower");
+            history.Document.BananaShowers.Clear();
+            result = history.RefreshLegacyDroplets();
+            Check(result.Success, string.Join("; ", result.Diagnostics));
+            history.Commit();
+            Check(Export().Skip(1).SequenceEqual(lines.Skip(1)), "Managed refresh changed an untouched neighbour.");
+            history.Undo(); Check(Export().SequenceEqual(processed), "Undo changed the retained paths.");
+            history.Undo(); Check(Export().SequenceEqual(lines), "Undo failed to restore the original slider.");
+            history.Redo(); Check(Export().SequenceEqual(processed), "Redo changed the prepared slider.");
+        }
+    }
+
+    private static void RestorePreviouslyProcessedImports()
+    {
+        var map = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\n"
+            + "SliderTickRate:1\n[TimingPoints]\n0,500\n[HitObjects]\n100,64,1000,2,0,P|230:300|400:80,2,460\n");
+        var original = map.ImportedSliders.Single();
+        map.SliderImportState = SliderImportState.Pending;
+        map.DerandomizeFSliderDroplets = true;
+        var prepared = SliderRepresentationEditing.RefreshLegacyDroplets(map);
+        Check(prepared.Success, string.Join("; ", prepared.Diagnostics));
+        var processed = map.ImportedSliders.Single();
+        Check(processed.RandomizationSource is not null && !processed.ControlPoints.SequenceEqual(original.ControlPoints),
+            "Fixture must contain both the imported and the implicitly processed path.");
+        ObjectFlags.SetNewCombo(map, processed.Id, true);
+        foreach (var state in new[] { SliderImportState.Native, SliderImportState.Compensated })
+        {
+            map.SliderImportState = state;
+            var saved = ProjectSerializer.Serialize(map);
+            var restored = ProjectSerializer.Read(saved);
+            var slider = restored.ImportedSliders.Single();
+            Check(slider.ProcessedSliderVelocityMultiplier is null && slider.RandomizationTrack is not null
+                && slider.SliderVelocityMultiplier == processed.SliderVelocityMultiplier, "Restoring geometry lost the conversion baseline or authored SV.");
+            var output = OsuBeatmapWriter.Serialize(restored).ReadBack;
+            var exported = output.ImportedSliders.Single();
+            Check(exported.ControlPoints.SequenceEqual(original.ControlPoints) && exported.PathType == original.PathType
+                && exported.PixelLength == original.PixelLength && exported.SpanCount == original.SpanCount
+                && ObjectFlags.NewCombo(output, exported.Id), "Restoring imported geometry must preserve later combo edits.");
+            Check(ProjectSerializer.Read(ProjectSerializer.Serialize(restored)).ContentEquals(restored),
+                "Restored geometry was not stable across saves.");
+            var adjusted = map.DeepClone();
+            adjusted.ImportedSliders.Single().RandomizationTrack!.DropletRandomization!.Adjustments.Add(new(.5, 3));
+            Check(ProjectSerializer.Read(ProjectSerializer.Serialize(adjusted)).ContentEquals(adjusted),
+                "Opening a slider with manual droplet adjustments replaced its path.");
+            foreach (var mode in Enum.GetValues<SliderDropletMode>())
+            {
+                var explicitMap = map.DeepClone();
+                explicitMap.ImportedSliders.Single().DropletMode = mode;
+                Check(ProjectSerializer.Read(ProjectSerializer.Serialize(explicitMap)).ContentEquals(explicitMap),
+                    "Opening an explicitly processed Legacy slider replaced its path.");
+            }
         }
     }
 

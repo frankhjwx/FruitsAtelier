@@ -5,6 +5,8 @@ namespace FruitsAtelier.Core;
 
 public static class CollaborationMapping
 {
+    public const int MaxReferences = 256;
+
     public sealed record ExcludedObject(Guid DifficultyId, Guid ObjectId, bool Spinner, double StartMs, double EndMs,
         double SectionStartMs, double SectionEndMs);
     public sealed record Result(MapDocument Document, HitsoundResourcePlan Resources, IReadOnlyList<ExcludedObject> ExcludedObjects);
@@ -113,7 +115,14 @@ public static class CollaborationMapping
             }
             foreach (var slider in source.ImportedSliders.Where(s => selected.Contains(s.Id)))
             {
+                // A blank older target has no import policy to protect these paths on subsequent edits.
+                if (result.SliderImportState == SliderImportState.None
+                    && source.SliderImportState is SliderImportState.Native or SliderImportState.Compensated)
+                    result.SliderImportState = SliderImportState.Native;
                 var copy = slider.DeepClone(); copy.Id = Remap(copy.Id);
+                // A later edit in the target must not resolve the source's Follow map against a different default.
+                if (slider.DropletMode == SliderDropletMode.FollowMap || slider.DropletMode is null && slider.PreserveNativeGeometry)
+                    copy.DropletMode = source.DerandomizeFSliderDroplets ? SliderDropletMode.Derandomize : SliderDropletMode.Randomize;
                 if (copy.RandomizationSource is { } baseline) baseline.Id = copy.Id;
                 if (copy.RandomizationTrack is { } track) RemapTrack(track, Remap);
                 if (!synchronizeObjectHitsounds)
@@ -139,7 +148,10 @@ public static class CollaborationMapping
         }
         var ordered = result.TimingPoints.OrderBy(p => p.TimeMs).ThenBy(p => p.SourceOrder).ToArray();
         result.TimingPoints.Clear(); result.TimingPoints.AddRange(ordered);
-        var merged = OsuBeatmapWriter.Serialize(result, compensateTinyDroplets, outputCache);
+        // Earlier sections advance the random sequence for both copied sliders and later target sliders.
+        var refresh = SliderRepresentationEditing.RefreshMergedLegacyDroplets(result, compensateTinyDroplets, outputCache);
+        if (!refresh.Success) throw new InvalidDataException(string.Join(Environment.NewLine, refresh.Diagnostics));
+        var merged = refresh.ValidatedOutput ?? OsuBeatmapWriter.Serialize(result, compensateTinyDroplets, outputCache);
         if (!synchronizeObjectHitsounds)
         {
             PreserveTargetHitsounds(target, result, merged.PlayableObjects, origins.Keys.ToHashSet(), compensateTinyDroplets);

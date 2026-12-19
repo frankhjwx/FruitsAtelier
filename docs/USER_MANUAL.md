@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.6.1
+User Manual | Version 1.6.2
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.6.1. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.6.2. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -703,7 +703,13 @@ Unlock droplet selection from the Lock Notes flyout when required. Select the pa
 
 When several difficulties prompt you to confirm whether Fruits Atelier or Derandomizer exported them, check **Use this answer for all remaining source questions in this import** and choose **Yes** or **No**. Leave it unchecked to answer one difficulty at a time.
 
-Use explicit conversion when an FSlider is needed. Import questions can recover compensated paths where representable, retaining unsupported Legacy geometry. Global import defaults and preferred new-slider mode are remembered separately from existing project data. Old project output remains retained until an edit rebuilds it. Preview NM/HR after changing representation, timing or policy.
+Choose **Keep Legacy Sliders** to preserve slider art. Slider Inspector shows
+**Unchanged** for these paths. Confirming the source or editing other objects
+keeps their original control points and length on export. To derandomize only
+specific sliders, select them and choose **Derandomize** in Slider Inspector.
+Switching the current difficulty from **Randomize** to **Derandomize** includes
+all unchanged Legacy Sliders. Use **Processed slider** in the osu! canvas
+to inspect the path that will be exported.
 
 ## Snapping and spacing
 
@@ -1015,11 +1021,15 @@ Open **Layout → Collab Mapping** in the receiving difficulty. All referenced d
 
 Generate sections from bookmarks creates unassigned ranges from zero through the final timeline position. Assign sources before syncing. Removing a reference leaves already merged objects in place.
 
+Use **Export CSV…** to share the section list. Each row contains `diffname,startTime,endTime`, for example `Rain,00:00:000,00:12:521`. Leave the name empty for an unassigned section. **Import CSV…** replaces the list in one undo step. Review the sections before syncing. See [Collab Mapping](EDITOR_UI.md#collab-mapping) for CSV formatting and name matching.
+
 ### Sync references
 
 **Sync references** reads current source documents, including unsaved edits, and replaces target objects in assigned sections. Sources are not synchronized recursively. Enable **Sync object hitsounds** to copy source sounds; disable it to retain matching target sounds at the same exported time/event kind. New unmatched events use target merged-timeline defaults.
 
 Sync uses actual source red points, BPM, meter and sample transitions. Earlier ranges include Start and exclude End. The final range includes End. An object may end exactly at a section boundary.
+
+Sync keeps untouched Legacy Slider paths and each slider's explicit droplet mode. **Follow map** uses the source difficulty's default. Sync recalculates compensation for the merged object order, so you can export immediately.
 
 If a bookmark falls just before a slider or spinner ends, enable **Include sliders and spinners that cross the end**. Sync copies the whole object from the section where it starts, without moving bookmarks or extending the section's timing. Check the next section for overlaps. The option is off by default each time you open a project.
 

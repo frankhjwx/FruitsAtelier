@@ -33,6 +33,13 @@ internal static class LegacyDropletModeTests
                 var targets = new[] { legacyId, track.Id };
                 Select(targets);
                 ui.View.ShowSliderInspector(); ui.Paint();
+                if (initialized)
+                {
+                    Select([legacyId]); ReachMode();
+                    Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("inspector.dropletMode", L.Get("ui.unchanged"))),
+                        "Retained imports must distinguish unchanged geometry from explicit Follow map.");
+                    Select(targets);
+                }
                 foreach (var mode in new[] { SliderDropletMode.Randomize, SliderDropletMode.Derandomize, SliderDropletMode.FollowMap })
                 {
                     var before = ui.View.Document.DeepClone();
@@ -77,6 +84,7 @@ internal static class LegacyDropletModeTests
                     ui.Paint();
                 }
                 bool IsModeLabel(string text) => Enum.GetValues<SliderDropletMode>().Select(m => L.Get("inspector.dropletMode", L.Get("droplet.mode." + m)))
+                    .Append(L.Get("inspector.dropletMode", L.Get("ui.unchanged")))
                     .Append(L.Get("inspector.dropletMode", L.Get("inspector.mixed"))).Contains(text);
                 void ReachMode()
                 {

@@ -153,6 +153,31 @@ public sealed class ImportedSlider
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SliderDropletMode? DropletMode { get; set; }
 
+    // Recovered tracks are conversion inputs. Only an explicit mode opts a retained import into processing.
+    public bool KeepsImportedGeometry(MapDocument document) => !PreserveNativeGeometry && DropletMode is null
+        && document.SliderImportState is SliderImportState.Native or SliderImportState.Compensated;
+
+    internal void RestoreSourceGeometry(ImportedSlider source)
+    {
+        X = source.X; Y = source.Y; PathType = source.PathType; PixelLength = source.PixelLength;
+        ControlPoints = source.ControlPoints.Share();
+        SyncGeometryLine();
+        SliderVelocityMultiplier ??= RandomizationBaseVelocity;
+        ProcessedSliderVelocityMultiplier = null;
+    }
+
+    internal void SyncGeometryLine()
+    {
+        if (OriginalLine is null) return;
+        static string N(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        var fields = OriginalLine.Split(',');
+        if (fields.Length < 8) throw new InvalidDataException(L.Get("core.reader.sliderFields"));
+        fields[0] = N(X); fields[1] = N(Y);
+        fields[5] = PathType + string.Concat(ControlPoints.Skip(1).Select(p => "|" + N(p.X) + ":" + N(p.GeometryY)));
+        fields[7] = N(PixelLength);
+        OriginalLine = string.Join(',', fields);
+    }
+
     public bool RandomizesDroplets(MapDocument document) => DropletMode switch
     {
         SliderDropletMode.Randomize => true,
