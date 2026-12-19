@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.6.1
+User Manual | Version 1.6.2
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.6.1. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.6.2. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 

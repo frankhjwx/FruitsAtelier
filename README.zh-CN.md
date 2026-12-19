@@ -8,7 +8,7 @@
 
 [官网](https://fruitsatelier.himiko.moe/) · [下载](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**当前版本：1.6.1**
+**当前版本：1.6.2**
 
 ![水果工坊的编辑画布、物件时间轴与 Catch 预览](assets/screenshots/twin-bloom.png)
 
@@ -31,6 +31,7 @@
 - **自动 NC**：将鼠标悬停在新连击按钮上，打开「配置 NC…」，按小节或拍数自动分组。选中物件后按 Q 可手动调整。
 - **Aspire 作图**：在「设置 → 实验性功能」中开启「Aspire 作图模式」，再点击 Catch 画布上的「Aspire」。可以绘制躲避通道，用水果填充手绘轮廓和图像蒙版，或为单个滑条设置 BPM 倍率。
 - **FSlider**：用控制点、贝塞尔控制柄或手绘模式绘制随时间变化的水平运动。可以添加折返，也可以将选中的多个 Legacy Slider 分别转换为独立的 FSlider，一次撤销整批转换。FSlider 导出为普通 osu! 滑条，工程中保留可编辑曲线。
+- **Collab Mapping**：用 CSV 文件分享分段安排。在目标难度中导入分段列表，核对时间范围后点击**同步引用**，从工程内的其他难度复制物件。
 - **流向吸附**：在「配置 DS…」中开启后，虚线会预示下一拍的走向。沿着指引放置水果，或让新画的 FSlider 顺势弯曲。按住 Alt 可暂停流向吸附。
 - **直接编辑水滴**：选择滑条内的单个水果或水滴，水平拖动或输入 X 坐标，并用网格吸附、距离吸附调整间距。
 - **随机化与去随机化**：针对 NM 或 HR 补偿 TinyDroplet 的随机偏移，也可自定义随机强度与种子。针对 HR 去随机化时，可切换两种预览检查结果。

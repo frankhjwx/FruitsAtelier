@@ -27,6 +27,7 @@ See [Editing Controls](EDITOR_UI.md) for shortcuts, selection, and control-point
 | `.catchdiff` | Workspace project manifest and separate difficulty documents; see [Workspace](WORKSPACE.md) |
 | `.faz` / `.fad` | Portable editable project / difficulty archives; see [Project archives](PROJECT_ARCHIVES.md) |
 | `.fpt` | Portable Pattern Gallery package |
+| `.csv` | Share section assignments and time ranges in [Collab Mapping](EDITOR_UI.md#collab-mapping) |
 | `.osk` | Import Catch skin images and configuration |
 
 Projects reference audio by path. Preserve the relative resource locations when moving a project. Exporting `.osu` quantizes times and path coordinates and reports read-back results; save the editor project to retain editable data.
