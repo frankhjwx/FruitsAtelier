@@ -777,7 +777,8 @@ preservation. Repeated synchronization and moved/deleted source red points check
 that section replacement never accumulates timing lines.
 `App.Tests --collaboration-check` checks the dockable panel, active-difficulty
 configuration, reverse references, osu! timestamps, integer milliseconds,
-clipboard input, manual synchronization, resync from the exclusion report and
+clipboard input, CSV round trips, invalid imports, undo and redo,
+manual synchronization, resync from the exclusion report and
 automatic AiMod refresh after sync.
 It also checks grouped incoming ranges, reverse synchronization, cleanup and lock
 undo, saved locks and 30% pink overlays confined to the canvas playfield. The

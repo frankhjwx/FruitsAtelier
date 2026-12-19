@@ -52,6 +52,8 @@ internal sealed partial class EditorWindow
             L.Get(video ? "media.video" : "media.background") + "\0" + (video ? "*.mp4;*.avi;*.flv;*.mov;*.wmv;*.m4v;*.mpg;*.mpeg;*.mkv;*.webm" : "*.jpg;*.jpeg;*.png;*.bmp") + "\0\0"));
         view.RequestSyncFile = answer => answer(MapFileDialog.Select(hwnd, false, L.Get("sync.chooseFile"), MapFileDialog.OsuFilter));
         view.RequestSyncAudio = answer => answer(MapFileDialog.Select(hwnd, false, L.Get("sync.chooseAudio"), MapFileDialog.AudioFilter));
+        view.RequestCollaborationCsv = (title, filename, answer) => FileOperation(() =>
+            answer(MapFileDialog.Select(hwnd, filename is not null, title, "CSV (*.csv)\0*.csv\0\0", filename, "csv")));
         view.RequestPausePlayback = () => audio.Pause();
         audio.Hitsounds = hitsounds;
         view.RequestAudioVolume = (song, hit) =>

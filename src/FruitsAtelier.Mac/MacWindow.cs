@@ -156,6 +156,8 @@ internal sealed partial class MacWindow : Window
             video ? ["*.mp4", "*.avi", "*.flv", "*.mov", "*.wmv", "*.m4v", "*.mpg", "*.mpeg", "*.mkv", "*.webm"] : ["*.jpg", "*.jpeg", "*.png", "*.bmp"])));
         View.RequestSyncFile = answer => RunFile(async () => answer(await Pick(L.Get("sync.chooseFile"), ["*.osu"])));
         View.RequestSyncAudio = answer => RunFile(async () => answer(await Pick(L.Get("sync.chooseAudio"), ["*.mp3", "*.ogg", "*.wav"])));
+        View.RequestCollaborationCsv = (title, filename, answer) => RunFile(async () =>
+            answer(filename is null ? await Pick(title, ["*.csv"]) : await SavePicker(title, "csv", filename)));
         View.CanReuseDifficultyAudio = path => audio.CanReuse(path);
         View.RequestPauseForDifficultyChange = () =>
         {

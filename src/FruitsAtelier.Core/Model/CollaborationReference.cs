@@ -35,7 +35,7 @@ public sealed partial class MapDocument
                 if (orderedRanges[i].StartMs < orderedRanges[i - 1].EndMs) throw new InvalidDataException(L.Get("collab.overlap"));
         if (CollaborationReferences is not { } references) return;
         var ordered = references.OrderBy(r => r?.StartMs).ToArray();
-        if (ordered.Length > 256 || ordered.Any(r => r is null || r.Id == Guid.Empty
+        if (ordered.Length > CollaborationMapping.MaxReferences || ordered.Any(r => r is null || r.Id == Guid.Empty
             || !double.IsFinite(r.StartMs) || !double.IsFinite(r.EndMs) || r.StartMs != Math.Truncate(r.StartMs)
             || r.EndMs != Math.Truncate(r.EndMs) || r.StartMs < 0 || r.EndMs > int.MaxValue || r.StartMs >= r.EndMs)
             || ordered.Select(r => r.Id).Distinct().Count() != ordered.Length)

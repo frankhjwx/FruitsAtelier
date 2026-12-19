@@ -5,6 +5,8 @@ namespace FruitsAtelier.Core;
 
 public static class CollaborationMapping
 {
+    public const int MaxReferences = 256;
+
     public sealed record ExcludedObject(Guid DifficultyId, Guid ObjectId, bool Spinner, double StartMs, double EndMs,
         double SectionStartMs, double SectionEndMs);
     public sealed record Result(MapDocument Document, HitsoundResourcePlan Resources, IReadOnlyList<ExcludedObject> ExcludedObjects);

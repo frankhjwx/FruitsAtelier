@@ -426,6 +426,17 @@ audio duration). Duplicate and endpoint bookmarks do not create empty sections;
 without bookmarks, one section covers the timeline. Generation is undoable.
 Choose each source manually before synchronizing the sections you want to copy.
 
+**Export CSV…** writes one UTF-8 row per section in panel order, without a
+header. The fields are `diffname,startTime,endTime`. An empty first field means
+**Unassigned**. Quote names that contain commas or double quotes and double
+each embedded quote. **Import CSV…** also accepts the field names as a header
+and whole milliseconds in either time column. Each nonempty name must match
+exactly one other difficulty in this project, ignoring case.
+
+Import validates all 1–256 sections before replacing the active difficulty's
+list in one undo step. Identical time ranges keep their section IDs. Use
+**Sync references** separately to copy objects.
+
 Inputs
 display osu! timestamps such as `01:24:771`; typed or pasted integer milliseconds
 such as `84771` are also accepted. Clipboard timestamps with an osu! object-list

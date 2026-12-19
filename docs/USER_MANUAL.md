@@ -1015,6 +1015,8 @@ Open **Layout → Collab Mapping** in the receiving difficulty. All referenced d
 
 Generate sections from bookmarks creates unassigned ranges from zero through the final timeline position. Assign sources before syncing. Removing a reference leaves already merged objects in place.
 
+Use **Export CSV…** to share the section list. Each row contains `diffname,startTime,endTime`, for example `Rain,00:00:000,00:12:521`. Leave the name empty for an unassigned section. **Import CSV…** replaces the list in one undo step. Review the sections before syncing. See [Collab Mapping](EDITOR_UI.md#collab-mapping) for CSV formatting and name matching.
+
 ### Sync references
 
 **Sync references** reads current source documents, including unsaved edits, and replaces target objects in assigned sections. Sources are not synchronized recursively. Enable **Sync object hitsounds** to copy source sounds; disable it to retain matching target sounds at the same exported time/event kind. New unmatched events use target merged-timeline defaults.
