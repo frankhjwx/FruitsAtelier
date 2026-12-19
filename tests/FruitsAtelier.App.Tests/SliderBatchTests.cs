@@ -55,11 +55,13 @@ internal static class SliderBatchTests
             Check(view.Document.DerandomizeFSliderDroplets == (source || global), "Import mode disagrees with source answer/global preference.");
             Check(view.Document.SliderImportState == (source ? SliderImportState.Compensated : SliderImportState.Native), "Source choice was not retained.");
             var prepared = view.Document.DeepClone();
-            if (source) Same(playback, OsuBeatmapWriter.Serialize(prepared).PlayableObjects);
+            Same(playback, OsuBeatmapWriter.Serialize(prepared).PlayableObjects);
             view.AnswerSliderImport(false); Wait();
             view.KeyDown(65, true, false); view.KeyDown(68, true, false); Wait();
             Check(view.Document.ImportedSliders.Count == 2 && view.Document.Tracks.Count == 0, "Ctrl+D must preserve Legacy representation.");
-            Check(view.Document.ImportedSliders.All(s => s.RandomizationTrack is not null || !view.Document.DerandomizeFSliderDroplets), "Clone lost processing baseline.");
+            Check(view.Document.ImportedSliders.All(s => (s.RandomizationTrack is not null) == source), "Clone changed the source recovery policy.");
+            Check(view.Document.ImportedSliders.Single(s => s.Id == prepared.ImportedSliders[0].Id).OriginalLine
+                == imported.ImportedSliders[0].OriginalLine, "Clone rewrote the original slider.");
             view.KeyDown(90, true, false); Wait();
             Check(view.Document.ContentEquals(prepared), "Clone undo lost source state.");
             view.KeyDown(89, true, false); Wait();
@@ -69,7 +71,7 @@ internal static class SliderBatchTests
             Check(view.Document.Tracks.Count == 1 && view.Document.ImportedSliders.Count == 0,
                 $"Batch conversion failed ({locale}, {size}, global={global}, compensated={source}).");
             Check(view.Document.Tracks[0].RandomizesDroplets(view.Document) == !(source || global), "Conversion used a second droplet policy.");
-            Same(OsuBeatmapWriter.Serialize(prepared).PlayableObjects, OsuBeatmapWriter.Serialize(view.Document).PlayableObjects);
+            if (source || !global) Same(playback, OsuBeatmapWriter.Serialize(view.Document).PlayableObjects);
             view.KeyDown(90, true, false); Check(view.Document.ContentEquals(prepared), "Conversion undo lost imported mode/baseline.");
             var saved = ProjectSerializer.ReadProject(ProjectSerializer.Serialize(view.CaptureProject()));
             view.LoadProject(saved); Render();
@@ -176,6 +178,9 @@ internal static class SliderBatchTests
                 Check(!view.SliderImportSourcePromptVisible && view.SliderImportPromptVisible, "Ordinary import asked about compensation.");
                 view.AnswerSliderImport(false);
                 var completed = view.CaptureProject();
+                string? originalLine = OsuBeatmapReader.ReadFile(source).ImportedSliders.Single().OriginalLine;
+                Check(OsuBeatmapWriter.Serialize(view.Document).ReadBack.ImportedSliders.Single().OriginalLine == originalLine,
+                    "Keeping an ordinary import changed its path.");
                 var old = WorkspaceProject.Create(Path.Combine(root, "existing-" + mode), oldProject, "");
                 var reopened = WorkspaceProject.Open(old.Directory);
                 view.LoadWorkspace(reopened); Render();
@@ -187,6 +192,14 @@ internal static class SliderBatchTests
                 view.LoadWorkspace(WorkspaceProject.Open(ready.Directory)); Render();
                 Check(!view.SliderImportPromptVisible && !view.SliderImportSourcePromptVisible && !view.SliderConversionBusy,
                     "Resolved import prompted again after workspace reload.");
+                var ui = new Ui(false);
+                ui.LoadDocument(view.Document.DeepClone());
+                ui.Key('2'); ui.ClickMap(500, 250);
+                Check(ui.View.Document.Fruits.Count == 1, "Circle placement failed: " + ui.View.StatusMessage);
+                Check(OsuBeatmapWriter.Serialize(ui.View.Document).ReadBack.ImportedSliders.Single().OriginalLine == originalLine,
+                    "Placing a circle changed a retained slider after workspace reload.");
+                ui.Key('Z', ctrl: true);
+                Check(ui.View.Document.ContentEquals(view.Document), "Circle undo changed the imported difficulty.");
                 var card = LibraryDatabase.ReadMetadata(source)!;
                 var cardSettings = new LibrarySettings { Workspace = Path.Combine(root, "card-" + mode), DerandomizeDroplets = mode };
                 view.LoadWorkspace(LibraryOperations.Open(card, cardSettings)); Wait();

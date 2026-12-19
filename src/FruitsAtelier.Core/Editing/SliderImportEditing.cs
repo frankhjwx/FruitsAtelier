@@ -76,22 +76,19 @@ public static class SliderImportEditing
 
     public static SliderRepresentationResult Initialize(MapDocument document, bool compensated, CancellationToken cancellation = default)
     {
-        var candidate = document.DeepClone();
+        cancellation.ThrowIfCancellationRequested();
         if (compensated)
         {
-            candidate.DerandomizeFSliderDroplets = true;
-            candidate.RandomizeNewSliders = false;
-            var source = candidate.DeepClone();
+            var source = document.DeepClone();
+            source.DerandomizeFSliderDroplets = true;
+            source.RandomizeNewSliders = false;
+            var candidate = source.DeepClone();
             var result = ImportedSliderEditing.ConvertPreservingPositions(candidate,
                 candidate.ImportedSliders.Select(s => s.Id).ToArray(), cancellation, tolerance: 1);
             var tracks = result.Tracks.ToDictionary(t => t.Id);
             ImportedSliderEditing.FitPlayback(source, tracks, cancellation);
             var timing = new TimingMap.Lookup(source);
-            candidate.Tracks.RemoveAll(t => tracks.ContainsKey(t.Id));
-            // Source confirmation also covers mixed maps; unrecoverable parents retain their original geometry.
-            candidate.ImportedSliders.Clear();
-            candidate.ImportedSliders.AddRange(source.ImportedSliders);
-            foreach (var slider in candidate.ImportedSliders)
+            foreach (var slider in source.ImportedSliders)
             {
                 if (!tracks.TryGetValue(slider.Id, out var track)) continue;
                 slider.RandomizationSource = slider.DeepClone();
@@ -99,21 +96,14 @@ public static class SliderImportEditing
                 slider.RandomizationTrack.DropletMode = SliderDropletMode.FollowMap;
                 slider.RandomizationBaseVelocity = ImportedSliderConverter.SliderVelocityAt(source, slider, timing);
             }
+            cancellation.ThrowIfCancellationRequested();
+            document.DerandomizeFSliderDroplets = true;
+            document.RandomizeNewSliders = false;
+            document.ImportedSliders.Clear();
+            document.ImportedSliders.AddRange(source.ImportedSliders);
         }
-        else
-        {
-            var result = SliderRepresentationEditing.RefreshLegacyDroplets(candidate);
-            if (!result.Success) return result;
-        }
-        cancellation.ThrowIfCancellationRequested();
-        candidate.SliderImportState = compensated ? SliderImportState.Compensated : SliderImportState.Native;
-        candidate.DerandomizeDroplets = candidate.DerandomizeFSliderDroplets;
-        document.DerandomizeFSliderDroplets = candidate.DerandomizeFSliderDroplets;
-        document.RandomizeNewSliders = candidate.RandomizeNewSliders;
-        document.DerandomizeDroplets = candidate.DerandomizeDroplets;
-        document.SliderImportState = candidate.SliderImportState;
-        document.ImportedSliders.Clear(); document.ImportedSliders.AddRange(candidate.ImportedSliders);
-        document.TimingPoints.Clear(); document.TimingPoints.AddRange(candidate.TimingPoints);
+        document.SliderImportState = compensated ? SliderImportState.Compensated : SliderImportState.Native;
+        document.DerandomizeDroplets = document.DerandomizeFSliderDroplets;
         return new(true, []);
     }
 

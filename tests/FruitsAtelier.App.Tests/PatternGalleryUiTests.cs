@@ -194,6 +194,7 @@ internal static class PatternGalleryUiTests
         var raw = PatternSnapshot.Capture(source, source.ImportedSliders.Select(s => s.Id), "Legacy curves");
         source.DerandomizeFSliderDroplets = true;
         source.SliderImportState = SliderImportState.Native;
+        foreach (var slider in source.ImportedSliders) slider.DropletMode = SliderDropletMode.FollowMap;
         var processed = SliderRepresentationEditing.RefreshLegacyDroplets(source);
         Check(processed.Success, "Cannot prepare processed gallery fixture: " + string.Join("; ", processed.Diagnostics));
         var saved = PatternSnapshot.Capture(source, source.ImportedSliders.Select(s => s.Id), "Processed curves");

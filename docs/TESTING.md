@@ -740,7 +740,8 @@ FA decision threshold. Uncertain suspected maps still require a source choice.
 
 `Formats.Tests --slider-import-policy-check` checks ordinary import modes, confirmed
 compensation, source detection with head/tail-only sliders excluded from its denominator,
-curved nonmatching evidence, one to three traversals, repeated refreshes, conversion, mode toggles,
+curved nonmatching evidence, retained L/B/P/C paths in mixed selections and after
+banana shower edits, one to three traversals, repeated refreshes, conversion, mode toggles,
 project persistence and undo against exported playback. `App.Tests --slider-batch-check`
 checks localized source confirmation, Global import defaults, Ctrl+D, conversion,
 cancellation, original Catch path display and existing-workspace isolation.

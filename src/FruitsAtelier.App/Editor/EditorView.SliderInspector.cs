@@ -131,12 +131,12 @@ public sealed partial class EditorView
         }
         inspectorRows.Add(("inspector.duration", Range(ends.Zip(starts, (end, start) => end - start)) + " ms"));
         inspectorRows.Add(("inspector.spans", Range(tracks.Select(t => (double)t.SpanCount).Concat(imported.Select(t => (double)t.SpanCount)))));
-        var derandomization = tracks.Where(t => t.StreamSnapDivisor is null)
-            .Select(t => !t.RandomizesDroplets(Document))
-            .Concat(imported.Select(s => !s.RandomizesDroplets(Document))).Distinct().ToArray();
-        inspectorRows.Add(("inspector.dropletEffective", derandomization.Length == 0 ? "—"
-            : derandomization.Length > 1 ? L.Get("inspector.mixed")
-            : L.Get(derandomization[0] ? "droplet.mode.Derandomize" : "droplet.mode.Randomize")));
+        static string EffectiveMode(bool randomizes) => randomizes ? "droplet.mode.Randomize" : "droplet.mode.Derandomize";
+        var modes = tracks.Where(t => t.StreamSnapDivisor is null).Select(t => EffectiveMode(t.RandomizesDroplets(Document)))
+            .Concat(imported.Select(s => s.KeepsImportedGeometry(Document) ? "ui.unchanged" : EffectiveMode(s.RandomizesDroplets(Document))))
+            .Distinct().ToArray();
+        inspectorRows.Add(("inspector.dropletEffective", modes.Length == 0 ? "—"
+            : L.Get(modes.Length == 1 ? modes[0] : "inspector.mixed")));
         if (playableExport is { } exported)
         {
             var exportedTiming = new TimingMap.Lookup(exported.ReadBack);
@@ -215,7 +215,8 @@ public sealed partial class EditorView
             {
                 Section(3, "inspector.section.droplets");
                 var modes = dropletTracks.Select(InspectorDropletMode).Concat(legacySliders.Select(InspectorDropletMode)).Distinct().ToArray();
-                string mode = modes.Length == 1 ? L.Get("droplet.mode." + modes[0]) : L.Get("inspector.mixed");
+                string mode = modes.Length != 1 ? L.Get("inspector.mixed")
+                    : modes[0] is { } value ? L.Get("droplet.mode." + value) : L.Get("ui.unchanged");
                 actions.Add((L.Get("inspector.dropletMode", mode), OpenInspectorDropletMenu, enabled, 7));
                 if (dropletTracks.Length > 0)
                 {
@@ -242,10 +243,10 @@ public sealed partial class EditorView
     private ImportedSlider[] InspectorLegacySliders() => Document.ImportedSliders
         .Where(s => inspectorTargetSet.Contains(s.Id)).ToArray();
 
-    private SliderDropletMode InspectorDropletMode(ImportedSlider slider) => slider.DropletMode
-        ?? (slider.RandomizationTrack is { } track ? InspectorDropletMode(track) : SliderDropletMode.FollowMap);
+    private SliderDropletMode? InspectorDropletMode(ImportedSlider slider) => slider.KeepsImportedGeometry(Document)
+        ? null : slider.DropletMode ?? (slider.RandomizationTrack is { } track ? InspectorDropletMode(track) : SliderDropletMode.FollowMap);
 
-    private SliderDropletMode InspectorDropletMode(CurveTrack track) => track.DropletMode
+    private SliderDropletMode? InspectorDropletMode(CurveTrack track) => track.DropletMode
         ?? (track.DropletRandomization is { Enabled: true } ? SliderDropletMode.FollowMap : SliderDropletMode.Derandomize);
 
     private void OpenInspectorDropletMenu()
