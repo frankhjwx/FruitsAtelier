@@ -406,6 +406,10 @@ Kiai checks cover independent effect timing, retained SV and samples, occupied
 boundaries and undo/redo. Related-offset prompts cover current-section/all-section
 choices, cancellation, direct single-category fixes and one-step undo. Native
 captures include title-row fix buttons and these prompts at the tested sizes and DPI scales.
+The engine suite also checks fractional Stream/Stack starts and exported circle
+offsets. The interaction suite covers read-only snapping reports at both
+severities and coincident red/green settings. Core timing alignment tests cover
+duplicate precedence, occupied targets and offset safety at a BPM transition.
 
 `App.Tests --break-overlap-check` covers overview Shift-drag additions, Insert
 Break Time, both edge-drag directions, merged previews, cancellation and one-step

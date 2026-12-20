@@ -62,6 +62,8 @@ public sealed partial class EditorView
         .Where(r => r.TimeMs is not null).Select(r => (new Rect(verifierBody.X + r.Bounds.X, verifierBody.Y + r.Bounds.Y - verifierScroll, r.Bounds.Width, r.Bounds.Height), r.TimeMs!.Value, r.Difficulty)).ToArray();
     public bool MapsetVerifierVisible => PanelVisible(DockPanel.MapsetVerifier);
     public bool MapsetVerifierBusy => verifierTask is not null || verifierCleanupTask is not null;
+    private bool VerifierRevisionsCurrent => verifierCompensation == compensateTinyDroplets && verifierRevisions.Count == difficulties.Count
+        && difficulties.All(d => verifierRevisions.TryGetValue(d.History, out var revision) && revision == d.History.ContentRevision);
     private bool VerifierRefreshReady => verifierRefreshPending && MapsetVerifierVisible && HasEditorProject && !LibraryVisible
         && !IsTestplaying && ClipboardInteractionReady && !LegacyDropletRefreshBusy
         && difficulties.All(d => !d.History.HasActiveTransaction)
@@ -114,8 +116,7 @@ public sealed partial class EditorView
     {
         PumpVerifierFix();
         if (!MapsetVerifierVisible || !DockContentInputAvailable) verifierScrollbarDragging = false;
-        if (verifierTracking && (verifierCompensation != compensateTinyDroplets || verifierRevisions.Count != difficulties.Count
-            || difficulties.Any(d => !verifierRevisions.TryGetValue(d.History, out var revision) || revision != d.History.ContentRevision)))
+        if (verifierTracking && !VerifierRevisionsCurrent)
         {
             TrackVerifierRevisions();
             verifierRefreshPending = true; verifierChangedAt = timeProvider.GetTimestamp();
@@ -406,10 +407,8 @@ public sealed partial class EditorView
                 string collapse = level + ":" + group.Key.Check;
                 bool closed = verifierCollapsed.Contains(collapse);
                 float top = y;
-                bool canFix = !verifierGeneral && level == "Minor"
-                    && (group.Key.Check == "MapsetVerifier.Checks.AllModes.Timing.CheckUnsnaps"
-                        || group.Key.Check == MapsetVerifierClient.TimingOffsetsCheck
-                        || group.Key.Check == "MapsetVerifier.Checks.AllModes.Timing.CheckKiaiUnsnap");
+                var fix = verifierGeneral ? null : VerifierFixFor(group.Key.Check, level);
+                bool canFix = fix.HasValue;
                 string fixLabel = L.Get("mv.fixForMe");
                 float fixWidth = c.MeasureText(fixLabel, 11) + 14;
                 float titleRight = width - 85 - (canFix ? fixWidth + 8 : 0);
@@ -430,16 +429,10 @@ public sealed partial class EditorView
                     RequestCopyText(string.Join(Environment.NewLine, group.Select(i => i.Message)));
                     verifierCopiedAt = timeProvider.GetTimestamp(); verifierCopiedKey = copyKey;
                 }, Size: 10, CopyKey: copyKey));
-                if (canFix)
+                if (fix is { } category)
                 {
-                    bool timingPoints = group.Key.Check == MapsetVerifierClient.TimingOffsetsCheck;
                     verifierRuns.Add(new(new(width - 86 - fixWidth, top + 2, fixWidth, 22),
-                        fixLabel, Action: () =>
-                        {
-                            if (group.Key.Check == "MapsetVerifier.Checks.AllModes.Timing.CheckKiaiUnsnap")
-                                OfferVerifierFix(currentDifficulty, VerifierFixCategory.Kiai);
-                            else OfferVerifierFix(currentDifficulty, timingPoints ? VerifierFixCategory.Timing : VerifierFixCategory.Objects);
-                        }, Size: 11, Fix: true));
+                        fixLabel, Action: () => OfferVerifierFix(currentDifficulty, category, group), Size: 11, Fix: true));
                 }
                 y = end;
                 if (!closed)

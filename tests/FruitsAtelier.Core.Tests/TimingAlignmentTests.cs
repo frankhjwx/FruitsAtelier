@@ -5,6 +5,8 @@ internal static class TimingAlignmentTests
     public static void Run()
     {
         Spinners();
+        VerifierSnapping();
+        ConcurrentLines();
         var map = new MapDocument { BeatLengthMs = 254.237288135593, DurationMs = 50000 };
         map.TimingPoints.AddRange([new() { TimeMs = 670, BeatLengthMs = map.BeatLengthMs },
             new() { TimeMs = 12873, BeatLengthMs = map.BeatLengthMs },
@@ -50,6 +52,38 @@ internal static class TimingAlignmentTests
         Check(reds.TimingPoints[1].TimeMs == 1001 && reds.TimingPoints[2].TimeMs == 1001
             && reds.TimingPoints[3].TimeMs == 2001, "Duplicate groups retain their timing precedence");
     }
+
+    private static void VerifierSnapping()
+    {
+        var map = new MapDocument { DurationMs = 240000 };
+        map.TimingPoints.AddRange([new() { TimeMs = 2512, BeatLengthMs = 413.793103448276 },
+            new() { TimeMs = 236718, BeatLengthMs = 318.302387267905 }]);
+        map.Fruits.Add(new() { TimeMs = 236692, X = 400 });
+        Check(!TimingAlignment.Analyze(map, alignTimingPoints: false, verifierOffsets: new HashSet<double> { 236692 }).HasChanges,
+            "A one-millisecond correction must not introduce a wrong-red-line warning");
+
+        var occupied = new MapDocument();
+        occupied.TimingPoints.Add(new() { BeatLengthMs = 500 });
+        occupied.Fruits.AddRange([new() { TimeMs = 1124 }, new() { TimeMs = 1125 }, new() { TimeMs = 1251 }]);
+        Check(!TimingAlignment.Analyze(occupied, alignTimingPoints: false, verifierOffsets: new HashSet<double> { 1124 }).HasChanges,
+            "Occupied targets and offsets outside the report remain in place");
+    }
+
+    private static void ConcurrentLines()
+    {
+        var map = new MapDocument();
+        map.TimingPoints.AddRange([new() { BeatLengthMs = 500 }, new() { BeatLengthMs = 250, Volume = 75 },
+            new() { TimeMs = 1000, Uninherited = false, BeatLengthMs = -100 },
+            new() { TimeMs = 1000, Uninherited = false, BeatLengthMs = -50, Volume = 80 }]);
+        map.Fruits.Add(new() { TimeMs = 1200 });
+        var times = new HashSet<double> { 0, 1000 };
+        var resolved = VerifierTimingEditing.ResolveLines(map, times, true, true)!;
+        Check(map.TimingPoints.Count == 4 && resolved.TimingPoints.Count == 2 && resolved.TimingPoints[0].Volume == 75
+            && TimingMap.At(resolved, 1200) == TimingMap.At(map, 1200) && resolved.TimingPoints[1].Volume == 80,
+            "Duplicate lines retain the effective BPM, SV and sample settings");
+        Check(VerifierTimingEditing.ResolveLines(resolved, times, true, true) is null, "Duplicate cleanup is idempotent");
+    }
+
     private static void Spinners()
     {
         foreach (double start in new[] { 386d, 387d })

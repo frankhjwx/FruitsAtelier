@@ -2003,6 +2003,7 @@
   "mv.fixThisSection": "仅修复当前项",
   "mv.fixAllSections": "一并修复",
   "mv.noOffsets": "没有可以安全对齐的 1 ms 偏移。",
+  "mv.noSafeFix": "没有可以安全调整的时间点。",
   "mv.general": "General",
   "mv.interpretedAs": "难度解释 · ★ {0:0.00}",
   "mv.auto": "自动",

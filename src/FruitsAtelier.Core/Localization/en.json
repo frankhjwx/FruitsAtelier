@@ -2003,6 +2003,7 @@
   "mv.fixThisSection": "This section only",
   "mv.fixAllSections": "Fix all sections",
   "mv.noOffsets": "No 1 ms offsets can be safely aligned.",
+  "mv.noSafeFix": "No safe timing changes were found.",
   "mv.general": "General",
   "mv.interpretedAs": "Interpreted difficulty · ★ {0:0.00}",
   "mv.auto": "Auto",
