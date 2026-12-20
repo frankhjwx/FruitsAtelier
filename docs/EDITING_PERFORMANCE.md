@@ -275,6 +275,12 @@ snapshot, drag-preview delta and language. Viewport and pointer changes reuse
 these runs and binary-search the visible intervals. Difficulty retirement clears
 the run cache and its source reference.
 
+Inline Hitsounding edits and Timing Helper volume drags reuse the committed
+geometry and resolve playback against the live timing point. Each inline value
+change invalidates the merged runs and the visible sound tags for that edit.
+Bank edits share resolved samples by object kind and sample settings until the
+next value change or field exit. Leaving the field ends one history transaction.
+
 Base-SV input uses the editor's current exported snapshot for a constant-time
 range rejection from inherited beat-length bounds, including compensated red
 resets. Confirmation converts the confirmed and candidate snapshots on a detached

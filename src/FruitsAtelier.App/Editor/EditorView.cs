@@ -200,8 +200,8 @@ public sealed partial class EditorView
     {
         PumpLegacyDropletRefresh();
         if (LegacyDropletRefreshBusy) return;
-        // A timing-volume gesture changes samples only; retain geometry until its single commit.
-        if (timingHelperVolumeDrag is not null && conversion is not null) return;
+        // Sample edits leave geometry unchanged until the gesture commits.
+        if (EditingTimingSamples && conversion is not null) return;
         if (draftTrack != Guid.Empty && draftBaseConversion is not null)
         {
             if (!DodgeActive) UpdateDraftConversion();
@@ -283,7 +283,7 @@ public sealed partial class EditorView
     private enum Tool { Select, Fruit, Slider, Banana }
     private enum DragKind { None, Aspire, DtbPath, PlaybackLine, Objects, SliderObject, Anchor, HandleIn, HandleOut, DraftHandle, BananaStart, BananaEnd, Pan, Timeline, Break, BreakEdge, Marquee, SnapDivisor, OsuDefaultSv, CanvasZoom, LegacyControl, TimelineTail, PreviewResize, DifficultySeek, TimelinePanelResize }
     private sealed record HitArea(Rect Bounds, Action Action, bool Enabled);
-    private sealed record NumericField(Rect Bounds, string Label, double Value, Action<double> Apply, bool Timestamp, bool Preference = false);
+    private sealed record NumericField(Rect Bounds, string Label, double Value, Action<double> Apply, bool Timestamp, bool Preference = false, TimingPoint? TimingOffset = null);
     private float FullPlayfieldWidth => plot.Width * 512 / (512 + PlayfieldPadding * 2);
     private double MinimumCanvasZoom => IsLazerEditing ? .25 : Math.Min(1, MinimumPlayfieldWidth / Math.Max(1, FullPlayfieldWidth));
     private float PlayfieldScale => IsLazerEditing ? LazerCanvasScale : FullPlayfieldWidth * (float)canvasZoom / 512;

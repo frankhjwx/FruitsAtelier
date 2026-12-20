@@ -63,6 +63,49 @@ internal static class TimingPresentationTests
         }
         finally { L.SetLanguage(language); }
         MergedTracks();
+        LiveTimingSamples();
+    }
+
+    private static void LiveTimingSamples()
+    {
+        var map = new MapDocument { DurationMs = 10000 };
+        map.TimingPoints.AddRange([
+            new() { TimeMs = 0, SampleSet = 1 },
+            new() { TimeMs = 1000, Uninherited = false, BeatLengthMs = -100, SampleSet = 2, Volume = 60 },
+            new() { TimeMs = 2000, SampleSet = 1 }]);
+        map.Fruits.Add(new() { TimeMs = 1250, X = 256 });
+        var ui = new Ui(false); ui.LoadDocument(map); ui.Resize(1440, 900);
+        var view = ui.View; view.ShowHitsoundingPage();
+        view.UpdateTransport(1000, 10000, true, true, false, null, null); ui.Paint();
+        var before = view.Document.DeepClone();
+        var handle = view.HitsoundingTimingHandleBounds(view.Document.TimingPoints[1]);
+        float x = handle.X + 25, y = handle.Y - 66;
+        ui.Click(x, y); ui.Click(x, y);
+        ui.Type("D:"); ui.Key('5'); ui.Type("5"); ui.Paint();
+        Check(view.Document.TimingPoints.Count == 3 && view.Document.TimingPoints[1] is { SampleSet: 3, SampleIndex: 5 },
+            "A typed 5 belongs to the active field even at an existing timing point");
+        var block = HitsoundingPanelTests.LaneBlocks(ui, 1).Single();
+        Check(ui.Canvas.Outlines.Any(o => o.Bounds == block && o.Color == 0xDC747B)
+            && ui.Canvas.Texts.Any(t => t.Value == "5" && block.Contains(t.X, t.Y)),
+            "The inherited sound tag reflects the bank and index while typing");
+        var heard = new List<Hitsound>(); view.RequestHitsound = heard.Add;
+        view.UpdateTransport(1250, 10000, true, true, false, null, null);
+        Check(view.IsEditingText && heard.Single().SampleSet == 3, "Playback uses the new bank while the field is open");
+        ui.Key('Z', ctrl: true);
+        Check(!view.IsEditingText && before.ContentEquals(view.Document), "Undo while typing restores the entire edit");
+        ui.Key('Y', ctrl: true);
+        Check(view.Document.TimingPoints[1] is { SampleSet: 3, SampleIndex: 5 }, "Redo restores the entire value");
+        ui.Click(x, y); ui.Click(x, y + 24); ui.Type("75");
+        MapDocument? saved = null;
+        view.RequestSave = () => { if (view.PrepareFileOperation()) saved = view.Document.DeepClone(); };
+        ui.Key('S', ctrl: true);
+        Check(saved?.TimingPoints[1].Volume == 75 && !view.IsEditingText, "Save includes a live volume edit without Enter");
+
+        view.Document.CollaborationEditableRanges = [];
+        ui.Click(x, y); ui.Type("S:8"); ui.Key(13);
+        Check(view.Document.TimingPoints[1] is { SampleSet: 3, SampleIndex: 5 }
+            && view.HitsoundingTimingHandleBounds(view.Document.TimingPoints[1]).Width > 0,
+            "A rejected change restores the timing point and its handle");
     }
 
     private static void InlineTiming(int width, int height)
@@ -86,11 +129,14 @@ internal static class TimingPresentationTests
         view.PointerDoubleClick(x, set, false, false); view.PointerUp(x, set, 0); ui.Paint();
         Check(view.IsEditingText && ui.Canvas.Texts.Any(t => t.Value == "S:2" && t.X > handle.X && Math.Abs(t.Y - set) < 12),
             "A double-click opens the selected point inside a merged sample run");
-        ui.Key('D'); ui.Type("d:68"); ui.Paint();
-        Check(expected.ContentEquals(view.Document) && ReferenceEquals(conversion, view.Conversion), "Typing must leave conversion and content untouched");
-        ui.Key(13);
+        ui.Key('D'); ui.Type("d:"); ui.Paint();
+        Check(expected.ContentEquals(view.Document) && ReferenceEquals(conversion, view.Conversion), "A partial bank leaves timing untouched");
+        ui.Type("68"); ui.Paint();
         expected.TimingPoints[2].SampleSet = 3; expected.TimingPoints[2].SampleIndex = 68;
-        Check(!view.IsEditingText && expected.ContentEquals(view.Document), "Enter edits the owning green point and preserves its simultaneous red point");
+        Check(view.IsEditingText && view.IsDirty && expected.ContentEquals(view.Document) && ReferenceEquals(conversion, view.Conversion),
+            "Typing updates only the selected green point immediately and reuses geometry");
+        ui.Key(13);
+        Check(!view.IsEditingText && expected.ContentEquals(view.Document), "Enter ends the edit without changing the value again");
         conversion = view.Conversion;
         foreach (string invalid in new[] { "S", "S:", "X:3", "N:-1", "S:2:3", "D:10001", "4", "101", "5.5", "63%", "7x0" })
         {
@@ -101,12 +147,19 @@ internal static class TimingPresentationTests
                 $"Invalid timing input '{invalid}' must be discarded in full");
         }
         ui.Click(x, volume); ui.Type("90"); ui.Key(27);
+        Check(expected.ContentEquals(view.Document), "Escape restores the original value");
         ui.Click(x, set); ui.Type("N:1"); ui.Click(x, volume);
-        Check(view.IsEditingText && expected.ContentEquals(view.Document), "Escape and switching rows discard pending changes");
-        view.PasteFieldText("5"); ui.Key(13);
+        expected.TimingPoints[2].SampleSet = 1; expected.TimingPoints[2].SampleIndex = 1;
+        Check(view.IsEditingText && expected.ContentEquals(view.Document), "Switching rows keeps a valid edit");
+        view.PasteFieldText("5");
         expected.TimingPoints[2].Volume = 5;
-        Check(expected.ContentEquals(view.Document), "Minimum volume must apply to one point only");
-        ui.Click(x, volume); ui.Type("100"); ui.Key(13);
+        Check(expected.ContentEquals(view.Document), "Pasting minimum volume applies to one point immediately");
+        ui.Key(13);
+        ui.Click(x, volume); ui.Type("101"); ui.Paint();
+        Check(expected.ContentEquals(view.Document), "An out-of-range volume cannot leave a valid prefix applied");
+        ui.Key(8);
+        Check(view.Document.TimingPoints[2].Volume == 10, "Backspace applies a corrected volume");
+        ui.Type("0"); ui.Paint();
         expected.TimingPoints[2].Volume = 100;
         Check(expected.ContentEquals(view.Document), "Maximum volume is inclusive");
         ui.Click(x, kiai); expected.TimingPoints[2].Effects = 9;
@@ -116,7 +169,7 @@ internal static class TimingPresentationTests
         Check(expected.ContentEquals(view.Document), "Kiai is one undo step");
         ui.Key('Y', ctrl: true); expected.TimingPoints[2].Effects = 9;
         Check(expected.ContentEquals(view.Document), "Redo restores the timing edit");
-        for (int i = 0; i < 4; i++) ui.Key('Z', ctrl: true);
+        for (int i = 0; i < 5; i++) ui.Key('Z', ctrl: true);
         Check(!view.IsDirty && map.ContentEquals(view.Document), "Only successful timing changes enter history");
 
         float red = view.HitsoundingTimingHandleBounds(view.Document.TimingPoints[3]).X + 16;

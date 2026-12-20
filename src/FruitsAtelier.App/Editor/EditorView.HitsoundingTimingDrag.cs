@@ -150,8 +150,12 @@ public sealed partial class EditorView
         var moving = hitsoundingTimingMoving; double delta = hitsoundingTimingDelta;
         bool commit = hitsoundingTimingDrag is not null && hitsoundingTimingMoved && delta != 0;
         CancelHitsoundingTimingPointer();
-        if (commit && moving.All(t => !t.Point.Uninherited && Document.TimingPoints.Contains(t.Point) && t.Point.TimeMs == t.Time))
-            Edit(L.Get("timing.edit"), () => { foreach (var label in moving) label.Point.TimeMs = label.Time + delta; });
+        if (!commit || !moving.All(t => !t.Point.Uninherited && Document.TimingPoints.Contains(t.Point) && t.Point.TimeMs == t.Time)) return true;
+        var occupied = Document.TimingPoints.Where(p => !p.Uninherited && !hitsoundingTimingSelection.Contains(p))
+            .Select(p => Math.Truncate(p.TimeMs)).ToHashSet();
+        if (moving.Any(t => !occupied.Add(Math.Truncate(t.Time + delta))))
+        { SetNotice(L.Get("aimod.duplicateTiming")); return true; }
+        Edit(L.Get("timing.edit"), () => { foreach (var label in moving) label.Point.TimeMs = label.Time + delta; });
         return true;
     }
 
@@ -170,13 +174,26 @@ public sealed partial class EditorView
         c.Fill(box, Accent, opacity: .15f); c.Stroke(box, Accent);
     }
 
+    private TimingPoint? HitsoundingPointAt(double time, bool red = false, TimingPoint? except = null)
+    {
+        // Consecutive commands can arrive before the next frame rebuilds overviewTiming.
+        double timestamp = Math.Truncate(time);
+        return Document.TimingPoints.Where(p => p != except && p.Uninherited == red && Math.Truncate(p.TimeMs) == timestamp)
+            .OrderBy(p => p.TimeMs).ThenBy(p => p.SourceOrder).LastOrDefault();
+    }
+
     private void AddHitsoundingInheritedPoint(double time)
     {
         if (!CommitField()) return;
+        if (HitsoundingPointAt(time) is { } existing)
+        {
+            SelectHitsoundingTimingPoint(existing);
+            return;
+        }
         var point = TimingEditing.Create(Document, time, inherited: true);
         point.SourceOrder = Document.TimingPoints.Select(p => p.SourceOrder).Where(v => v < int.MaxValue).DefaultIfEmpty(-1).Max() + 1;
         if (Edit(L.Get("timing.edit"), () => Document.TimingPoints.Add(point)))
-        { hitsoundingTimingSelection.Clear(); hitsoundingTimingSelection.Add(point); hitsoundingSelectedTiming = point; inspectorConversion = null; }
+            SelectHitsoundingTimingPoint(point);
     }
 
     private void SelectHitsoundingTimingPoint(TimingPoint point, bool preserveSelection = false)

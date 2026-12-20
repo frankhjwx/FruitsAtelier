@@ -178,9 +178,11 @@ row to replace the value in place. A double-click also opens the field.
 Enter a bank and index such as `S:2` (Soft), `N:0` (Normal) or `D:68` (Drum).
 Bank letters are case-insensitive and indices range from 0 to 10000.
 Volume accepts whole numbers from 5 to 100 without a percent sign.
-Press Enter to apply. Invalid input, Escape or clicking elsewhere keeps the
-old value. Click **Kiai** on the selected interval to toggle it immediately.
-Each change affects only that point, even within a merged track, and can be undone.
+Valid text takes effect as you type or paste. Incomplete or invalid text
+restores the value from when you opened the field. Click elsewhere or press
+Enter to finish, or press Escape to cancel. One undo restores the entire edit.
+Click **Kiai** on the selected interval to toggle it immediately. Each change
+affects only that point, even within a merged track.
 
 Clicking a Notes object or an existing sound tag selects its event.
 Selecting a note in the Notes lane or stepping to it with Ctrl+Left/Right
@@ -303,9 +305,11 @@ At an exact timestamp with existing timing points, the helper
 shows each point in a separate section divided by horizontal rules. Offset, bank, sample index, volume and the Kiai toggle edit the existing point directly; BPM and meter controls appear only for red points. Numeric inputs take effect on Enter or focus loss. Toggling Kiai preserves the point's other effect flags.
 Sample indices use Default, Custom 1 and Custom choices, with the custom index input on the Custom row. Existing-point volume uses one row for its label, slider, numeric input and percent suffix; Hit, Finish, Whistle and Clap buttons preview the current sample settings.
 Clicking the volume track changes the value by five percentage points toward the pointer. Dragging and numeric input retain one-percent precision. Volume updates while dragging, with one undo step for the complete gesture. The helper does not display or edit SV; sound edits preserve the green line's beat length.
-Only timestamps without a point show effective timing information and **Apply as new
-inherited timing point**, which inserts a green line while preserving effective SV.
-At these timestamps, **Apply to affecting timing line** writes the draft bank, index and volume to the latest active timing point without moving it or adding another point. Values remain drafts until either Apply button is clicked. Existing-point edits support undo and mark the map as modified; saving remains explicit.
+At an empty timestamp, **Add new inherited timing point here** inserts a green
+line while preserving effective SV. During playback the draft controls stay
+visible. If a green line already occupies the displayed millisecond when you
+apply the draft, its bank, index and volume update in place.
+**Apply to affecting timing line** writes the draft bank, index and volume to the latest active timing point without moving it or adding another point. Values remain drafts until either Apply button is clicked. Existing-point edits support undo and mark the map as modified. Saving remains explicit.
 A separator and **Nearby Timing Points** title introduce up to seven nearby timing points in chronological order, showing timestamp, timing/sample information and volume. The current point is highlighted, retaining red for red points; others fade with distance. The wheel only scrolls the visible rows, leaving the playhead and selection unchanged. Clicking a row selects that point in the helper and recenters the list without moving the playhead or canvas. The initial view prefers three points on each side, filling from the other side at map boundaries; it has no separate scrollbar.
 The parameter scrollbar reflects the visible proportion of its content. Drag its thumb
 or click its track to scroll; the nearby list stays anchored. The scrollbar disappears
@@ -398,6 +402,11 @@ the selection. **Ctrl+V** in another difficulty pastes at the original timestamp
 replacing all destination timing points at those timestamps. Other timestamps are
 unchanged, pasted points remain selected, and the paste is one undo step.
 Press **5** in Hitsounding to add an inherited point at the playhead. This binding is configurable in Settings.
+Both **5** and the handle strip's **New inherited point** command select the
+existing green point if one occupies the target millisecond. A red and a green
+point can share a millisecond. Offset edits and handle drags that would overlap
+two points of the same type leave all affected points in place.
+
 Ctrl-select exactly two adjacent green points to reveal **Volume Ramp Generation** in Timing Helper.
 No other green point may lie between them. The endpoints must have different volumes
 and matching SV, meter, sample bank, sample index and effects. Choose the beat interval from the dropdown

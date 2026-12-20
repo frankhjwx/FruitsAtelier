@@ -2029,7 +2029,8 @@ verify exclusive audition replacement and stop against silent PCM.
 The timeline-layout check also exercises bookmark toolbar actions in Timing.
 The panel check covers green handle dragging, group selection, Snap, live interval
 previews without committed conversion rebuilds, red-point protection, cancellation,
-undo/redo, inherited-point creation parity with Timing Panel, and block/handle
+undo/redo, inherited-point creation parity with Timing Panel, same-millisecond
+collisions during creation, draft application, Offset edits and group drags, and block/handle
 context menus that reopen Timing Helper or delete green points in both languages.
 Precise audition checks cover selection-only Play controls, progress and Stop,
 exclusive switching between timeline and library sounds, and unchanged map history
@@ -2037,7 +2038,8 @@ and playhead position. Native render checks include the active Precise control.
 
 `App.Tests --timing-presentation-check` covers Mapping BPM flags, the four
 Hitsounding timing tracks, independent merging of equal values, Kiai colours,
-inline bank and volume validation, Kiai toggling, undo at tied timestamps,
+live inline bank and volume edits, invalid input, tag and playback updates,
+Kiai toggling, undo at tied timestamps,
 original timing handles, red-point drag prevention, exact ruler seeking while
 playing or paused, and content/conversion reuse
 in English and Chinese at two window sizes.

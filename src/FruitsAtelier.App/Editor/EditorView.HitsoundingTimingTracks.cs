@@ -20,35 +20,103 @@ public sealed partial class EditorView
     private const string HitsoundingSetField = "hitsounding:set", HitsoundingVolumeField = "hitsounding:volume";
     private Rect hitsoundingTimingInputBounds;
     private string hitsoundingTimingInitial = "";
+    private (int Bank, int Index, int Volume) hitsoundingTimingOriginal;
+    private TimingPoint? hitsoundingTimingEdit;
+    private readonly Dictionary<SoundTag, SoundTag> hitsoundingTimingTags = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<(CatchObjectKind, HitSampleSettings), IReadOnlyList<Hitsound>> hitsoundingTimingSamples = [];
+    private bool EditingTimingSamples => hitsoundingTimingEdit is not null || timingHelperVolumeDrag is not null;
     private bool HitsoundingTimingFocused => textEditor.Field is HitsoundingSetField or HitsoundingVolumeField
         && HitsoundingPageVisible && DockContentInputAvailable;
 
     private void BeginHitsoundingTimingInput(bool sampleSet, string bank, TimingPoint point)
     {
+        if (history.HasActiveTransaction || !Document.TimingPoints.Contains(point)) return;
+        hitsoundingTimingOriginal = (point.SampleSet, point.SampleIndex, point.Volume);
         editBuffer = hitsoundingTimingInitial = sampleSet ? $"{bank}:{point.SampleIndex}" : point.Volume.ToString(CultureInfo.InvariantCulture);
         SelectInput(sampleSet ? HitsoundingSetField : HitsoundingVolumeField, editBuffer);
     }
 
-    private void EndHitsoundingTimingInput(bool commit = false)
+    private (int Bank, int Index, int Volume) HitsoundingTimingValue()
+    {
+        // An unchanged displayed bank may be inherited from the map.
+        var original = hitsoundingTimingOriginal;
+        if (editBuffer.Equals(hitsoundingTimingInitial, StringComparison.OrdinalIgnoreCase)) return original;
+        if (textEditor.Field == HitsoundingSetField)
+        {
+            if (editBuffer.Length < 3 || editBuffer[1] != ':') return original;
+            int bank = editBuffer[0] switch { 'N' or 'n' => 1, 'S' or 's' => 2, 'D' or 'd' => 3, _ => 0 };
+            if (bank != 0 && int.TryParse(editBuffer.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int index)
+                && index <= MaxHitsoundIndex) return (bank, index, original.Volume);
+        }
+        else if (int.TryParse(editBuffer, NumberStyles.None, CultureInfo.InvariantCulture, out int volume) && volume is >= 5 and <= 100)
+            return (original.Bank, original.Index, volume);
+        return original;
+    }
+
+    private void InsertHitsoundingTimingText(string text)
+    {
+        editBuffer = InsertInput(textEditor.Field, editBuffer, text, 30);
+        UpdateHitsoundingTimingInput();
+    }
+
+    private void UpdateHitsoundingTimingInput()
+    {
+        if (hitsoundingSelectedTiming is not { } point) return;
+        var value = HitsoundingTimingValue();
+        if (value == (point.SampleSet, point.SampleIndex, point.Volume)) return;
+        if (hitsoundingTimingEdit is null)
+        {
+            history.Begin(L.Get("timing.edit"));
+            hitsoundingTimingEdit = point;
+        }
+        (point.SampleSet, point.SampleIndex, point.Volume) = value;
+        RefreshHitsoundingTimingInput();
+    }
+
+    private void EndHitsoundingTimingInput(bool cancel = false)
     {
         if (textEditor.Field is not (HitsoundingSetField or HitsoundingVolumeField)) return;
-        bool sampleSet = textEditor.Field == HitsoundingSetField;
         textEditor.Field = "";
         textSelecting = false;
         hitsoundingTimingInputBounds = default;
-        // An unchanged displayed bank may be inherited from the map.
-        if (!commit || editBuffer == hitsoundingTimingInitial || hitsoundingSelectedTiming is not { } point
-            || !Document.TimingPoints.Contains(point)) return;
-        if (sampleSet)
+        if (hitsoundingTimingEdit is not { } point) return;
+        hitsoundingTimingEdit = null;
+        // Restore in place so the interval and inspector keep their point references.
+        if (cancel) (point.SampleSet, point.SampleIndex, point.Volume) = hitsoundingTimingOriginal;
+        CommitContentHistory();
+        if (history.LastCommitBlockedBySectionLock)
         {
-            if (editBuffer.Length < 3 || editBuffer[1] != ':') return;
-            int bank = editBuffer[0] switch { 'N' or 'n' => 1, 'S' or 's' => 2, 'D' or 'd' => 3, _ => 0 };
-            if (bank == 0 || !int.TryParse(editBuffer.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int index)
-                || index > MaxHitsoundIndex) return;
-            EditTimingHelperPoint(() => { point.SampleSet = bank; point.SampleIndex = index; });
+            // A rejected edit replaces the document, including every cached timing reference.
+            convertedSnapshot = null;
+            hitsoundConversion = hitsoundingConversion = null;
         }
-        else if (int.TryParse(editBuffer, NumberStyles.None, CultureInfo.InvariantCulture, out int volume) && volume is >= 5 and <= 100)
-            EditTimingHelperPoint(() => point.Volume = volume);
+        RefreshHitsoundingTimingInput();
+    }
+
+    private void RefreshHitsoundingTimingInput()
+    {
+        hitsoundingTimingTags.Clear();
+        hitsoundingTimingSamples.Clear();
+        hitsoundingRunSource = null;
+        RequestStopHitsounds?.Invoke(); scheduledThrough = null;
+    }
+
+    private SoundTag LiveHitsoundingTag(SoundTag tag, ConvertedCatchObject note)
+    {
+        // Resolve just the visible tags once per input value, retaining the committed lane layout.
+        if (hitsoundingTimingTags.TryGetValue(tag, out var current)) return current;
+        var resolver = hitsoundPlaybackResolver!;
+        var settings = resolver.Describe(note);
+        if (!hitsoundingTimingSamples.TryGetValue((note.Kind, settings), out var resolved))
+            hitsoundingTimingSamples[(note.Kind, settings)] = resolved = resolver.Resolve(note);
+        var sounds = resolved.Where(s => HitsoundingSoundLane(s) == tag.Lane).ToArray();
+        if (sounds.Length == 0) return tag;
+        int index = settings.Index;
+        string label = HitsoundingBankLabel(sounds);
+        string digits = index.ToString(CultureInfo.InvariantCulture);
+        string widthText = digits.Length > label.Length ? digits : label;
+        return hitsoundingTimingTags[tag] = tag with { Label = label, Index = index, Sounds = sounds,
+            WidthText = widthText.Length > tag.WidthText.Length ? widthText : tag.WidthText };
     }
 
     private void DrawHitsoundingTimingInput(ICanvas c, Rect selection)

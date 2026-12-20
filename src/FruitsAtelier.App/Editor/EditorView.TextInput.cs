@@ -75,7 +75,7 @@ public sealed partial class EditorView
         if (PatternNameVisible && !ErrorVisible) { PatternNameText(text); return; }
         if (GalleryTagsVisible) { GalleryTagsText(text); return; }
         if (HitsoundingNameFocused) { HitsoundingNameText(text); return; }
-        if (HitsoundingTimingFocused) { editBuffer = InsertInput(textEditor.Field, editBuffer, text, 30); return; }
+        if (HitsoundingTimingFocused) { InsertHitsoundingTimingText(text); return; }
         if (HitsoundingSearchFocused) { HitsoundingSearchText(text); return; }
         if (GallerySearchFocused) { GallerySearchText(text); return; }
         if (MapTemplatesVisible && !ErrorVisible) { MapTemplatesText(text); return; }

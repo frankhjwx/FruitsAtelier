@@ -13,7 +13,7 @@ public sealed partial class EditorView
     internal const float HitsoundingTagWidth = 36;
     private double HitsoundingStart => playhead - hitsoundingSpan * hitsoundingHeadRatio;
     private readonly List<BeatGridLine> hitsoundingGrid = [];
-    private readonly List<(Rect Bounds, float Anchor, uint Color, string Bank, int Index, int Volume, TimingPoint Point)> hitsoundingTimingBoxes = [];
+    private readonly List<(Rect Bounds, float Anchor, uint Color, string Bank, TimingPoint Point)> hitsoundingTimingBoxes = [];
     private CatchConversionResult? hitsoundingConversion;
     private HitsoundResolver? hitsoundingResolver;
     private sealed record SoundTag(double Time, int Lane, string Label, int Index, double Next, Hitsound[] Sounds, double NeighbourDistance = double.PositiveInfinity, int Column = 0, int Columns = 1, string WidthText = "", ConvertedCatchObject? Note = null, StoryboardSample? Storyboard = null);
@@ -23,7 +23,12 @@ public sealed partial class EditorView
     private SoundTag[][] hitsoundingTagLanes = [];
     private SoundTag[] hitsoundingStoryboardTags = [];
     private StoryboardScene? hitsoundingStoryboardSource;
-    private readonly record struct HitsoundingTimingLabel(double Time, bool Red, string Bank, int Index, int Volume, TimingPoint Point);
+    private readonly record struct HitsoundingTimingLabel(double Time, bool Red, string DefaultBank, TimingPoint Point)
+    {
+        public string Bank => Point.SampleSet > 0 ? BankCode(Point.SampleSet) : DefaultBank;
+        public int Index => Point.SampleIndex;
+        public int Volume => Point.Volume;
+    }
     private HitsoundingTimingLabel[] hitsoundingTimingLabels = [];
     private ConvertedCatchObject[] hitsoundingNotes = [];
     private Dictionary<(Guid, int), ConvertedCatchObject> hitsoundingNoteLookup = [];
@@ -85,11 +90,9 @@ public sealed partial class EditorView
             var item = hitsoundEvents[i];
             if (item.Kind == CatchObjectKind.Banana) continue;
             var settings = resolver.Describe(item);
-            foreach (var group in resolvedHitsounds[i].Where(s => s.Volume > 0).GroupBy(sound =>
-                sound.Name switch { "hitwhistle" => 2, "hitfinish" => 3, "hitclap" => 4, "slidertick" => 5, _ => 1 }))
+            foreach (var group in resolvedHitsounds[i].Where(s => s.Volume > 0).GroupBy(HitsoundingSoundLane))
             {
-                string label = string.Join(" ", group.Select(sound => BankCode(sound.SampleSet)).Distinct());
-                tags.Add(new(item.TimeMs, group.Key, label, settings.Index, double.PositiveInfinity, group.ToArray(), Note: item));
+                tags.Add(new(item.TimeMs, group.Key, HitsoundingBankLabel(group), settings.Index, double.PositiveInfinity, group.ToArray(), Note: item));
             }
         }
         hitsoundingTagLanes = ArrangeHitsoundingTags(tags).GroupBy(t => t.Lane).Select(g => g.ToArray()).ToArray();
@@ -101,7 +104,7 @@ public sealed partial class EditorView
         hitsoundingTimingLabels = overviewTiming.Select(point =>
         {
             var sample = resolver.Describe(new ConvertedCatchObject(Guid.Empty, 0, CatchObjectKind.Fruit, point.TimeMs - 5, 0, 0, 0, 0, true));
-            return new HitsoundingTimingLabel(point.TimeMs, point.Uninherited, BankCode(point.SampleSet > 0 ? point.SampleSet : sample.NormalSet), point.SampleIndex, point.Volume, point);
+            return new HitsoundingTimingLabel(point.TimeMs, point.Uninherited, BankCode(sample.NormalSet), point);
         }).ToArray();
         hitsoundingFallbackFiles.Clear();
         foreach (string folder in HitsoundSkinFolders)
@@ -183,7 +186,7 @@ public sealed partial class EditorView
             if (until < start || until < point.Time) continue;
             float anchor = X(point.Time), left = Math.Max(gridX, anchor), rightEdge = Math.Min(gridX + gridWidth, X(until));
             var bounds = new Rect(left, r.Y + 53 + HitsoundingTimingRowHeight, Math.Max(0, rightEdge - left), HitsoundingTimingRowHeight * 3);
-            hitsoundingTimingBoxes.Add((bounds, anchor, point.Red ? 0xE77785u : 0x72C686u, point.Bank, point.Index, point.Point.Volume, point.Point));
+            hitsoundingTimingBoxes.Add((bounds, anchor, point.Red ? 0xE77785u : 0x72C686u, point.Bank, point.Point));
             if (hitsoundingTimingSelection.Count == 1 && hitsoundingTimingSelection.Contains(point.Point)) selectedInterval = bounds;
         }
         float top = r.Y + 53 + HitsoundingTimingRowHeight * 4 + 33;
@@ -349,6 +352,8 @@ public sealed partial class EditorView
             for (int i = firstTag; i < tags.Length && tags[i].Time + offset <= end + margin; i++)
             {
                 var tag = tags[i];
+                if (hitsoundingTimingEdit is not null && textEditor.Field == HitsoundingSetField && tag.Note is { } sampleNote)
+                    tag = LiveHitsoundingTag(tag, sampleNote);
                 if (!preview && (hitsoundingStoryboardMoved && tag.Storyboard is { } movingSample && hitsoundingStoryboardSelection.Contains(movingSample)
                     || hitsoundingMoveActive && tag.Lane is >= 2 and <= 4 && tag.Note is { } movingNote && hitsoundingMultiSelection.Contains((movingNote.SourceId, movingNote.EventIndex, tag.Lane)))) continue;
                 double tagTime = tag.Time + offset;
@@ -449,6 +454,8 @@ public sealed partial class EditorView
     }
     private float HitsoundingFlash(double time) => AudioPlaying && playhead >= time && playhead < time + 280
         ? (float)Math.Pow(1 - Math.Max(0, playhead - time - 45) / 235, 1.4) : 0;
+    private static string HitsoundingBankLabel(IEnumerable<Hitsound> sounds)
+        => string.Join(" ", sounds.Select(sound => BankCode(sound.SampleSet)).Distinct());
     private static readonly string[] HitsoundingDigits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
     private void DrawHitsoundingLabel(ICanvas c, Rect box, string bank, int index, float minimumWidth = 0)
     {

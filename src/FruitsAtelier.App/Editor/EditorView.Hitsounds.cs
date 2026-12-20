@@ -124,7 +124,7 @@ public sealed partial class EditorView
         {
             if (!ShouldPlayCatchHitsound(objects[i], ref lastBananaTime)) continue;
             bool dispatched = false;
-            foreach (var sound in timingHelperVolumeDrag is not null && hitsoundPlaybackResolver is not null
+            foreach (var sound in EditingTimingSamples && hitsoundPlaybackResolver is not null
                 ? hitsoundPlaybackResolver.Resolve(objects[i]) : resolvedHitsounds[i])
             {
                 if (HitsoundingLaneMuted(HitsoundingSoundLane(sound))) continue;

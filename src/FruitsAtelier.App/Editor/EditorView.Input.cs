@@ -1460,8 +1460,16 @@ public sealed partial class EditorView
         if (HitsoundingLibraryKey(virtualKey, ctrl, shift)) return;
         if (HitsoundingTimingFocused)
         {
-            if (virtualKey is 27 or 13) EndHitsoundingTimingInput(commit: virtualKey == 13);
-            else InputKey(textEditor.Field, ref editBuffer, virtualKey, ctrl, shift, 30, RequestPasteField);
+            if (virtualKey is 27 or 13 or 9) EndHitsoundingTimingInput(cancel: virtualKey == 27);
+            else if (ctrl && !shift && !altHeld && virtualKey is 'Z' or 'S')
+            {
+                long revision = history.ContentRevision;
+                EndHitsoundingTimingInput();
+                if (virtualKey == 'S') RequestSave?.Invoke();
+                else if (history.ContentRevision != revision) Undo();
+            }
+            else if (InputKey(textEditor.Field, ref editBuffer, virtualKey, ctrl, shift, 30, RequestPasteField))
+                UpdateHitsoundingTimingInput();
             return;
         }
         if (HitsoundingSearchFocused)
@@ -1881,7 +1889,7 @@ public sealed partial class EditorView
         if (HitsoundingNameFocused) { HitsoundingNameText(value.ToString()); return; }
         if (HitsoundingTimingFocused)
         {
-            if (!char.IsControl(value)) editBuffer = InsertInput(textEditor.Field, editBuffer, value.ToString(), 30);
+            if (!char.IsControl(value)) InsertHitsoundingTimingText(value.ToString());
             return;
         }
         if (HitsoundingSearchFocused) { HitsoundingSearchText(value.ToString()); return; }
@@ -2228,6 +2236,8 @@ public sealed partial class EditorView
         }
         if (!double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value))
         { fieldError = L.Get("editor.error.finiteNumberRequired"); return false; }
+        if (field.TimingOffset is { } point && value != point.TimeMs && HitsoundingPointAt(value, point.Uninherited, point) is not null)
+        { SetNotice(fieldError = L.Get("aimod.duplicateTiming")); return false; }
         if (field.Preference)
         {
             try { field.Apply(value); }
