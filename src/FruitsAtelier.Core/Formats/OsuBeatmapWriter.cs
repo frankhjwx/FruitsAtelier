@@ -223,7 +223,7 @@ public static class OsuBeatmapWriter
             }
             lines.Add((slider.StartTimeMs, track.SourceOrder, slider.SourceId, string.Join(',', values)));
         }
-        var timingDocument = SliderBpmTiming.Prepare(document, converted.Sliders);
+        var timingDocument = SliderBpmTiming.Prepare(document, converted);
         if (document.EffectiveSliderMultiplier != document.SliderMultiplier)
         {
             timingDocument = timingDocument.DeepClone();

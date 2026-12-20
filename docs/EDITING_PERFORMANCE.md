@@ -489,8 +489,10 @@ modded CS and preview mode. Each row uses two sliding minima over positions
 2 px apart. Playback and seeks query retained frames.
 
 Aspire BPM multipliers participate in each parent's conversion-cache identity.
-Timing export includes effective beat length and duration in its cache key;
-red-point restoration depends on the final slider end. Creation defaults do not
+Timing export plans shared red points from the converted slider spans,
+standalone events, spinner edges and Kiai transitions before checking the
+timing cache. Its key includes the resulting timing points, effective beat
+length and duration. Creation defaults do not
 change existing parent geometry. The authoring timing lookup and beat grid
 remain independent of generated Aspire red points.
 

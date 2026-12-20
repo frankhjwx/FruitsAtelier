@@ -151,10 +151,15 @@ span durations. Imported Legacy Sliders continue to use their retained source ti
 ## Aspire slider timing export
 
 Enabled per-slider BPM multipliers divide the effective head beat length by the
-saved multiplier while keeping inherited SV within 0.1–10. Generated red and green
-points share a timestamp and all common meter, sample and effect properties;
-hitsound overrides are resolved before these properties are aligned. Each slider
-locks its own head timing. Matching BPMs reuse the current red point, later slider
-heads establish their own BPM, and the final slider end restores authored BPM.
+saved multiplier while keeping inherited SV within 0.1–10. Each slider locks its
+own head timing. Export reuses the active red point while its grid preserves
+authored snaps for circles, slider heads, repeats, tails, spinner edges and Kiai
+transitions. When a change is needed, the writer compares the head timestamp
+with nearby fractional beat subdivisions and chooses a grid that covers the
+longest consecutive run. This can place a generated red point before the head
+or restore authored BPM during a slider. The final slider restores authored
+BPM by its end. A generated red point between heads can stand alone when the
+default SV and tick settings apply. Paired red and green points share meter,
+sample and effect properties after hitsound overrides.
 Multipliers are project authoring data; `.osu` output represents them using
 ordinary timing points. See [Aspire controls](EDITOR_UI.md#aspire-slider-bpm-multipliers).

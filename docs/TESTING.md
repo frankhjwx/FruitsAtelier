@@ -1983,11 +1983,16 @@ following paint, dragging a corridor anchor and bending a fill. It also measures
 pointer dispatch and painting while moving a 2,048-point brush stroke
 across a 4,096-cell grid.
 
+`App.Tests --mapset-verifier-engine-check` verifies that half-tempo sliders
+share red points across dense runs and preserve circle, tail and Kiai snapping
+without introducing nearby red-line warnings.
+
 `Core.Tests --slider-bpm-check` checks presets and custom multipliers, unchanged
 FSlider targets and native geometry, independent neighbour timing, equal-BPM
 coalescing, red/green public properties including hitsound overrides, export
-read-back, cache invalidation, conflicting heads, schema 47/48 persistence,
-representation conversion, undo and invalid or unreachable multipliers.
+read-back, shared grids after fruit and Kiai edits, cache invalidation,
+conflicting heads, schema 47/48 persistence, representation conversion, undo
+and invalid or unreachable multipliers.
 `App.Tests --slider-bpm-check` covers English/Chinese preset and Custom input,
 creation defaults, inspector changes, undo/redo, red-line visibility with SV
 hidden and standard editing on a difficulty with saved multipliers.

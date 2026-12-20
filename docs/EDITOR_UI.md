@@ -2726,12 +2726,13 @@ multiplier that cannot realize that curve reports a conversion failure. Native
 sliders retain their geometric path and change duration with their BPM.
 The editing beat grid continues using authored timing.
 
-Export inserts a red timing point when a slider needs another BPM, together
-with a green point at the same timestamp. Their meter, sample bank, sample index,
-volume and effects match, including hitsound overrides. Subsequent sliders use
-their own starting BPM; matching effective BPMs can share a red point. The final
-slider restores authored BPM at its end. **Show SV** displays the exported
-timing. With Aspire mapping enabled, generated red points also appear when
+Export shares red timing points across consecutive objects. A generated point
+can appear before a slider head or inside its path to keep later objects and
+Kiai on beat. Each slider keeps the BPM and SV locked at its head. The writer
+restores authored BPM by the end of the final slider. See
+[Aspire timing export](STABLE_FORMAT.md#aspire-slider-timing-export).
+**Show SV** displays the exported timing. With Aspire mapping enabled,
+generated red points also appear when
 **Show SV** is off. Their BPM and offset are read-only in Timing setup.
 
 Turning off **Aspire mapping mode** leaves the difficulty's multipliers

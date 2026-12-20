@@ -443,9 +443,51 @@ internal static class MapsetVerifierTests
         File.WriteAllText(Path.Combine(evidence, "engine-report.json"), System.Text.Json.JsonSerializer.Serialize(result));
         var issues = result.Difficulties.SelectMany(d => d.Issues).ToArray();
         Check(issues.Any(i => i.Check.StartsWith("MapsetVerifier.") && MapsetVerifierClient.Tokenize(i.Message).Any(t => t.TimeMs == 1004)), "Actual upstream reports navigable object timestamps");
+        SliderBpmOffsets(map.DeepClone());
         StreamOffsets(map);
         VideoEngine(root.FullName);
         Console.WriteLine("PASS actual pinned Mapset Verifier engine, exported snapshot and multiple difficulty identities");
+    }
+
+    private static void SliderBpmOffsets(MapDocument map)
+    {
+        const double beat = 60000d / 145;
+        static double At(int twelfths) => 2512 + twelfths * beat / 12;
+        map.EnableSliderBpmMultiplier = true;
+        map.DurationMs = 225000;
+        map.Fruits.Clear();
+        map.TimingPoints.Clear();
+        map.TimingPoints.Add(new() { TimeMs = 2512, BeatLengthMs = beat, Meter = 6 });
+        map.TimingPoints.Add(new() { TimeMs = Math.Truncate(At(800)), Uninherited = false, BeatLengthMs = -100, Effects = 1 });
+        map.TimingPoints.Add(new() { TimeMs = Math.Truncate(At(804)), Uninherited = false, BeatLengthMs = -100 });
+        foreach (int tick in new[] { 656, 672, 696, 720, 744, 768 }) Slider(tick, 8, .5);
+        for (int tick = 777; tick < 780; tick++) map.Fruits.Add(new() { TimeMs = At(tick), X = 256 });
+        Slider(780, 6, 1);
+        for (int tick = 792; tick < 888; tick++) map.Fruits.Add(new() { TimeMs = At(tick), X = 256 });
+        for (int tick = 6312; tick < 6360; tick += 8) Slider(tick, 7, .5);
+        Slider(6360, 16, 1);
+
+        var before = map.DeepClone();
+        var output = OsuBeatmapWriter.Serialize(map);
+        var timing = new TimingMap.Lookup(output.ReadBack);
+        foreach (var track in map.Tracks)
+            Check(Math.Abs(timing.At(Math.Truncate(track.Nodes[0].TimeMs)).BeatLengthMs - beat / track.BpmMultiplier) < 1e-8,
+                "Shared red lines preserve every slider head BPM");
+        var reds = output.ReadBack.TimingPoints.Where(p => p.Uninherited).ToArray();
+        Check(reds.Count(p => p.TimeMs < At(6300)) == 3 && reds.Length <= 9,
+            "The dense run shares the two BPM changes and only the close tails need additional red lines");
+        var report = MapsetVerifierClient.AnalyzeAsync([new(Guid.NewGuid(), "Half tempo", map)], true, default).GetAwaiter().GetResult();
+        var offsets = report.Difficulties.Single().Issues.Where(i => i.Check.EndsWith(".CheckUnsnaps")
+            || i.Check.EndsWith(".CheckKiaiUnsnap") || i.Check.EndsWith(".CheckRedLineSnapping")).ToArray();
+        Check(offsets.Length == 0, string.Join(" / ", offsets.Select(i => i.Message)));
+        Check(output.ObjectSequenceMatches && map.ContentEquals(before), "Generated timing preserves the authored map and playback");
+
+        void Slider(int start, int length, double multiplier)
+        {
+            var track = new CurveTrack { BpmMultiplier = multiplier, CompensateTinyDroplets = false };
+            track.Nodes.AddRange([new() { TimeMs = At(start), X = 100 }, new() { TimeMs = At(start + length), X = 200 }]);
+            map.Tracks.Add(track);
+        }
     }
 
     private static void StreamOffsets(MapDocument map)
