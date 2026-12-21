@@ -14,6 +14,7 @@ internal static class CanvasFeedbackTests
             {
                 L.SetLanguage(locale);
                 MetadataAcrossCanvases(); NativeRotation(); RotationPreview(); RotationPreferences(); NativeStream(); MovementGhost(); MovementBeatRange(); TimingNavigation(); CatchRotation(); CatchArc(); FixedIntervals();
+                MovementOverlap();
             }
         }
         finally { L.SetLanguage(language); }
@@ -319,6 +320,31 @@ internal static class CanvasFeedbackTests
         Check(ui.Canvas.Texts.Count(t => t.Value == L.Get("assist.ratio", .5)) == 2,
             "Committing placement changed the horizontal DS labels.");
     }
+    private static void MovementOverlap()
+    {
+        var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500, SliderMultiplier = 1 };
+        foreach (var x in new[] { 120, 280, 120, 120, 153, 186 })
+            map.Fruits.Add(new() { TimeMs = 1000 + 125 * map.Fruits.Count, X = x, Y = 192 });
+        var ui = NewUi(map, true);
+        var button = ui.View.OsuMovementAnalysisBounds;
+        ui.Click(button.X + 5, button.Y + 5);
+        var point = ui.View.OsuCanvasScreen(120, 192);
+        int firstLink = ui.Canvas.Operations.FindIndex(o => o.Segment is { Width: 3, Opacity: .65f });
+        int firstCircle = ui.Canvas.Operations.FindIndex(o => o.Dot is { Filled: true } d && Math.Abs(d.X - point.X) < 24
+            && Math.Abs(d.Y - point.Y) < 24);
+        Check(firstCircle >= 0 && firstLink > firstCircle, "Movement lines must be above the native circles.");
+        var labels = ui.Canvas.Texts.Where(t => t.Value == L.Get("assist.ratio", 6.4)).ToArray();
+        Check(labels.Length == 2 && labels.Any(t => t.Y < point.Y - 12) && labels.Any(t => t.Y > point.Y),
+            "Return links need separate labels on opposite sides of the path.");
+        Check(ui.Canvas.Texts.Any(t => t.Value == "×3"), "Missing stacked head count.");
+        var picked = ui.View.OsuCanvasHit(point.X, point.Y);
+        ui.View.PointerMove(point.X, point.Y, false, false); ui.Paint();
+        Check(ui.Canvas.Texts.Any(t => t.Value.StartsWith("×3") && t.Value.Contains("#3")), "Stack inspection lost hidden notes.");
+        ui.Click(button.X + 5, button.Y + 5);
+        Check(ui.View.OsuCanvasHit(point.X, point.Y) == picked && picked == map.Fruits[0].Id && !ui.View.IsDirty,
+            "Movement overlays changed native picking or authored content.");
+    }
+
     private static void MovementBeatRange()
     {
         // Outside-window fixtures stay beyond automatic one-millisecond snap correction.

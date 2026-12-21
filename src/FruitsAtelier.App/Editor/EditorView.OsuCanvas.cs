@@ -237,7 +237,6 @@ public sealed partial class EditorView
         float scale = field.Width / 512, radius = (float)OsuCanvasRadius * scale;
         c.Clip(CanvasRenderBounds);
         DrawOsuCanvasGrid(c);
-        DrawOsuMovementConnections(c);
         c.Stroke(field, 0xFFFFFF, 1);
         double now = LazerPresentationTime;
         int denseBodies = 0;
@@ -345,6 +344,8 @@ public sealed partial class EditorView
             }
             float FadeAfter(double eventTime, double duration) => (float)Math.Clamp(1 - (now - eventTime) / duration, 0, 1);
         }
+        DrawOsuPlacementCircle(c);
+        DrawOsuMovementConnections(c);
         DrawOsuCanvasControls(c);
         c.Unclip();
         DrawOsuDistanceSpacing(c);
@@ -354,6 +355,7 @@ public sealed partial class EditorView
     {
         if (!movementAnalysis) return;
         EnsureDistanceLabelEvents();
+        osuLinks.Clear();
         var objects = placementMovementObjects ?? playableObjects;
         EnsureMovementStates(objects);
         var breaks = MovementBreakPeriods();
@@ -377,6 +379,7 @@ public sealed partial class EditorView
             if (ghost is not null && from.Start <= ghost.Start && to.Start > ghost.Start) continue;
             Connection(from, to);
         }
+        PaintOsuLinks(c);
 
         void Connection(OsuCanvasObject from, OsuCanvasObject to)
         {
@@ -394,13 +397,9 @@ public sealed partial class EditorView
             double fromShift = -from.Stack * OsuCanvasRadius / 10, toShift = -to.Stack * OsuCanvasRadius / 10;
             var a = OsuCanvasScreen(tail.X + fromShift, tail.Y + fromShift);
             var b = OsuCanvasScreen(to.X + toShift, to.Y + toShift);
-            c.Line(a.X, a.Y, b.X, b.Y, MovementColour(movement.Mode), 3, .65f);
-            if (MovementLabelValue(objects[movementIndices[low - 1]], objects[movementIndices[low]]) is not { } ratio) return;
-            string label = L.Get("assist.ratio", ratio);
-            float labelWidth = c.MeasureText(label, 11) + 10;
-            var bounds = new Rect((a.X + b.X - labelWidth) / 2, (a.Y + b.Y) / 2 - 24, labelWidth, 20);
-            c.Fill(bounds, Panel, 3, .88f);
-            c.Text(label, bounds.X + 5, bounds.Y + 3, 11, Foreground, labelWidth - 10);
+            double? ratio = MovementLabelValue(objects[movementIndices[low - 1]], objects[movementIndices[low]]);
+            osuLinks.Add(new(new(a.X, a.Y), new(b.X, b.Y), from.Id, to.Id, to.Start,
+                MovementColour(movement.Mode), ratio));
         }
     }
 
@@ -447,7 +446,7 @@ public sealed partial class EditorView
         return osuDraftCandidate = candidate;
     }
 
-    private void DrawOsuCanvasControls(ICanvas c)
+    private void DrawOsuPlacementCircle(ICanvas c)
     {
         if (tool is Tool.Fruit or Tool.Slider && osuDraftSlider is null
             && plot.Contains(mouseX, mouseY) && drag == DragKind.None)
@@ -460,6 +459,10 @@ public sealed partial class EditorView
                 prefix: tool == Tool.Slider ? "sliderstartcircle" : "hitcircle",
                 label: style.Number.ToString(CultureInfo.InvariantCulture));
         }
+    }
+
+    private void DrawOsuCanvasControls(ICanvas c)
+    {
         foreach (var slider in Document.ImportedSliders)
         {
             if (!IsObjectSelected(slider.Id)) continue;

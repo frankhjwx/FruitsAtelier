@@ -64,6 +64,7 @@ public sealed partial class EditorView
         importedCurveRangeReady = false;
         importedCurveRange.Rebuild([], []);
         osuCanvasSource = null; osuCanvasObjects = []; osuCanvasMaximumEnds = []; osuCanvasVisible.Clear();
+        osuLinks.Clear(); osuLabelObstacles.Clear(); osuHeadMarkers.Clear();
         osuDistanceSource = null; osuDistanceReferences = [];
         osuObjectSnapSource = null; osuObjectSnapTargets = []; EndOsuDragSnap();
         osuDraftPathSource = osuDraftCandidate = null; osuDraftPath = []; osuDraftStrokePath = []; osuDraftInputs = default;

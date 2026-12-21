@@ -2496,6 +2496,13 @@ same X show 0.00x regardless of their Y coordinates. Distance Snap uses the
 two-dimensional endpoint-to-head distance and the preceding object's SV for
 placement and dragging. Toggling analysis does not change beatmap content.
 
+On the osu! canvas, analysis links draw over circles and slider bodies, with
+arrows indicating movement order and clearance around combo numbers. A return
+along the same path bends to the other side. Labels try both sides of each link,
+giving priority to the selection and pointer. Covered circles retain their
+numbers and coincident heads show a count. Hover over the stack for combo
+numbers and times. The overlay leaves object positions and picking unchanged.
+
 Hand-drawn Legacy Sliders also use Droplet Settings for Catch preview, Testplay
 and export. Their original two-dimensional controls and visible authored SV are retained
 separately from processed geometry and SV. Postprocessing may increase its own

@@ -86,6 +86,19 @@ internal static class CanvasFeedbackRenderCheck
                 editor.KeyDown(27, false, false); Paint();
                 if (!editor.Document.ContentEquals(arcMap)) throw new InvalidOperationException("Native compact arc preview did not cancel exactly.");
 
+                var dense = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
+                foreach (var x in new[] { 144, 338, 144, 144, 174, 204, 234, 264 })
+                    dense.Fruits.Add(new() { X = x, Y = 192, TimeMs = 1000 + dense.Fruits.Count * 105 });
+                editor.LoadDocument(dense);
+                if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();
+                editor.UpdateTransport(1000, 10000, true, false, false, null, null);
+                editor.KeyDown('1', false, false); Paint();
+                var analysis = editor.OsuMovementAnalysisBounds;
+                editor.PointerDown(analysis.X + 5, analysis.Y + 5, 0, false, false);
+                editor.PointerUp(analysis.X + 5, analysis.Y + 5, 0); Paint("movement-stack");
+                if (!editor.MovementAnalysisEnabled || !editor.Document.ContentEquals(dense))
+                    throw new InvalidOperationException("Native analysis overlay lost its state or modified the map.");
+
                 void Paint(string? name = null)
                 {
                     var watch = System.Diagnostics.Stopwatch.StartNew();
