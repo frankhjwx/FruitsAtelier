@@ -639,6 +639,7 @@ public static class OsuBeatmapWriter
     }
 
     public static double QuantizeTime(double value) => Math.Truncate(value);
+    internal static double QuantizeBeatLength(double value) => OsuBeatmapReader.Number(StableNumber(value));
 
     private static double Round(double value) => Math.Round(value, MidpointRounding.AwayFromZero);
     private static string DefaultEdges(int spans, string value) => string.Join('|', Enumerable.Repeat(value, checked(spans + 1)));

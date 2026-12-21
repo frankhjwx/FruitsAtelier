@@ -102,6 +102,9 @@ public static partial class Aimod
         return 0;
     }
 
+    internal static bool IsCommonSnap(TimingState state, double time) =>
+        SnappedTime(state, time, 8) == (int)time || SnappedTime(state, time, 6) == (int)time;
+
     private static int SnappedTime(TimingState state, double time, int divisor)
     {
         double step = state.BeatLengthMs / divisor;
@@ -140,9 +143,7 @@ public static partial class Aimod
         {
             bool on = (p.Effects & 1) != 0;
             if (on == active) continue;
-            var state = lookup.At(p.TimeMs);
-            bool snapped = SnappedTime(state, p.TimeMs, 8) == (int)p.TimeMs || SnappedTime(state, p.TimeMs, 6) == (int)p.TimeMs;
-            if (!snapped) Add(on ? "kiaiStartUnsnapped" : "kiaiEndUnsnapped", p.TimeMs);
+            if (!IsCommonSnap(lookup.At(p.TimeMs), p.TimeMs)) Add(on ? "kiaiStartUnsnapped" : "kiaiEndUnsnapped", p.TimeMs);
             if (on)
             {
                 start = p.TimeMs;

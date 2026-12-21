@@ -154,7 +154,10 @@ Enabled per-slider BPM multipliers divide the effective head beat length by the
 saved multiplier while keeping inherited SV within 0.1–10. Each slider locks its
 own head timing. Export reuses the active red point while its grid preserves
 authored snaps for circles, slider heads, repeats, tails, spinner edges and Kiai
-transitions. When a change is needed, the writer compares the head timestamp
+transitions. Kiai starts and ends aligned to [AiMod's common grids](AIMOD.md#stable-compatibility)
+retain an exact integer-millisecond match on a 1/6 or 1/8 grid. If no earlier
+origin works, the transition itself can anchor a red point at its existing time.
+When a change is needed, the writer compares the head timestamp
 with nearby fractional beat subdivisions and chooses a grid that covers the
 longest consecutive run. This can place a generated red point before the head
 or restore authored BPM during a slider. The final slider restores authored

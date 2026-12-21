@@ -52,7 +52,7 @@ internal static class SliderBpmTiming
         var generated = new List<TimingPoint>();
         int index = 0;
         TimingPoint template = original[0];
-        var times = SnapTimes(document, converted, original, heads.Keys);
+        var times = ObjectTimes(document, converted, heads.Keys);
         foreach (var (time, beatLength) in RedLines(source, original, heads, times, restore))
         {
             while (index < original.Length && original[index].TimeMs <= time) template = original[index++];
@@ -76,8 +76,7 @@ internal static class SliderBpmTiming
         return result;
     }
 
-    private static HashSet<double> SnapTimes(MapDocument document, CatchConversionResult converted, TimingPoint[] original,
-        IEnumerable<double> heads)
+    private static HashSet<double> ObjectTimes(MapDocument document, CatchConversionResult converted, IEnumerable<double> heads)
     {
         var times = new HashSet<double>(heads);
         foreach (var item in converted.Objects)
@@ -93,19 +92,22 @@ internal static class SliderBpmTiming
             var (start, end) = OsuBeatmapWriter.BananaTimes(shower);
             times.Add(start); times.Add(end);
         }
-        int kiai = 0;
-        foreach (var point in original)
-        {
-            if ((point.Effects & 1) != kiai) times.Add(point.TimeMs);
-            kiai = point.Effects & 1;
-        }
         return times;
     }
 
     private static IEnumerable<(double Time, double BeatLength)> RedLines(TimingMap.Lookup source, TimingPoint[] original,
         Dictionary<double, double> heads, HashSet<double> times, double restore)
     {
-        var occupied = original.Select(p => Math.Truncate(p.TimeMs)).ToHashSet();
+        var occupied = new HashSet<double>();
+        var kiaiTimes = new HashSet<double>();
+        int kiai = 0;
+        foreach (var point in original)
+        {
+            occupied.Add(Math.Truncate(point.TimeMs));
+            if ((point.Effects & 1) != kiai) kiaiTimes.Add(point.TimeMs);
+            kiai = point.Effects & 1;
+        }
+        times.UnionWith(kiaiTimes);
         bool restoreOnly = times.Add(restore);
         var points = times.Order().Select(time =>
         {
@@ -113,7 +115,8 @@ internal static class SliderBpmTiming
             double? required = time == restore ? authored.BeatLengthMs : null;
             if (heads.TryGetValue(time, out double beat)) required = beat;
             bool snapped = (time != restore || !restoreOnly) && GridDistance(time, authored) < 1;
-            return new SnapPoint(time, authored, required, snapped);
+            bool kiaiSnapped = kiaiTimes.Contains(time) && Aimod.IsCommonSnap(authored, time);
+            return new SnapPoint(time, authored, required, snapped, kiaiSnapped);
         }).ToArray();
 
         var current = source.At(double.MinValue);
@@ -140,6 +143,8 @@ internal static class SliderBpmTiming
                 if (point.RequiredBeat is null && current.BeatLengthMs != authored.BeatLengthMs)
                     Consider(offset, current.BeatLengthMs);
             }
+            // A dense run can occupy every earlier grid origin. The transition itself can anchor a red/green pair.
+            if (end == i && point.KiaiSnapped) Consider(point.Time, point.RequiredBeat ?? authored.BeatLengthMs);
             if (end == i) continue;
             current = best;
             yield return (best.OffsetMs, best.BeatLengthMs);
@@ -166,17 +171,25 @@ internal static class SliderBpmTiming
                 while (stop < points.Length && points[stop].Authored.OffsetMs == authored.OffsetMs
                     && (point.Time >= authored.OffsetMs || points[stop].Time < authored.OffsetMs)
                     && points[stop].Matches(candidate)) stop++;
-                if (stop > end) { best = candidate; end = stop; }
+                // Restoring after a Kiai boundary can turn a straight eighth into a twelfth on an equally long grid.
+                if (stop > end || stop == end && kiaiTimes.Contains(current.OffsetMs)
+                    && !Aimod.IsCommonSnap(best, point.Time) && Aimod.IsCommonSnap(candidate, point.Time))
+                { best = candidate; end = stop; }
             }
         }
     }
 
     private static readonly int[] beatDivisors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16];
 
-    private readonly record struct SnapPoint(double Time, TimingState Authored, double? RequiredBeat, bool Snapped)
+    private readonly record struct SnapPoint(double Time, TimingState Authored, double? RequiredBeat, bool Snapped, bool KiaiSnapped)
     {
-        public bool Matches(TimingState grid) =>
-            (RequiredBeat is null || Math.Abs(RequiredBeat.Value - grid.BeatLengthMs) <= 1e-9)
-            && (!Snapped || GridDistance(Time, grid) < 1);
+        public bool Matches(TimingState grid)
+        {
+            if (RequiredBeat is double beat && Math.Abs(beat - grid.BeatLengthMs) > 1e-9) return false;
+            if (Snapped && GridDistance(Time, grid) >= 1) return false;
+            if (!KiaiSnapped || grid.OffsetMs == Authored.OffsetMs && grid.BeatLengthMs == Authored.BeatLengthMs) return true;
+            // Rounding a generated beat length for .osu can move a truncated subdivision back one millisecond.
+            return Aimod.IsCommonSnap(grid with { BeatLengthMs = OsuBeatmapWriter.QuantizeBeatLength(grid.BeatLengthMs) }, Time);
+        }
     }
 }

@@ -1990,7 +1990,8 @@ without introducing nearby red-line warnings.
 `Core.Tests --slider-bpm-check` checks presets and custom multipliers, unchanged
 FSlider targets and native geometry, independent neighbour timing, equal-BPM
 coalescing, red/green public properties including hitsound overrides, export
-read-back, shared grids after fruit and Kiai edits, cache invalidation,
+read-back, shared grids after fruit and Kiai edits, AiMod snapping at Kiai
+transitions on and inside half-tempo sliders, cache invalidation,
 conflicting heads, schema 47/48 persistence, representation conversion, undo
 and invalid or unreachable multipliers.
 `App.Tests --slider-bpm-check` covers English/Chinese preset and Custom input,
