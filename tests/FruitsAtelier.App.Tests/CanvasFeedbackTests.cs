@@ -14,7 +14,7 @@ internal static class CanvasFeedbackTests
             {
                 L.SetLanguage(locale);
                 MetadataAcrossCanvases(); NativeRotation(); RotationPreview(); RotationPreferences(); NativeStream(); MovementGhost(); MovementBeatRange(); TimingNavigation(); CatchRotation(); CatchArc(); FixedIntervals();
-                MovementOverlap(); MovementFade();
+                MovementOverlap(); MovementFade(); MovementOverSlider();
             }
         }
         finally { L.SetLanguage(language); }
@@ -351,6 +351,25 @@ internal static class CanvasFeedbackTests
         Check(ui.Canvas.Texts.Count(t => t.Value == L.Get("assist.ratio", .5)) == 2,
             "Committing placement changed the horizontal DS labels.");
     }
+    private static void MovementOverSlider()
+    {
+        var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500, SliderMultiplier = 1 };
+        var slider = new ImportedSlider { TimeMs = 1000, X = 100, Y = 192, PixelLength = 100, SpanCount = 1, PathType = 'L' };
+        slider.ControlPoints.AddRange([new(100, 192), new(200, 192)]);
+        map.ImportedSliders.Add(slider);
+        map.Fruits.Add(new() { TimeMs = 1750, X = 60, Y = 192 });
+        var ui = NewUi(map, true);
+        ui.View.UpdateTransport(1400, 10000, true, false, false, null, null);
+        Select(ui, slider.Id);
+        var button = ui.View.OsuMovementAnalysisBounds;
+        ui.Click(button.X + 5, button.Y + 5);
+        var start = ui.View.OsuCanvasScreen(100, 192);
+        int control = ui.Canvas.Lines.FindIndex(l => l.Width == .5f && Math.Abs(l.X1 - start.X) < .1 && Math.Abs(l.Y1 - start.Y) < .1);
+        uint linkColour = MovementWings(ui).First().Color;
+        int link = ui.Canvas.Lines.FindIndex(l => l.Width == 3 && l.Color == linkColour);
+        Check(control >= 0 && link > control, "A selected slider control path covered its outgoing analysis link.");
+    }
+
     private static void MovementOverlap()
     {
         var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500, SliderMultiplier = 1 };

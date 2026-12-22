@@ -410,8 +410,8 @@ public sealed partial class EditorView
         }
         DrawBeatmapOrigins(c);
         DrawOsuPlacementCircle(c);
-        DrawOsuMovementConnections(c);
         DrawOsuCanvasControls(c);
+        DrawOsuMovementConnections(c);
         c.Unclip();
         DrawOsuDistanceSpacing(c);
     }
