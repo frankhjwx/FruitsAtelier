@@ -87,6 +87,19 @@ The video AVIO, timestamp and seek compatibility references are recorded in
 
 The editor owns its models, curve editing and transactions. Catch conversion and gameplay calculations adapt MIT-licensed osu!lazer algorithms; the original osu!framework host and drawable classes are not bundled.
 
+## Recording encoder
+
+MP4 export runs a separate FFmpeg executable built with GPL support and
+the following pinned sources under GNU GPL version 2 or later.
+
+- [FFmpeg 8.1.4](https://github.com/FFmpeg/FFmpeg/tree/b591b1fc0f69af869a2462963b96ef8aeeb456b6)
+- [x264](https://github.com/mirror/x264/tree/31e19f92f00c7003fa115047ce50978bc98c3a0d)
+
+The distribution includes `Licenses/ffmpeg-license.txt` and
+`Licenses/x264-license.txt` next to the recording executable. The matching
+`FruitsAtelier-FFmpeg-source.zip` release asset contains the original source
+archives, build script and instructions.
+
 ## Catch algorithms and display calculations
 
 The Movement Indicator's `CatchNotePrecision` adapts trig0n's movement model at

@@ -26,6 +26,15 @@ Audio control through native pointer input at two sizes and 96/144/192 DPI in
 English and Chinese. Captures go under `artifacts/tests/playback-preferences/native`.
 Run `--aimod-render-check` for the shared report input and rendering boundaries.
 
+## Recording Panel
+
+Run `App.Tests --recording-check` for panel controls, gameplay and storyboard
+presets, audio channels, trim, size estimates, progress and editor isolation.
+On Windows, [build the encoder](RECORDING.md#building-the-encoder) before
+building the editor. From the repository root, launch `FruitsAtelier.App.exe`
+with `--render-check --recording-render-check` to exercise Direct2D preview,
+cancellation and MP4 export. Captures and clips go to `artifacts/tests/recording/`.
+
 ## Media panel
 
 `App.Tests --media-panel-check` covers root-only media discovery, opt-in subfolder
@@ -132,7 +141,9 @@ packages after successful publication or task completion unless explicitly retai
 
 Keep the caches required by `Run-Editor.cmd`: `artifacts/dotnet-home`,
 `artifacts/packages` and the Windows runtime at
-`artifacts/mapset-verifier/win-x64`. Preserve active outputs, explicitly requested
+`artifacts/mapset-verifier/win-x64`. Keep the verified recording encoder and
+source caches in `artifacts/recording/<rid>` and `artifacts/recording/sources`
+for subsequent builds. Preserve active outputs, explicitly requested
 deliverables and user source or resources. Check temporary Git worktrees for changes
 and remove clean ones through Git.
 

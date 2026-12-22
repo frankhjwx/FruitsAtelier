@@ -59,7 +59,7 @@ public sealed partial class EditorView
             ReportMediaError(c);
             DrawOsuLinkNotice(c);
             DrawOsuLinkFallback(c);
-            if (!IsTestplaying) DrawVolumePopover(c);
+            if (!IsTestplaying && !RecordingVisible) DrawVolumePopover(c);
         }
         finally
         {
@@ -126,7 +126,7 @@ public sealed partial class EditorView
         {
             AdvanceTimelineDragScroll();
             EnsureConversion();
-            if (DrawMediaOpening(c)) return;
+            if (!RecordingVisible && DrawMediaOpening(c)) return;
         }
         if (FirstRunSetupVisible)
         {
@@ -177,7 +177,7 @@ public sealed partial class EditorView
         UpdatePlacementHyperdash();
         if (drag == DragKind.Marquee && dragMoved) MoveBox(mouseX, mouseY);
         var pointer = (X: mouseX, Y: mouseY);
-        bool pointerCovered = MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen;
+        bool pointerCovered = RecordingVisible || MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen;
         // Covered controls render as if the pointer were outside the window.
         if (pointerCovered || difficultyTabsExpanded || ComboDialogVisible || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
         try
@@ -270,6 +270,7 @@ public sealed partial class EditorView
             DrawHitsoundCopier(c);
         }
         finally { mouseX = pointer.X; mouseY = pointer.Y; }
+        if (recording is { } session) { DrawRecordingPanel(c, session); return; }
         if (ComboDialogVisible) { DrawComboDialog(c); return; }
         DrawSettings(c);
         if (librarySettingsOpen)
@@ -1001,12 +1002,16 @@ public sealed partial class EditorView
             Separator();
             Item(L.Get(IsLazerEditing ? "timing.pageLazer" : "timing.page"), () => ShowTimingPage(true));
             Item(L.Get("timing.setup"), OpenTimingSetup);
+            Separator();
+            Item(L.Get("recording.title"), OpenRecording, !AudioLoading && !deferredConversion);
         }
         float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : menu == 4 ? 341 : menu == 5 ? 268 : 109 + menu * 53;
         float top = menu == 3 ? difficultyAddButton.Bottom + 4 : 38;
-        MenuBounds = new(x, top, 282, 14 + items.Sum(item => item.Separator ? 10 : 34) - 3);
+        float rowHeight = menu == 2 ? Math.Clamp((height - top - 15 - 10 * items.Count(i => i.Separator))
+            / items.Count(i => !i.Separator), 22, 34) : 34;
+        MenuBounds = new(x, top, 282, 11 + items.Sum(item => item.Separator ? 10 : rowHeight));
         var rect = MenuBounds;
-        var gridRow = new Rect(rect.X + 6, rect.Y + 7, rect.Width - 12, 31);
+        var gridRow = new Rect(rect.X + 6, rect.Y + 7, rect.Width - 12, rowHeight - 3);
         gridLevelMenuBounds = new(rect.Right, gridRow.Y - 7, menu == 4 ? 240 : 160, menu == 4 ? 79 : 147);
         var gridBridge = new Rect(gridRow.X, gridRow.Y, rect.Right - gridRow.X, gridRow.Height);
         gridLevelMenuOpen = (menu == 2 || menu == 4) && (gridRow.Contains(mouseX, mouseY)
@@ -1029,14 +1034,14 @@ public sealed partial class EditorView
                 continue;
             }
             bool submenu = (menu == 2 || menu == 4) && y == rect.Y + 7;
-            Button(c, new(rect.X + 6, y, rect.Width - 12, 31), item.Label,
+            Button(c, new(rect.X + 6, y, rect.Width - 12, rowHeight - 3), item.Label,
                 () => { if (!submenu && !item.KeepOpen) menu = -1; item.Action(); }, item.Active || submenu && gridLevelMenuOpen, item.Enabled);
             if (submenu)
             {
                 c.Line(rect.Right - 19, y + 11, rect.Right - 14, y + 16, Foreground);
                 c.Line(rect.Right - 14, y + 16, rect.Right - 19, y + 21, Foreground);
             }
-            y += 34;
+            y += rowHeight;
         }
         if (gridLevelMenuOpen)
         {

@@ -72,6 +72,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build FruitsAtelier.sln -c Release -p:RestoreLockedMode=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: ./.github/actions/recording-encoder
       - name: Build and verify experimental package
         shell: pwsh
         env:
@@ -88,6 +89,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recording-encoder-source-${{ inputs.job_id }}
+          path: artifacts/recording/FruitsAtelier-FFmpeg-source.zip*
+          if-no-files-found: error
+          retention-days: 7
       - name: Save Mapset Verifier corresponding source
         uses: actions/upload-artifact@v4
         with:

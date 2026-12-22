@@ -1,5 +1,6 @@
 using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
+using FruitsAtelier.App.Skinning;
 using L = FruitsAtelier.Localization.Strings;
 
 namespace FruitsAtelier.App.Editor;
@@ -48,7 +49,7 @@ public sealed partial class EditorView
     public void StartTestplay()
     {
         bool mediaCanDefer = mediaOpening && libraryOpenTask is null && !AudioProjectCreating && workspaceSaveTask is null && syncCommitTask is null;
-        if (IsTestplaying || !HasEditorProject || LibraryVisible || ExportVisible || ErrorVisible ||
+        if (RecordingVisible || IsTestplaying || !HasEditorProject || LibraryVisible || ExportVisible || ErrorVisible ||
             ContentConfirmationVisible || SynchronizationBlocksInput && !mediaCanDefer || SliderDialogVisible || (RotationVisible || TimeJumpVisible) || BananaEditVisible || StreamDialogVisible || MergeDialogVisible || VolumeDialogVisible || ComboDialogVisible || DistanceSnapDialogVisible || IsEditingText ||
             drag != DragKind.None || draftTrack != Guid.Empty || draftBanana != Guid.Empty || AudioLoading) return;
         EnsureConversion();
@@ -417,8 +418,12 @@ public sealed partial class EditorView
             : 1 - Math.Clamp((age - 1000) / 300, 0, 1);
     }
     private void DrawTestplayCombo(ICanvas c, float x, float y, float fieldScale)
+        => DrawCombo(c, skin, x, y, fieldScale, comboCurrent, comboPrevious, comboColour,
+            (float)(playhead - comboChangedAt), ComboOpacity(playhead), Chrome(0x151A22, Background));
+
+    private static void DrawCombo(ICanvas c, CatchSkin? skin, float x, float y, float fieldScale,
+        int comboCurrent, int comboPrevious, uint comboColour, float age, float alpha, uint background, bool animateText = true)
     {
-        float age = (float)(playhead - comboChangedAt), alpha = ComboOpacity(playhead);
         if (alpha <= 0) return;
         if (comboCurrent == 0)
         {
@@ -437,11 +442,16 @@ public sealed partial class EditorView
             if (opacity <= 0) return;
             scale *= .8f * fieldScale;
             if (skin?.DrawCombo(c, value, x, y, scale, colour, opacity, additive) == true) return;
+            if (!animateText)
+            {
+                if (additive) return;
+                value = comboCurrent;
+            }
             string text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             float size = 40 * scale;
             uint faded = 0;
             for (int shift = 0; shift <= 16; shift += 8)
-                faded |= (uint)(((colour >> shift) & 255) * opacity + ((Chrome(0x151A22, Background) >> shift) & 255) * (1 - opacity)) << shift;
+                faded |= (uint)(((colour >> shift) & 255) * opacity + ((background >> shift) & 255) * (1 - opacity)) << shift;
             c.Text(text, x - c.MeasureText(text, size) / 2, y - size / 2, size, faded);
         }
     }

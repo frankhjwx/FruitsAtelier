@@ -1,5 +1,10 @@
 # Editing Controls
 
+## Recording Panel
+
+Use **View → Recording Panel** to preview, trim and export an autoplay or
+storyboard MP4. See [Recording Panel](RECORDING.md) for controls and defaults.
+
 ## Media
 
 Open **Media** in the Mapping dock, or restore it from **Layout**. The Files page

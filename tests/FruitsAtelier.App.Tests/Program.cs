@@ -6,6 +6,7 @@ try
 if (args.Contains("--playback-preferences-check")) { PlaybackPreferenceTests.Run(); TestplayStartupDelayTests.IndependentSpeed(); TestplayModTests.Run(); return 0; }
 if (args.Contains("--romanised-metadata-check")) { AudioProjectTests.Run(); SongSetupTests.Run(); return 0; }
 if (args.Contains("--library-exit-check")) { LibraryExitTests.ExitConfirmation(); LibraryNavigationTests.Run(); Console.WriteLine("PASS Library exit confirmation and navigation"); return 0; }
+if (args.Contains("--recording-check")) { RecordingPanelTests.Run(); return 0; }
 if (args.Contains("--media-panel-check")) { MediaPanelTests.Run(); return 0; }
 if (args.Contains("--media-panel-performance")) { MediaPanelTests.Performance(); return 0; }
 if (args.Contains("--testplay-latency-check"))
@@ -559,6 +560,7 @@ var tests = new (string Name, Action Run)[]
     ("Settings layout preserves labels and aligns controls in narrow windows", SettingsTests.Layout),
     ("Canvas background dim control fades, captures dragging and remains independent of zoom", CanvasBackgroundDimControlTests.Run),
     ("Mapping canvas X-axis grid colours and opacity preserve horizontal lines and content", CanvasGridSettingsTests.Run),
+    ("Recording preview, trim and encoding options", RecordingPanelTests.Run),
     ("Media imports, synchronization and background palettes", MediaPanelTests.Run),
     ("Mapping canvas backgrounds, image replacement and preferences", MappingCanvasBackgroundTests.Run),
     ("Mapping Canvas indicator colours persist and reset without editing the map", SettingsTests.IndicatorColours),

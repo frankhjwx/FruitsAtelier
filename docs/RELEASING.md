@@ -24,6 +24,9 @@ separate `mapset-verifier-source-TASK` artifact on the same workflow run. They a
 not included in the runnable download. The application retains its bundled engine,
 licenses and source download directions.
 
+The `recording-encoder-source-TASK` artifact contains the corresponding source
+and checksum for the included FFmpeg executable.
+
 ## Local package
 
 From the repository root, using PowerShell 7 and the SDK pinned in `global.json`:
@@ -32,6 +35,11 @@ From the repository root, using PowerShell 7 and the SDK pinned in `global.json`
 ./scripts/Publish-Windows.ps1
 ./scripts/Test-WindowsPackage.ps1 -Archive artifacts/releases/FruitsAtelier-1.6.2-win-x64.zip
 ```
+
+Prepare the [recording encoder build tools](RECORDING.md#building-the-encoder)
+before the first local package. Publication builds the pinned FFmpeg helper
+for both the portable ZIP and the full update. Distribute
+`FruitsAtelier-FFmpeg-source.zip` and its SHA-256 file with the release.
 
 Publication requires Python 3 to prepare the pinned [Mapset Verifier engine](MAPSET_VERIFIER.md).
 The application package includes the engine, licenses and source download directions.

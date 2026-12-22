@@ -11,6 +11,18 @@ $destination = Join-Path $repo "artifacts/package-check/用户 Release $([Guid]:
 Expand-Archive -LiteralPath $Archive -DestinationPath $destination
 $current = Join-Path $destination 'current'
 $manifest = Get-Content -LiteralPath (Join-Path $current 'build-info.json') -Raw | ConvertFrom-Json
+$encoder = Join-Path $current 'ffmpeg.exe'
+$codecs = & $encoder -hide_banner -encoders
+if ($LASTEXITCODE -ne 0 -or !($codecs -match ' libx264 ') -or !($codecs -match ' aac ')) {
+    throw 'Bundled FFmpeg recording codecs missing.'
+}
+foreach ($name in @('ffmpeg', 'x264')) {
+    if (!(Test-Path -LiteralPath (Join-Path $current "Licenses/$name-license.txt"))) { throw "Missing $name license." }
+}
+$encoderSource = Join-Path (Split-Path $Archive -Parent) 'FruitsAtelier-FFmpeg-source.zip'
+if ((Get-FileHash -LiteralPath $encoderSource).Hash -ne ((Get-Content "$encoderSource.sha256" -Raw) -split '\s+')[0]) {
+    throw 'Recording encoder source checksum mismatch.'
+}
 $verifierPin = Get-Content -LiteralPath (Join-Path $current 'mapset-verifier/upstream.json') -Raw | ConvertFrom-Json
 $sourceName = "FruitsAtelier-MapsetVerifier-$($verifierPin.tag)-source.zip"
 $sourceArchive = Join-Path (Split-Path $Archive -Parent) $sourceName

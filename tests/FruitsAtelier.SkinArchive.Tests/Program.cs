@@ -9,6 +9,7 @@ var tests = new (string Name, Action<string> Run)[]
 {
     ("Root and nested skin packages extract editor skin assets and reuse completed hashes", ImportAndReuse),
     ("Previous skin caches upgrade standard resources without weakening current cache validation", UpgradeStandardResources),
+    ("Default skins retain the catcher when section images expand the cache", UpgradeBreakImages),
     ("Lazer legacy exports preserve nested font resources", NestedFonts),
     ("All archive paths reject traversal, absolute paths and Windows aliases", MaliciousPaths),
     ("Case-insensitive duplicates and multiple skin roots are rejected", AmbiguousEntries),
@@ -88,7 +89,7 @@ static void ImportAndReuse(string root)
         foreach (string file in new[] { "play-skip-12@2x.png", "pause-continue@2x.png", "pause-overlay.jpg", "pause-back-click.wav", "cursor@2x.png", "cursortrail.png", "cursormiddle.png", "arrow-pause.png", "arrow-warning.png", "play-warningarrow.png", "pause-loop.wav", "menuback.mp3" })
             True(File.Exists(Path.Combine(folder, file)), "Testplay skin resource was not extracted: " + file);
         string key = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive))).ToLowerInvariant();
-        True(folder == Path.Combine(cache, "v13-" + key), "Cache is not keyed by extraction version and archive contents.");
+        True(folder == Path.Combine(cache, "v14-" + key), "Cache is not keyed by extraction version and archive contents.");
         True(CatchSkin.TryLoad(folder, out var skin, out _) && skin!.Name == "Import fixture", "Extracted skin cannot be loaded.");
         True(!File.Exists(Path.Combine(folder, "ignored.exe")), "Unselected package content was extracted.");
         True(Directory.GetFiles(folder).Length == 21 && File.Exists(Path.Combine(folder, "custom-0@2x.png")), "Combo glyphs were not extracted.");
@@ -99,6 +100,30 @@ static void ImportAndReuse(string root)
         True(SkinArchive.Import(archive, cache) == folder, "Identical package did not reuse its cache.");
         True(File.GetLastWriteTimeUtc(Path.Combine(folder, ".complete")) == completed, "Cache reuse rewrote the completion marker.");
     }
+}
+
+static void UpgradeBreakImages(string root)
+{
+    var config = "[General]\nName: Default catcher"u8.ToArray();
+    byte[] png = Png();
+    string archive = MakeZip(root, [("skin.ini", config), ("fruit-catcher-idle.png", png),
+        ("section-pass.png", png), ("section-fail@2x.png", png)]);
+    string key = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive))).ToLowerInvariant();
+    string cache = Path.Combine(root, "Skins", "Imported");
+    string previous = Path.Combine(cache, "v13-" + key);
+    Directory.CreateDirectory(previous);
+    File.WriteAllBytes(Path.Combine(previous, "skin.ini"), config);
+    File.WriteAllBytes(Path.Combine(previous, "fruit-catcher-idle.png"), png);
+    File.WriteAllText(Path.Combine(previous, ".complete"), key);
+    var editor = new EditorView(false);
+    editor.LibrarySettings.Workspace = root;
+    editor.LibrarySettings.DefaultSkin = archive;
+    editor.InitializeSkin();
+    True(editor.SkinName == "Default catcher", "Default fallback dropped on upgrade");
+    string next = SkinArchive.Import(archive, cache);
+    True(CatchSkin.TryLoad(next, out var skin, out _) && skin!.CatcherHeightBelowPlate(512, 5) is not null
+        && skin.MenuTexture("section-pass") is not null && skin.MenuTexture("section-fail") is not null, "Incomplete default skin");
+    True(Directory.GetFiles(previous).Length == 3, "Previous cache changed");
 }
 
 static void UpgradeStandardResources(string root)
@@ -123,7 +148,7 @@ static void UpgradeStandardResources(string root)
     editor.LibrarySettings.DefaultSkin = null;
     editor.LibrarySettings.SelectedSkin = previous;
     editor.InitializeSkin();
-    True(editor.SkinName == "Upgrade fixture" && Directory.Exists(Path.Combine(cache, "v13-" + key)),
+    True(editor.SkinName == "Upgrade fixture" && Directory.Exists(Path.Combine(cache, "v14-" + key)),
         "Loading a previously selected skin did not rebuild it from its retained archive.");
     editor.ImportSkin(archive);
     True(Directory.GetFiles(archives, "*.osk").SequenceEqual([Path.Combine(archives, "v11-" + key + ".osk")]),
@@ -134,7 +159,7 @@ static void UpgradeStandardResources(string root)
     True(editor.SkinName == "Upgrade fixture" && Directory.GetFiles(archives, "*.osk").Length == 2 && File.ReadAllText(unrelated) == "modified",
         "A mismatched legacy archive must not displace the original or be overwritten.");
     string upgraded = SkinArchive.Import(archive, cache);
-    True(upgraded == Path.Combine(cache, "v13-" + key), "Previous extraction was validated against the new resource set instead of upgrading.");
+    True(upgraded == Path.Combine(cache, "v14-" + key), "Previous extraction was validated against the new resource set instead of upgrading.");
     True(Directory.GetFiles(previous).Length == 3 && File.ReadAllText(Path.Combine(previous, ".complete")) == key,
         "Upgrade changed the retained previous cache.");
     foreach (string name in new[] { "approachcircle.png", "sliderb.png", "sliderb0.png", "spinner-top.png" })
@@ -206,7 +231,7 @@ static void IncompleteCache(string root)
     string archive = MakeZip(root, [("fruit-pear.png", Png()), ("fruit-apple.png", Png())]);
     string cache = Path.Combine(root, "cache");
     string key = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive))).ToLowerInvariant();
-    string partial = Path.Combine(cache, "v13-" + key);
+    string partial = Path.Combine(cache, "v14-" + key);
     Directory.CreateDirectory(partial);
     File.WriteAllText(Path.Combine(partial, "sentinel.txt"), "preserve");
     Reject(() => SkinArchive.Import(archive, cache));

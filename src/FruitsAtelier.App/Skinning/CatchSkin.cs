@@ -97,7 +97,7 @@ public sealed class CatchSkin
             foreach (string component in new[] { "hitcircle", "hitcircleoverlay", "sliderstartcircle", "sliderstartcircleoverlay", "sliderendcircle", "sliderendcircleoverlay" }) LoadTexture(component);
             LoadTexture("fruit-catcher-idle");
             LoadTexture("fruit-catcher-idle-0");
-            foreach (string component in new[] { "cursor", "cursormiddle", "cursortrail", "arrow-pause", "arrow-warning", "play-warningarrow", "play-skip", "pause-overlay", "pause-continue", "pause-retry", "pause-back" }) LoadTexture(component);
+            foreach (string component in new[] { "cursor", "cursormiddle", "cursortrail", "arrow-pause", "arrow-warning", "play-warningarrow", "section-pass", "section-fail", "play-skip", "pause-overlay", "pause-continue", "pause-retry", "pause-back" }) LoadTexture(component);
             if (!candidate.textures.ContainsKey("pause-overlay") && files.TryGetValue("pause-overlay.jpg", out var overlay)
                 && TryReadTexture(overlay, 1, out var overlayTexture)) candidate.textures["pause-overlay"] = overlayTexture!;
             for (int frame = 0; frame < 4096; frame++)

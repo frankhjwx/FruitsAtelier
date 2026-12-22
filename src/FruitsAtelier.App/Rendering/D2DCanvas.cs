@@ -103,14 +103,18 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
             using var dxgiDevice = device!.QueryInterface<IDXGIDevice>();
             using var adapter = dxgiDevice.GetAdapter();
             AdapterName = adapter.Description.Description;
-            using var dxgiFactory = DXGI.CreateDXGIFactory2<IDXGIFactory2>(false);
-            CreateChain(dxgiFactory, hwnd, width, height);
-            dxgiFactory.MakeWindowAssociation(hwnd, WindowAssociationFlags.IgnoreAltEnter);
+            if (hwnd != 0)
+            {
+                using var dxgiFactory = DXGI.CreateDXGIFactory2<IDXGIFactory2>(false);
+                CreateChain(dxgiFactory, hwnd, width, height);
+                dxgiFactory.MakeWindowAssociation(hwnd, WindowAssociationFlags.IgnoreAltEnter);
+            }
             factory = D2D1.D2D1CreateFactory<ID2D1Factory1>(Vortice.Direct2D1.FactoryType.SingleThreaded);
             drawingDevice = factory.CreateDevice(dxgiDevice);
             context = drawingDevice.CreateDeviceContext(DeviceContextOptions.None);
             textFactory = DWrite.DWriteCreateFactory<IDWriteFactory>();
-            Resize(width, height, dpi);
+            if (hwnd == 0) CreateRecordingTarget(width, height);
+            else Resize(width, height, dpi);
             displayDiagnostics?.Write("displayConfiguration", new { presentation, AdapterName,
                 bufferCount = 2, maximumFrameLatency = 1, width, height, dpi });
         }
@@ -857,6 +861,7 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         roundPathStroke?.Dispose(); roundPathStroke = null;
         if (context is not null) context.Target = null;
         target?.Dispose(); target = null;
+        recordingStaging?.Dispose(); recordingTexture?.Dispose();
         context?.Dispose(); context = null;
         drawingDevice?.Dispose(); drawingDevice = null;
         factory?.Dispose(); factory = null;

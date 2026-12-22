@@ -12,7 +12,7 @@ public static class SkinArchive
     public const long MaxFileBytes = 16L * 1024 * 1024;
     public const long MaxSelectedBytes = 64L * 1024 * 1024;
     private const string completionFile = ".complete";
-    private const int cacheVersion = 13;
+    private const int cacheVersion = 14;
 
     private static (string Key, int Version) CacheIdentity(string name)
     {
@@ -201,7 +201,7 @@ public static class SkinArchive
 
     private static bool IsSelected(string name) => name.Equals("skin.ini", StringComparison.OrdinalIgnoreCase)
         || System.Text.RegularExpressions.Regex.IsMatch(name, @"^(approachcircle|sliderb[0-9]*|sliderfollowcircle|sliderscorepoint|spinner-(background|circle|bottom|top|middle2?|approachcircle))(@2x)?\.png$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
-        || System.Text.RegularExpressions.Regex.IsMatch(name, @"^(cursor|cursormiddle|cursortrail|arrow-pause|arrow-warning|play-warningarrow|play-skip(-[0-9]+)?|pause-(overlay|continue|retry|back))(@2x)?\.png$|^pause-overlay\.jpg$|^(menuhit|menuclick|menuback|pause-(loop|hover|(continue|retry|back)-(click|hover)))\.(wav|ogg|mp3)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+        || System.Text.RegularExpressions.Regex.IsMatch(name, @"^(cursor|cursormiddle|cursortrail|arrow-pause|arrow-warning|play-warningarrow|section-(pass|fail)|play-skip(-[0-9]+)?|pause-(overlay|continue|retry|back))(@2x)?\.png$|^pause-overlay\.jpg$|^(menuhit|menuclick|menuback|pause-(loop|hover|(continue|retry|back)-(click|hover)))\.(wav|ogg|mp3)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
         || FruitsAtelier.Core.HitsoundResolver.IsSkinSample(name)
         || System.Text.RegularExpressions.Regex.IsMatch(name, @"^.+-[0-9](@2x)?\.png$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
         || name.Equals("reversearrow.png", StringComparison.OrdinalIgnoreCase)

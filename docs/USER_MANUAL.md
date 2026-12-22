@@ -1187,6 +1187,22 @@ Finish drawing or dragging and press Ctrl+S. Saving persists the current FA diff
 
 The initial Songs export offer is shown once per workspace project. Keep in workspace saves without creating a Songs export. Songs associations apply per difficulty; FA-only difficulties remain in the FA project without publishing to Songs. Read the destination and any synchronization choices before accepting them.
 
+### Record a video
+
+Open **View → Recording Panel**. Drag the playhead to preview a frame, use
+Space to play or pause, and mark a range with **Set start** and **Set end**.
+The default export uses H.264, two passes, 1080p at 60 fps and 12 Mbps.
+Click the bitrate or dim value to type a number and press Enter. The size
+estimate updates as you adjust the range, audio and bitrate. The right-hand
+controls are remembered across difficulties and restarts.
+
+Gameplay includes autoplay, video and storyboard with 90% background dim.
+**Break indicators** controls warning arrows and section results together
+and starts off. **SB only** keeps the background and video with zero dim
+and hides gameplay. Music, hitsounds and storyboard samples have independent
+switches. Select **Export MP4** and choose a destination. The progress bar
+shows both passes and the estimated time left. Esc cancels the export.
+
 ### Export a difficulty
 
 Use File → Export .osu or Ctrl+Alt+E. Create a new difficulty in osu! produces a separate difficulty; Update an existing difficulty replaces the chosen target after confirmation. Export .osu to another location writes a playable file without creating a Songs link or packaging resources. Check Song Setup metadata and the destination difficulty name.

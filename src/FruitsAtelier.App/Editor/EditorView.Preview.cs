@@ -68,19 +68,25 @@ public sealed partial class EditorView
             previewDodge = DodgeActive;
             previewAutoplay = previewDodge ? CatchAutoPreview.Dodge(previewObjects, PreviewCircleSize) : new(previewObjects, PreviewCircleSize);
             previewLighting = BuildLighting(previewObjects, previewAutoplay, previewDodge ? PreviewCircleSize : null);
-            var entries = ComboEntries().ToArray();
-            var tails = previewObjects.GroupBy(item => item.SourceId).ToDictionary(group => group.Key, group => group.Last());
-            var streamIds = Document.Tracks.Where(t => t.StreamSnapDivisor is not null).Select(t => t.Id).ToHashSet();
-            var fruits = previewObjects.Where(o => streamIds.Contains(o.SourceId)).ToDictionary(o => (o.SourceId, o.EventIndex));
-            var ends = previewComboEnds = new HashSet<(Guid, int)>();
-            for (int i = 0; i < entries.Length; i++)
-                if ((i == entries.Length - 1 || (entries[i + 1].Flags & 4) != 0 || entries[i].IsBanana || entries[i + 1].IsBanana)
-                    && (fruits.TryGetValue((entries[i].Id, entries[i].EventIndex), out var tail) || tails.TryGetValue(entries[i].Id, out tail)))
-                    ends.Add((tail.SourceId, tail.EventIndex));
+            var ends = previewComboEnds = PreviewComboEnds(previewObjects);
             previewPlate = new(previewObjects, previewAutoplay, PreviewCircleSize, ends, previewDodge);
         }
         return previewObjects;
     }
+    private HashSet<(Guid, int)> PreviewComboEnds(IReadOnlyList<ConvertedCatchObject> objects)
+    {
+        var entries = ComboEntries().ToArray();
+        var tails = objects.GroupBy(item => item.SourceId).ToDictionary(group => group.Key, group => group.Last());
+        var streamIds = Document.Tracks.Where(t => t.StreamSnapDivisor is not null).Select(t => t.Id).ToHashSet();
+        var fruits = objects.Where(o => streamIds.Contains(o.SourceId)).ToDictionary(o => (o.SourceId, o.EventIndex));
+        var ends = new HashSet<(Guid, int)>();
+        for (int i = 0; i < entries.Length; i++)
+            if ((i == entries.Length - 1 || (entries[i + 1].Flags & 4) != 0 || entries[i].IsBanana || entries[i + 1].IsBanana)
+                && (fruits.TryGetValue((entries[i].Id, entries[i].EventIndex), out var tail) || tails.TryGetValue(entries[i].Id, out tail)))
+                ends.Add((tail.SourceId, tail.EventIndex));
+        return ends;
+    }
+
     private string PreviewDrainTime()
     {
         RefreshTimelineSources();

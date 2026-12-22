@@ -15,7 +15,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: macOS
@@ -74,6 +74,8 @@ jobs:
       - name: Hitsound PCM regression (no audio device)
         if: steps.validation.outputs.reused != 'true'
         run: dotnet run --no-build --project ../tests/FruitsAtelier.Audio.Tests -c Release -- --hitsound-check
+      - uses: ./.github/actions/recording-encoder
+        if: steps.validation.outputs.reused != 'true'
       - name: Build and check the distributable Windows package
         if: steps.validation.outputs.reused != 'true'
         run: |

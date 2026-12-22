@@ -88,6 +88,7 @@ public sealed partial class EditorView
         }
         if (RotationVisible) { RotationText(text); return; }
         if (NotesFocused) { InsertNotes(text); return; }
+        if (recording is { } r) { RecordingText(r, text); return; }
         if (MediaOffsetFocused) { MediaOffsetText(text); return; }
         if (BookmarkPanelFocused) { BookmarkText(text); return; }
         if (BeatmapSeedFocused) { BeatmapSeedText(text); return; }

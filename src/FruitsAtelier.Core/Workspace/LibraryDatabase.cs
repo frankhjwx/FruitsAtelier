@@ -184,6 +184,7 @@ public sealed class LibrarySettings
         get => playbackLineFromBottom;
         set => playbackLineFromBottom = double.IsFinite(value) ? Math.Clamp(value, .05, .95) : .25;
     }
+    public RecordingPreferences Recording { get; set; } = new();
     public bool ShowTestplayCombo { get; set; } = true;
     public bool ShowTestplayFruitStack { get; set; } = true;
     public bool ForceBackgroundDim { get; set; }
