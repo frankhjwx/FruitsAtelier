@@ -4,6 +4,9 @@ namespace FruitsAtelier.Core;
 
 public static class BeatmapRandomizer
 {
+    // Existing projects retain their settings even when the effect is unavailable.
+    public static bool IsAvailable => false;
+
     // Independent samples keep inserted parents and osu!'s legacy RNG out of the effect sequence.
     public static double Sample(BeatmapRandomizerSettings settings, Guid parent, int index, int attempt = 0)
     {

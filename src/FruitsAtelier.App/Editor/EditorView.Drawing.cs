@@ -932,7 +932,7 @@ public sealed partial class EditorView
             if (SelectedStreamsOnly) Item(L.Get("stream.convertBack"), ConvertStreamsBack, ClipboardInteractionReady && !notesLocked);
             Item(L.Get("sliderBatch.menu"), ConvertAllSliders, Document.ImportedSliders.Count > 0 && !SliderConversionBusy);
             Item(L.Get("randomize.title"), ShowRandomDock, ClipboardInteractionReady);
-            Item(L.Get("beatmapRandomizer.title"), ShowBeatmapRandomizer, ClipboardInteractionReady);
+            if (BeatmapRandomizer.IsAvailable) Item(L.Get("beatmapRandomizer.title"), ShowBeatmapRandomizer, ClipboardInteractionReady);
             Item(L.Get("slider.clearInternalNodes"), ClearSliderNodes, CanClearSliderNodes);
             Item(L.Get("aimod.title"), ShowAimod, ClipboardInteractionReady);
             Item(L.Get("mv.title"), ShowMapsetVerifier, ClipboardInteractionReady);

@@ -16,7 +16,7 @@ public sealed record BeatmapRandomizerSettings
     // Null follows all current and future objects. A saved selection remains fixed when editor focus changes.
     public Guid[]? Targets { get; init; }
 
-    [JsonIgnore] public bool Active => Enabled && Strength > 0;
+    [JsonIgnore] public bool Active => BeatmapRandomizer.IsAvailable && Enabled && Strength > 0;
     internal bool IsValid => double.IsFinite(Strength) && Strength is >= 0 and <= 100
         && Enum.IsDefined(Distribution) && Enum.IsDefined(Sliders)
         && (Targets is null || Targets.Length > 0 && !Targets.Contains(Guid.Empty) && Targets.Distinct().Count() == Targets.Length);

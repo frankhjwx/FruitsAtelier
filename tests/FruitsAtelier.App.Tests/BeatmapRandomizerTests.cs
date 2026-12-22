@@ -17,6 +17,12 @@ internal static class BeatmapRandomizerTests
             foreach (string locale in new[] { "en", "zh-CN" })
             {
                 L.SetLanguage(locale);
+                if (!BeatmapRandomizer.IsAvailable)
+                {
+                    Unavailable();
+                    Placement();
+                    continue;
+                }
                 Dock();
                 DifficultyChanges();
                 SelectionEdges();
@@ -37,6 +43,33 @@ internal static class BeatmapRandomizerTests
         ui.LoadDocument(map);
         ui.Key('1');
         return ui;
+    }
+
+    private static void Unavailable()
+    {
+        var ui = Open(Active);
+        var snapshot = ui.View.Document.DeepClone();
+        var layout = ui.View.CaptureDockLayouts();
+        layout.Mapping!.Right = new() { Panels = ["BeatmapRandomizer", "RandomizeDroplets"], Active = "BeatmapRandomizer" };
+        layout.Timing!.Left = new() { Panels = ["BeatmapRandomizer"], Active = "BeatmapRandomizer" };
+        ui.View.LibrarySettings.DockLayouts = layout;
+        ui.View.RestoreDockLayouts();
+        ui.View.ShowBeatmapRandomizer(); ui.Paint();
+        var restored = ui.View.CaptureDockLayouts();
+        Check(restored.Mapping!.Right!.Panels!.SequenceEqual(["RandomizeDroplets"])
+            && restored.Mapping.Right.Active == "RandomizeDroplets" && restored.Timing!.Left!.Panels!.Length == 0,
+            "An inactive panel returned through a saved layout.");
+        foreach (string key in new[] { "ui.edit", "dock.layout" })
+        {
+            ui.ClickText(L.Get(key));
+            Check(!ui.Canvas.Texts.Any(t => t.Value.Contains(L.Get("beatmapRandomizer.title")))
+                && ui.Canvas.Texts.Any(t => t.Value.Contains(L.Get("randomize.title"))), "Incorrect randomizer menu entries.");
+            ui.Key(27);
+        }
+        var fruit = snapshot.Fruits[0];
+        ui.ClickFruit(fruit.Id);
+        Check(!Origin(ui, fruit) && ui.View.SelectedObjectIds.Contains(fruit.Id)
+            && !ui.View.IsDirty && ui.View.Document.ContentEquals(snapshot), "Stored settings changed the canvas or content.");
     }
 
     private static void Dock()

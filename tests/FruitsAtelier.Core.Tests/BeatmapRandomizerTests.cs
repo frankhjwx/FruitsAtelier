@@ -30,6 +30,13 @@ internal static class BeatmapRandomizerTests
                 map.BeatmapRandomizer = settings with { Seed = seed };
                 var snapshot = map.DeepClone();
                 var output = OsuBeatmapWriter.Serialize(map, cache: cache);
+                if (!BeatmapRandomizer.IsAvailable)
+                {
+                    Check(output.BeforeRandomization is null && output.Text == source.Text && output.RandomizerConstrained == 0
+                        && output.PlayableObjects.SequenceEqual(source.PlayableObjects) && output.PlayableHardRockObjects.SequenceEqual(source.PlayableHardRockObjects)
+                        && map.ContentEquals(snapshot), $"Stored {fn} settings changed authored or playable data.");
+                    continue;
+                }
                 Check(output.ObjectSequenceMatches && output.BeforeRandomization?.Text == source.Text, $"Lost {fn} baseline.");
                 Check(map.ContentEquals(snapshot) && output.ReadBack.Fruits.All(f => f.X is >= 0 and <= 512 && f.Y == 97),
                     "Changed source or exceeded horizontal bounds.");
@@ -42,7 +49,11 @@ internal static class BeatmapRandomizerTests
 
         map.BeatmapRandomizer = enabled with { PreserveHyperdashes = false, Distribution = RandomizerDistribution.Binary };
         var loose = OsuBeatmapWriter.Serialize(map);
-        Check(loose.PlayableObjects.Zip(source.PlayableObjects).All(p => Math.Abs(p.First.X - p.Second.X) == 50), "Binary offsets wrong.");
+        if (BeatmapRandomizer.IsAvailable)
+            Check(loose.PlayableObjects.Zip(source.PlayableObjects).All(p => Math.Abs(p.First.X - p.Second.X) == 50), "Binary offsets wrong.");
+        else
+            Check(loose.Text == source.Text && ReferenceEquals(BeatmapRandomizer.Preview(map, map.BeatmapRandomizer, source.PlayableObjects), source.PlayableObjects),
+                "Stored settings affected a placement or export.");
         map.Fruits.Insert(0, new() { Id = Id(88), X = 245, TimeMs = 500 });
         Check(OsuBeatmapWriter.Serialize(map).PlayableObjects.Skip(1).SequenceEqual(loose.PlayableObjects), "Insertion rerolled other fruits.");
         map.BeatmapRandomizer = enabled with { Targets = [map.Fruits[2].Id] };
@@ -63,7 +74,8 @@ internal static class BeatmapRandomizerTests
         allowed.BeatmapRandomizer = enabled with { Targets = [allowed.Fruits[2].Id] };
         Check(!CollaborationSectionEditing.ChangesLockedContent(lockedMap, allowed), "Editable selection rejected.");
         allowed.BeatmapRandomizer = enabled;
-        Check(CollaborationSectionEditing.ChangesLockedContent(lockedMap, allowed), "Randomizer bypassed a section lock.");
+        Check(CollaborationSectionEditing.ChangesLockedContent(lockedMap, allowed) == BeatmapRandomizer.IsAvailable,
+            "Section locks must only account for effective position changes.");
         CheckSliders();
         CheckLegacyDroplets();
     }
@@ -84,7 +96,7 @@ internal static class BeatmapRandomizerTests
         Check(snapshot.ContentEquals(source) && output.ReadBack.ImportedSliders.Single().OriginalLine!.Contains(",6,2,")
             && output.ReadBack.ImportedSliders.Single().OriginalLine!.Contains("2|4|8"), "Legacy source, flags or samples lost.");
         var differences = output.PlayableObjects.Zip(plain.PlayableObjects, (a, b) => a.X - b.X).ToArray();
-        Check(Math.Abs(differences[0]) == 15 && differences.All(d => Math.Abs(d - differences[0]) < .1),
+        Check(Math.Abs(differences[0]) == (BeatmapRandomizer.IsAvailable ? 15 : 0) && differences.All(d => Math.Abs(d - differences[0]) < .1),
             "Processed Legacy path or droplet offsets were applied twice.");
         source.BeatmapRandomizer = settings with { Sliders = RandomizerSliders.Individual };
         var previous = source.DeepClone();
@@ -126,6 +138,12 @@ internal static class BeatmapRandomizerTests
                 Check(output.ObjectSequenceMatches && output.PlayableObjects.Count == source.PlayableObjects.Count
                     && output.PlayableHardRockObjects.Count == source.PlayableHardRockObjects.Count && copy.ContentEquals(map),
                     "Randomization changed playable structure or wrote back.");
+                if (!BeatmapRandomizer.IsAvailable)
+                {
+                    Check(source.Text == output.Text && source.PlayableObjects.SequenceEqual(output.PlayableObjects),
+                        "Inactive settings changed a slider, stream, banana or droplet.");
+                    continue;
+                }
                 var pairs = source.PlayableObjects.Zip(output.PlayableObjects).ToArray();
                 Check(pairs.All(p => p.First.Kind == p.Second.Kind && Math.Abs(p.First.TimeMs - p.Second.TimeMs) < .001),
                     "Changed event timing.");

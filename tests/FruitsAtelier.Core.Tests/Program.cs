@@ -76,7 +76,7 @@ var tests = new (string Name, Action Run)[]
     ("Slider droplet overrides preserve defaults, caches, persistence and NM/HR export", SliderDropletModeTests.Run),
     ("Map derandomization exports HR tiny droplets on authored paths", DropletDerandomizationTests.Run),
     ("Droplet FX preserves deterministic targets, manual edits, history, persistence and export", DropletRandomizationTests.Run),
-    ("Beatmap Randomizer keeps source edits and applies deterministic gameplay positions", BeatmapRandomizerTests.Run),
+    ("Beatmap Randomizer persistence and gameplay availability", BeatmapRandomizerTests.Run),
     ("Binary recovery history preserves bytes, rejects corruption and retains audio", HistoryCompressionTests.Run),
     ("Save context rebasing avoids unchanged history work and preserves undo and redo", ContextRebaseTests.History),
     ("Fractional repeats share fixed targets during partial tiny compensation", PartialCompensationTests.FractionalRepeats),

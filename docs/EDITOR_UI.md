@@ -899,45 +899,6 @@ the editor restores these values. They do not change map content or undo history
 Shift/Alt temporary snap overrides are not saved. Difficulties without saved
 preferences start with all three switches off and Grid Level Tiny (4 px).
 
-## Beatmap Randomizer
-
-Open **Beatmap Randomizer** from **Edit** or **Layout**. Each difficulty starts
-with randomization off. Changes take effect immediately and are saved with
-the difficulty. Dragging Strength creates one undo step. Press Esc during
-the drag to restore the starting strength. Turning the effect off keeps
-its settings for later.
-
-**Whole difficulty** includes future objects. **Use selection** captures the
-selected parents, including complete sliders and Stream/Stack patterns. Select
-another group and click the selection count to replace it. Bananas keep their
-original positions.
-
-**Strength** ranges from 0 to 100 playfield pixels and defaults to 20. It sets
-the standard deviation before rounding and constraints. **Gaussian** favours
-small shifts, **Uniform** spreads them evenly across a fixed interval,
-**Laplace** combines a sharper peak with longer tails, and **Binary (±)** shifts
-left or right by the chosen strength. Enter a signed 32-bit **Seed** or click
-**Reroll**. Reusing the seed with the same objects and settings reproduces the
-same result.
-
-For sliders, choose **Ignore**, **Move as a whole** (the default), or
-**Individual notes**. Repeats share one path. Individual notes moves fruits
-and ordinary droplets along that path. TinyDroplets follow the resulting path
-and the [droplet settings](#droplet-randomization). Stream/Stack fruits move
-individually. **Preserve Hyperdashes** starts on and keeps the original NM
-hyperdash starts and targets across the full difficulty. The constrained count
-includes notes that required a retry or stayed in place because of playfield,
-movement or slider limits.
-
-The solid objects show the playable result. A small hollow circle marks each
-moved object's original position. Hover over either centre or select the object
-to see a line joining the two positions. Pick or box-select either centre to
-edit the original.
-Placement, snapping, editable coordinates and slider controls use the original
-geometry. Movement Analysis and movement classifications use the playable
-positions. Preview, testplay and exported or linked `.osu` files use the current
-effect. The project retains the original geometry and the settings.
-
 ## Droplet randomization
 
 **Droplet Settings** is an independent dock tab opened from Layout or Edit.
@@ -1864,22 +1825,30 @@ For selected slider children, DS editing inserts or reuses an anchor at the chil
 
 A compact movement panel uses a consistent font size, aligned left/right readouts, and a dark translucent background. Its default position is the bottom centre of the editing playfield. Drag the panel to move it within the canvas; right-click it and choose **Reset position** to restore the default. Releasing a click without dragging opens its numeric controls; pressing or dragging the panel keeps the readouts visible. Active numeric controls retain their editing gestures. Moving the panel does not resize the canvas or change beatmap content. Its movement and DS area opens Prev DS editing when a valid single object is selected. Multiple selected parents show read-only incoming distance at the earliest selected start and outgoing distance at the latest selected end, excluding selected parents from neighbour lookup. Prev and Next DS values highlight when their absolute difference is at most 0.02, even when the time intervals differ. Fruit/slider placement previews and their panel hide outside the canvas; the panel remains usable while directly editing its controls. Fruit/slider placement and single-object selection show the incoming Stand, Walk, Dash, or HDash connection, using the Mapping Canvas indicator colours, with the outgoing state as a secondary label. The pointer measures horizontal distance on a linear scale; the right edge represents 1.5 times the larger of the current Dash threshold and Stand range and larger distances saturate there. Stand checks each connection independently: the target must be within the catching half-width of the departure centre, including the boundary, using current document CS. It takes precedence over movement requirements; it does not infer a shared standing position for a pattern. Outside that range, HDash follows the complete converted Fruit/Droplet sequence and current document CS. Walk estimates travel from the departure centre to the target catching edge, capped at the HDash boundary; it is not a guarantee for arbitrary catcher positions. TinyDroplets and Bananas do not supply connections. Missing or simultaneous connections show a dash. Playback speed, zoom, and Distance Spacing do not change classification.
 
-Use **Precision** in the bottom right of the floating indicator to see the
-estimated timing tolerance for one playable fruit or droplet. The timestamp
-identifies the event. Single-object selection uses the selected event, or
-the head for a whole slider. During placement, the candidate supplies the
-next movement for evaluating the preceding event. A smaller value in
-milliseconds means a tighter timing window.
+Use **Precision** in the bottom right of the floating indicator to see how
+much timing leeway a movement allows. More filled segments mean more leeway.
+The timestamp identifies the fruit or droplet being evaluated. Selecting a
+whole slider uses the head. During placement, the candidate supplies the
+next movement for evaluating the preceding event.
+
+| Indicator | Timing window |
+| --- | --- |
+| Very tight · 1 segment | Below 25 ms |
+| Tight · 2 segments | 25 to under 50 ms |
+| Moderate · 3 segments | 50 to under 100 ms |
+| Lenient · 4 segments | At least 100 ms or unbounded |
+| Not enough data · 0 segments | Missing context or unsupported selection |
+
+Finite windows also show the time in milliseconds. These bands are display
+guides. An unbounded estimate can occur during a continuous stack and still
+requires correct positioning. The first two events and the last lack enough
+movement context. TinyDroplets and bananas do not contribute.
 
 The estimate uses trig0n's [corrected NotePrecision model](../THIRD_PARTY_NOTICES.md#catch-algorithms-and-display-calculations)
 with the difficulty's CS and no mods. It includes earlier movement and looks
-ahead through the following pattern. **∞** indicates no finite timing
-constraint in the model. **—** indicates missing context, including the
-first two events and the last, or an unsupported selection. TinyDroplets
-and bananas do not contribute. With Beatmap Randomizer enabled, the estimate
-uses the playable result. The DS and X controls retain their editing behavior.
-**Movement** restores the movement range. The workspace remembers the display
-mode. It only affects the indicator.
+ahead through the following pattern. **Movement** restores the movement range.
+The workspace remembers this indicator setting. DS and X controls retain
+their editing behavior.
 
 **Slider Path** toggles slider path visibility. Its label stays fixed and the button highlights while enabled, matching the Movement Analysis toggle. The View menu exposes the same checked toggle.
 

@@ -9,10 +9,7 @@ internal static class CanvasFeedbackPerformance
     {
         var map = Fixture();
         foreach (bool osu in new[] { false, true }) RunPlacement(map, osu);
-        map.BeatmapRandomizer = new() { Enabled = true };
-        foreach (bool osu in new[] { false, true }) RunPlacement(map, osu);
         foreach (bool osu in new[] { false, true }) RunPlacement(map, osu, precision: true);
-        map.BeatmapRandomizer = null;
         map.CollaborationEditableRanges = [new(0, 10000), new(30000, 40000), new(60000, 90000, true)];
         foreach (bool osu in new[] { false, true }) RunPlacement(map, osu);
     }

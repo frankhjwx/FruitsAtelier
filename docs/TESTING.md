@@ -223,26 +223,23 @@ rendering, recovery to a reachable position and atomic undo. The Core suite
 distinguishes the maximum SV limit from a lower explicit SV constraint. Native
 `--slider-endpoint-snap-render-check` captures the warning in English and Chinese.
 
-## Beatmap Randomizer
+## Stored Beatmap Randomizer settings
 
-Run `--beatmap-randomizer-check` in Core.Tests for distribution, seed, selection,
-slider, droplet, hyperdash and persistence coverage and in App.Tests for the dock,
-immediate updates, origin markers, placement, picking and undo. Formats.Tests `--export-path-check` covers
-linked writes and reopening the workspace. App.Tests `--canvas-feedback-performance`
-compares placement with and without the effect. Run `--cache-lifetime-check` to
-verify that changing difficulty releases both outputs. The native
-`--render-check --osu-canvas-render-check --canvas-feedback-render-check`
-captures both canvases. Append `--osu-configured-skin` to use the selected skin.
+Run `--beatmap-randomizer-check` in Core.Tests for project round trips,
+unchanged gameplay positions and independent droplet processing. The same
+flag in App.Tests checks menu visibility, saved layouts, picking and placement.
+Formats.Tests `--export-path-check` covers linked writes and reopening a workspace.
 
 ## Precision indicator
 
 Run `--note-precision-check` in Core.Tests and App.Tests. Core checks corrected
 reference values for jumps, stacks and streams, event filtering, simultaneous
-arrivals and missing context. App checks selection, placement, randomized
-positions, layout persistence and mode switching on narrow canvases. The
-canvas feedback render check captures the indicator in both languages.
-`App.Tests --canvas-feedback-performance` includes placement with precision
-and randomization enabled together.
+arrivals and missing context. App checks the four tolerance levels, unbounded
+and missing windows, selection, placement, layout persistence and narrow
+canvases. Use `App.Tests --canvas-feedback-performance` for placement with
+precision enabled. The native `--render-check --osu-canvas-render-check
+--canvas-feedback-render-check` captures the indicator in English and Chinese.
+Append `--osu-configured-skin` to use the selected skin.
 
 ## Movement Analysis labels
 

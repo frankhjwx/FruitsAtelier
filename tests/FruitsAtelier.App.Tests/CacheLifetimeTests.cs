@@ -84,7 +84,7 @@ internal static class CacheLifetimeTests
             Capture("document", view.Document), Capture("conversion", view.Conversion), Capture("read-back", output.ReadBack),
             Capture("sampled standard geometry", geometry), Capture("distance label", labels[0])
         };
-        if (replace)
+        if (replace && BeatmapRandomizer.IsAvailable)
         {
             references.Add(Capture("original playable objects", output.BeforeRandomization!.PlayableObjects));
             references.Add(Capture("original standard geometry", Field(view, "osuAuthoredObjects")));

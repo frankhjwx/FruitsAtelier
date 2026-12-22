@@ -1,4 +1,5 @@
 using FruitsAtelier.App.Rendering;
+using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
 
 namespace FruitsAtelier.App.Editor;
@@ -122,7 +123,8 @@ public sealed partial class EditorView
         || DockWorkspaceState.Right.Panels.Contains(panel);
     private static bool DockPanelAllowed(DockPanel panel, bool hitsounding) => hitsounding
         ? panel is DockPanel.HitsoundingConfig or DockPanel.HitsoundingInspector or DockPanel.SongSetup or DockPanel.Preview
-        : panel is not (DockPanel.HitsoundingConfig or DockPanel.HitsoundingInspector);
+        : panel is not (DockPanel.HitsoundingConfig or DockPanel.HitsoundingInspector)
+            && (panel != DockPanel.BeatmapRandomizer || BeatmapRandomizer.IsAvailable);
     private IEnumerable<DockPanel> AvailableDockPanels => HitsoundingPageVisible
         ? [DockPanel.HitsoundingConfig, DockPanel.HitsoundingInspector, DockPanel.SongSetup, DockPanel.Preview]
         : Enum.GetValues<DockPanel>().Where(p => DockPanelAllowed(p, false));

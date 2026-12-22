@@ -304,16 +304,41 @@ public sealed partial class EditorView
             time = snapshot.Source[snapshot.Indices[index]].TimeMs;
             value = snapshot.PrecisionAt(index, precisionCalculator);
         }
-        string result = value switch
+        // Classify the displayed value so a rounded boundary and its label always agree.
+        double? ms = value is { } duration ? Math.Round(duration, 2) : null;
+        var (level, label, colour) = ms switch
         {
-            null => "—",
-            double.PositiveInfinity => "∞",
-            _ => L.Get("movement.milliseconds", value.Value)
+            null => (0, L.Get("movement.tolerance.unavailable"), Muted),
+            < 25 => (1, L.Get("movement.tolerance.veryTight"), Error),
+            < 50 => (2, L.Get("movement.tolerance.tight"), Gold),
+            < 100 => (3, L.Get("movement.tolerance.moderate"), MixThemeColour(Accent, Foreground, .55f)),
+            _ => (4, L.Get("movement.tolerance.lenient"), Accent)
         };
-        c.Text(L.Get("movement.precision"), r.X + 10 * scale, r.Y + 11 * scale, 12 * scale, Foreground, 95 * scale, true);
-        if (time is { } at) c.Text(Time(at), r.X + 108 * scale, r.Y + 12 * scale, 11 * scale, Muted, 80 * scale);
-        float width = Math.Min(c.MeasureText(result, 14 * scale, true), 100 * scale);
-        c.Text(result, r.Right - 10 * scale - width, r.Y + 8 * scale, 14 * scale, Accent, width, true);
+        float left = r.X + 10 * scale, right = r.Right - 10 * scale, y = r.Y + 7 * scale;
+        float size = MovementPanelFontSize * scale;
+        if (time is { } at) Detail(Time(at));
+        if (ms is { } finite && double.IsFinite(finite)) Detail(L.Get("movement.milliseconds", finite));
+
+        string title = L.Get("movement.precision");
+        float titleWidth = c.MeasureText(title, size);
+        float labelX = left;
+        if (titleWidth + 8 * scale + c.MeasureText(label, 13 * scale, true) <= right - left)
+        {
+            c.Text(title, left, y, size, Foreground, titleWidth);
+            labelX += titleWidth + 8 * scale;
+        }
+        c.Text(label, labelX, y - 2 * scale, 13 * scale, colour, right - labelX, true);
+
+        float gap = 3 * scale, width = (r.Width - 20 * scale - 3 * gap) / 4;
+        for (int i = 0; i < 4; i++)
+            c.Fill(new(left + i * (width + gap), r.Y + 27 * scale, width, 5 * scale), i < level ? colour : Grid, 2 * scale);
+
+        void Detail(string text)
+        {
+            float width = Math.Min(c.MeasureText(text, size), 80 * scale);
+            c.Text(text, right - width, y, size, Muted, width);
+            right -= width + 12 * scale;
+        }
     }
 
     private void DrawMovementRange(ICanvas c, Rect r)

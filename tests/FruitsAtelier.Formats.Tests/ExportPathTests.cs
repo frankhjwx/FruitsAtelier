@@ -16,8 +16,8 @@ internal static class ExportPathTests
             var reopened = WorkspaceProject.Open(session.Directory);
             var saved = reopened.Project.Difficulties.Single().Document;
             double playableX = OsuBeatmapReader.ReadFile(plan.Target).Fruits.Single().X;
-            Check(Math.Abs(playableX - source.X) == 40 && saved.Fruits.Single().X == 100
-                && saved.BeatmapRandomizer == doc.BeatmapRandomizer, "workspace save retains the source behind randomized export");
+            Check(playableX == source.X && saved.Fruits.Single().X == 100
+                && saved.BeatmapRandomizer == doc.BeatmapRandomizer, "workspace retains inactive settings and exports authored coordinates");
             var entry = reopened.Manifest.Difficulties.Single();
             foreach (bool enabled in new[] { true, false })
             {
@@ -29,8 +29,8 @@ internal static class ExportPathTests
                 var update = WorkspaceSynchronization.PlanLocalChanges(reopened, entry, merge);
                 WorkspaceExport.Commit(reopened, update);
                 double x = OsuBeatmapReader.ReadFile(update.Target).Fruits.Single().X;
-                Check(x == (enabled ? playableX + 50 : 150) && saved.Fruits.Single().X == 150,
-                    "linked save must apply the current effect once and preserve editable X");
+                Check(x == 150 && saved.Fruits.Single().X == 150,
+                    "linked save must ignore stored randomization settings");
             }
         });
 

@@ -18,7 +18,7 @@ public sealed partial class EditorView
     private MapDocument? beatmapOwner;
     private static readonly BeatmapRandomizerSettings DefaultRandomizer = new();
     private BeatmapRandomizerSettings RandomizerSettings => Document.BeatmapRandomizer ?? DefaultRandomizer;
-    private bool BeatmapPanelVisible => PanelVisible(DockPanel.BeatmapRandomizer);
+    private bool BeatmapPanelVisible => BeatmapRandomizer.IsAvailable && PanelVisible(DockPanel.BeatmapRandomizer);
     private bool BeatmapDockEditing => DockContentInputAvailable && BeatmapPanelVisible && ReferenceEquals(beatmapOwner, Document);
     private bool BeatmapSeedFocused => beatmapSeedFocused && BeatmapDockEditing && !notesLocked;
     private bool ValidBeatmapSeed => int.TryParse(beatmapSeed, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
@@ -61,6 +61,7 @@ public sealed partial class EditorView
 
     private void RefreshBeatmapCanvas()
     {
+        if (!BeatmapRandomizer.IsAvailable) return;
         var objects = playableObjects;
         if (ReferenceEquals(beatmapCanvasSource, objects)) return;
         beatmapCanvasSource = objects;
@@ -83,6 +84,7 @@ public sealed partial class EditorView
     internal void ShowBeatmapRandomizer()
     {
         AddDockPanel(DockPanel.BeatmapRandomizer, false);
+        if (!DockPanelExists(DockPanel.BeatmapRandomizer)) return;
         var group = PanelGroup(DockPanel.BeatmapRandomizer);
         group.Active = DockPanel.BeatmapRandomizer;
         group.Collapsed = false;

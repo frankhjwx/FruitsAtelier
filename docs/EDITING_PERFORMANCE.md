@@ -410,16 +410,6 @@ Before handing off an editing change:
 
 ## Dock inspectors and live editing
 
-The Beatmap Randomizer dock applies settings directly to the current difficulty.
-The deferred conversion worker coalesces successive values during a strength
-drag and checks the full snapshot before publishing. The drag owns a single
-undo transaction. Output retains its original read-back. The canvas
-indexes changed positions once per display snapshot. Placement and drag feedback
-use the position solver on converted events, with provisional TinyDroplet offsets
-between adjacent slider events. Final slider paths and NM hyperdash targets are
-checked against export read-back on commit. Geometry edits, snapping and
-representation changes use the authored data.
-
 Collaboration selection locks retain one set of selectable parent IDs per editor,
 keyed by the conversion snapshot and editable-range list. The set reads the object
 timeline's existing parent intervals; pointer hit tests reuse it without rebuilding
