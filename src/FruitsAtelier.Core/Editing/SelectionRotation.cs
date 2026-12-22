@@ -56,24 +56,21 @@ public static class SelectionRotation
         MapPoint RotateOffset(MapPoint p) => new((p.TimeMs * cos - p.X * sin / timeScale) * factor,
             (p.X * cos + p.TimeMs * timeScale * sin) * factor);
         var selectedFruits = map.Fruits.Where(f => ids.Contains(f.Id)).OrderBy(f => f.TimeMs).ToArray();
-        double fruitStart = selectedFruits.FirstOrDefault()?.TimeMs ?? 0, fruitEnd = selectedFruits.LastOrDefault()?.TimeMs ?? 0;
-        if (!osu && selectedFruits.Length > 1) FixTimeRange(fruitStart, fruitEnd, selectedFruits[0].X, selectedFruits[^1].X);
+        if (!osu && selectedFruits.Length > 1)
+        {
+            var first = selectedFruits[0]; var last = selectedFruits[^1];
+            FixTimeRange(first.TimeMs, last.TimeMs, first.X, last.X);
+        }
         foreach (var f in selectedFruits)
         {
             var next = Rotate(f.X, osu ? f.Y : -f.TimeMs * timeScale);
-            f.X = osu ? Math.Round(next.X, MidpointRounding.AwayFromZero) : next.X;
-            if (osu) f.Y = Math.Round(next.Y, MidpointRounding.AwayFromZero);
-            else if (selectedFruits.Length > 1)
+            if (osu)
             {
-                f.X = cx + (next.X - cx) * factor;
-                f.TimeMs = originalStart + (-next.Y / timeScale - rotatedStart) * factor;
+                f.X = Math.Round(next.X, MidpointRounding.AwayFromZero);
+                f.Y = Math.Round(next.Y, MidpointRounding.AwayFromZero);
             }
+            else f.X = selectedFruits.Length > 1 ? cx + (next.X - cx) * factor : next.X;
         }
-        if (!osu && selectedFruits.Length > 1) { selectedFruits[0].TimeMs = fruitStart; selectedFruits[^1].TimeMs = fruitEnd; }
-        if (!osu)
-            for (int i = 1; i < selectedFruits.Length; i++)
-                if (selectedFruits[i].TimeMs <= selectedFruits[i - 1].TimeMs)
-                    throw new InvalidOperationException(L.Get("rotation.catchLimit"));
         foreach (var s in map.ImportedSliders.Where(s => ids.Contains(s.Id)))
         {
             if (s.RandomizationSource is { } original)

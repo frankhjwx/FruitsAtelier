@@ -13,8 +13,8 @@ internal static class CanvasFeedbackTests
             foreach (string locale in new[] { "en", "zh-CN" })
             {
                 L.SetLanguage(locale);
-                MetadataAcrossCanvases(); NativeRotation(); RotationPreview(); RotationPreferences(); NativeStream(); MovementGhost(); MovementBeatRange(); TimingNavigation(); CatchRotation(); CatchArc(); FixedIntervals();
-                MovementOverlap(); MovementFade(); MovementOverSlider();
+                MetadataAcrossCanvases(); NativeRotation(); RotationPreview(); RotationPreferences(); NativeStream(); MovementGhost(); MovementBeatRange(); TimingNavigation();
+                CatchRotation(); CatchFruitRotation(); CatchArc(); MixedRotation(); FixedIntervals(); MovementOverlap(); MovementFade(); MovementOverSlider();
             }
         }
         finally { L.SetLanguage(language); }
@@ -140,6 +140,27 @@ internal static class CanvasFeedbackTests
         Near(q.X, 220 + ((p.X - 220) * Math.Cos(angle) + (p.TimeMs - 1250) * Math.Sin(angle)) * factor);
         double rotatedStart = 1250 - 250 * Math.Cos(angle) + 40 * Math.Sin(angle);
         Near(q.TimeMs, 1000 + (1250 + (p.TimeMs - 1250) * Math.Cos(angle) - (p.X - 220) * Math.Sin(angle) - rotatedStart) * factor);
+    }
+    private static void CatchFruitRotation()
+    {
+        var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
+        map.Fruits.AddRange([new() { TimeMs = 1000, X = 200 }, new() { TimeMs = 1125, X = 240 }, new() { TimeMs = 1250, X = 220 }]);
+        var times = map.Fruits.Select(f => f.TimeMs).ToArray();
+        var ui = NewUi(map); ui.Key('A', ctrl: true);
+        ui.Key('R', ctrl: true, shift: true); ui.Type("5"); ui.Paint();
+        var preview = ui.View.Document.DeepClone();
+        Check(preview.Fruits[0].X != map.Fruits[0].X, "Catch rotation did not move the selection horizontally.");
+        Check(preview.Fruits.Select(f => f.TimeMs).SequenceEqual(times),
+            $"Catch rotation preview moved the middle fruit from 1125 ms to {preview.Fruits[1].TimeMs} ms.");
+        ui.Key(13);
+        Check(!ui.View.RotationVisible && ui.View.Document.ContentEquals(preview), "Confirmed Catch rotation differs from its preview.");
+        Check(OsuBeatmapWriter.Serialize(ui.View.Document).ReadBack.Fruits.Select(f => f.TimeMs).SequenceEqual(times),
+            "Export changed the beat positions of rotated fruits.");
+        ui.Key('Z', ctrl: true); Check(ui.View.Document.ContentEquals(map), "Catch fruit rotation did not undo in one step.");
+        ui.Key('Y', ctrl: true); Check(ui.View.Document.ContentEquals(preview), "Catch fruit rotation did not redo exactly.");
+        ui.Key('A', ctrl: true); ui.Key(188, ctrl: true);
+        Check(!ui.View.Document.ContentEquals(preview) && ui.View.Document.Fruits.Select(f => f.TimeMs).SequenceEqual(times),
+            "A second rotation with Ctrl+comma did not preserve the original beat positions.");
     }
     private static void NativeStream()
     {
@@ -275,6 +296,64 @@ internal static class CanvasFeedbackTests
             "Switching maps or canvases reset global rotation preferences.");
     }
 
+    private static void MixedRotation()
+    {
+        foreach (bool osu in new[] { true, false })
+        {
+            var map = OsuBeatmapReader.Read("""
+                osu file format v14
+                [General]
+                Mode:0
+                [Difficulty]
+                SliderMultiplier:1
+                SliderTickRate:1
+                [TimingPoints]
+                0,500,4,1,0,100,1,0
+                2000,400,4,1,0,100,1,0
+                2200,-50,4,1,0,100,0,0
+                [HitObjects]
+                180,180,1000,1,0
+                240,120,1125,1,0
+                190,140,1250,2,0,L|250:220,1,100
+                215,160,1875,1,0
+                126,172,2000,1,0
+                270,210,2100,1,0
+                225,240,2200,2,0,B|310:170|200:90,1,200
+                205,110,2700,1,0
+                300,100,3200,2,0,L|400:100,1,100
+                """);
+            map.DurationMs = 10000;
+            var ui = NewUi(map, osu);
+            var ids = map.Fruits.Where(f => f.TimeMs != 2000).Select(f => f.Id)
+                .Concat(map.ImportedSliders.Take(2).Select(s => s.Id)).ToArray();
+            if (!osu)
+            {
+                Select(ui, ids); ui.Key('R', ctrl: true, shift: true);
+                ui.ClickText(L.Get("osu.convertFSlider"));
+                Check(ui.View.Document.Tracks.Count == 2, "Mixed rotation did not convert both selected sliders.");
+            }
+            var before = ui.View.Document.DeepClone();
+            var original = OsuBeatmapWriter.Serialize(before);
+            foreach (var (origin, angle) in new[] { ("rotation.selection", "5"), ("rotation.playfield", "-5") })
+            {
+                string context = $"{(osu ? "osu!" : "Catch")}, {origin}, {angle}°";
+                Select(ui, ids); ui.Key('R', ctrl: true, shift: true); ui.ClickText(L.Get(origin)); ui.Type(angle); ui.Paint();
+                var preview = ui.View.Document.DeepClone();
+                Check(before.UnchangedObjectIds(preview).ToHashSet().SetEquals([map.Fruits[3].Id, map.ImportedSliders[2].Id]),
+                    $"Mixed rotation changed the wrong objects ({context}).");
+                foreach (var (a, b) in before.Fruits.Zip(preview.Fruits))
+                    Check(a.TimeMs == b.TimeMs, $"Mixed rotation moved a circle from {a.TimeMs} ms to {b.TimeMs} ms ({context}).");
+                ui.Key(13);
+                Check(!ui.View.RotationVisible && ui.View.Document.ContentEquals(preview), "Mixed rotation changed on confirmation.");
+                var rotated = OsuBeatmapWriter.Serialize(ui.View.Document);
+                Check(original.ObjectSequenceMatches && rotated.ObjectSequenceMatches
+                    && original.PlayableObjects.Select(Timing).SequenceEqual(rotated.PlayableObjects.Select(Timing)),
+                    $"Mixed rotation changed exported circle or slider timing ({context}).");
+                ui.Key('Z', ctrl: true); Check(ui.View.Document.ContentEquals(before), "Mixed rotation did not undo exactly.");
+            }
+        }
+        static (Guid, int, CatchObjectKind, double) Timing(ConvertedCatchObject o) => (o.SourceId, o.EventIndex, o.Kind, o.TimeMs);
+    }
     private static void FixedIntervals()
     {
         var map = new MapDocument { DurationMs = 10000 };
@@ -286,8 +365,8 @@ internal static class CanvasFeedbackTests
         }
         var original = map.DeepClone();
         SelectionRotation.Apply(map, map.Fruits.Select(f => f.Id).Concat(map.Tracks.Select(t => t.Id)).ToHashSet(), 5, false, true, .3);
-        Check(map.Fruits[0].TimeMs == original.Fruits[0].TimeMs && map.Fruits[^1].TimeMs == original.Fruits[^1].TimeMs,
-            "Catch note rotation changed its first or last timestamp.");
+        Check(map.Fruits.Select(f => f.TimeMs).SequenceEqual(original.Fruits.Select(f => f.TimeMs)),
+            "Mixed Catch rotation changed a standalone fruit's fractional timestamp.");
         for (int i = 0; i < map.Tracks.Count; i++)
             Check(map.Tracks[i].Nodes[0].TimeMs == original.Tracks[i].Nodes[0].TimeMs && map.Tracks[i].Nodes[^1].TimeMs == original.Tracks[i].Nodes[^1].TimeMs,
                 "Multi-curve rotation changed an individual curve's time interval.");

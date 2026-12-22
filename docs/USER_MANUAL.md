@@ -505,7 +505,7 @@ Alt+wheel zooms around the catch line; middle-drag pans horizontally. Its X/Y zo
 
 ### Rotation and selection
 
-**Ctrl+Shift+R** opens Rotate by with a live preview, signed angle and origin/direction choices. OK commits one undo step; Escape restores the original selection. Catch rotation preserves the selection's time interval and rejects curves that would reverse time or produce invalid endpoints. Catch curves with repeats, stacks or manual droplet adjustments have additional restrictions. In osu! view rotation retains slider duration and length.
+**Ctrl+Shift+R** opens Rotate by with a live preview, signed angle and origin/direction choices. OK commits one undo step. Escape restores the original selection. Catch rotation preserves each standalone fruit's time and each slider's start and end times. It rejects curves that would reverse time or produce invalid endpoints. Catch curves with repeats, stacks or manual droplet adjustments have additional restrictions. In osu! view rotation retains slider duration and length.
 
 See Objects and selection and Snapping and spacing.
 
