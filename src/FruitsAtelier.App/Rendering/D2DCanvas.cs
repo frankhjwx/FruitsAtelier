@@ -384,6 +384,38 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
     public void Line(float x1, float y1, float x2, float y2, uint color, float width = 1, float opacity = 1)
         => context!.DrawLine(new Vector2(x1, y1), new Vector2(x2, y2), Brush(color, opacity), width);
 
+    private readonly Dictionary<uint, ID2D1LinearGradientBrush> lineGradients = [];
+    public void GradientLine(Vector2 start, Vector2 end, Vector2? control, uint color, float width, float opacity)
+    {
+        if (!lineGradients.TryGetValue(color, out var brush))
+        {
+            if (lineGradients.Count >= 16) ClearLineGradients();
+            Color4 Stop(float alpha) => new(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f, (color & 255) / 255f, alpha);
+            GradientStop[] stops = [new() { Position = 0, Color = Stop(ICanvas.GradientStart) }, new() { Position = 1, Color = Stop(1) }];
+            using var collection = context!.CreateGradientStopCollection(stops, Gamma.StandardRgb, ExtendMode.Clamp);
+            brush = context.CreateLinearGradientBrush(new LinearGradientBrushProperties { StartPoint = start, EndPoint = end }, collection);
+            lineGradients.Add(color, brush);
+        }
+        brush.StartPoint = start;
+        brush.EndPoint = end;
+        brush.Opacity = opacity;
+        if (control is not { } bend) { context!.DrawLine(start, end, brush, width); return; }
+        using var path = factory!.CreatePathGeometry();
+        using (var sink = path.Open())
+        {
+            sink.BeginFigure(start, FigureBegin.Hollow);
+            sink.AddQuadraticBezier(new QuadraticBezierSegment { Point1 = bend, Point2 = end });
+            sink.EndFigure(FigureEnd.Open);
+            sink.Close();
+        }
+        context!.DrawGeometry(path, brush, width);
+    }
+    private void ClearLineGradients()
+    {
+        foreach (var brush in lineGradients.Values) brush.Dispose();
+        lineGradients.Clear();
+    }
+
     public void Polyline(IReadOnlyList<Vector2> points, float x, float y, float scale, uint color, float width, float opacity)
     {
         if (points.Count < 2 || scale <= 0 || opacity <= 0) return;
@@ -819,6 +851,7 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
         imagingFactory?.Dispose(); imagingFactory = null;
         foreach (var format in formats.Values) format.Dispose(); formats.Clear();
         formatOrder.Clear();
+        ClearLineGradients();
         flashlightBrush?.Dispose(); flashlightBrush = null;
         solidBrush?.Dispose(); solidBrush = null;
         roundPathStroke?.Dispose(); roundPathStroke = null;

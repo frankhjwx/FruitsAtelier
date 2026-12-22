@@ -69,6 +69,8 @@ public sealed partial class EditorView
         return (r.X + (float)x * r.Width / 512, r.Y + (float)y * r.Height / 384);
     }
     private double OsuCanvasPreempt => Document.ApproachRate <= 5 ? 1800 - Document.ApproachRate * 120 : 1200 - (Document.ApproachRate - 5) * 150;
+    private float OsuApproachOpacity(double start) =>
+        (float)Math.Clamp((osuCanvasLayerTime - start + OsuCanvasPreempt) / Math.Min(400, OsuCanvasPreempt), 0, 1);
     private double OsuCanvasRadius => Math.Max(1, 54.4 - 4.48 * Document.CircleSize);
 
     private void EnsureOsuCanvasObjects()
@@ -281,7 +283,7 @@ public sealed partial class EditorView
         for (int n = osuCanvasVisible.Count - 1; n >= 0; n--)
         {
             var o = osuCanvasObjects[osuCanvasVisible[n]];
-            float opacity = (float)Math.Clamp((now - (o.Start - OsuCanvasPreempt)) / Math.Min(400, OsuCanvasPreempt), 0, 1);
+            float opacity = OsuApproachOpacity(o.Start);
             if (o.Spinner) { DrawOsuSpinner(c, o, opacity * FadeAfter(o.End, 240), now); continue; }
             double shift = -o.Stack * OsuCanvasRadius / 10;
             (float X, float Y) Point(double x, double y) => OsuCanvasScreen(x + shift, y + shift);
@@ -438,7 +440,8 @@ public sealed partial class EditorView
 
         void Connection(OsuCanvasObject from, OsuCanvasObject to)
         {
-            if (from.Spinner || to.Spinner || from.End > to.Start || !WithinOsuMovementRange(from.End, to.Start, timing) || to.Start + 240 < LazerPresentationTime
+            float opacity = OsuApproachOpacity(to.Start) * (float)Math.Clamp(1 - (osuCanvasLayerTime - to.Start) / 240, 0, 1);
+            if (opacity <= 0 || from.Spinner || to.Spinner || from.End > to.Start || !WithinOsuMovementRange(from.End, to.Start, timing)
                 || breaks.Any(b => b.StartMs <= to.Start && b.EndMs >= from.End)) return;
             int low = 0, high = movementIndices.Length;
             while (low < high) { int middle = low + (high - low) / 2; if (objects[movementIndices[middle]].TimeMs < to.Start) low = middle + 1; else high = middle; }
@@ -454,7 +457,7 @@ public sealed partial class EditorView
             var b = OsuCanvasScreen(to.X + toShift, to.Y + toShift);
             double? ratio = MovementLabelValue(objects[movementIndices[low - 1]], objects[movementIndices[low]]);
             osuLinks.Add(new(new(a.X, a.Y), new(b.X, b.Y), from.Id, to.Id, to.Start,
-                MovementColour(movement.Mode), ratio));
+                MovementColour(movement.Mode), ratio, opacity));
         }
     }
 

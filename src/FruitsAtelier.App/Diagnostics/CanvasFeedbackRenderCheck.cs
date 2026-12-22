@@ -89,6 +89,14 @@ internal static class CanvasFeedbackRenderCheck
                 var dense = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
                 foreach (var x in new[] { 144, 338, 144, 144, 174, 204, 234, 264 })
                     dense.Fruits.Add(new() { X = x, Y = 192, TimeMs = 1000 + dense.Fruits.Count * 105 });
+                if (Environment.GetCommandLineArgs().Contains("--osu-configured-skin"))
+                {
+                    var configured = LibrarySettings.Load();
+                    editor.LibrarySettings.Workspace = Path.Combine(folder, "skin-workspace");
+                    editor.LibrarySettings.SelectedSkin = configured.SelectedSkin;
+                    editor.LibrarySettings.DefaultSkin = configured.DefaultSkin;
+                    editor.InitializeSkin();
+                }
                 editor.LoadDocument(dense);
                 if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();
                 editor.UpdateTransport(1000, 10000, true, false, false, null, null);
@@ -96,6 +104,7 @@ internal static class CanvasFeedbackRenderCheck
                 var analysis = editor.OsuMovementAnalysisBounds;
                 editor.PointerDown(analysis.X + 5, analysis.Y + 5, 0, false, false);
                 editor.PointerUp(analysis.X + 5, analysis.Y + 5, 0); Paint("movement-stack");
+                editor.UpdateTransport(1280, 10000, true, false, false, null, null); Paint("movement-fade");
                 if (!editor.MovementAnalysisEnabled || !editor.Document.ContentEquals(dense))
                     throw new InvalidOperationException("Native analysis overlay lost its state or modified the map.");
 
@@ -111,14 +120,6 @@ internal static class CanvasFeedbackRenderCheck
                     randomized.Fruits.Add(new() { Id = new Guid(i + 1, 0, 0, new byte[8]), X = x, Y = 100 + i * 45, TimeMs = 1000 + i * 200 });
                 }
                 editor.LoadDocument(randomized);
-                if (Environment.GetCommandLineArgs().Contains("--osu-configured-skin"))
-                {
-                    var configured = LibrarySettings.Load();
-                    editor.LibrarySettings.Workspace = Path.Combine(folder, "skin-workspace");
-                    editor.LibrarySettings.SelectedSkin = configured.SelectedSkin;
-                    editor.LibrarySettings.DefaultSkin = configured.DefaultSkin;
-                    editor.InitializeSkin();
-                }
                 editor.UpdateTransport(925, 10000, true, false, false, null, null);
                 editor.ShowBeatmapRandomizer();
                 if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();

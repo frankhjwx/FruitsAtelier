@@ -14,7 +14,7 @@ internal static class CanvasFeedbackTests
             {
                 L.SetLanguage(locale);
                 MetadataAcrossCanvases(); NativeRotation(); RotationPreview(); RotationPreferences(); NativeStream(); MovementGhost(); MovementBeatRange(); TimingNavigation(); CatchRotation(); CatchArc(); FixedIntervals();
-                MovementOverlap();
+                MovementOverlap(); MovementFade();
             }
         }
         finally { L.SetLanguage(language); }
@@ -294,6 +294,37 @@ internal static class CanvasFeedbackTests
         Check(map.DurationMs == original.DurationMs && OsuBeatmapWriter.Serialize(map).ObjectSequenceMatches,
             "Fixed-time rotation changed map duration or invalidated export.");
     }
+    internal static IEnumerable<RecordingCanvas.Segment> MovementWings(Ui ui)
+        => ui.Canvas.Lines.Where(l => l.Width == 2.5f && l.Opacity > 0
+            && ui.Canvas.Lines.Any(segment => segment.Width == 3 && segment.Color == l.Color));
+    private static int MovementArrows(Ui ui) => MovementWings(ui).Count() / 2;
+
+    private static void MovementFade()
+    {
+        var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500, SliderMultiplier = 1, ApproachRate = 8 };
+        map.Fruits.AddRange([new() { TimeMs = 1000, X = 100, Y = 192 }, new() { TimeMs = 1500, X = 300, Y = 192 }]);
+        var ui = NewUi(map, true);
+        var button = ui.View.OsuMovementAnalysisBounds;
+        ui.Click(button.X + 5, button.Y + 5);
+        foreach (var (time, alpha) in new[] { (750, 0f), (950, .5f), (1150, 1f), (1500, 1f), (1620, .5f), (1740, 0f) })
+        {
+            ui.View.UpdateTransport(time, 10000, true, false, false, null, null);
+            ui.Paint();
+            var arrow = MovementWings(ui).ToArray();
+            var labels = ui.Canvas.Texts.Where(t => t.Value == L.Get("assist.ratio", 2)).ToArray();
+            if (alpha == 0)
+            {
+                Check(arrow.Length == 0 && labels.Length == 0, "Invisible link left an arrow or a label.");
+                continue;
+            }
+            Check(arrow.Length == 2 && arrow.All(l => Math.Abs(l.Opacity - alpha) < .001)
+                && labels.Length == 1 && Math.Abs(labels[0].Opacity - alpha) < .001, $"Arrow and DS fades disagree at {time}.");
+            var segments = ui.Canvas.Lines.Where(l => l.Width == 3 && l.Color == arrow[0].Color).ToArray();
+            Check(segments.Length > 1 && segments.Zip(segments.Skip(1)).All(s => s.First.Opacity < s.Second.Opacity)
+                && Math.Abs(segments[^1].Opacity - alpha * .85f) < .001, "Link must brighten along movement direction.");
+        }
+    }
+
     private static void MovementGhost()
     {
         var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 500, SliderMultiplier = 1.92 };
@@ -305,17 +336,17 @@ internal static class CanvasFeedbackTests
         Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("assist.ratio", 0)), "Switching to osu changed DS for a vertical pair.");
         ui.View.UpdateTransport(1250, 10000, true, false, false, null, null); ui.Key('2');
         var pointer = ui.View.OsuCanvasScreen(152, 150); ui.View.PointerMove(pointer.X, pointer.Y, false, false); ui.Paint();
-        Check(ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == 2,
+        Check(MovementArrows(ui) == 2,
             "Native placement did not connect the ghost to both neighbours.");
         Check(ui.Canvas.Texts.Count(t => t.Value == L.Get("assist.ratio", .5)) == 2,
             "Both placement labels should measure the 48-unit horizontal displacement.");
         ui.View.PointerMove(0, 0, false, false); ui.Paint();
-        Check(ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == 1,
+        Check(MovementArrows(ui) == 1,
             "Leaving native placement did not restore the committed connection.");
         Check(ui.View.Document.ContentEquals(map) && !ui.View.IsDirty, "Placement connections changed content.");
         ui.Click(pointer.X, pointer.Y);
         Check(ui.View.Document.Fruits.Count == 3
-            && ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == 2,
+            && MovementArrows(ui) == 2,
             "Committed placement retained a duplicate ghost or lost its movement connections.");
         Check(ui.Canvas.Texts.Count(t => t.Value == L.Get("assist.ratio", .5)) == 2,
             "Committing placement changed the horizontal DS labels.");
@@ -329,7 +360,9 @@ internal static class CanvasFeedbackTests
         var button = ui.View.OsuMovementAnalysisBounds;
         ui.Click(button.X + 5, button.Y + 5);
         var point = ui.View.OsuCanvasScreen(120, 192);
-        int firstLink = ui.Canvas.Operations.FindIndex(o => o.Segment is { Width: 3, Opacity: .65f });
+        var numbers = ui.Canvas.Texts.Where(t => int.TryParse(t.Value, out _)).ToArray();
+        uint linkColour = MovementWings(ui).First().Color;
+        int firstLink = ui.Canvas.Operations.FindIndex(o => o.Segment is { Width: 3 } s && s.Color == linkColour);
         int firstCircle = ui.Canvas.Operations.FindIndex(o => o.Dot is { Filled: true } d && Math.Abs(d.X - point.X) < 24
             && Math.Abs(d.Y - point.Y) < 24);
         Check(firstCircle >= 0 && firstLink > firstCircle, "Movement lines must be above the native circles.");
@@ -341,6 +374,8 @@ internal static class CanvasFeedbackTests
         ui.View.PointerMove(point.X, point.Y, false, false); ui.Paint();
         Check(ui.Canvas.Texts.Any(t => t.Value.StartsWith("×3") && t.Value.Contains("#3")), "Stack inspection lost hidden notes.");
         ui.Click(button.X + 5, button.Y + 5);
+        Check(ui.Canvas.Texts.Where(t => int.TryParse(t.Value, out _)).SequenceEqual(numbers),
+            "Analysis must leave the original combo digits untouched.");
         Check(ui.View.OsuCanvasHit(point.X, point.Y) == picked && picked == map.Fruits[0].Id && !ui.View.IsDirty,
             "Movement overlays changed native picking or authored content.");
     }
@@ -359,15 +394,15 @@ internal static class CanvasFeedbackTests
             var button = ui.View.OsuMovementAnalysisBounds; ui.Click(button.X + 5, button.Y + 5);
             ui.View.UpdateTransport(time, 10000, true, false, false, null, null); ui.Key('2');
             var pointer = ui.View.OsuCanvasScreen(200, 150); ui.View.PointerMove(pointer.X, pointer.Y, false, false); ui.Paint();
-            Check(ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == expected,
+            Check(MovementArrows(ui) == expected,
                 "Placement movement connections did not obey the two-beat window.");
             Check((ui.View.MovementReadout.Previous.HasValue ? 1 : 0) + (ui.View.MovementReadout.Next.HasValue ? 1 : 0) == expected,
                 "Movement panel retained distant neighbours.");
             Check((ui.View.DistanceReadout.Previous.HasValue ? 1 : 0) + (ui.View.DistanceReadout.Next.HasValue ? 1 : 0) == expected,
                 "Movement panel retained distant ratios.");
             ui.Click(pointer.X, pointer.Y); ui.Key('1'); Select(ui, ui.View.Document.Fruits.Single(f => f.TimeMs == time).Id);
-            Check(ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001) == expected,
-                $"Committed movement connections did not obey the two-beat window: previous={previous}, next={next}, changing={changing}, expected={expected}, actual={ui.Canvas.Lines.Count(l => l.Width == 3 && Math.Abs(l.Opacity - .65f) < .001)}.");
+            Check(MovementArrows(ui) == expected,
+                $"Committed movement connections did not obey the two-beat window: previous={previous}, next={next}, changing={changing}, expected={expected}, actual={MovementArrows(ui)}.");
         }
     }
 

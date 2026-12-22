@@ -5,6 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using FruitsAtelier.App.Rendering;
 using R = FruitsAtelier.App.Rendering.Rect;
+using Vector2 = System.Numerics.Vector2;
 
 namespace FruitsAtelier.Mac;
 
@@ -177,6 +178,24 @@ internal sealed partial class MacCanvas(DrawingContext context, ImageCache image
     {
         using var state = context.PushOpacity(opacity);
         context.DrawLine(new Pen(Brush(color), width), new Point(x1, y1), new Point(x2, y2));
+    }
+    public void GradientLine(Vector2 start, Vector2 end, Vector2? control, uint color, float width, float opacity)
+    {
+        var path = new StreamGeometry();
+        using (var sink = path.Open())
+        {
+            sink.BeginFigure(new Point(start.X, start.Y), false);
+            if (control is { } bend) sink.QuadraticBezierTo(new Point(bend.X, bend.Y), new Point(end.X, end.Y));
+            else sink.LineTo(new Point(end.X, end.Y));
+            sink.EndFigure(false);
+        }
+        var bounds = path.Bounds;
+        RelativePoint PointAt(Vector2 p) => new(p.X - bounds.X, p.Y - bounds.Y, RelativeUnit.Absolute);
+        var brush = new LinearGradientBrush { StartPoint = PointAt(start), EndPoint = PointAt(end), Opacity = opacity };
+        var rgb = Brush(color).Color;
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(255 * ICanvas.GradientStart), rgb.R, rgb.G, rgb.B), 0));
+        brush.GradientStops.Add(new GradientStop(rgb, 1));
+        context.DrawGeometry(null, new Pen(brush, width), path);
     }
     public void Polyline(IReadOnlyList<System.Numerics.Vector2> points, float x, float y, float scale, uint color, float width, float opacity)
     {
