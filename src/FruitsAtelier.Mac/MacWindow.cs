@@ -204,6 +204,7 @@ internal sealed partial class MacWindow : Window
             try { audio.Pause(); }
             finally { setupAudio?.Pause(); }
         };
+        View.RequestRecordingPlay = time => { audio.Seek(time); audio.Play(); };
         View.RequestTogglePlayback = TogglePlayback;
         View.RequestPlaybackSpeed = speed => { View.ResetHitsounds(); audio.SetPlaybackSpeed(speed, View.PlaybackAdjustPitch); View.StartHitsounds(audio.State.PositionMs); PollAudio(); };
         audio.SetPlaybackSpeed(View.PlaybackSpeed, View.PlaybackAdjustPitch);
@@ -282,6 +283,7 @@ internal sealed partial class MacWindow : Window
         Closed += (_, _) =>
         {
             timer.Stop();
+            View.StopRecording();
             View.StopTestplay();
             audio.Dispose();
             setupAudio?.Dispose();

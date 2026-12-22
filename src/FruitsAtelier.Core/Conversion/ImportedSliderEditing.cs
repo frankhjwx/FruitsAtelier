@@ -234,7 +234,7 @@ public static class ImportedSliderEditing
             .Where(o => candidates.ContainsKey(o.SourceId)).GroupBy(o => o.SourceId)
             .ToDictionary(g => g.Key, g => g.OrderBy(o => o.EventIndex).ToArray());
         OsuWriteResult exportedOriginal;
-        try { exportedOriginal = OsuBeatmapWriter.Serialize(document); }
+        try { exportedOriginal = OsuBeatmapWriter.SerializeAuthored(document); }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or CatchConversionException)
         { return; }
         var exportedNm = exportedOriginal.PlayableObjects.GroupBy(o => o.SourceId).ToDictionary(g => g.Key, g => g.ToArray());
@@ -304,7 +304,7 @@ public static class ImportedSliderEditing
                 .ToDictionary(g => g.Key, g => g.OrderBy(o => o.EventIndex).ToArray());
             cancellation.ThrowIfCancellationRequested();
             OsuWriteResult exported;
-            try { exported = OsuBeatmapWriter.Serialize(candidate, cache: writeCache); }
+            try { exported = OsuBeatmapWriter.SerializeAuthored(candidate, cache: writeCache); }
             catch (Exception error) when (error is InvalidDataException or InvalidOperationException or CatchConversionException)
             { return; }
             var nm = exported.PlayableObjects.GroupBy(o => o.SourceId).ToDictionary(g => g.Key, g => g.ToArray());

@@ -216,6 +216,11 @@ parents invalidated by a changed incoming RNG state. Emitted SV queries scan the
 current mutable timing points without rebuilding the full timing lookup per head.
 
 Placement previews share their hyperdash calculation with the movement readout.
+The indicator calculates corrected precision only when that mode is active
+for a single event. It reuses the movement snapshot's sorted indices and
+hyperdash states, retaining the resulting array for that snapshot. Each editor
+reuses the calculation's working notes until difficulty retirement. Tiny-inclusive
+snapshots do not calculate precision.
 The ordered playable merge input is retained only for one exported snapshot.
 An unstarted slider uses the same standalone ghost calculation as a fruit without
 applying fruit replacement rules. Unmappable export sequences retain full validation.
@@ -274,6 +279,12 @@ Hitsounding retains merged timing runs per track, keyed by the timing-label
 snapshot, drag-preview delta and language. Viewport and pointer changes reuse
 these runs and binary-search the visible intervals. Difficulty retirement clears
 the run cache and its source reference.
+
+Inline Hitsounding edits and Timing Helper volume drags reuse the committed
+geometry and resolve playback against the live timing point. Each inline value
+change invalidates the merged runs and the visible sound tags for that edit.
+Bank edits share resolved samples by object kind and sample settings until the
+next value change or field exit. Leaving the field ends one history transaction.
 
 Base-SV input uses the editor's current exported snapshot for a constant-time
 range rejection from inherited beat-length bounds, including compensated red
@@ -483,8 +494,10 @@ modded CS and preview mode. Each row uses two sliding minima over positions
 2 px apart. Playback and seeks query retained frames.
 
 Aspire BPM multipliers participate in each parent's conversion-cache identity.
-Timing export includes effective beat length and duration in its cache key;
-red-point restoration depends on the final slider end. Creation defaults do not
+Timing export plans shared red points from the converted slider spans,
+standalone events, spinner edges and Kiai transitions before checking the
+timing cache. Its key includes the resulting timing points, effective beat
+length and duration. Creation defaults do not
 change existing parent geometry. The authoring timing lookup and beat grid
 remain independent of generated Aspire red points.
 

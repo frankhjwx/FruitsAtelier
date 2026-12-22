@@ -9,6 +9,7 @@ internal static class CanvasFeedbackPerformance
     {
         var map = Fixture();
         foreach (bool osu in new[] { false, true }) RunPlacement(map, osu);
+        foreach (bool osu in new[] { false, true }) RunPlacement(map, osu, precision: true);
         map.CollaborationEditableRanges = [new(0, 10000), new(30000, 40000), new(60000, 90000, true)];
         foreach (bool osu in new[] { false, true }) RunPlacement(map, osu);
     }
@@ -28,10 +29,17 @@ internal static class CanvasFeedbackPerformance
         return map;
     }
 
-    private static void RunPlacement(MapDocument map, bool osu)
+    private static void RunPlacement(MapDocument map, bool osu, bool precision = false)
     {
         var ui = new Ui(false); ui.LoadDocument(map);
         if (osu) ui.View.ToggleOsuCanvas();
+        if (precision)
+        {
+            var layout = ui.View.CaptureDockLayouts();
+            layout.Mapping!.ShowPrecision = true;
+            ui.View.LibrarySettings.DockLayouts = layout;
+            ui.View.RestoreDockLayouts();
+        }
         typeof(EditorView).GetProperty("movementAnalysis", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(ui.View, true);
         ui.View.UpdateTransport(30500, 90000, true, false, false, null, null); ui.Key('2');
         var pointer = new List<double>(); var paint = new List<double>(); var allocated = new List<long>();
@@ -46,7 +54,7 @@ internal static class CanvasFeedbackPerformance
             if (i >= 20) { pointer.Add(dispatch); paint.Add(render); allocated.Add(GC.GetAllocatedBytesForCurrentThread() - before); }
         }
         pointer.Sort(); paint.Sort(); allocated.Sort();
-        Console.WriteLine($"{(osu ? "osu" : "Catch")} sectionLock={map.CollaborationEditableRanges is not null} movement placement CPU: pointer p50={pointer[40]:F4}ms p95={pointer[76]:F4}ms; "
+        Console.WriteLine($"{(osu ? "osu" : "Catch")} sectionLock={map.CollaborationEditableRanges is not null} randomizer={map.BeatmapRandomizer?.Active == true} precision={precision} movement placement CPU: pointer p50={pointer[40]:F4}ms p95={pointer[76]:F4}ms; "
             + $"paint p50={paint[40]:F3}ms p95={paint[76]:F3}ms; allocation p50={allocated[40]}B (recording canvas, native GPU excluded).");
         if (!ui.View.Document.ContentEquals(map)) throw new Exception("Movement placement benchmark edited its fixture.");
     }

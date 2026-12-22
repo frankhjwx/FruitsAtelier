@@ -40,7 +40,12 @@ public sealed partial class EditorView
         && !IsEditingText && drag == DragKind.None && !SliderHoldNeedsRedraw && !movementPanelPointer && dockPressed is null
         && menu < 0 && contextItems.Count == 0 && !panelMenuOpen && !volumePopoverOpen
         && !PatternGalleryPopupContains(mouseX, mouseY)
+        && (canvasDimDragging || overlayDragging == 2 || !PointerOverMovementIndicator)
         && CanvasControlsAvailableWidth >= 176;
+
+    // During placement the panel is rebuilt after the canvas, so its previous frame can already be cleared.
+    private bool PointerOverMovementIndicator => (MovementOverlayBounds ?? (placementGhost is not null ? MovementPanelBounds() : null))
+        ?.Contains(mouseX, mouseY) == true;
     private bool PointerOverCanvasBackgroundDim => CanUseCanvasBackgroundDim && (CanvasOverlayControlsBounds.Contains(mouseX, mouseY) || CanvasControlsGrip.Contains(mouseX, mouseY));
     internal float CanvasBackgroundDimOpacity => canvasDimFadeFrom + (canvasDimFadeTarget - canvasDimFadeFrom)
         * (float)Math.Clamp((CanvasDimNowMs - canvasDimFadeAt) / 150, 0, 1);

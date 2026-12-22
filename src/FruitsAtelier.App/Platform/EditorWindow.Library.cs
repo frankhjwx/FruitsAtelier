@@ -19,6 +19,13 @@ internal sealed partial class EditorWindow
         });
         view.RequestFazOpen = path => ConfirmDiscard(() => OpenPath(path));
         view.RequestFazExport = complete => ExportFaz(complete);
+        view.CreateRecordingSurface = (w, h) => new Rendering.D2DCanvas(0, w, h, 96);
+        view.RequestRecordingExport = () => FileOperation(() =>
+        {
+            string? path = MapFileDialog.Select(hwnd, true, L.Get("recording.export"), "MP4\0*.mp4\0\0",
+                WorkspaceProject.DifficultyFileName(view.Document, view.CurrentDifficultyName, ".mp4"), "mp4");
+            if (path is not null) view.BeginRecordingExport(path);
+        });
         view.RequestFadExport = index => FileOperation(() =>
         {
             if (!view.PrepareFileOperation()) return;

@@ -86,6 +86,81 @@ internal static class CanvasFeedbackRenderCheck
                 editor.KeyDown(27, false, false); Paint();
                 if (!editor.Document.ContentEquals(arcMap)) throw new InvalidOperationException("Native compact arc preview did not cancel exactly.");
 
+                var dense = new MapDocument { DurationMs = 10000, BeatLengthMs = 500 };
+                foreach (var x in new[] { 144, 338, 144, 144, 174, 204, 234, 264 })
+                    dense.Fruits.Add(new() { X = x, Y = 192, TimeMs = 1000 + dense.Fruits.Count * 105 });
+                if (Environment.GetCommandLineArgs().Contains("--osu-configured-skin"))
+                {
+                    var configured = LibrarySettings.Load();
+                    editor.LibrarySettings.Workspace = Path.Combine(folder, "skin-workspace");
+                    editor.LibrarySettings.SelectedSkin = configured.SelectedSkin;
+                    editor.LibrarySettings.DefaultSkin = configured.DefaultSkin;
+                    editor.InitializeSkin();
+                }
+                editor.LoadDocument(dense);
+                if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();
+                editor.UpdateTransport(1000, 10000, true, false, false, null, null);
+                editor.KeyDown('1', false, false); Paint();
+                var analysis = editor.OsuMovementAnalysisBounds;
+                editor.PointerDown(analysis.X + 5, analysis.Y + 5, 0, false, false);
+                editor.PointerUp(analysis.X + 5, analysis.Y + 5, 0); Paint("movement-stack");
+                editor.UpdateTransport(1280, 10000, true, false, false, null, null); Paint("movement-fade");
+                if (!editor.MovementAnalysisEnabled || !editor.Document.ContentEquals(dense))
+                    throw new InvalidOperationException("Native analysis overlay lost its state or modified the map.");
+
+                var stored = new MapDocument
+                {
+                    DurationMs = 10000,
+                    BeatmapRandomizer = new() { Enabled = true, Strength = 72,
+                        Distribution = RandomizerDistribution.Binary, PreserveHyperdashes = false }
+                };
+                foreach (var x in new[] { 144, 338, 186, 298, 158, 332 })
+                {
+                    int i = stored.Fruits.Count;
+                    stored.Fruits.Add(new() { Id = new Guid(i + 1, 0, 0, new byte[8]), X = x, Y = 100 + i * 45, TimeMs = 1000 + i * 200 });
+                }
+                editor.LoadDocument(stored);
+                editor.UpdateTransport(925, 10000, true, false, false, null, null);
+                editor.ShowRandomDock();
+                if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();
+                Paint("stored-settings-legacy");
+                editor.ToggleOsuCanvas();
+                Paint("stored-settings-catch");
+                if (!editor.Document.ContentEquals(stored))
+                    throw new InvalidOperationException("Viewing saved settings modified the map.");
+
+                var precision = new MapDocument { DurationMs = 10000, CircleSize = 5 };
+                foreach (int x in new[] { 100, 100, 100, 200, 200, 200, 180, 140, 250, 120, 100, 180, 195, 300, 175, 410, 100 })
+                {
+                    int i = precision.Fruits.Count;
+                    precision.Fruits.Add(new() { X = x, Y = 80 + 44 * (i % 5), TimeMs = 1000 + 90 * i });
+                }
+                editor.LoadDocument(precision);
+                if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();
+                editor.KeyDown('1', false, false);
+                SelectNote(2);
+                var mode = editor.MovementModeBounds ?? throw new InvalidOperationException("Missing movement mode switch.");
+                editor.PointerDown(mode.X + 8, mode.Y + 8, 0, false, false);
+                editor.PointerUp(mode.X + 8, mode.Y + 8, 0);
+                editor.PointerMove(0, 0, false, false); Paint("movement-precision");
+                SelectNote(6); Paint("movement-precision-lenient");
+                SelectNote(8); Paint("movement-precision-very-tight");
+                SelectNote(1); Paint("movement-precision-missing");
+                if (!editor.CaptureDockLayouts().Mapping!.ShowPrecision || !editor.Document.ContentEquals(precision))
+                    throw new InvalidOperationException("Precision mode did not toggle independently of content.");
+
+                void SelectNote(int index)
+                {
+                    var fruit = precision.Fruits[index];
+                    editor.UpdateTransport(fruit.TimeMs, 10000, true, false, false, null, null); Paint();
+                    var at = editor.OsuCanvasScreen(fruit.X, fruit.Y);
+                    editor.PointerDown(at.X, at.Y, 0, false, false);
+                    editor.PointerUp(at.X, at.Y, 0);
+                    editor.PointerMove(0, 0, false, false); Paint();
+                    if (!editor.SelectedObjectIds.Contains(fruit.Id))
+                        throw new InvalidOperationException("Precision selection missed the target note.");
+                }
+
                 void Paint(string? name = null)
                 {
                     var watch = System.Diagnostics.Stopwatch.StartNew();

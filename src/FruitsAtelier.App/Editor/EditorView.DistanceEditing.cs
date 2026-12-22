@@ -14,7 +14,8 @@ public sealed partial class EditorView
     public Rect? NextDistanceFieldBounds { get; private set; }
     public Rect? XCoordinateFieldBounds { get; private set; }
     private Rect? XCoordinateRowBounds => MovementOverlayBounds is { } panel
-        ? new(panel.X, panel.Y + 56 * MovementPanelScale, panel.Width, panel.Height - 56 * MovementPanelScale) : null;
+        ? new(panel.X, panel.Y + 56 * MovementPanelScale, (MovementModeBounds?.X ?? panel.Right) - panel.X,
+            panel.Height - 56 * MovementPanelScale) : null;
 
     private double BaseDistanceVelocity(double time) => DistanceSnap.BaseVelocity(Document, time, renderedTiming);
     private double? BaseDistanceRatio(ConvertedCatchObject from, ConvertedCatchObject to)
@@ -68,7 +69,7 @@ public sealed partial class EditorView
         if (PlacementGhostPoint() is null && SelectedObjectGapMs is { } gap)
         {
             c.Text(L.Get("distance.selectionGap", gap), panel.X + 10 * scale, panel.Y + 60 * scale,
-                MovementPanelFontSize * scale, Foreground, panel.Width - 20 * scale);
+                MovementPanelFontSize * scale, Foreground, (MovementModeBounds?.X ?? panel.Right) - panel.X - 20 * scale);
         }
         else if (DistanceEditing && editingXCoordinate)
         {
@@ -302,6 +303,9 @@ public sealed partial class EditorView
 
     private double? MovementLabelValue(ConvertedCatchObject from, ConvertedCatchObject to)
     {
+        if (CanvasRandomizer is { Active: true })
+            return !UsesSpeedDistanceSnap ? BaseDistanceRatio(from, to)
+                : to.TimeMs > from.TimeMs ? Math.Abs(to.X - from.X) / (to.TimeMs - from.TimeMs) : null;
         if (!UsesSpeedDistanceSnap && placementGhost is { } ghost && placementMovementObjects is not null)
         {
             if ((to.SourceId, to.EventIndex) == (ghost.SourceId, ghost.EventIndex)) return placementDistances.Previous;

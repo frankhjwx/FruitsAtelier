@@ -28,8 +28,8 @@ internal static class MapsetVerifierRenderCheck
                     [new(inputs[0].Id, inputs[0].Name, "Expert", 6.68,
                         [new("Overlap", "Concurrent hit objects.", "Problem", "00:01:001 (2,3) - Concurrent hit objects."),
                          new("Combo", "Too high combo.", "Warning", "04:43:381 (1) - The amount of combo exceeds the guideline of 16 significantly, currently it has 26."),
-                         new("Snap", "Wrongly or inconsistently snapped hit objects.", "Warning", "00:31:193 - 04:03:100 - 04:03:736 - 04:45:399 - 1/16 makes out 0.5% or less of snappings, ensure this makes sense."),
-                         .. Enumerable.Range(0, 32).Select(i => new MapsetVerifierIssue("Timing", "Concurrent or conflicting timing lines.", "Minor", $"00:03:{i:000} - Conflicting line settings. Green overrides red."))])]) { UpstreamTag = "v2.1.1" });
+                         new("MapsetVerifier.Checks.AllModes.Timing.CheckWrongSnapping", "Wrongly or inconsistently snapped hit objects.", "Warning", "00:31:193 - 04:03:100 - 04:03:736 - 04:45:399 - 1/16 makes out 0.5% or less of snappings, ensure this makes sense."),
+                         .. Enumerable.Range(0, 32).Select(i => new MapsetVerifierIssue("MapsetVerifier.Checks.AllModes.Timing.CheckConcurrentLines", "Concurrent or conflicting timing lines.", "Minor", $"00:03:{i:000} - Conflicting line settings. Green overrides red."))])]) { UpstreamTag = "v2.2.0" });
                 string captureName = "panel";
                 WaitForOpening(); view.ShowMapsetVerifier();
                 var deadline = DateTime.UtcNow.AddSeconds(5);
@@ -49,6 +49,7 @@ internal static class MapsetVerifierRenderCheck
                 view.PointerUp(filter.X + 8, filter.Y + 8, 0);
                 captureName = "filtered"; Paint(true);
                 if (view.VerifierTimestampBounds.Any(t => t.TimeMs == 1001)) throw new Exception("Native exclusive severity filter failed");
+                if (view.VerifierFixBounds.Count != 0) throw new Exception("Snapping warnings must remain read-only");
                 view.PointerDown(filter.X + 8, filter.Y + 8, 0, false, false);
                 view.PointerUp(filter.X + 8, filter.Y + 8, 0); Paint();
                 double seek = -1; view.RequestSeek = t => seek = t;

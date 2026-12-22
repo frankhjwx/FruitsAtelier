@@ -50,6 +50,8 @@ internal static class HitsoundingFeedbackTests
                 "Apply changes the affecting line without moving it or adding a point");
             ui.Key(90, ctrl: true); Check(baseline.ContentEquals(ui.View.Document), "Applying a draft is one undo step");
             ui.Key(53); Check(ui.View.Document.TimingPoints.Any(p => !p.Uninherited && p.TimeMs == 1000), "5 adds an inherited point at the playhead");
+            ui.Key(53);
+            Check(ui.View.Document.TimingPoints.Count(p => p.TimeMs == 1000) == 1, "Repeating 5 selects the existing green point");
             var track = ui.Canvas.Lines.Single(l => l.X1 > 1100 && l.Width == 4 && l.Y1 == l.Y2);
             int original = ui.View.Document.TimingPoints.Single(p => p.TimeMs == 1000).Volume;
             ui.Click(track.X2 - 1, track.Y1);
@@ -58,6 +60,24 @@ internal static class HitsoundingFeedbackTests
             float exact = track.X1 + (track.X2 - track.X1) * .37f;
             ui.View.PointerMove(exact, track.Y1, false, false); ui.View.PointerUp(exact, track.Y1, 0); ui.Paint();
             Check(ui.View.Document.TimingPoints.Single(p => p.TimeMs == 1000).Volume == 37, "Dragging retains one-percent precision");
+
+            ui.View.UpdateTransport(500.8, 8000, true, true, false, null, null); ui.Paint();
+            baseline = ui.View.Document.DeepClone();
+            volume = ui.Canvas.Texts.Single(t => t.Value == L.Get("hitsounding.volume"));
+            ui.Click(volume.X + 110, volume.Y + 5); ui.Key(65, ctrl: true); ui.Type("42");
+            ui.ClickText(L.Get("hitsounding.applyTiming"));
+            var applied = baseline.DeepClone(); applied.TimingPoints[1].Volume = 42;
+            Check(applied.ContentEquals(ui.View.Document), "Applying during playback updates the green point at the displayed millisecond in place");
+            ui.Key(90, ctrl: true);
+            Check(baseline.ContentEquals(ui.View.Document), "Updating an existing point from the draft is one undo step");
+            ui.View.UpdateTransport(500.8, 8000, true, false, false, null, null); ui.Paint();
+            var offset = ui.Canvas.Texts.Single(t => t.Value == L.Get("timing.offset"));
+            ui.Click(offset.X + 110, offset.Y + 5); ui.Key(65, ctrl: true); ui.Type("2500.5"); ui.Key(13);
+            Check(baseline.ContentEquals(ui.View.Document) && ui.View.IsEditingText, "Offset rejects a second green point at the same millisecond");
+            ui.Key(65, ctrl: true); ui.Type("0"); ui.Key(13);
+            Check(ui.View.Document.TimingPoints.Count(p => p.TimeMs == 0) == 2, "A corrected offset can share a red point's timestamp");
+            ui.Key(90, ctrl: true);
+            Check(baseline.ContentEquals(ui.View.Document), "Only the valid offset enters history");
 
             ui = new Ui(false); ui.LoadDocument(map); ui.Resize(1440, 900); ui.View.ShowHitsoundingPage(); ui.Paint();
             ui.Key(50); ui.Key(68); ui.Key(49);

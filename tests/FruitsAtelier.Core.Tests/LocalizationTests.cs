@@ -46,7 +46,7 @@ internal static class LocalizationTests
         try
         {
             Check(Strings.Validate().Count == 0, string.Join("; ", Strings.Validate()));
-            string[] required = ["en", "zh-CN", "zh-TW", "ja", "ko", "ru", "es", "fr", "pl", "nl", "fil", "id", "th"];
+            string[] required = ["en", "zh-CN", "zh-TW", "ja", "ko", "ru", "es", "fr", "de", "pl", "nl", "fil", "id", "th"];
             Check(required.All(Strings.AvailableLanguages.Contains), "Embedded languages missing.");
             foreach (string locale in required)
             {
@@ -59,6 +59,9 @@ internal static class LocalizationTests
                     Strings.SetLanguage(locale);
                 }
             }
+            Strings.SetLanguage("de");
+            Equal("Deutsch", Strings.Get("meta.languageName"));
+            Equal("Geschätzte Größe ≈ 12,5 MB", Strings.Get("recording.estimate", 12.5));
             Strings.SetLanguage("zh-CN");
             string message = Strings.Get("files.saved", "演示/user.catchproj");
             string audioError = Strings.Get("audio.unavailable", Strings.Localized(Strings.Get("audio.fileMissing")));

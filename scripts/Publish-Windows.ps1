@@ -29,6 +29,11 @@ try {
         -o $payload "-p:BaseOutputPath=$staging/build/" -p:PublishProfile=WindowsRelease -p:NuGetLockFilePath=packages.win-x64.lock.json -p:RestoreLockedMode=true `
         "-p:Version=$Version" "-p:FileVersion=$numericVersion.0" "-p:AssemblyVersion=$numericVersion.0" "-p:SourceRevisionId=$commit"
     if ($LASTEXITCODE -ne 0) { throw 'Windows publish failed.' }
+    & python scripts/Build-RecordingEncoder.py win-x64
+    if ($LASTEXITCODE -ne 0) { throw 'Recording encoder preparation failed.' }
+    Copy-Item -LiteralPath 'artifacts/recording/win-x64/ffmpeg.exe' -Destination $payload
+    Copy-Item -LiteralPath 'artifacts/recording/win-x64/ffmpeg-license.txt', 'artifacts/recording/win-x64/x264-license.txt' -Destination (Join-Path $payload 'Licenses')
+    Copy-Item 'artifacts/recording/FruitsAtelier-FFmpeg-source.zip*' -Destination $OutputDirectory
     & python scripts/Build-MapsetVerifier.py --runtime win-x64 --shared-runtime $payload
     if ($LASTEXITCODE -ne 0) { throw 'Mapset Verifier preparation failed.' }
     Copy-Item -LiteralPath (Join-Path $repo 'artifacts/mapset-verifier/win-x64-shared') -Destination (Join-Path $payload 'mapset-verifier') -Recurse

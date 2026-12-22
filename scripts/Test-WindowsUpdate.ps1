@@ -48,5 +48,9 @@ Write-Host 'PASS: corrupt download leaves the installed application intact.'
 $result = Invoke-UpdateCheck $feed (Join-Path $root 'upgraded.json')
 if (!$result.success -or $result.version.Split('+')[0] -ne $ExpectedVersion) { throw "Update did not launch the expected version: $($result | ConvertTo-Json -Depth 4)" }
 if ((Get-Content -LiteralPath $sentinel -Raw).Trim() -ne 'preserve me') { throw 'Update changed data outside current/.' }
+$codecs = & (Join-Path $install 'current/ffmpeg.exe') -hide_banner -encoders
+if ($LASTEXITCODE -ne 0 -or !($codecs -match ' libx264 ') -or !($codecs -match ' aac ')) {
+    throw 'Recording encoder unavailable after update.'
+}
 Write-Host "PASS: portable update $($original.version) -> $ExpectedVersion, restart, bundled runtime and preserved user file."
 Write-Host "Reports: $root"

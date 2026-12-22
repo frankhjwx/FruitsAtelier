@@ -24,6 +24,10 @@ The script prefers `artifacts/dotnet/dotnet`, otherwise uses `dotnet` on PATH, a
 
 ## Packaging
 
+Install the [recording encoder build tools](RECORDING.md#building-the-encoder)
+on the target architecture. Packaging adds FFmpeg to the app and places its
+corresponding source ZIP and checksum in `artifacts/macos/`.
+
 ```bash
 bash scripts/Publish-Mac.sh
 ```

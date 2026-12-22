@@ -87,7 +87,6 @@ public sealed partial class EditorView
     private CatchSkin? skin;
     private uint HyperDashFruitColour => skin?.HyperDashFruitColour ?? 0xFF0000;
     private uint HyperDashColour => skin?.HyperDashColour ?? 0xFF0000;
-    private uint HyperDashAfterImageColour => skin?.HyperDashAfterImageColour ?? HyperDashColour;
     private bool compensateTinyDroplets = true;
     private MapDocument? convertedSnapshot;
     private CatchConversionCache editorConversionCache = new();
@@ -147,8 +146,8 @@ public sealed partial class EditorView
     public Action? RequestClose { get; set; }
     public Action? RequestLoadSkin { get; set; }
     public bool IsDirty => projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(DifficultyIsDirty);
-    public bool IsEditingText => ComboDialogVisible && comboField >= 0 || MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || HitsoundingTimingFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
-    public bool WantsCapture => maskEditor is { Drag: not MaskDrag.None } || drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
+    public bool IsEditingText => recording?.NumberField is not null || ComboDialogVisible && comboField >= 0 || MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || HitsoundingTimingFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || BeatmapSeedFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
+    public bool WantsCapture => recording is { Dragging: true } || maskEditor is { Drag: not MaskDrag.None } || drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || beatmapDragging || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
     public MapDocument Document => history.Document;
     public string? SkinName => skin?.Name;
     public double PlayheadMs => playhead;
@@ -200,8 +199,8 @@ public sealed partial class EditorView
     {
         PumpLegacyDropletRefresh();
         if (LegacyDropletRefreshBusy) return;
-        // A timing-volume gesture changes samples only; retain geometry until its single commit.
-        if (timingHelperVolumeDrag is not null && conversion is not null) return;
+        // Sample edits leave geometry unchanged until the gesture commits.
+        if (EditingTimingSamples && conversion is not null) return;
         if (draftTrack != Guid.Empty && draftBaseConversion is not null)
         {
             if (!DodgeActive) UpdateDraftConversion();
@@ -244,6 +243,8 @@ public sealed partial class EditorView
         playableObjects = conversion.Objects;
         // While dragging, use the validated conversion; refresh export quantization on release/cancel.
         contentDragPreview = IsContentDrag;
+        if (contentDragPreview && input.BeatmapRandomizer is { Active: true } settings)
+            playableObjects = BeatmapRandomizer.Preview(input, settings, conversion.Objects);
         if (conversion.Success && !contentDragPreview)
         {
             long exportStart = Performance.Start();
@@ -283,7 +284,7 @@ public sealed partial class EditorView
     private enum Tool { Select, Fruit, Slider, Banana }
     private enum DragKind { None, Aspire, DtbPath, PlaybackLine, Objects, SliderObject, Anchor, HandleIn, HandleOut, DraftHandle, BananaStart, BananaEnd, Pan, Timeline, Break, BreakEdge, Marquee, SnapDivisor, OsuDefaultSv, CanvasZoom, LegacyControl, TimelineTail, PreviewResize, DifficultySeek, TimelinePanelResize }
     private sealed record HitArea(Rect Bounds, Action Action, bool Enabled);
-    private sealed record NumericField(Rect Bounds, string Label, double Value, Action<double> Apply, bool Timestamp, bool Preference = false);
+    private sealed record NumericField(Rect Bounds, string Label, double Value, Action<double> Apply, bool Timestamp, bool Preference = false, TimingPoint? TimingOffset = null);
     private float FullPlayfieldWidth => plot.Width * 512 / (512 + PlayfieldPadding * 2);
     private double MinimumCanvasZoom => IsLazerEditing ? .25 : Math.Min(1, MinimumPlayfieldWidth / Math.Max(1, FullPlayfieldWidth));
     private float PlayfieldScale => IsLazerEditing ? LazerCanvasScale : FullPlayfieldWidth * (float)canvasZoom / 512;

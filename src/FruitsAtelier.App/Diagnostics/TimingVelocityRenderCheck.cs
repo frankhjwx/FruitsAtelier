@@ -19,6 +19,10 @@ internal static class TimingVelocityRenderCheck
                 WorkspaceTimingSynchronization.NormalizeDocument(map);
                 var view = new EditorView(false); view.LoadDocument(map); view.CloseLibrary();
                 view.KeyDown(114, false, false); Paint("hidden");
+                var tickRate = view.TimingFields.Single(f => f.Key == "page.tickRate").Bounds;
+                Click(new(tickRate.X - 24, tickRate.Y, 24, tickRate.Height)); Paint("half-tick-rate");
+                if (view.Document.SliderTickRate != .5) throw new InvalidOperationException("Slider Tick Rate did not step down to 0.5.");
+                view.KeyDown('Z', true, false); Paint();
                 Click(view.TimingSvDisplayBounds); Paint("visible-locked");
                 if (!view.ShowTimingSv || !view.TimingSvLocked || view.IsDirty) throw new InvalidOperationException("Display toggle changed timing content or lock.");
                 view.UpdateTransport(1000, 10000, true, false, false, null, null);

@@ -43,6 +43,7 @@ public sealed partial class EditorView
     public void LoadProject(BeatmapProject project, Guid? initialDifficultyId = null)
     {
         if (PatternEditingActive) throw new InvalidOperationException(L.Get("gallery.finishEditing"));
+        StopRecording();
         project.Validate();
         pendingExports.Clear();
         if (difficultyPauseTask is { } retiredPause) _ = retiredPause.ContinueWith(t => { _ = t.Exception; }, TaskScheduler.Default);
@@ -406,7 +407,7 @@ public sealed partial class EditorView
 
     public bool PrepareFileOperation(bool allowDifficultySave = false)
     {
-        if (MaskEditorVisible || MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
+        if (RecordingVisible || MaskEditorVisible || MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
         if (ErrorVisible) return false;
         if (MapTemplatesVisible || addDifficultyConfirmation || nativeDifficultyConflict is not null) return false;
         if (CollaborationBusy) return false;
@@ -439,6 +440,18 @@ public sealed partial class EditorView
     public void UpdateTransport(double positionMs, double durationMs, bool ready, bool playing, bool loading,
         string? error, string? filename, double? sampledAtMs = null, double outputBufferAheadMs = 0)
     {
+        if (recording is { } panel)
+        {
+            AudioPlaying = playing;
+            if (panel.UsingAudio && playing && double.IsFinite(positionMs))
+            {
+                panel.Position = positionMs;
+                panel.ClockStart = TestplayRealtime - positionMs;
+            }
+            else if (panel.UsingAudio && !playing && (error is not null || positionMs >= durationMs - 1))
+                panel.UsingAudio = false;
+            return;
+        }
         if (difficultyPauseTask is not null) return;
         if (PatternEditingActive && !string.Equals(filename, Document.AudioPath, StringComparison.OrdinalIgnoreCase)) return;
         PumpLegacyDropletRefresh();

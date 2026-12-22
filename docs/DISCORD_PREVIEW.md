@@ -11,16 +11,12 @@ at a time and waits for its package result before releasing its workflow slot.
 Subsequent repairs retain the branch's current commits; it is not reset between
 requests.
 
-Windows and macOS checks run on GitHub-hosted runners with read-only repository
-permissions. The workflow receives no OpenAI, Discord or source-write secrets.
-Windows runs the regression suites, prepares the pinned Mapset Verifier, and
-builds and verifies a self-contained package. macOS runs the existing regression
-script with device tests disabled.
+The GitHub-hosted Windows runner has read-only repository permissions.
+The workflow receives no OpenAI, Discord or source-write secrets. It prepares
+the pinned Mapset Verifier and recording encoder, builds the solution and
+checks the extracted self-contained Windows package.
 
-Successful Windows jobs upload the package, checksums and corresponding-source
-archive to this repository's Actions artifacts, retained for seven days. Users
-with a GitHub login can download them from the run page. These packages use
-`0.0.2-alpha.<run-number>` and should be extracted into separate test installations.
+GitHub retains the [test package and separate source artifacts](RELEASING.md#discord-test-packages)
+for seven days. Sign in to download them from the run page. Extract each
+`0.0.2-alpha.<run-number>` build into a separate test installation.
 The workflow does not publish a Release, update the stable feed or merge source.
-Check the whole run's conclusion: a Windows artifact can exist even when macOS
-validation fails.

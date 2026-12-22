@@ -61,6 +61,13 @@ internal sealed partial class MacWindow
         });
         View.RequestFazOpen = path => RunFile(async () => { if (await ConfirmDiscard()) await OpenPath(path); });
         View.RequestFazExport = complete => ExportFaz(complete);
+        View.CreateRecordingSurface = (w, h) => new MacRecordingSurface(w, h);
+        View.RequestRecordingExport = () => RunFile(async () =>
+        {
+            string? path = await SavePicker(L.Get("recording.export"), "mp4",
+                WorkspaceProject.DifficultyFileName(View.Document, View.CurrentDifficultyName, ".mp4"));
+            if (path is not null) View.BeginRecordingExport(path);
+        });
         View.RequestFadExport = index => RunFile(async () =>
         {
             if (!View.PrepareFileOperation()) return;

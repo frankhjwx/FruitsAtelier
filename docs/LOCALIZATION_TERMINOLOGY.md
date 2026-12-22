@@ -12,7 +12,7 @@ and `Web/Beatmapsets` (AR, CS, HP labels).
 
 The [osu!stable language tables](https://m1.ppy.sh/release/Localisation/en.txt)
 provide the classic editor menu vocabulary. The source language identifiers are
-`en`, `zh-CHS`, `zh-CHT`, `ja`, `ko`, `ru`, `es`, `fr`, `pl`, `nl`, `ph`, `id`,
+`en`, `zh-CHS`, `zh-CHT`, `ja`, `ko`, `ru`, `es`, `fr`, `de`, `pl`, `nl`, `ph`, `id`,
 and `th`. These live files are not revisioned. Prefer stable's corresponding
 editor menu entry for classic Timing actions; use lazer for equivalent metadata
 and generic editor labels. Do not reuse text for a different operation merely
@@ -53,6 +53,7 @@ retain English. Grid Snap follows stable's `EditorMenuItem_Compose_GridSnapping`
 | Русский (`ru`) | Фрукт | Слайдер | Тайминг | Новое комбо | Прикреплять ноты к сетке |
 | Español (`es`) | Fruit | Slider | Tiempo | New combo | Activar fijado de rejilla |
 | Français (`fr`) | Fruit | Slider | Timing | Nouveau combo | Alignement auto des éléments sur la grille |
+| Deutsch (`de`) | Fruit | Slider | Timing | New combo | Gitter-Ausrichtung |
 | Polski (`pl`) | Owoc | Slider | Rytmika | New combo | Przyciąganie do siatki |
 | Nederlands (`nl`) | Fruit | Slider | Timing | New combo | Rastersnapping |
 | Filipino (`fil`) | Fruit | Slider | Timing | New combo | Snapping ng grid |

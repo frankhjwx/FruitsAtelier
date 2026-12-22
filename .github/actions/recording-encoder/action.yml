@@ -1,0 +1,25 @@
+name: Recording encoder
+description: Prepare the pinned recording encoder for Windows packaging
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      id: encoder
+      with:
+        path: |
+          artifacts/recording/win-x64
+          artifacts/recording/sources
+        key: encoder-win-x64-${{ hashFiles('scripts/Build-RecordingEncoder.py') }}
+    - uses: msys2/setup-msys2@v2
+      id: toolchain
+      if: steps.encoder.outputs.cache-hit != 'true'
+      with:
+        msystem: UCRT64
+        install: >-
+          make diffutils perl
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-nasm
+          mingw-w64-ucrt-x86_64-pkgconf
+    - if: steps.encoder.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: '"FA_MSYS2=${{ steps.toolchain.outputs.msys2-location }}" >> $env:GITHUB_ENV'

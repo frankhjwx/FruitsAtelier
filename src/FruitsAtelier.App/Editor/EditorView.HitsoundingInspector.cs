@@ -205,7 +205,10 @@ public sealed partial class EditorView
     {
         bool red = entry.Source.Uninherited;
         if (hitsoundingTimingSelection.Count <= 1)
-            Field(c, x, ref y, w, L.Get("timing.offset"), entry.Time, v => { if (!double.IsFinite(v)) throw new ArgumentException(L.Get("timing.range")); entry.Time = v; }, 100);
+        {
+            Field(c, x, ref y, w, L.Get("timing.offset"), entry.Time, v => entry.Time = v, 100);
+            fields[^1] = fields[^1] with { TimingOffset = entry.Source };
+        }
         if (red) Field(c, x, ref y, w, L.Get("timing.bpm"), 60000 / entry.BeatLength,
             v => { if (!double.IsFinite(v) || v <= 0 || v > 10000) throw new ArgumentException(L.Get("timing.range")); entry.BeatLength = 60000 / v; }, 100);
         if (red) Field(c, x, ref y, w, L.Get("timing.meter"), entry.Meter, v => { if (v < 1 || v > 32 || v != Math.Truncate(v)) throw new ArgumentException(L.Get("timing.range")); entry.Meter = (int)v; }, 100);
@@ -287,6 +290,11 @@ public sealed partial class EditorView
     private void ApplyHitsoundingTiming()
     {
         if (!CommitField()) return;
+        if (HitsoundingPointAt(inspectorTime) is { } existing)
+        {
+            ApplyHitsoundingSamples(existing);
+            return;
+        }
         var active = overviewTiming.LastOrDefault(p => p.TimeMs <= inspectorTime);
         var state = renderedTiming!.At(inspectorTime);
         var point = new TimingPoint { TimeMs = inspectorTime, Uninherited = false,
@@ -299,7 +307,10 @@ public sealed partial class EditorView
     {
         if (!CommitField()) return;
         var point = overviewTiming.LastOrDefault(p => p.TimeMs <= inspectorTime);
-        if (point is null) return;
+        if (point is not null) ApplyHitsoundingSamples(point);
+    }
+    private void ApplyHitsoundingSamples(TimingPoint point)
+    {
         Edit(L.Get("hitsounding.applyAffecting"), () =>
         {
             point.SampleSet = inspectorBank; point.SampleIndex = inspectorIndex; point.Volume = inspectorVolume;

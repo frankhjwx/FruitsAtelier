@@ -4,6 +4,10 @@ internal static class SliderBpmTests
 {
     public static void Run()
     {
+        SharedGrid();
+        KiaiTransitions();
+        KiaiAtFirstSubdivision();
+        KiaiAtIntegerBoundary();
         var map = new MapDocument { EnableSliderBpmMultiplier = true, DurationMs = 20000, SliderMultiplier = 1.4 };
         map.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 500, Meter = 3, SampleSet = 2, SampleIndex = 4, Volume = 67, Effects = 1 });
         map.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = -50, Uninherited = false, Meter = 3, SampleSet = 2, SampleIndex = 4, Volume = 67, Effects = 1 });
@@ -94,6 +98,121 @@ internal static class SliderBpmTests
         Check(CatchStreamConverter.Convert(fast).Success, "BPM did not permit speed above 10x base SV");
         fastTrack.BpmMultiplier = .125;
         Check(!CatchStreamConverter.Convert(fast).Success, "Low BPM silently changed an impossible curve");
+    }
+
+    private static void SharedGrid()
+    {
+        var map = new MapDocument { EnableSliderBpmMultiplier = true, DurationMs = 5000 };
+        map.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 600 });
+        map.Tracks.AddRange([Track(1200, 1600, .5), Track(2400, 3000, 1)]);
+        var cache = new OsuWriteCache();
+        var baseline = OsuBeatmapWriter.Serialize(map, cache: cache);
+        map.Fruits.Add(new() { TimeMs = 1750, X = 240 });
+        CheckGrid(OsuBeatmapWriter.Serialize(map, cache: cache));
+        map.Fruits.Clear();
+        map.TimingPoints.Add(new() { TimeMs = 1750, Uninherited = false, BeatLengthMs = -100, Volume = 62, Effects = 1 });
+        var kiai = OsuBeatmapWriter.Serialize(map, cache: cache);
+        CheckGrid(kiai);
+        Check(kiai.ReadBack.TimingPoints.First(p => (p.Effects & 1) != 0).TimeMs == 1750, "Kiai start moved");
+        map.TimingPoints.RemoveAt(1);
+        Check(OsuBeatmapWriter.Serialize(map, cache: cache).Text == baseline.Text, "Retired red line survived cache reuse");
+        map.Fruits.Add(new() { TimeMs = 1763, X = 240 });
+        var offGrid = OsuBeatmapWriter.Serialize(map, cache: cache);
+        Check(offGrid.ReadBack.TimingPoints.Select(p => p.TimeMs).SequenceEqual(baseline.ReadBack.TimingPoints.Select(p => p.TimeMs)),
+            "A genuinely off-grid fruit changed exported timing");
+
+        map.Tracks.RemoveAt(1);
+        map.Fruits[0].TimeMs = 1875;
+        var final = OsuBeatmapWriter.Serialize(map, cache: cache);
+        var restored = new TimingMap.Lookup(final.ReadBack);
+        Check(restored.RedTimes.Length == 3 && restored.At(1600).BeatLengthMs == 600
+            && VerifierTimingEditing.GridDistance(1875, restored.At(1875)) < 1,
+            "The final BPM restoration should also cover the following fruit");
+
+        void CheckGrid(OsuWriteResult output)
+        {
+            var timing = new TimingMap.Lookup(output.ReadBack);
+            Check(output.ObjectSequenceMatches && output.Text == OsuBeatmapWriter.Serialize(map).Text, "Stale generated timing");
+            Check(output.ReadBack.TimingPoints.Count(p => p.Uninherited) == 3, "A shared grid needs only the two BPM changes");
+            foreach (double time in new[] { 1200d, 1600, 1750, 2400, 3000 })
+                Check(VerifierTimingEditing.GridDistance(time, timing.At(time)) < 1, $"Lost snap at {time}");
+            AssertPairs(output.ReadBack);
+        }
+    }
+
+    private static void KiaiTransitions()
+    {
+        var map = new MapDocument { EnableSliderBpmMultiplier = true, DurationMs = 380000, SliderTickRate = 2 };
+        map.TimingPoints.AddRange([
+            new() { TimeMs = 2512, BeatLengthMs = 413.793103448276, Meter = 6 },
+            new() { TimeMs = 98718, Uninherited = false, BeatLengthMs = -100, Effects = 1 },
+            new() { TimeMs = 99339, Uninherited = false, BeatLengthMs = -100 },
+            new() { TimeMs = 236718, BeatLengthMs = 318.302387267905 },
+            new() { TimeMs = 375497, Uninherited = false, BeatLengthMs = -100, Effects = 1 },
+            new() { TimeMs = 376134, Uninherited = false, BeatLengthMs = -100 }
+        ]);
+        // Occupied subdivisions limit which red lines can cover the following slider and fruit run.
+        foreach (int time in new[] { 99029, 375816, 375975, 376054 })
+            map.TimingPoints.Add(new() { TimeMs = time, Uninherited = false, BeatLengthMs = -100, Effects = 1, Volume = 70 });
+        map.TimingPoints.Add(new() { TimeMs = 376452, Uninherited = false, BeatLengthMs = -100, Volume = 75 });
+        map.Tracks.AddRange([
+            Track(98925.7931034483, 99029.24137931038, 1),
+            Track(99132.68965517245, 99443.03448275865, .5),
+            Track(99546.48275862072, 99649.93103448278, 1),
+            Track(376134, 376372.72679045086, .5),
+            Track(377089, 377248.1511936339, 1)
+        ]);
+        foreach (int time in new[] { 376054, 376452, 376532, 376611, 376691, 376771 })
+            map.Fruits.Add(new() { TimeMs = time, X = 256 });
+        var before = map.DeepClone();
+        var output = OsuBeatmapWriter.Serialize(map);
+        var timing = new TimingMap.Lookup(output.ReadBack);
+        var warnings = Aimod.Analyze(map, output).Where(i => i.Code is "kiaiStartUnsnapped" or "kiaiEndUnsnapped").ToArray();
+        Check(warnings.Length == 0, "Lost Kiai snaps at " + string.Join(", ", warnings.Select(i => i.TimeMs)));
+        var transitions = output.ReadBack.TimingPoints.Zip(output.ReadBack.TimingPoints.Skip(1))
+            .Where(p => ((p.First.Effects ^ p.Second.Effects) & 1) != 0).Select(p => p.Second.TimeMs);
+        Check(transitions.SequenceEqual([98718d, 99339, 375497, 376134]), "Kiai transitions moved");
+        Near(timing.At(99132).BeatLengthMs, 827.586206896552, "Half tempo with an interior Kiai end");
+        Near(timing.At(376134).BeatLengthMs, 636.60477453581, "Half tempo at a Kiai end");
+        Check(Aimod.SnapDivisor(timing.At(376532), 376532) == 1, "Restoring BPM introduced a rare snap after Kiai");
+        Check(output.ObjectSequenceMatches && map.ContentEquals(before), "Kiai timing changed gameplay or source content");
+        AssertPairs(output.ReadBack);
+    }
+
+    private static void KiaiAtFirstSubdivision()
+    {
+        var map = new MapDocument { EnableSliderBpmMultiplier = true };
+        map.TimingPoints.AddRange([
+            new() { BeatLengthMs = 600 },
+            new() { TimeMs = 75, Uninherited = false, BeatLengthMs = -50, Effects = 1, Volume = 62 },
+            new() { TimeMs = 300, Uninherited = false, BeatLengthMs = -100 }
+        ]);
+        map.Tracks.Add(Track(0, 600, .5));
+        var cache = new OsuWriteCache();
+        var output = OsuBeatmapWriter.Serialize(map, cache: cache);
+        Check(!Aimod.Analyze(map, output).Any(i => i.Code is "kiaiStartUnsnapped" or "kiaiEndUnsnapped"),
+            "The first eighth after a half-tempo head must stay snapped");
+        var start = output.ReadBack.TimingPoints.First(p => (p.Effects & 1) != 0);
+        Check(start.TimeMs == 75 && start.Volume == 62 && TimingMap.At(output.ReadBack, 75).SliderVelocityMultiplier == 2,
+            "Restoring the grid changed the Kiai start or its timing properties");
+        AssertPairs(output.ReadBack);
+        map.TimingPoints[1].TimeMs = 76;
+        var edited = OsuBeatmapWriter.Serialize(map, cache: cache);
+        Check(Aimod.Analyze(map, edited).Any(i => i.Code == "kiaiStartUnsnapped" && i.TimeMs == 76),
+            "An authored off-grid Kiai start must remain visible to AiMod");
+    }
+
+    private static void KiaiAtIntegerBoundary()
+    {
+        var map = new MapDocument { EnableSliderBpmMultiplier = true };
+        map.TimingPoints.AddRange([
+            new() { TimeMs = 2512, BeatLengthMs = 666.666666666667 },
+            new() { TimeMs = 2762, Uninherited = false, BeatLengthMs = -100, Effects = 1 },
+            new() { TimeMs = 3595, Uninherited = false, BeatLengthMs = -100 }
+        ]);
+        map.Tracks.AddRange([Track(2678, 3345, .5), Track(4012, 4678, 1)]);
+        Check(!Aimod.Analyze(map).Any(i => i.Code is "kiaiStartUnsnapped" or "kiaiEndUnsnapped"),
+            "The written half-tempo beat length must keep the 2762 ms boundary snapped");
     }
 
     private static CurveTrack Track(double start, double end, double multiplier)

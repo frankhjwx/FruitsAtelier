@@ -59,6 +59,12 @@ inversion. These channels live in the difficulty document without an
 external image reference. The generated fruits remain ordinary playable
 parents. Editing retains the IDs of cells that remain in place.
 
+Schema 61 (single difficulty) and 62 (multi-difficulty) retain existing
+`MapDocument.BeatmapRandomizer` settings, including target parent IDs.
+Beatmap Randomizer is disabled. The editor preserves the stored configuration
+on save and excludes the panel when restoring workspace layouts.
+[Droplet Settings](EDITOR_UI.md#droplet-randomization) remain independent.
+
 Horizontal slider-event edits retain event times and the supported 10x SV ceiling.
 The remaining time to the next event therefore limits horizontal movement, including
 the last droplet's distance to the tail. A fractional head snap can change that

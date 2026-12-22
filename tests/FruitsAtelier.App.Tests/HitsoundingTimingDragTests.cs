@@ -11,7 +11,7 @@ internal static class HitsoundingTimingDragTests
             new() { TimeMs = 1000, BeatLengthMs = -50, Uninherited = false, SampleSet = 2, SampleIndex = 7, Volume = 75, Effects = 1, SourceOrder = 1 },
             new() { TimeMs = 2000, BeatLengthMs = 500, SampleSet = 3, SampleIndex = 8, Volume = 65, SourceOrder = 2 },
             new() { TimeMs = 2500, BeatLengthMs = -80, Uninherited = false, SampleSet = 2, SampleIndex = 9, Volume = 40, SourceOrder = 3 },
-            new() { TimeMs = 3500, BeatLengthMs = -100, Uninherited = false, SampleSet = 1, SampleIndex = 10, Volume = 80, SourceOrder = 4 }]);
+            new() { TimeMs = 3625, BeatLengthMs = -100, Uninherited = false, SampleSet = 1, SampleIndex = 10, Volume = 80, SourceOrder = 4 }]);
         foreach (int time in new[] { 500, 1200, 1800, 2400, 3200 }) map.Fruits.Add(new() { TimeMs = time, X = 256 });
         var ui = new Ui(false); ui.LoadDocument(map); ui.Resize(1440, 900); ui.View.ShowHitsoundingPage();
         ui.View.UpdateTransport(1200, 10000, true, false, false, null, null); ui.Paint();
@@ -59,6 +59,10 @@ internal static class HitsoundingTimingDragTests
         ui.View.PointerUp(redHandle.X + 4, y, 0); ui.Paint();
         start = Handle(1000); x = start.X + 4;
         conversion = ui.View.Conversion;
+        ui.View.PointerDown(x, y, 0, false, false); ui.View.PointerMove(x + scale * 1125, y, false, false);
+        ui.View.PointerUp(x + scale * 1125, y, 0); ui.Paint();
+        Check(original.ContentEquals(ui.View.Document) && ReferenceEquals(conversion, ui.View.Conversion),
+            "A green collision at the second destination cancels the whole drag");
         ui.View.PointerDown(x, y, 0, false, false); ui.View.PointerMove(x + scale * 1030, y, false, false); ui.Paint();
         Check(Math.Abs(Handle(1000).X - start.X - scale * 1000) < .1, "Group drag snaps its anchor while crossing other timing points");
         Check(ReferenceEquals(conversion, ui.View.Conversion) && original.ContentEquals(ui.View.Document), "Group preview leaves map content and conversion unchanged");
@@ -70,6 +74,12 @@ internal static class HitsoundingTimingDragTests
         start = Handle(1000); x = start.X + 4;
         ui.View.PointerDown(x, y, 0, false, false); ui.View.PointerMove(x + scale * 250, y, false, false); ui.Key(27); ui.View.PointerUp(x, y, 0); ui.Paint();
         Check(original.ContentEquals(ui.View.Document) && !ui.View.WantsCapture && ui.View.HitsoundingPageVisible, "Escape cancels the timing preview");
+
+        x = Handle(1000).X + 4 + scale * 50;
+        ui.View.PointerDown(x, y, 2, false, false); ui.View.PointerUp(x, y, 2); ui.Paint();
+        ui.ClickText(L.Get("hitsounding.newInheritedPoint"));
+        Check(original.ContentEquals(ui.View.Document) && ui.Canvas.Texts.Any(t => t.Value == L.Get("hitsounding.selectedTiming")),
+            "Snapping a new green point onto an existing one selects it without inserting a duplicate");
 
         foreach (double target in new[] { 1650d, 2180d })
         {
@@ -101,11 +111,11 @@ internal static class HitsoundingTimingDragTests
                     if (action == "keyboard") ui.Key(46);
                     else
                     {
-                        Context(action == "block", action == "unselected" ? 3500 : 1000);
+                        Context(action == "block", action == "unselected" ? 3625 : 1000);
                         ui.ClickText(L.Get("editor.command.delete"));
                     }
                     var expected = original.DeepClone();
-                    expected.TimingPoints.RemoveAll(p => action == "unselected" ? p.TimeMs == 3500 : p.TimeMs is 1000 or 2500);
+                    expected.TimingPoints.RemoveAll(p => action == "unselected" ? p.TimeMs == 3625 : p.TimeMs is 1000 or 2500);
                     Check(expected.ContentEquals(ui.View.Document), "Delete removes the selected greens while preserving red points, other greens and notes: " + action);
                     ui.Key(90, ctrl: true); Check(original.ContentEquals(ui.View.Document), "One undo restores the whole deletion: " + action);
                     ui.Key(89, ctrl: true); Check(expected.ContentEquals(ui.View.Document), "One redo reapplies the whole deletion: " + action);

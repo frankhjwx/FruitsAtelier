@@ -241,6 +241,10 @@ internal static class HitsoundingRenderCheck
                     editor.PointerDoubleClick(x, y, false, false); editor.PointerUp(x, y, 0);
                     editor.Render(canvas, size.Item1, size.Item2);
                     if (!editor.IsEditingText || editor.IsDirty) throw new InvalidOperationException("Timing input must open without editing the map.");
+                    foreach (char value in precise ? "55" : "D:5") editor.TextInput(value);
+                    editor.Render(canvas, size.Item1, size.Item2);
+                    if (!editor.IsEditingText || (precise ? point.Volume != 55 : point.SampleSet != 3 || point.SampleIndex != 5))
+                        throw new InvalidOperationException("The selected timing point must update while typing.");
                 }
                 if (scenario == "-green-hover")
                 {

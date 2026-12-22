@@ -370,7 +370,7 @@ public sealed partial class EditorView
         var target = placement ? null : DistanceReadoutObject();
         if (target is not null)
         {
-            var neighbours = DistanceNeighbours(target, ReferenceEquals(target, clickedCoordinate) ? playableObjects : null);
+            var neighbours = DistanceNeighbours(target, ReferenceEquals(target, clickedCoordinate) ? AuthoredObjects : null);
             DistanceReadout = (neighbours.Previous is { } prev ? BaseDistanceRatio(prev, target) : null,
                 neighbours.Next is { } nextObject ? BaseDistanceRatio(target, nextObject) : null);
             return;

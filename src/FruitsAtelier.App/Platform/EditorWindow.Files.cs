@@ -153,6 +153,7 @@ internal sealed partial class EditorWindow
         view.RequestSave = () => FileOperation(view.SaveProject);
         view.RequestExport = view.ShowWorkspaceExport;
         ConfigureLibrary();
+        view.RequestRecordingPlay = time => { audio.Seek(time); audio.Play(); };
         view.RequestTogglePlayback = () =>
         {
             if (audio.IsPlaying) { audio.Pause(); view.ResetHitsounds(); }

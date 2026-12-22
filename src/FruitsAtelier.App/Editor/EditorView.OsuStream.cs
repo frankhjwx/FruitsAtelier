@@ -23,7 +23,7 @@ public sealed partial class EditorView
     {
         EnsureOsuCanvasObjects();
         var timing = SnapTiming();
-        var sources = osuCanvasObjects.Where(o => streamTargets.Contains(o.Id)).Select(source =>
+        var sources = osuAuthoredObjects.Where(o => streamTargets.Contains(o.Id)).Select(source =>
         {
             if (Document.ImportedSliders.FirstOrDefault(s => s.Id == source.Id) is not { } slider) return source;
             var drawn = OsuSliderGeometrySnapshot(slider.RandomizationSource ?? slider);

@@ -133,16 +133,16 @@ public static class TimingEditing
 
     public static void TransformObjects(MapDocument map, Func<double, (double Time, double Scale)> transform,
         double start = double.NegativeInfinity, double end = double.PositiveInfinity)
-        => TransformObjects(map, transform, start, end, transformSpinners: true);
+        => TransformObjects(map, (_, time) => transform(time), start, end, transformSpinners: true);
 
-    internal static void TransformObjects(MapDocument map, Func<double, (double Time, double Scale)> transform,
+    internal static void TransformObjects(MapDocument map, Func<Guid, double, (double Time, double Scale)> transform,
         double start, double end, bool transformSpinners)
     {
         bool Contains(double time) => time >= start && time < end;
-        foreach (var fruit in map.Fruits.Where(f => Contains(f.TimeMs))) fruit.TimeMs = transform(fruit.TimeMs).Time;
+        foreach (var fruit in map.Fruits.Where(f => Contains(f.TimeMs))) fruit.TimeMs = transform(fruit.Id, fruit.TimeMs).Time;
         foreach (var slider in map.ImportedSliders.Where(s => Contains(s.TimeMs)))
         {
-            double next = transform(slider.TimeMs).Time;
+            double next = transform(slider.Id, slider.TimeMs).Time;
             if (next == slider.TimeMs) continue;
             slider.TimeMs = next;
             UpdateSliderSource(slider, 2, next);
@@ -150,7 +150,8 @@ public static class TimingEditing
         foreach (var track in map.Tracks.Where(t => t.Nodes.Count > 0 && Contains(t.Nodes[0].TimeMs)))
         {
             double old = track.Nodes[0].TimeMs;
-            var next = transform(old);
+            var next = transform(track.Id, old);
+            if (next.Time == old && next.Scale == 1) continue;
             if (map.AutoCombo is { } combo && next.Scale != 1)
             {
                 var targets = combo.Manual.Where(t => t.Id == track.Id && t.OffsetMs > 0).ToArray();
@@ -161,7 +162,7 @@ public static class TimingEditing
         }
         foreach (var shower in map.BananaShowers.Where(s => transformSpinners && Contains(s.TimeMs)))
         {
-            var next = transform(shower.TimeMs);
+            var next = transform(shower.Id, shower.TimeMs);
             shower.EndTimeMs = next.Time + (shower.EndTimeMs - shower.TimeMs) * next.Scale;
             shower.TimeMs = next.Time;
         }

@@ -24,7 +24,7 @@ public sealed partial class EditorView
             {
                 selected = true;
                 x = target.X;
-                var neighbours = DistanceNeighbours(target, ReferenceEquals(target, clickedCoordinate) ? playableObjects : null);
+                var neighbours = DistanceNeighbours(target, ReferenceEquals(target, clickedCoordinate) ? AuthoredObjects : null);
                 previous = neighbours.Previous is { } before ? BaseDistanceRatio(before, target) : null;
                 next = neighbours.Next is { } after ? BaseDistanceRatio(target, after) : null;
             }

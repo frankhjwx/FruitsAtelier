@@ -168,7 +168,14 @@ public sealed partial class EditorView
     private void DrawCatchLighting(ICanvas c, IReadOnlyList<CatchLightingEvent> entries, double time,
         float catcherX, float fieldWidth, float catchY, double circleSize)
     {
-        if (!HitLightingEnabled) return;
+        if (HitLightingEnabled) DrawLighting(c, entries, time, catcherX, fieldWidth, catchY, circleSize, lightingColour ??= ObjectColour);
+    }
+
+    private Func<ConvertedCatchObject, uint>? lightingColour;
+
+    private static void DrawLighting(ICanvas c, IReadOnlyList<CatchLightingEvent> entries, double time,
+        float catcherX, float fieldWidth, float catchY, double circleSize, Func<ConvertedCatchObject, uint> colourFor)
+    {
         int lo = 0, hi = entries.Count;
         while (lo < hi)
         {
@@ -184,7 +191,7 @@ public sealed partial class EditorView
             var state = CatchHitLighting.At(entry, time);
             float offset = (float)Math.Clamp(entry.Offset, -halfWidth + .3f, halfWidth - .3f);
             float x = catcherX + offset * catcherScale * fieldWidth / 512;
-            uint colour = ObjectColour(entry.Object);
+            uint colour = colourFor(entry.Object);
             Draw("scoreboard-explosion-2@2x.png", 84, 146, state.TallScaleX, state.TallScaleY, state.TallOpacity);
             Draw("scoreboard-explosion-1@2x.png", 78, 210, state.WideScaleX, state.WideScaleY, state.WideOpacity);
             void Draw(string name, float width, float height, float sx, float sy, float opacity)

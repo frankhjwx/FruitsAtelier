@@ -13,6 +13,7 @@ internal static class TimingEditorTests
                 L.SetLanguage(lang);
                 KiaiSelection();
                 UnchangedBpm();
+                SliderTickRate();
                 FloatingWindow();
                 FloatingResize();
                 Scrollbar();
@@ -164,6 +165,41 @@ internal static class TimingEditorTests
         field = ui.View.TimingFields.Single(f => f.Key == "bpm");
         ui.Click(field.Bounds.X + 8, field.Bounds.Y + 8); ui.Key(9); ui.Key(13);
         Check(!ui.View.IsDirty && ui.View.Document.ContentEquals(before), "Unchanged setup input and confirmation preserve timing");
+    }
+
+    private static void SliderTickRate()
+    {
+        var ui = new Ui(false); ui.LoadDocument(Map()); ui.Key(114);
+        var field = ui.View.TimingFields.Single(f => f.Key == "page.tickRate").Bounds;
+        void Left() => ui.Click(field.X - 12, field.Y + 8);
+        void Right() => ui.Click(field.Right + 12, field.Y + 8);
+
+        Left();
+        Check(ui.View.Document.SliderTickRate == .5 && ui.View.TimingFields.Single(f => f.Key == "page.tickRate").Value == "0.5",
+            "The left arrow steps from 1 to 0.5");
+        Check(ProjectSerializer.Read(ProjectSerializer.Serialize(ui.View.Document)).SliderTickRate == .5
+            && OsuBeatmapWriter.Serialize(ui.View.Document).ReadBack.SliderTickRate == .5, "Half rate survives project and osu round trips");
+        Left();
+        Check(ui.View.Document.SliderTickRate == .5, "The left arrow stops at 0.5");
+        ui.Key('Z', ctrl: true);
+        Check(ui.View.Document.SliderTickRate == 1 && !ui.View.IsDirty, "One undo restores the initial tick rate");
+        ui.Key('Y', ctrl: true);
+        for (int rate = 1; rate <= 8; rate++)
+        {
+            Right();
+            Check(ui.View.Document.SliderTickRate == rate, $"The right arrow reaches {rate}");
+        }
+        Right();
+        Check(ui.View.Document.SliderTickRate == 8, "The right arrow stops at 8");
+        Set(ui, "page.tickRate", "0.5");
+        Check(ui.View.Document.SliderTickRate == .5, "Typing 0.5 sets the minimum tick rate");
+        foreach (string invalid in new[] { "0.75", "1.5" })
+        {
+            Set(ui, "page.tickRate", invalid);
+            Check(ui.View.Document.SliderTickRate == .5 && ui.Canvas.Texts.Any(t => t.Value == L.Get("timing.range")),
+                "Other fractional tick rates are rejected");
+            ui.Key(27);
+        }
     }
 
     private static void FloatingResize()

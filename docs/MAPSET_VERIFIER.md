@@ -42,13 +42,21 @@ Other built-in checks continue to inspect the exported mapset snapshot, includin
 storyboard sprite/animation resolution, Overlay layers, storyboard samples,
 video usage/offset consistency and resource usage.
 
-The **Unsnapped hit objects** Minor group offers **Fix for me**. The editor also
-adds an **Unsnapped timing lines** group for suspected one-millisecond red/green-line
-offsets, with a separate **Fix for me** action. Each fix button sits to the left of
-**Copy all** on its check heading. Fixes recompute eligible corrections against the
-current document and refresh the report after committing. Occupied destinations
-and invalid spinner durations are preserved. Export and checking preserve offsets
-until a user explicitly applies a fix.
+## Timing fixes
+
+**Fix for me** sits beside **Copy all**. It acts on the current difficulty across
+the full song. Each application is one undo step and refreshes the report.
+Checking and exporting alone preserve authored offsets.
+
+Start with **Unsnapped hit objects** (Minor). A one-millisecond offset can also
+appear as a rare rhythm. The fix checks reported integer timestamps against the
+verifier's 1/16, 1/12, 1/9, 1/7 and 1/5 grids. A Stream or Stack can have a
+correctly exported first fruit but a truncated start that shifts later fruits.
+The fix restores the fractional start when all changed timestamps are reported
+one-millisecond corrections. It keeps the parent editable. Occupied destinations
+and invalid spinner durations are skipped.
+
+**Unsnapped timing lines** covers suspected one-millisecond red/green-line offsets.
 
 If another object/timing/Kiai category also has eligible one-millisecond offsets,
 **Fix for me** asks whether to fix the current section or all three categories.
@@ -59,7 +67,17 @@ The **Unsnapped kiai** Minor group offers **Fix for me** for one-millisecond
 start/end offsets. It changes Kiai transitions independently of SV, samples and
 volume, preserving coincident or occupied timing boundaries. Validation must
 preserve authored and exported NM/HR events and samples before one undoable edit
-commits. **Unused timing lines** remains a read-only report with **Copy all**.
+commits.
+
+**Concurrent or conflicting timing lines** preserves the first red line's BPM
+and the last green line's SV when consolidating same-type duplicates. For a
+red/green pair it matches volume, sample bank, index and Kiai to the effective
+settings at that time. The editor compares gameplay and samples before committing.
+**Unused timing lines** remains a read-only report with **Copy all**.
+
+**Hit objects potentially snapped to the wrong red line** and both severities of
+**Wrongly or inconsistently snapped hit objects** are read-only. Use the timestamp
+links to review the rhythm against the music or **Copy all** to share the findings.
 
 ## Local preparation and AI development
 

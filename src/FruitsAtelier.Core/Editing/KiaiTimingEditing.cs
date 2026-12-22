@@ -94,7 +94,7 @@ public static class KiaiTimingEditing
         return (ordered, transitions, moved);
     }
 
-    private static void ValidateGameplay(MapDocument document, MapDocument candidate, bool compensateTinyDroplets)
+    internal static void ValidateGameplay(MapDocument document, MapDocument candidate, bool compensateTinyDroplets)
     {
         var conversion = CatchStreamConverter.Convert(document, compensateTinyDroplets);
         var after = CatchStreamConverter.Convert(candidate, compensateTinyDroplets);

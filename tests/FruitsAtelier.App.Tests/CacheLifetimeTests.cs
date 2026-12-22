@@ -44,6 +44,7 @@ internal static class CacheLifetimeTests
     {
         var map = OsuCanvasRenderTests.Fixture();
         map.DurationMs = 20000;
+        if (replace) map.BeatmapRandomizer = new() { Enabled = true };
         map.Fruits.Add(new() { TimeMs = 19000, X = 300, Y = 192 });
         map.CollaborationEditableRanges = [new(0, 20000)];
         OsuTimeline.AddBreak(map, 6800, 18000);
@@ -83,6 +84,12 @@ internal static class CacheLifetimeTests
             Capture("document", view.Document), Capture("conversion", view.Conversion), Capture("read-back", output.ReadBack),
             Capture("sampled standard geometry", geometry), Capture("distance label", labels[0])
         };
+        if (replace && BeatmapRandomizer.IsAvailable)
+        {
+            references.Add(Capture("original playable objects", output.BeforeRandomization!.PlayableObjects));
+            references.Add(Capture("original standard geometry", Field(view, "osuAuthoredObjects")));
+            references.Add(Capture("randomizer canvas", Field(view, "beatmapCanvasSource")));
+        }
         foreach (string name in new[] { "distanceLayoutSource", "distanceLayoutAuthoredSource", "distanceLabelEvents", "distanceLayoutTiming", "distanceLayoutBreaks",
             "placementBreakIntervalSource", "placementBreakObjects", "placementBreakPreview", "lazerGuideMovementSource",
             "lazerGuideMovementObjects", "lazerGuideMovementContexts", "osuDistanceSource", "osuObjectSnapSource",

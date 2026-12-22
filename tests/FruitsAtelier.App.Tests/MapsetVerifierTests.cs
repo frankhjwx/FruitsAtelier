@@ -107,6 +107,7 @@ internal static class MapsetVerifierTests
             }
             OffsetFixes();
             KiaiFix();
+            TimingGroups();
 
             Snapshot();
             AutoRefresh();
@@ -115,6 +116,46 @@ internal static class MapsetVerifierTests
             Console.WriteLine("PASS Mapset Verifier timestamps, difficulty identity, snapshots and task retirement");
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void TimingGroups()
+    {
+        const string prefix = "MapsetVerifier.Checks.AllModes.Timing.";
+        foreach (string locale in new[] { "en", "zh-CN" })
+        {
+            L.SetLanguage(locale);
+            var map = new MapDocument { IsDemo = false, DurationMs = 8000 };
+            map.TimingPoints.AddRange([new() { TimeMs = 0, BeatLengthMs = 500 },
+                new() { TimeMs = 4000, BeatLengthMs = 400, Volume = 30, Effects = 8 },
+                new() { TimeMs = 4000, Uninherited = false, BeatLengthMs = -50, Volume = 80, Effects = 1, SampleSet = 2, SampleIndex = 3 }]);
+            map.Fruits.AddRange([new() { TimeMs = 1100 }, new() { TimeMs = 1200 }, new() { TimeMs = 1300 },
+                new() { TimeMs = 3968 }, new() { TimeMs = 4000 }]);
+            var ui = new Ui(false); ui.LoadDocument(map); ui.Resize(1720, 1150);
+            var before = ui.View.Document.DeepClone();
+            MapsetVerifierIssue[] issues = [
+                new(prefix + "CheckRedLineSnapping", "Red", "Warning", "00:03:968 - Circle appears snapped to the current timing but would be unsnapped by 2 ms relative to the upcoming red line at 00:04:000 -."),
+                new(prefix + "CheckWrongSnapping", "Rhythm", "Warning", "00:01:100 -  00:01:200 - 1/5 is used 3 times or less, ensure this makes sense."),
+                new(prefix + "CheckConcurrentLines", "Conflicts", "Minor", "00:04:000 - Conflicting line settings. Green overrides red."),
+                new(prefix + "CheckWrongSnapping", "Rhythm", "Minor", "00:01:300 - (1/5) Different snapping, 00:01:375 - (1/4), is used in Hard.")];
+            ui.View.VerifierAnalyze = (inputs, _, _) => Task.FromResult(new MapsetVerifierReport(1, [],
+                [new(inputs[0].Id, inputs[0].Name, "Hard", 3, issues)]));
+            ui.View.ShowMapsetVerifier(); Settle(ui);
+            Check(ui.View.VerifierFixBounds.Count == 1 && ui.View.VerifierCopyBounds.Count == 4,
+                "Red-line warnings and both rhythm severities are copy-only");
+            var fix = ui.View.VerifierFixBounds.Single();
+            ui.Click(fix.X + 4, fix.Y + 4); Settle(ui);
+            Check(before.Fruits.Select(f => f.TimeMs).SequenceEqual(ui.View.Document.Fruits.Select(f => f.TimeMs)),
+                "Resolving a timing conflict keeps the original rhythm");
+            var red = ui.View.Document.TimingPoints[1];
+            Check(red.Volume == 80 && red.SampleSet == 2 && red.SampleIndex == 3 && red.Effects == 9
+                && red.BeatLengthMs == 400 && ui.View.Document.TimingPoints[2].BeatLengthMs == before.TimingPoints[2].BeatLengthMs,
+                $"Conflict preserves effective settings, BPM and SV ({TimingEditing.Serialize(ui.View.Document.TimingPoints)}, {ui.View.StatusMessage})");
+            ui.Key('Z', ctrl: true); ui.Paint();
+            Check(before.ContentEquals(ui.View.Document) && !ui.View.IsDirty, "One undo restores the baseline");
+            ui.Click(fix.X + 4, fix.Y + 4); Settle(ui);
+            Check(before.ContentEquals(ui.View.Document), "Clicking a stale group after undo refreshes the report");
+            ui.View.StopMapsetVerifier();
+        }
     }
 
     private static void OffsetFixes()
@@ -402,8 +443,87 @@ internal static class MapsetVerifierTests
         File.WriteAllText(Path.Combine(evidence, "engine-report.json"), System.Text.Json.JsonSerializer.Serialize(result));
         var issues = result.Difficulties.SelectMany(d => d.Issues).ToArray();
         Check(issues.Any(i => i.Check.StartsWith("MapsetVerifier.") && MapsetVerifierClient.Tokenize(i.Message).Any(t => t.TimeMs == 1004)), "Actual upstream reports navigable object timestamps");
+        SliderBpmOffsets(map.DeepClone());
+        StreamOffsets(map);
         VideoEngine(root.FullName);
         Console.WriteLine("PASS actual pinned Mapset Verifier engine, exported snapshot and multiple difficulty identities");
+    }
+
+    private static void SliderBpmOffsets(MapDocument map)
+    {
+        const double beat = 60000d / 145;
+        static double At(int twelfths) => 2512 + twelfths * beat / 12;
+        map.EnableSliderBpmMultiplier = true;
+        map.DurationMs = 225000;
+        map.Fruits.Clear();
+        map.TimingPoints.Clear();
+        map.TimingPoints.Add(new() { TimeMs = 2512, BeatLengthMs = beat, Meter = 6 });
+        map.TimingPoints.Add(new() { TimeMs = Math.Truncate(At(800)), Uninherited = false, BeatLengthMs = -100, Effects = 1 });
+        map.TimingPoints.Add(new() { TimeMs = Math.Truncate(At(804)), Uninherited = false, BeatLengthMs = -100 });
+        foreach (int tick in new[] { 656, 672, 696, 720, 744, 768 }) Slider(tick, 8, .5);
+        for (int tick = 777; tick < 780; tick++) map.Fruits.Add(new() { TimeMs = At(tick), X = 256 });
+        Slider(780, 6, 1);
+        for (int tick = 792; tick < 888; tick++) map.Fruits.Add(new() { TimeMs = At(tick), X = 256 });
+        for (int tick = 6312; tick < 6360; tick += 8) Slider(tick, 7, .5);
+        Slider(6360, 16, 1);
+
+        var before = map.DeepClone();
+        var output = OsuBeatmapWriter.Serialize(map);
+        var timing = new TimingMap.Lookup(output.ReadBack);
+        foreach (var track in map.Tracks)
+            Check(Math.Abs(timing.At(Math.Truncate(track.Nodes[0].TimeMs)).BeatLengthMs - beat / track.BpmMultiplier) < 1e-8,
+                "Shared red lines preserve every slider head BPM");
+        var reds = output.ReadBack.TimingPoints.Where(p => p.Uninherited).ToArray();
+        Check(reds.Count(p => p.TimeMs < At(6300)) == 3 && reds.Length <= 9,
+            "The dense run shares the two BPM changes and only the close tails need additional red lines");
+        var report = MapsetVerifierClient.AnalyzeAsync([new(Guid.NewGuid(), "Half tempo", map)], true, default).GetAwaiter().GetResult();
+        var offsets = report.Difficulties.Single().Issues.Where(i => i.Check.EndsWith(".CheckUnsnaps")
+            || i.Check.EndsWith(".CheckKiaiUnsnap") || i.Check.EndsWith(".CheckRedLineSnapping")).ToArray();
+        Check(offsets.Length == 0, string.Join(" / ", offsets.Select(i => i.Message)));
+        Check(output.ObjectSequenceMatches && map.ContentEquals(before), "Generated timing preserves the authored map and playback");
+
+        void Slider(int start, int length, double multiplier)
+        {
+            var track = new CurveTrack { BpmMultiplier = multiplier, CompensateTinyDroplets = false };
+            track.Nodes.AddRange([new() { TimeMs = At(start), X = 100 }, new() { TimeMs = At(start + length), X = 200 }]);
+            map.Tracks.Add(track);
+        }
+    }
+
+    private static void StreamOffsets(MapDocument map)
+    {
+        map.DurationMs = 310000;
+        map.Fruits.Clear();
+        map.Fruits.Add(new() { TimeMs = 274844.5526083113, X = 288 });
+        map.TimingPoints.Clear();
+        map.TimingPoints.Add(new() { TimeMs = 236718, BeatLengthMs = 318.302387267905 });
+        var stream = new CurveTrack { StreamSnapDivisor = 8, Stack = new() };
+        stream.Nodes.AddRange([new() { TimeMs = 290192, X = 100 }, new() { TimeMs = 290430.726790451, X = 300 }]);
+        map.Tracks.Add(stream);
+        var ui = new Ui(false); ui.LoadDocument(map); ui.Resize(1680, 1160);
+        var before = ui.View.Document.DeepClone();
+        ui.View.ShowMapsetVerifier(); Settle(ui);
+        MapsetVerifierIssue[] Offsets() => ui.View.VerifierReport!.Difficulties.Single().Issues
+            .Where(i => i.Check.EndsWith(".CheckUnsnaps") && i.Level == "Minor").ToArray();
+        Check(Offsets().Length == 6, "Engine flags five stream children and one fractional circle");
+        var filter = ui.View.VerifierFilterBounds("Minor");
+        ui.Click(filter.X + 5, filter.Y + 5);
+        var button = ui.View.VerifierFixBounds.Single();
+        var noteLock = ui.View.AssistButtonBounds[6];
+        ui.Click(noteLock.X + 5, noteLock.Y + 5);
+        ui.Click(button.X + 4, button.Y + 4); Settle(ui);
+        Check(ui.View.NotesLocked && before.ContentEquals(ui.View.Document) && !ui.View.IsDirty,
+            "The note lock prevents object offset fixes");
+        ui.Click(noteLock.X + 5, noteLock.Y + 5);
+        ui.Click(button.X + 4, button.Y + 4); Settle(ui);
+        var fixedMap = ui.View.Document;
+        Check(Offsets().Length == 0 && fixedMap.Fruits.Single().TimeMs == 274843 && fixedMap.Tracks.Single().Id == stream.Id
+            && fixedMap.Tracks.Single().Stack is not null && !ui.View.ErrorVisible, "Fix clears the actual exported offsets and retains the Stack");
+        Check(OsuBeatmapWriter.Serialize(before).ReadBack.Fruits.Select(f => f.X)
+            .SequenceEqual(OsuBeatmapWriter.Serialize(fixedMap).ReadBack.Fruits.Select(f => f.X)), "Phase correction preserves exported positions");
+        ui.Key('Z', ctrl: true); ui.Paint();
+        Check(before.ContentEquals(ui.View.Document), "Stream and circle offsets undo together");
+        ui.View.StopMapsetVerifier();
     }
 
     private static void VideoEngine(string repository)

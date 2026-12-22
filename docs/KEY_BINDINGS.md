@@ -22,9 +22,9 @@ and proposed additions, see the [compatibility review](KEY_BINDINGS_REVIEW.md).
 
 ## Hitsounding
 
-When editing **Hitsound Set** or **Volume** on a selected timing interval, **Enter** applies a valid value and **Esc** cancels the edit.
+Valid **Hitsound Set** and **Volume** values on a selected timing interval take effect as you type. Press **Enter** to finish or **Esc** to restore the original value.
 
-In the Hitsounding workspace, **5** adds an inherited timing point at the playhead.
+In Hitsounding, **5** adds an inherited timing point at the playhead or selects the one already at that millisecond.
 **F** toggles Notes highlights for the selected sound tags.
 **Ctrl+Left/Right** selects the previous or next sound-editable note beyond the
 current selection. Slider repeats count as notes. Slider ticks and SB samples
@@ -329,6 +329,18 @@ Lazer, click a binding, press a key combination, then **Use binding**. Confirm a
 conflicting assignment before replacing it. **Apply** saves the draft. Use the
 recorder's mouse buttons to cancel or clear; Esc and Enter can be assigned too.
 System shortcuts can intercept some combinations. See [Custom shortcuts](EDITOR_UI.md#custom-shortcuts).
+
+## Recording Panel
+
+Open **View → Recording Panel** to [preview and export a clip](RECORDING.md).
+
+| Input | Action |
+| --- | --- |
+| Space | Play or pause the preview. |
+| Left / Right | Pause and step one frame back or forward. |
+| Home / End | Jump to the start or end of the trim range. |
+| Enter / Esc in a numeric field | Keep the value or restore the previous one. |
+| Esc | Cancel an active export or close the panel. |
 
 ## Text fields, Library and other dialogs
 

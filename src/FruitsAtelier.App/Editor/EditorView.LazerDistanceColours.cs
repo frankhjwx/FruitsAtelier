@@ -13,13 +13,13 @@ public sealed partial class EditorView
 
     private void EnsureLazerGuideMovement(ISet<Guid>? excluded)
     {
-        if (ReferenceEquals(lazerGuideMovementSource, playableObjects) && lazerGuideCircleSize == Document.CircleSize
+        if (ReferenceEquals(lazerGuideMovementSource, AuthoredObjects) && lazerGuideCircleSize == Document.CircleSize
             && (excluded is null ? lazerGuideExcluded.Count == 0 : lazerGuideExcluded.SetEquals(excluded))) return;
-        lazerGuideMovementSource = playableObjects;
+        lazerGuideMovementSource = AuthoredObjects;
         lazerGuideCircleSize = Document.CircleSize;
         lazerGuideExcluded.Clear();
         if (excluded is not null) lazerGuideExcluded.UnionWith(excluded);
-        lazerGuideMovementObjects = playableObjects.Where(item => !lazerGuideExcluded.Contains(item.SourceId)
+        lazerGuideMovementObjects = AuthoredObjects.Where(item => !lazerGuideExcluded.Contains(item.SourceId)
             && item.Kind is CatchObjectKind.Fruit or CatchObjectKind.Droplet).OrderBy(item => item.TimeMs).ToArray();
         lazerGuideMovementContexts = HyperDashCalculator.CreateContexts(lazerGuideMovementObjects, Document.CircleSize);
     }

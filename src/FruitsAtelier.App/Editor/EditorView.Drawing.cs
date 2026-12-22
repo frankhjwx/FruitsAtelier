@@ -59,7 +59,7 @@ public sealed partial class EditorView
             ReportMediaError(c);
             DrawOsuLinkNotice(c);
             DrawOsuLinkFallback(c);
-            if (!IsTestplaying) DrawVolumePopover(c);
+            if (!IsTestplaying && !RecordingVisible) DrawVolumePopover(c);
         }
         finally
         {
@@ -126,7 +126,7 @@ public sealed partial class EditorView
         {
             AdvanceTimelineDragScroll();
             EnsureConversion();
-            if (DrawMediaOpening(c)) return;
+            if (!RecordingVisible && DrawMediaOpening(c)) return;
         }
         if (FirstRunSetupVisible)
         {
@@ -171,11 +171,13 @@ public sealed partial class EditorView
             else if (objectSelection.Any(id => !CanSelectCollaborationObject(id))) SelectObjects(objectSelection, selection);
         }
         PumpRandomDock();
+        SyncBeatmapRandomizer();
+        RefreshBeatmapCanvas();
         AdvanceBoxScroll();
         UpdatePlacementHyperdash();
         if (drag == DragKind.Marquee && dragMoved) MoveBox(mouseX, mouseY);
         var pointer = (X: mouseX, Y: mouseY);
-        bool pointerCovered = MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen;
+        bool pointerCovered = RecordingVisible || MaskEditorVisible || MediaRefinementVisible || librarySettingsOpen;
         // Covered controls render as if the pointer were outside the window.
         if (pointerCovered || difficultyTabsExpanded || ComboDialogVisible || PatternGalleryPopupContains(mouseX, mouseY) || TimingWindowContains(mouseX, mouseY)) mouseX = mouseY = -1;
         try
@@ -268,6 +270,7 @@ public sealed partial class EditorView
             DrawHitsoundCopier(c);
         }
         finally { mouseX = pointer.X; mouseY = pointer.Y; }
+        if (recording is { } session) { DrawRecordingPanel(c, session); return; }
         if (ComboDialogVisible) { DrawComboDialog(c); return; }
         DrawSettings(c);
         if (librarySettingsOpen)
@@ -287,15 +290,25 @@ public sealed partial class EditorView
         if (!difficultyTabsExpanded) DrawShapeCursor(c);
     }
 
+    private static Rect HeaderMenuBounds(int index) => index switch
+    {
+        0 => new(83, 6, 50, 28),
+        1 => new(136, 6, 74, 28),
+        2 => new(213, 6, 52, 28),
+        5 => new(268, 6, 70, 28),
+        4 => new(341, 6, 70, 28),
+        _ => default
+    };
+
     private void DrawChrome(ICanvas c)
     {
         DrawHeader(c);
         c.Fill(new(0, 40, width, 44), Panel);
-        Button(c, new(109, 6, 50, 28), L.Get("ui.file"), () => menu = menu == 0 ? -1 : 0, menu == 0);
-        Button(c, new(162, 6, 50, 28), L.Get("ui.edit"), () => menu = menu == 1 ? -1 : 1, menu == 1);
-        Button(c, new(215, 6, 50, 28), L.Get("ui.view"), () => { gridLevelMenuOpen = false; menu = menu == 2 ? -1 : 2; }, menu == 2);
-        Button(c, new(268, 6, 70, 28), L.Get("dock.layout"), () => menu = menu == 5 ? -1 : 5, menu == 5);
-        Button(c, new(341, 6, 70, 28), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4);
+        Button(c, HeaderMenuBounds(0), L.Get("ui.file"), () => menu = menu == 0 ? -1 : 0, menu == 0);
+        Button(c, HeaderMenuBounds(1), L.Get("ui.edit"), () => menu = menu == 1 ? -1 : 1, menu == 1, textPadding: 6, textRightPadding: 4);
+        Button(c, HeaderMenuBounds(2), L.Get("ui.view"), () => { gridLevelMenuOpen = false; menu = menu == 2 ? -1 : 2; }, menu == 2, textPadding: 6, textRightPadding: 4);
+        Button(c, HeaderMenuBounds(5), L.Get("dock.layout"), () => menu = menu == 5 ? -1 : 5, menu == 5);
+        Button(c, HeaderMenuBounds(4), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4);
         if (!difficultyTabsExpanded) DrawDifficultyTabs(c);
         Button(c, EditorSettingsButtonBounds, L.Get("library.settings"), OpenSettings);
         DrawSkinSelector(c);
@@ -619,6 +632,12 @@ public sealed partial class EditorView
                 && SelectedTrack is { } draftSlider && legacyDraft is { Count: > 0 }
                 && draftSlider.Nodes[^1].TimeMs > legacyDraft[^1].Point.TimeMs
                 && Math.Abs(item.TimeMs - draftSlider.Nodes[^1].TimeMs) < 1;
+            if (beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original))
+            {
+                var at = Screen(new(original.TimeMs, original.X));
+                beatmapOrigins.Add(new(at, p, opacity, IsObjectSelected(item.SourceId),
+                    item.Kind is CatchObjectKind.TinyDroplet ? 2 : item.Kind is CatchObjectKind.Droplet ? 2.75f : 3.5f));
+            }
             DrawCatchObject(c, item, p.X, p.Y, CanvasObjectWidth, opacity * (previewTail ? .6f : 1), hyperStarts: placementHyperdash,
                 animated: IsLazerEditing, presentationTime: LazerPresentationTime, approachRate: Document.ApproachRate);
             if (IsObjectSelected(item.SourceId))
@@ -645,6 +664,7 @@ public sealed partial class EditorView
                     DrawSliderSnapCaption(c, snapLabels.EndPosition, p.X, p.Y, radius, plot, line);
             }
         }
+        DrawBeatmapOrigins(c);
     }
 
     private void DrawInspector(ICanvas c)
@@ -923,6 +943,7 @@ public sealed partial class EditorView
             if (SelectedStreamsOnly) Item(L.Get("stream.convertBack"), ConvertStreamsBack, ClipboardInteractionReady && !notesLocked);
             Item(L.Get("sliderBatch.menu"), ConvertAllSliders, Document.ImportedSliders.Count > 0 && !SliderConversionBusy);
             Item(L.Get("randomize.title"), ShowRandomDock, ClipboardInteractionReady);
+            if (BeatmapRandomizer.IsAvailable) Item(L.Get("beatmapRandomizer.title"), ShowBeatmapRandomizer, ClipboardInteractionReady);
             Item(L.Get("slider.clearInternalNodes"), ClearSliderNodes, CanClearSliderNodes);
             Item(L.Get("aimod.title"), ShowAimod, ClipboardInteractionReady);
             Item(L.Get("mv.title"), ShowMapsetVerifier, ClipboardInteractionReady);
@@ -991,12 +1012,16 @@ public sealed partial class EditorView
             Separator();
             Item(L.Get(IsLazerEditing ? "timing.pageLazer" : "timing.page"), () => ShowTimingPage(true));
             Item(L.Get("timing.setup"), OpenTimingSetup);
+            Separator();
+            Item(L.Get("recording.title"), OpenRecording, !AudioLoading && !deferredConversion);
         }
-        float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : menu == 4 ? 341 : menu == 5 ? 268 : 109 + menu * 53;
+        float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : HeaderMenuBounds(menu).X;
         float top = menu == 3 ? difficultyAddButton.Bottom + 4 : 38;
-        MenuBounds = new(x, top, 282, 14 + items.Sum(item => item.Separator ? 10 : 34) - 3);
+        float rowHeight = menu == 2 ? Math.Clamp((height - top - 15 - 10 * items.Count(i => i.Separator))
+            / items.Count(i => !i.Separator), 22, 34) : 34;
+        MenuBounds = new(x, top, 282, 11 + items.Sum(item => item.Separator ? 10 : rowHeight));
         var rect = MenuBounds;
-        var gridRow = new Rect(rect.X + 6, rect.Y + 7, rect.Width - 12, 31);
+        var gridRow = new Rect(rect.X + 6, rect.Y + 7, rect.Width - 12, rowHeight - 3);
         gridLevelMenuBounds = new(rect.Right, gridRow.Y - 7, menu == 4 ? 240 : 160, menu == 4 ? 79 : 147);
         var gridBridge = new Rect(gridRow.X, gridRow.Y, rect.Right - gridRow.X, gridRow.Height);
         gridLevelMenuOpen = (menu == 2 || menu == 4) && (gridRow.Contains(mouseX, mouseY)
@@ -1019,14 +1044,14 @@ public sealed partial class EditorView
                 continue;
             }
             bool submenu = (menu == 2 || menu == 4) && y == rect.Y + 7;
-            Button(c, new(rect.X + 6, y, rect.Width - 12, 31), item.Label,
+            Button(c, new(rect.X + 6, y, rect.Width - 12, rowHeight - 3), item.Label,
                 () => { if (!submenu && !item.KeepOpen) menu = -1; item.Action(); }, item.Active || submenu && gridLevelMenuOpen, item.Enabled);
             if (submenu)
             {
                 c.Line(rect.Right - 19, y + 11, rect.Right - 14, y + 16, Foreground);
                 c.Line(rect.Right - 14, y + 16, rect.Right - 19, y + 21, Foreground);
             }
-            y += 34;
+            y += rowHeight;
         }
         if (gridLevelMenuOpen)
         {

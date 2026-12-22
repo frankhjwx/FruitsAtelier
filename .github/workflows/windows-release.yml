@@ -82,6 +82,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet run --no-build --project tests/FruitsAtelier.Audio.Tests -c Release -- --hitsound-check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: ./.github/actions/recording-encoder
       - name: Publish self-contained Windows package
         shell: pwsh
         env:

@@ -6,6 +6,7 @@ try
 if (args.Contains("--playback-preferences-check")) { PlaybackPreferenceTests.Run(); TestplayStartupDelayTests.IndependentSpeed(); TestplayModTests.Run(); return 0; }
 if (args.Contains("--romanised-metadata-check")) { AudioProjectTests.Run(); SongSetupTests.Run(); return 0; }
 if (args.Contains("--library-exit-check")) { LibraryExitTests.ExitConfirmation(); LibraryNavigationTests.Run(); Console.WriteLine("PASS Library exit confirmation and navigation"); return 0; }
+if (args.Contains("--recording-check")) { RecordingPanelTests.Run(); return 0; }
 if (args.Contains("--media-panel-check")) { MediaPanelTests.Run(); return 0; }
 if (args.Contains("--media-panel-performance")) { MediaPanelTests.Performance(); return 0; }
 if (args.Contains("--testplay-latency-check"))
@@ -117,7 +118,9 @@ if (args.Contains("--project-save-check")) { ProjectSaveTests.Run(); DifficultyS
 if (args.Contains("--difficulty-save-check")) { DifficultySaveTests.Run(); Console.WriteLine("PASS project background saves and recovery"); return 0; }
 if (args.Contains("--difficulty-save-performance")) { DifficultySavePerformance.Run(); return 0; }
 
+if (args.Contains("--note-precision-check")) { PrecisionIndicatorTests.Run(); Console.WriteLine("PASS Precision indicator selection, placement and workspace state"); return 0; }
 if (args.Contains("--movement-overlay-check")) { AssistToolsTests.MovementOverlay(); Console.WriteLine("PASS Movement overlay fractional bounds and input"); return 0; }
+if (args.Contains("--beatmap-randomizer-check")) { BeatmapRandomizerTests.Run(); Console.WriteLine("PASS Beatmap Randomizer availability and canvas placement"); return 0; }
 if (args.Contains("--canvas-feedback-check")) { CanvasFeedbackTests.Run(); Console.WriteLine("PASS Canvas rotation, metadata, native streams, placement and timing feedback"); return 0; }
 if (args.Contains("--curve-edit-check")) { SliderModeInteractionTests.SwitchArAndLocalPenEdit(); SliderModeInteractionTests.InsertDeleteAndBoundary(); SliderModeInteractionTests.GlobalModeMenu(); Console.WriteLine("PASS Local curve editing, mode switching and undo"); return 0; }
 if (args.Contains("--canvas-feedback-performance")) { CanvasFeedbackPerformance.Run(); return 0; }
@@ -404,6 +407,7 @@ var tests = new (string Name, Action Run)[]
     ("Slider BPM presets, custom input, placement, history and red visibility", SliderBpmTests.Run),
     ("Storyboard sources retain scenes across unrelated General edits", StoryboardSourceCacheTests.Run),
     ("Opening a map offers undoable object and timing alignment", TimingAlignmentUiTests.Run),
+    ("Stored Beatmap Randomizer settings preserve layout and authored coordinates", BeatmapRandomizerTests.Run),
     ("Pattern Gallery preserves previews, placement and editing sessions", () => { PatternGalleryUiTests.Run(); PatternEditingTests.Run(); PatternSourceTests.Run(); }),
     ("Discussions, replies, annotations and timestamp navigation", DiscussionTests.Run),
     ("Collab Mapping panel edits per-difficulty references and synchronizes sources", CollaborationMappingUiTests.Run),
@@ -556,6 +560,7 @@ var tests = new (string Name, Action Run)[]
     ("Settings layout preserves labels and aligns controls in narrow windows", SettingsTests.Layout),
     ("Canvas background dim control fades, captures dragging and remains independent of zoom", CanvasBackgroundDimControlTests.Run),
     ("Mapping canvas X-axis grid colours and opacity preserve horizontal lines and content", CanvasGridSettingsTests.Run),
+    ("Recording preview, trim and encoding options", RecordingPanelTests.Run),
     ("Media imports, synchronization and background palettes", MediaPanelTests.Run),
     ("Mapping canvas backgrounds, image replacement and preferences", MappingCanvasBackgroundTests.Run),
     ("Mapping Canvas indicator colours persist and reset without editing the map", SettingsTests.IndicatorColours),
@@ -615,6 +620,7 @@ var tests = new (string Name, Action Run)[]
     ("Movement label cutoff persists and refreshes DS and speed labels", MovementLabelSettingsTests.Run),
     ("Movement Analysis toggles all four connection colours without editing content", AssistToolsTests.MovementAnalysis),
     ("Movement Analysis optionally includes tiny droplets without editing content", AssistToolsTests.TinyMovementDisplay),
+    ("Precision indicator follows playable events without changing authored spacing", PrecisionIndicatorTests.Run),
     ("Floating movement panel follows placement, selection, dragging and language", AssistToolsTests.MovementOverlay),
     ("Distance spacing placement, persistence, Alt and undo", AssistToolsTests.SpacingAndPlacement),
     ("Distance readouts, slider tails, base SV and layout", AssistToolsTests.DistanceRules),
@@ -1682,7 +1688,7 @@ sealed class Ui
 
 sealed class RecordingCanvas : ICanvas
 {
-    public readonly record struct Label(string Value, float X, float Y, uint Color = 0, float Size = 0, float MaxWidth = 10000, bool Bold = false);
+    public readonly record struct Label(string Value, float X, float Y, uint Color = 0, float Size = 0, float MaxWidth = 10000, bool Bold = false, float Opacity = 1);
     public readonly record struct Dot(float X, float Y, float Radius, bool Filled, uint Color, float Opacity = 1);
     public readonly record struct Segment(float X1, float Y1, float X2, float Y2, uint Color, float Opacity, float Width = 1);
     public readonly record struct Outline(Rect Bounds, uint Color);
@@ -1728,6 +1734,10 @@ sealed class RecordingCanvas : ICanvas
     public bool Image(string filePath, Rect destination, uint tint = 0xFFFFFF, Rect? source = null, float opacity = 1) { Images.Add(new(filePath, destination, opacity)); return false; }
     public void Text(string text, float x, float y, float size, uint color, float maxWidth = 10000, bool bold = false)
         => Texts.Add(new(text, x, y, color, size, maxWidth, bold));
+    public void TextOpacity(string text, float x, float y, float size, uint color, float maxWidth, bool bold, float opacity)
+    {
+        if (opacity > 0) Texts.Add(new(text, x, y, color, size, maxWidth, bold, opacity));
+    }
     public void Clip(Rect r) { Clips.Add(r); clipStack.Push(r); }
     public void Unclip() { if (clipStack.Count > 0) clipStack.Pop(); }
 }

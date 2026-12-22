@@ -147,11 +147,8 @@ public sealed partial class EditorView
             SyncReviewButton(c, new(x + w - 220, y + h - 122, 200, 32), L.Get("sync.resultPreview"), () => syncShowResult = !syncShowResult, syncShowResult);
         SyncComparisonNavigation(c, merge, x, y + h - 82);
         SyncReviewButton(c, new(x + w - 260, y + h - 82, 240, 32), L.Get("sync.inspect"), () => InspectSync(merge));
-        if (!syncSimplified)
-        {
-            SyncReviewButton(c, new(x + 20, y + h - 42, 200, 34), L.Get("sync.allLocal"), () => ResolveSync(false));
-            SyncReviewButton(c, new(x + 232, y + h - 42, 200, 34), L.Get(merge.NativeDifficulty ? "fad.allExternal" : "sync.allExternal"), () => ResolveSync(true));
-        }
+        SyncReviewButton(c, new(x + 20, y + h - 42, 200, 34), L.Get("sync.allLocal"), () => ResolveSync(false));
+        SyncReviewButton(c, new(x + 232, y + h - 42, 200, 34), L.Get(merge.NativeDifficulty ? "fad.allExternal" : "sync.allExternal"), () => ResolveSync(true));
         SyncReviewButton(c, new(x + w - 360, y + h - 42, 220, 34), L.Get("sync.applyChoices"), () => ResolveSync(null), enabled: merge.Conflicts.All(k => syncChoices.ContainsKey(k.Key)));
         SyncReviewButton(c, new(x + w - 132, y + h - 42, 112, 34), L.Get("mac.cancel"), CancelSynchronization);
     }

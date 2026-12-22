@@ -7,6 +7,7 @@ namespace FruitsAtelier.Core;
 // Keep authoring and quantized read-back conversions separate; each cache belongs to one caller.
 public sealed class OsuWriteCache
 {
+    internal OsuWriteCache? RandomizerOutput { get; set; }
     private MapDocument? multiplierSnapshot;
     private OsuWriteResult? multiplierOutput;
     private bool multiplierCompensation;
@@ -64,6 +65,8 @@ public sealed class OsuWriteCache
 
 public sealed class OsuWriteResult
 {
+    public OsuWriteResult? BeforeRandomization { get; internal set; }
+    public int RandomizerConstrained { get; internal set; }
     internal SliderMultiplierAnalysis? MultiplierAnalysis { get; set; }
     public IReadOnlyList<Guid> ObjectSources { get; init; } = [];
     public required string Text { get; init; }
@@ -104,14 +107,36 @@ public static class OsuBeatmapWriter
 
     public static OsuWriteResult Serialize(MapDocument document, bool compensateTinyDroplets = true, OsuWriteCache? cache = null)
     {
+        if (document.BeatmapRandomizer is not { Active: true } settings)
+        {
+            if (cache is not null) cache.RandomizerOutput = null;
+            return SerializeAuthored(document, compensateTinyDroplets, cache);
+        }
+        var baseline = SerializeAuthored(document, compensateTinyDroplets, cache);
+        if (!baseline.ObjectSequenceMatches) return baseline;
+        var outputCache = cache is null ? null : cache.RandomizerOutput ??= new();
+        return BeatmapRandomizer.Render(document, settings, baseline, compensateTinyDroplets, outputCache);
+    }
+
+    internal static OsuWriteResult SerializeAuthored(MapDocument document, bool compensateTinyDroplets = true,
+        OsuWriteCache? cache = null, IReadOnlyDictionary<(Guid, int), double>? streamPositions = null)
+    {
         OsuBeatmapReader.Validate(document);
-        if (cache?.Multiplier(document, compensateTinyDroplets) is { } cached) return cached;
+        if (streamPositions is null && document.BeatmapRandomizer is not { Active: true }
+            && cache?.Multiplier(document, compensateTinyDroplets) is { } cached) return cached;
         var authoring = document;
         var bananaExpansion = BananaShowerExpansion.Create(document);
         if (bananaExpansion is not null) document = bananaExpansion.Document;
         cache?.ParsedSliders.Begin();
         var converted = CatchStreamConverter.Convert(document, compensateTinyDroplets, cache?.Source);
         if (!converted.Success) throw new InvalidDataException(L.Get("core.writer.incompletePrefix") + string.Join(L.Get("core.diagnostics.separator"), converted.Diagnostics));
+        if (streamPositions is { Count: > 0 })
+            converted = new()
+            {
+                Success = true, Sliders = converted.Sliders, Diagnostics = converted.Diagnostics,
+                Objects = converted.Objects.Select(o => streamPositions.TryGetValue((o.SourceId, o.EventIndex), out double x)
+                    ? o with { X = x, TargetX = x, PathX = x } : o).ToArray()
+            };
         var tracks = document.Tracks.ToDictionary(t => t.Id);
         var generated = converted.Sliders.Where(s => tracks.ContainsKey(s.SourceId)).ToArray();
         if (generated.Length != document.Tracks.Count(t => t.StreamSnapDivisor is null)) throw new InvalidDataException(L.Get("core.writer.sliderCount"));
@@ -223,7 +248,7 @@ public static class OsuBeatmapWriter
             }
             lines.Add((slider.StartTimeMs, track.SourceOrder, slider.SourceId, string.Join(',', values)));
         }
-        var timingDocument = SliderBpmTiming.Prepare(document, converted.Sliders);
+        var timingDocument = SliderBpmTiming.Prepare(document, converted);
         if (document.EffectiveSliderMultiplier != document.SliderMultiplier)
         {
             timingDocument = timingDocument.DeepClone();
@@ -389,8 +414,11 @@ public static class OsuBeatmapWriter
                 .GroupBy(p => bananaExpansion.Parent(p.Key)).ToDictionary(g => g.Key, g => g.Max(p => p.Value))
         };
         if (matches) result.MultiplierAnalysis = new(result, reconverted);
-        cache?.RememberBaseline(authoring, result, compensateTinyDroplets);
-        if (document.SliderMultiplierOverride is not null) cache?.RememberMultiplier(authoring, result, compensateTinyDroplets);
+        if (streamPositions is null && document.BeatmapRandomizer is not { Active: true })
+        {
+            cache?.RememberBaseline(authoring, result, compensateTinyDroplets);
+            if (document.SliderMultiplierOverride is not null) cache?.RememberMultiplier(authoring, result, compensateTinyDroplets);
+        }
         return result;
 
         string Coordinate(double value) { double rounded = Round(value); maxCoordinate = Math.Max(maxCoordinate, Math.Abs(rounded - value)); return Number(rounded); }
@@ -639,6 +667,7 @@ public static class OsuBeatmapWriter
     }
 
     public static double QuantizeTime(double value) => Math.Truncate(value);
+    internal static double QuantizeBeatLength(double value) => OsuBeatmapReader.Number(StableNumber(value));
 
     private static double Round(double value) => Math.Round(value, MidpointRounding.AwayFromZero);
     private static string DefaultEdges(int spans, string value) => string.Join('|', Enumerable.Repeat(value, checked(spans + 1)));

@@ -9,20 +9,19 @@ public sealed partial class EditorView
 {
     private void DrawCatchObject(ICanvas c, ConvertedCatchObject item, float x, float y, float fieldWidth, float opacity = 1, double? circleSize = null, IReadOnlySet<(Guid SourceId, int EventIndex)>? hyperStarts = null, bool animated = false, bool caught = false, uint? colourOverride = null, int? skinIndexOverride = null, double? presentationTime = null, double? approachRate = null)
     {
-        float scale = fieldWidth / 512;
-        double cs = circleSize ?? Document.CircleSize;
-        float diameter = CatchSize.FruitDiameter(cs) * scale;
         var visual = animated ? CatchObjectVisual.At(item, presentationTime ?? LazerPresentationTime, approachRate ?? PreviewApproachRate, caught) : new CatchObjectVisual(0, 1);
-        diameter *= visual.Scale;
-        uint colour = colourOverride ?? ObjectColour(item);
-        bool hyper = (hyperStarts ?? hyperdashObjects).Contains((item.SourceId, item.EventIndex));
-        uint hyperColour = HyperDashFruitColour;
-        var kind = SkinObjectKind(item.Kind);
-        if (skin is not null)
-        {
-            int skinIndex = skinIndexOverride ?? skinIndices.GetValueOrDefault(item.SourceId);
-            if (skin.Draw(c, kind, skinIndex, x, y, diameter, colour, opacity, visual.Rotation, hyper ? hyperColour : null)) return;
-        }
+        DrawFruit(c, skin, item, x, y, fieldWidth, opacity, circleSize ?? Document.CircleSize, visual,
+            colourOverride ?? ObjectColour(item), skin is null ? 0 : skinIndexOverride ?? skinIndices.GetValueOrDefault(item.SourceId),
+            (hyperStarts ?? hyperdashObjects).Contains((item.SourceId, item.EventIndex)));
+    }
+
+    private static void DrawFruit(ICanvas c, CatchSkin? skin, ConvertedCatchObject item, float x, float y,
+        float fieldWidth, float opacity, double cs, CatchObjectVisual visual, uint colour, int skinIndex, bool hyper)
+    {
+        float scale = fieldWidth / 512;
+        float diameter = CatchSize.FruitDiameter(cs) * scale * visual.Scale;
+        uint hyperColour = skin?.HyperDashFruitColour ?? 0xFF0000;
+        if (skin?.Draw(c, SkinObjectKind(item.Kind), skinIndex, x, y, diameter, colour, opacity, visual.Rotation, hyper ? hyperColour : null) == true) return;
         float radius = (item.Kind switch { CatchObjectKind.Droplet => CatchSize.DefaultDropletRadius(cs), CatchObjectKind.TinyDroplet => CatchSize.DefaultTinyDropletRadius(cs), CatchObjectKind.Banana => CatchSize.BananaRadius(cs), _ => CatchSize.FruitRadius(cs) }) * scale;
         radius *= visual.Scale;
         if (hyper) c.Circle(x, y, radius * 1.2f, hyperColour, opacity: opacity * .7f);
@@ -56,6 +55,7 @@ public sealed partial class EditorView
     private ConvertedCatchObject? HitCatchObject(float x, float y, Guid? sourceId = null, bool includeLockedDroplets = false)
     {
         EnsureConversion();
+        RefreshBeatmapCanvas();
         if (IsLazerEditing) EnsureLazerCanvasVisuals();
         ConvertedCatchObject? closest = null;
         double distance = double.PositiveInfinity;
@@ -68,6 +68,12 @@ public sealed partial class EditorView
             if (!includeLockedDroplets && !CanSelectCatchObject(item)) continue;
             if (sourceId is { } id && item.SourceId != id) continue;
             var point = new MapPoint(item.TimeMs, item.X);
+            if (beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original))
+            {
+                var at = Screen(new(original.TimeMs, original.X));
+                if (Distance(x, y, at.X, at.Y) <= OriginHitRadius && Math.Abs(x - at.X) < Math.Abs(x - Screen(point).X))
+                    point = new(original.TimeMs, original.X);
+            }
             double candidateDistance = PointerDistance(point, x, y);
             var p = Screen(point);
             float scale = CanvasObjectWidth / 512;
@@ -82,15 +88,15 @@ public sealed partial class EditorView
                 && item.TimeMs > previous.TimeMs && item.Kind == CatchObjectKind.Fruit
                 && Document.Tracks.Any(track => track.Id == item.SourceId && track.StreamSnapDivisor is not null);
             if (candidateDistance < distance || frontStreamFruit)
-            { closest = item; distance = candidateDistance; }
+            { closest = original ?? item; distance = candidateDistance; }
         }
         return closest;
     }
 
     // Conversion output is time-sorted; work scales with the visible time window.
-    private IEnumerable<ConvertedCatchObject> ObjectsInTimeRange(double start, double end)
+    private IEnumerable<ConvertedCatchObject> ObjectsInTimeRange(double start, double end, bool authored = false)
     {
-        var objects = playableObjects;
+        var objects = authored ? AuthoredObjects : playableObjects;
         int low = 0, high = objects.Count;
         while (low < high)
         {

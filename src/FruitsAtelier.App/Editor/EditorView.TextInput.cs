@@ -75,7 +75,7 @@ public sealed partial class EditorView
         if (PatternNameVisible && !ErrorVisible) { PatternNameText(text); return; }
         if (GalleryTagsVisible) { GalleryTagsText(text); return; }
         if (HitsoundingNameFocused) { HitsoundingNameText(text); return; }
-        if (HitsoundingTimingFocused) { editBuffer = InsertInput(textEditor.Field, editBuffer, text, 30); return; }
+        if (HitsoundingTimingFocused) { InsertHitsoundingTimingText(text); return; }
         if (HitsoundingSearchFocused) { HitsoundingSearchText(text); return; }
         if (GallerySearchFocused) { GallerySearchText(text); return; }
         if (MapTemplatesVisible && !ErrorVisible) { MapTemplatesText(text); return; }
@@ -88,8 +88,10 @@ public sealed partial class EditorView
         }
         if (RotationVisible) { RotationText(text); return; }
         if (NotesFocused) { InsertNotes(text); return; }
+        if (recording is { } r) { RecordingText(r, text); return; }
         if (MediaOffsetFocused) { MediaOffsetText(text); return; }
         if (BookmarkPanelFocused) { BookmarkText(text); return; }
+        if (BeatmapSeedFocused) { BeatmapSeedText(text); return; }
         if (RandomDockFocused) { RandomDockText(text); return; }
         if (PatternDockEditing && patternDockKind == 2 && bananaEditField >= 0) { BananaEditText(text); return; }
         if (PatternDockEditing && patternDockKind == 1 && stackNumericField >= 0) { StackNumericText(text); return; }

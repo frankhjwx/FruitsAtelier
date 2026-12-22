@@ -308,6 +308,8 @@ public sealed partial class MapDocument
     public bool DistanceSnapCollinear { get; set; } = true;
     public double RandomizeDropletStrength { get; set; } = 20;
     public int RandomizeDropletSeed { get; set; } = 1337;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BeatmapRandomizerSettings? BeatmapRandomizer { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RandomizeNewSliders { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -338,6 +340,7 @@ public sealed partial class MapDocument
             DistancePerBeatOverride = DistancePerBeatOverride,
             DistanceSnapCollinear = DistanceSnapCollinear, SliderImportState = SliderImportState,
             RandomizeDropletStrength = RandomizeDropletStrength, RandomizeDropletSeed = RandomizeDropletSeed,
+            BeatmapRandomizer = BeatmapRandomizer?.DeepClone(),
             DerandomizeFSliderDroplets = DerandomizeFSliderDroplets, DerandomizeDropletsForHardRock = DerandomizeDropletsForHardRock, RandomizeNewSliders = RandomizeNewSliders,
             SliderTickRate = SliderTickRate, LegacySliderTicks = LegacySliderTicks, DistanceSpacing = DistanceSpacing, OsuDistanceSpacing = OsuDistanceSpacing, DerandomizeDroplets = DerandomizeDroplets
         };
@@ -397,6 +400,7 @@ public sealed partial class MapDocument
             || LegacySliderTicks != other.LegacySliderTicks
             || DistanceSnapCollinear != other.DistanceSnapCollinear
             || RandomizeDropletStrength != other.RandomizeDropletStrength || RandomizeDropletSeed != other.RandomizeDropletSeed
+            || BeatmapRandomizer != other.BeatmapRandomizer
             || DerandomizeFSliderDroplets != other.DerandomizeFSliderDroplets || DerandomizeDropletsForHardRock != other.DerandomizeDropletsForHardRock || RandomizeNewSliders != other.RandomizeNewSliders
             || !DistanceSnapRatios.SequenceEqual(other.DistanceSnapRatios)
             || DistanceSpacing != other.DistanceSpacing || (!ignoreOsuDistanceSpacing && OsuDistanceSpacing != other.OsuDistanceSpacing)

@@ -50,7 +50,8 @@ public sealed partial class EditorView
     private long storyboardTriggerVersion = -1;
     private bool mediaPlayPending, mediaTestplayPending;
     private string? mediaReportedError;
-    public bool MediaNeedsRedraw => aspireImageTask is { IsCompleted: true } || mediaFilesTask is { IsCompleted: true } || mediaEditTask is { IsCompleted: true } || mediaPaletteTask is { IsCompleted: true } || difficultyPauseTask is not null || storyboardResourcesReleasePending || mediaOpening || mediaPlayPending || mediaTestplayPending
+    public bool MediaNeedsRedraw => recording is { Playing: true } or { Prepare: not null } or { Export: not null } or { PendingFrame: true }
+        || aspireImageTask is { IsCompleted: true } || mediaFilesTask is { IsCompleted: true } || mediaEditTask is { IsCompleted: true } || mediaPaletteTask is { IsCompleted: true } || difficultyPauseTask is not null || storyboardResourcesReleasePending || mediaOpening || mediaPlayPending || mediaTestplayPending
         || storyboardLoad is { IsCompleted: true } || storyboardGameplayLoad is { IsCompleted: true };
 
     private bool storyboardResourcesReleasePending;
@@ -179,13 +180,19 @@ public sealed partial class EditorView
                 audio.Cache(Platform.BeatmapArchive.Within(directory, Platform.BeatmapArchive.ValidateRelativePath(relative)), Math.Max(0, audioBudget));
                 audioBudget -= audio.Data?.Length ?? 0;
             }
-            var source = new StringBuilder();
-            foreach (var section in sections) { source.Append('[').Append(section.Name).AppendLine("]"); foreach (string line in section.Lines) source.AppendLine(line); }
-            string? sharedPath = Directory.Exists(directory) ? Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
-                .Where(p => string.Equals(Path.GetExtension(p), ".osb", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault() : null;
-            token.ThrowIfCancellationRequested();
-            return StoryboardReader.Read(source.ToString(), sharedPath is null ? null : StoryboardReader.ReadSharedFile(sharedPath, token), directory, token, samplesOnly: samplesOnly);
+            return ReadStoryboard(sections, directory, samplesOnly, token);
         }, token);
+    }
+
+    private static StoryboardScene ReadStoryboard(IEnumerable<(string Name, string[] Lines)> sections,
+        string directory, bool samplesOnly, CancellationToken token)
+    {
+        var source = new StringBuilder();
+        foreach (var section in sections) { source.Append('[').Append(section.Name).AppendLine("]"); foreach (string line in section.Lines) source.AppendLine(line); }
+        string? sharedPath = Directory.Exists(directory) ? Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
+            .Where(p => string.Equals(Path.GetExtension(p), ".osb", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault() : null;
+        token.ThrowIfCancellationRequested();
+        return StoryboardReader.Read(source.ToString(), sharedPath is null ? null : StoryboardReader.ReadSharedFile(sharedPath, token), directory, token, samplesOnly: samplesOnly);
     }
 
     private static string[] StoryboardGeneralSource(IEnumerable<string> lines)
@@ -344,17 +351,23 @@ public sealed partial class EditorView
     private void DrawStoryboard(ICanvas canvas, Rect bounds, bool overlay, float brightness = 1)
     {
         if (!LibrarySettings.EnableVideoStoryboard || storyboardDisplayScene is null || !storyboardPresented) return;
+        DrawStoryboardLayer(canvas, bounds, storyboardDisplayScene, storyboardDisplayFrame, overlay, brightness);
+    }
+
+    private static void DrawStoryboardLayer(ICanvas canvas, Rect bounds, StoryboardScene scene,
+        List<StoryboardSpriteState> sprites, bool overlay, float brightness = 1)
+    {
         float scale = bounds.Height / 480;
         // Storyboards keep 480 logical pixels vertically and centre their legacy 640-wide coordinates.
         float x = bounds.X + bounds.Width / 2 - 320 * scale;
-        float width = storyboardDisplayScene.Widescreen ? 480 * 16f / 9 : 640;
+        float width = scene.Widescreen ? 480 * 16f / 9 : 640;
         var viewport = new Rect(bounds.X + (bounds.Width - width * scale) / 2, bounds.Y, width * scale, bounds.Height);
         float left = Math.Max(bounds.X, viewport.X), top = Math.Max(bounds.Y, viewport.Y);
         float right = Math.Min(bounds.Right, viewport.Right), bottom = Math.Min(bounds.Bottom, viewport.Bottom);
         canvas.Clip(new(left, top, Math.Max(0, right - left), Math.Max(0, bottom - top))); canvas.BeginStoryboard();
         try
         {
-            foreach (var sprite in storyboardDisplayFrame)
+            foreach (var sprite in sprites)
             {
                 if ((sprite.Layer == StoryboardLayer.Overlay) != overlay) continue;
                 uint ColourChannel(int shift) => (uint)Math.Clamp(Math.Round(((sprite.Colour >> shift) & 255) * brightness), 0, 255);
@@ -370,7 +383,7 @@ public sealed partial class EditorView
 
     private void DrawStoryboardOverlay(ICanvas canvas, Rect bounds, float dim)
     {
-        if (LibrarySettings.ForceBackgroundDim) return;
+        if (RecordingVisible || LibrarySettings.ForceBackgroundDim) return;
         PrepareStoryboardFrame(canvas);
         DrawStoryboard(canvas, bounds, true, 1 - dim);
     }
@@ -455,6 +468,11 @@ public sealed partial class EditorView
     private void DrawStoryboardLetterbox(ICanvas canvas, Rect bounds)
     {
         if (!LibrarySettings.EnableVideoStoryboard || storyboardDisplayScene is not { Widescreen: false, SpriteCount: > 0 }) return;
+        DrawLetterbox(canvas, bounds);
+    }
+
+    private static void DrawLetterbox(ICanvas canvas, Rect bounds)
+    {
         float innerWidth = bounds.Height * 4 / 3;
         float side = Math.Max(0, (bounds.Width - innerWidth) / 2);
         if (side <= 0) return;

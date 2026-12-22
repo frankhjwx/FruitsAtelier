@@ -191,7 +191,7 @@ public sealed partial class EditorView
         if (BeginDockPointer(x, y, button)) return;
         if (AimodPointer(x, y, button, shift, ctrl)) return;
         if (BookmarkPanelPointer(x, y, button)) return;
-        if (RandomDockPointer(x, y, button)) return;
+        if (BeatmapDockPointer(x, y, button) || RandomDockPointer(x, y, button)) return;
         if (DockContentInputAvailable && PanelVisible(DockPanel.SliderInspector) && menu < 0 && contextItems.Count == 0 && inspectorBounds.Contains(x, y))
         {
             if (button == 0) for (int i = hits.Count - 1; i >= 0; i--)
@@ -259,9 +259,7 @@ public sealed partial class EditorView
                     if (hits[i].Bounds.Contains(x, y)) { if (hits[i].Enabled) hits[i].Action(); return; }
                 return;
             }
-            bool sameHeader = menu is 4 or 5
-                ? new FruitsAtelier.App.Rendering.Rect(menu == 4 ? 341 : 268, 6, 70, 28).Contains(x, y)
-                : menu < 3 && new FruitsAtelier.App.Rendering.Rect(109 + menu * 53, 6, 50, 28).Contains(x, y);
+            bool sameHeader = menu != 3 && HeaderMenuBounds(menu).Contains(x, y);
             menu = -1;
             if (sameHeader) return;
             if (y >= 39) return;
@@ -600,6 +598,7 @@ public sealed partial class EditorView
         if (dsBaseDragging) { UpdateDistanceBase(x); return; }
         if (HitsoundCopierVisible) { mouseX = x; mouseY = y; return; }
         if (dockHorizontalDrag is not null) { MoveDockHorizontal(x); return; }
+        if (beatmapDragging) { MoveBeatmapStrength(x); return; }
         if (randomDragging) { MoveRandomStrength(x); return; }
         if (SongSetupVisible || SongDockEditing && songDrag >= 0) { mouseX = x; mouseY = y; MoveSongSetup(x, y, shift); return; }
         if (dsSliderDrag >= 0) { UpdateDistanceSnapSlider(x, shift); return; }
@@ -780,7 +779,12 @@ public sealed partial class EditorView
         {
             MoveMovementPanel(x, y); movementPanelPointer = false;
             // Wait for release to distinguish a numeric-field click from a panel drag.
-            if (!movementPanelMoved && movementPanelCorner == 0) DistancePointerDown(movementPanelPointerX, movementPanelPointerY, button, shift);
+            if (!movementPanelMoved && movementPanelCorner == 0)
+            {
+                if (MovementModeBounds is { } mode && mode.Contains(movementPanelPointerX, movementPanelPointerY))
+                    DockWorkspaceState.ShowPrecision = !DockWorkspaceState.ShowPrecision;
+                else DistancePointerDown(movementPanelPointerX, movementPanelPointerY, button, shift);
+            }
             textSelecting = false;
             return;
         }
@@ -798,6 +802,7 @@ public sealed partial class EditorView
         if (textSelecting && button == 0) { mouseY = y; MoveInputSelection(x); textSelecting = false; return; }
         if (HitsoundCopierVisible) return;
         if (dockHorizontalDrag is not null && button == 0) { MoveDockHorizontal(x); dockHorizontalDrag = null; return; }
+        if (beatmapDragging && button == 0) { MoveBeatmapStrength(x); FinishBeatmapStrength(cancel: false); return; }
         if (randomDragging && button == 0) { MoveRandomStrength(x); randomDragging = false; return; }
         if (SongSetupVisible || songDrag >= 0) { if (button == 0) { MoveSongSetup(x, y, shiftHeld); songDrag = -1; } return; }
         if (distanceDragging && button == 0) { UpdateDistanceSlider(x, shiftHeld); distanceDragging = false; return; }
@@ -911,6 +916,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
+        if (RecordingVisible) return;
         if (DifficultyRowsInput) return;
         if (ComboDialogVisible) return;
         if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) return;
@@ -1049,6 +1055,11 @@ public sealed partial class EditorView
 
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)
     {
+        if (recording is { } r)
+        {
+            if (r.Export is null) r.Scroll = Math.Clamp(r.Scroll - delta * .4f, 0, r.MaxScroll);
+            return;
+        }
         if (DifficultyRowsInput)
         {
             if (contextItems.Count > 0) contextItems.Clear();
@@ -1234,6 +1245,8 @@ public sealed partial class EditorView
         if (WheelDockHorizontal(x, y, delta, shift)) return;
         if (DockContentInputAvailable && CollaborationPanelVisible && collaborationBounds.Contains(x, y))
         { collaborationPanelScroll = Math.Clamp(collaborationPanelScroll - delta / 120 * 48, 0, Math.Max(0, collaborationContentHeight - collaborationBounds.Height)); return; }
+        if (BeatmapDockEditing && beatmapBounds.Contains(x, y))
+        { beatmapScroll = Math.Clamp(beatmapScroll - delta / 120 * 48, 0, Math.Max(0, BeatmapContentHeight - BeatmapViewportHeight)); return; }
         if (RandomDockEditing && randomBounds.Contains(x, y))
         { randomScroll = Math.Clamp(randomScroll - delta / 120 * 48, 0, Math.Max(0, RandomContentHeight - randomBounds.Height)); return; }
         if (DockContentInputAvailable && PanelVisible(DockPanel.SliderInspector) && inspectorBounds.Contains(x, y))
@@ -1460,8 +1473,16 @@ public sealed partial class EditorView
         if (HitsoundingLibraryKey(virtualKey, ctrl, shift)) return;
         if (HitsoundingTimingFocused)
         {
-            if (virtualKey is 27 or 13) EndHitsoundingTimingInput(commit: virtualKey == 13);
-            else InputKey(textEditor.Field, ref editBuffer, virtualKey, ctrl, shift, 30, RequestPasteField);
+            if (virtualKey is 27 or 13 or 9) EndHitsoundingTimingInput(cancel: virtualKey == 27);
+            else if (ctrl && !shift && !altHeld && virtualKey is 'Z' or 'S')
+            {
+                long revision = history.ContentRevision;
+                EndHitsoundingTimingInput();
+                if (virtualKey == 'S') RequestSave?.Invoke();
+                else if (history.ContentRevision != revision) Undo();
+            }
+            else if (InputKey(textEditor.Field, ref editBuffer, virtualKey, ctrl, shift, 30, RequestPasteField))
+                UpdateHitsoundingTimingInput();
             return;
         }
         if (HitsoundingSearchFocused)
@@ -1634,6 +1655,12 @@ public sealed partial class EditorView
         { BookmarkKey(virtualKey, ctrl, shift); return; }
         if (BookmarkPanelAvailable && bookmarkColourTime is not null && virtualKey == 27)
         { bookmarkColourTime = null; bookmarkError = ""; return; }
+        if (BeatmapSeedFocused && !(ctrl && virtualKey == 'S'))
+        {
+            if (virtualKey is 27 or 13) { beatmapSeedFocused = false; return; }
+            InputKey(BeatmapSeedInput, ref beatmapSeed, virtualKey, ctrl, shift, 16, RequestPasteField);
+            UpdateBeatmapSeed(); return;
+        }
         if (RandomDockFocused && !(ctrl && virtualKey == 'S'))
         {
             if (virtualKey == 27) { randomField = -1; return; }
@@ -1881,7 +1908,7 @@ public sealed partial class EditorView
         if (HitsoundingNameFocused) { HitsoundingNameText(value.ToString()); return; }
         if (HitsoundingTimingFocused)
         {
-            if (!char.IsControl(value)) editBuffer = InsertInput(textEditor.Field, editBuffer, value.ToString(), 30);
+            if (!char.IsControl(value)) InsertHitsoundingTimingText(value.ToString());
             return;
         }
         if (HitsoundingSearchFocused) { HitsoundingSearchText(value.ToString()); return; }
@@ -1916,6 +1943,7 @@ public sealed partial class EditorView
         if (NotesFocused && !char.IsControl(value)) { InsertNotes(value.ToString()); return; }
         if (MediaOffsetFocused && !char.IsControl(value)) { MediaOffsetText(value.ToString()); return; }
         if (BookmarkPanelFocused && !char.IsControl(value)) { BookmarkText(value.ToString()); return; }
+        if (BeatmapSeedFocused && !char.IsControl(value)) { BeatmapSeedText(value.ToString()); return; }
         if (RandomDockFocused && !char.IsControl(value)) { RandomDockText(value.ToString()); return; }
         if (SongDockFocused && !char.IsControl(value)) { PasteSongSetupText(value.ToString(), SongSetupInputSession); return; }
         if (PatternDockEditing && patternDockKind == 2 && bananaEditField >= 0) { BananaEditText(value.ToString()); return; }
@@ -1945,6 +1973,7 @@ public sealed partial class EditorView
 
     public void CancelInteraction(bool preserveTestplay = false)
     {
+        if (recording is not null) recording.Dragging = false;
         if (maskEditor is { } mask) mask.Drag = MaskDrag.None;
         ClearAspireGesture();
         cutSource = [];
@@ -1993,6 +2022,7 @@ public sealed partial class EditorView
         textSelecting = false;
         movementPanelPointer = false;
         songDrag = -1;
+        FinishBeatmapStrength(cancel: true);
         randomDragging = false; dockHorizontalDrag = null;
         if (hitsoundingHeadDrag) hitsoundingHeadRatio = hitsoundingHeadBefore;
         hitsoundingPanning = false;
@@ -2228,6 +2258,8 @@ public sealed partial class EditorView
         }
         if (!double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) || !double.IsFinite(value))
         { fieldError = L.Get("editor.error.finiteNumberRequired"); return false; }
+        if (field.TimingOffset is { } point && value != point.TimeMs && HitsoundingPointAt(value, point.Uninherited, point) is not null)
+        { SetNotice(fieldError = L.Get("aimod.duplicateTiming")); return false; }
         if (field.Preference)
         {
             try { field.Apply(value); }
@@ -2288,8 +2320,9 @@ public sealed partial class EditorView
     }
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
+        if (recording is { } panel && !ErrorVisible) { RecordingDown(panel, x, y, button); return; }
         ClearNudgeSnap();
-        if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
+        if (DrawingStroke || beatmapDragging || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
         if (maskEditor is { } mask && !ErrorVisible) { MaskDown(mask, x, y, button); return; }
         if (MediaRefinementVisible && !ErrorVisible) { MediaRefinementPointerDown(x, y, button); return; }
         timingContextRequest++;
@@ -2310,6 +2343,7 @@ public sealed partial class EditorView
     }
     public void PointerMove(float x, float y, bool shift, bool ctrl)
     {
+        if (recording is { } panel && !ErrorVisible) { mouseX = x; mouseY = y; ScrubRecording(panel, x); return; }
         if (libraryExitConfirmation) { mouseX = x; mouseY = y; return; }
         if (maskEditor is { } mask && !ErrorVisible) { MaskMove(mask, x, y); return; }
         if (MediaRefinementVisible && !ErrorVisible) { mouseX = x; mouseY = y; if (mediaPickDragging) PickMediaColour(x, y); return; }
@@ -2326,6 +2360,11 @@ public sealed partial class EditorView
     }
     public void PointerUp(float x, float y, int button, bool shift = false)
     {
+        if (recording is { } panel)
+        {
+            if (button == 0) { ScrubRecording(panel, x); panel.Dragging = false; }
+            return;
+        }
         if (libraryExitConfirmation) return;
         if (maskEditor is { } mask && !ErrorVisible)
         {
@@ -2345,7 +2384,13 @@ public sealed partial class EditorView
     }
     public void KeyDown(int virtualKey, bool ctrl, bool shift)
     {
+        if (recording is { } panel && !ErrorVisible) { RecordingKey(panel, virtualKey, ctrl, shift); return; }
         ClearNudgeSnap();
+        if (beatmapDragging)
+        {
+            if (virtualKey == 27) FinishBeatmapStrength(cancel: true);
+            return;
+        }
         if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
             SetDrawingControlKey(true);
         if (drag is DragKind.Aspire or DragKind.DtbPath)
@@ -2418,6 +2463,7 @@ public sealed partial class EditorView
     }
     public void TextInput(char value)
     {
+        if (recording is { } r) { if (!char.IsControl(value)) RecordingText(r, value.ToString()); return; }
         if (libraryExitConfirmation) return;
         if (MaskEditorVisible || MediaRefinementVisible) return;
         if (ComboDialogVisible) { if (!char.IsControl(value)) InsertComboText(value.ToString()); return; }

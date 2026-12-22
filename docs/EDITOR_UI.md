@@ -1,5 +1,10 @@
 # Editing Controls
 
+## Recording Panel
+
+Use **View → Recording Panel** to preview, trim and export an autoplay or
+storyboard MP4. See [Recording Panel](RECORDING.md) for controls and defaults.
+
 ## Media
 
 Open **Media** in the Mapping dock, or restore it from **Layout**. The Files page
@@ -998,6 +1003,10 @@ section, including its start and excluding the next red point. BPM changes do no
 move these markers; the audio preview point stays fixed. The option starts off.
 Offset buttons step by 2 ms, Ctrl by 1 ms and Shift by 10 ms.
 
+**Slider Tick Rate** accepts 0.5 and integers from 1 to 8. At 1, click the
+left arrow to select 0.5. Click the right arrow to return to 1. The arrows
+stop at 0.5 and 8.
+
 **Apply BPM/Offset changes to all diffs** starts off when a project opens.
 For an existing red section, the fields, arrows and tap timing compare the
 entire red-line sequence before each edit. Difficulties must match in offset,
@@ -1808,7 +1817,7 @@ Each reference interval occupies one quarter of the track. Transitions use the e
 
 With a single fruit or slider child selected and a valid preceding neighbour, click the movement or DS area of the floating panel to edit **Prev DS**. A range slider appears on the left and a numeric input on the right; Next remains informational. Numeric entry previews changes immediately and accepts up to two decimal places. The slider previews in 0.1 steps, or 0.01 while holding Shift, and its range extends from zero to the furthest position on the original side within X=0..512. Initial and slider-updated numbers display two decimals. Enter or clicking outside commits the whole adjustment as one undo step; Esc or interrupted pointer capture cancels it. Invalid input retains the last valid preview and must be corrected or cancelled. The selected object's time stays fixed and its X stays on the original side of the reference, including after previewing zero. An out-of-field result is rejected rather than clamped or flipped. Horizontally aligned objects cannot establish a new direction through a nonzero DS input. Lock Notes disables editing.
 
-The bottom row displays a compact readout such as **X: 185** for the selected fruit or slider child, or the placement preview. Clicking anywhere on this row opens the numeric input for a selected object, including the first object without a preceding neighbour. Confirming or cancelling restores the readout. Row clicks do not reach the canvas or seek time, including when editing is disabled. X uses no slider and clamps numeric input to `0..512`. It displays rounded whole numbers, accepts integer input only, previews immediately while preserving time, and uses the same confirmation, cancellation, undo, and Lock Notes behavior as DS editing. Slider children reuse or insert a first-span anchor; imported sliders become editable FSliders in the same transaction.
+The bottom row displays a compact readout such as **X: 185** for the selected fruit or slider child, or the placement preview. Clicking the X area of this row opens the numeric input for a selected object, including the first object without a preceding neighbour. Confirming or cancelling restores the readout. Row clicks do not reach the canvas or seek time, including when editing is disabled. X uses no slider and clamps numeric input to `0..512`. It displays rounded whole numbers, accepts integer input only, previews immediately while preserving time, and uses the same confirmation, cancellation, undo, and Lock Notes behavior as DS editing. Slider children reuse or insert a first-span anchor; imported sliders become editable FSliders in the same transaction.
 
 **View → Include tiny droplets** controls whether Movement Analysis connections and DS labels include tiny droplets. It starts off and only changes the analysis display; gameplay hyperdash indicators, snapping, selection locks and beatmap content remain unchanged.
 
@@ -1824,6 +1833,31 @@ One drag is one undoable edit. Dragging a selected Legacy Slider droplet or tiny
 For selected slider children, DS editing inserts or reuses an anchor at the child's first-span time and reshapes the curve locally. A reference in the same slider is anchored too so its position remains fixed. Editing an imported Legacy Slider child converts its parent to an FSlider within the same transaction. Repeated spans share the edited first-span geometry. Conversion must retain the selected child's time and achieve the requested position; unsupported or unreachable changes show an error and roll back.
 
 A compact movement panel uses a consistent font size, aligned left/right readouts, and a dark translucent background. Its default position is the bottom centre of the editing playfield. Drag the panel to move it within the canvas; right-click it and choose **Reset position** to restore the default. Releasing a click without dragging opens its numeric controls; pressing or dragging the panel keeps the readouts visible. Active numeric controls retain their editing gestures. Moving the panel does not resize the canvas or change beatmap content. Its movement and DS area opens Prev DS editing when a valid single object is selected. Multiple selected parents show read-only incoming distance at the earliest selected start and outgoing distance at the latest selected end, excluding selected parents from neighbour lookup. Prev and Next DS values highlight when their absolute difference is at most 0.02, even when the time intervals differ. Fruit/slider placement previews and their panel hide outside the canvas; the panel remains usable while directly editing its controls. Fruit/slider placement and single-object selection show the incoming Stand, Walk, Dash, or HDash connection, using the Mapping Canvas indicator colours, with the outgoing state as a secondary label. The pointer measures horizontal distance on a linear scale; the right edge represents 1.5 times the larger of the current Dash threshold and Stand range and larger distances saturate there. Stand checks each connection independently: the target must be within the catching half-width of the departure centre, including the boundary, using current document CS. It takes precedence over movement requirements; it does not infer a shared standing position for a pattern. Outside that range, HDash follows the complete converted Fruit/Droplet sequence and current document CS. Walk estimates travel from the departure centre to the target catching edge, capped at the HDash boundary; it is not a guarantee for arbitrary catcher positions. TinyDroplets and Bananas do not supply connections. Missing or simultaneous connections show a dash. Playback speed, zoom, and Distance Spacing do not change classification.
+
+Use **Precision** in the bottom right of the floating indicator to see how
+much timing leeway a movement allows. More filled segments mean more leeway.
+The timestamp identifies the fruit or droplet being evaluated. Selecting a
+whole slider uses the head. During placement, the candidate supplies the
+next movement for evaluating the preceding event.
+
+| Indicator | Timing window |
+| --- | --- |
+| Very tight · 1 segment | Below 25 ms |
+| Tight · 2 segments | 25 to under 50 ms |
+| Moderate · 3 segments | 50 to under 100 ms |
+| Lenient · 4 segments | At least 100 ms or unbounded |
+| Not enough data · 0 segments | Missing context or unsupported selection |
+
+Finite windows also show the time in milliseconds. These bands are display
+guides. An unbounded estimate can occur during a continuous stack and still
+requires correct positioning. The first two events and the last lack enough
+movement context. TinyDroplets and bananas do not contribute.
+
+The estimate uses trig0n's [corrected NotePrecision model](../THIRD_PARTY_NOTICES.md#catch-algorithms-and-display-calculations)
+with the difficulty's CS and no mods. It includes earlier movement and looks
+ahead through the following pattern. **Movement** restores the movement range.
+The workspace remembers this indicator setting. DS and X controls retain
+their editing behavior.
 
 **Slider Path** toggles slider path visibility. Its label stays fixed and the button highlights while enabled, matching the Movement Analysis toggle. The View menu exposes the same checked toggle.
 
@@ -2496,6 +2530,14 @@ same X show 0.00x regardless of their Y coordinates. Distance Snap uses the
 two-dimensional endpoint-to-head distance and the preceding object's SV for
 placement and dragging. Toggling analysis does not change beatmap content.
 
+On the osu! canvas, analysis links draw over circles and slider bodies, with
+arrows indicating movement order. Each line brightens toward the destination.
+The line, arrow and distance label fade in together as the target approaches
+and fade out over 240 ms after its start. Short links bend around combo digits,
+and a return along the same path bends to the other side. Each distance appears
+beside its own link, even when labels overlap. The skin draws the combo digits.
+Analysis leaves positions and picking unchanged.
+
 Hand-drawn Legacy Sliders also use Droplet Settings for Catch preview, Testplay
 and export. Their original two-dimensional controls and visible authored SV are retained
 separately from processed geometry and SV. Postprocessing may increase its own
@@ -2726,12 +2768,13 @@ multiplier that cannot realize that curve reports a conversion failure. Native
 sliders retain their geometric path and change duration with their BPM.
 The editing beat grid continues using authored timing.
 
-Export inserts a red timing point when a slider needs another BPM, together
-with a green point at the same timestamp. Their meter, sample bank, sample index,
-volume and effects match, including hitsound overrides. Subsequent sliders use
-their own starting BPM; matching effective BPMs can share a red point. The final
-slider restores authored BPM at its end. **Show SV** displays the exported
-timing. With Aspire mapping enabled, generated red points also appear when
+Export shares red timing points across consecutive objects. A generated point
+can appear before a slider head or inside its path to keep later objects and
+Kiai on beat. Each slider keeps the BPM and SV locked at its head. The writer
+restores authored BPM by the end of the final slider. See
+[Aspire timing export](STABLE_FORMAT.md#aspire-slider-timing-export).
+**Show SV** displays the exported timing. With Aspire mapping enabled,
+generated red points also appear when
 **Show SV** is off. Their BPM and offset are read-only in Timing setup.
 
 Turning off **Aspire mapping mode** leaves the difficulty's multipliers

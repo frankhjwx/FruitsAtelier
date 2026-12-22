@@ -51,9 +51,9 @@ public sealed partial class EditorView
 
     private void RefreshSelectionBounds()
     {
-        if (ReferenceEquals(selectionBoundsObjects, playableObjects) && selectionBoundsCircleSize == Document.CircleSize
+        if (ReferenceEquals(selectionBoundsObjects, AuthoredObjects) && selectionBoundsCircleSize == Document.CircleSize
             && selectionBoundsIds.SetEquals(objectSelection)) return;
-        selectionBoundsObjects = playableObjects;
+        selectionBoundsObjects = AuthoredObjects;
         selectionBoundsCircleSize = Document.CircleSize;
         selectionBoundsIds.Clear(); selectionBoundsIds.UnionWith(objectSelection);
         selectionMapBounds = null;
@@ -73,7 +73,7 @@ public sealed partial class EditorView
         selectionFruitEnd = selectionDropletEnd = selectionTinyDropletEnd = double.NegativeInfinity;
         selectionFruitX = selectionDropletX = selectionTinyDropletX = (double.PositiveInfinity, double.NegativeInfinity);
         // Read-back rounds object times; include the rounded endpoints around the authored interval.
-        foreach (var item in ObjectsInTimeRange(start - 1, end + 1))
+        foreach (var item in ObjectsInTimeRange(start - 1, end + 1, authored: true))
         {
             if (!objectSelection.Contains(item.SourceId) || item.Kind is not (CatchObjectKind.Fruit or CatchObjectKind.Droplet or CatchObjectKind.TinyDroplet)) continue;
             left = Math.Min(left, item.X); right = Math.Max(right, item.X);

@@ -71,14 +71,13 @@ public sealed partial class EditorView
         testplayFrame?.JudgedCount == previewObjects.Count ||
         breakPeriods.Any(b => b.EndMs - b.StartMs >= 650 && playhead >= b.StartMs && playhead <= b.EndMs - 325);
 
-    private float CurrentBackgroundDim
+    private static float FadeDim(float from, float to, double elapsed)
     {
-        get
-        {
-            float t = (float)Math.Clamp((TestplayRealtime - backgroundDimChangedAt) / 800, 0, 1);
-            return backgroundDimFrom + (backgroundDimTarget - backgroundDimFrom) * (1 - MathF.Pow(1 - t, 5));
-        }
+        float t = (float)Math.Clamp(elapsed / 800, 0, 1);
+        return from + (to - from) * (1 - MathF.Pow(1 - t, 5));
     }
+
+    private float CurrentBackgroundDim => FadeDim(backgroundDimFrom, backgroundDimTarget, TestplayRealtime - backgroundDimChangedAt);
 
     private void UpdateBackgroundDim()
     {
@@ -93,6 +92,7 @@ public sealed partial class EditorView
 
     private void DrawBeatmapBackground(ICanvas c, Rect bounds, float dim, bool mappingCanvas = false)
     {
+        if (RecordingVisible) return;
         if (!mappingCanvas && LibrarySettings.ForceBackgroundDim) { c.Fill(bounds, 0); return; }
         PrepareStoryboardFrame(c);
         bool drawn = false;

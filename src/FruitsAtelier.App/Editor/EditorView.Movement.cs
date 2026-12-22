@@ -7,8 +7,18 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private const float MovementPanelWidth = 300, MovementPanelHeight = 84, MovementPanelFontSize = 11;
+    private CatchNotePrecision? precisionCalculator;
     private sealed record MovementSnapshot(IReadOnlyList<ConvertedCatchObject> Source, double CircleSize,
-        bool IncludeTiny, HyperDashState[] States, int[] Indices);
+        bool IncludeTiny, HyperDashState[] States, int[] Indices)
+    {
+        private double?[]? precision;
+        public double? PrecisionAt(int index, CatchNotePrecision calculator)
+        {
+            if (IncludeTiny) return null;
+            precision ??= calculator.Evaluate(Source, CircleSize, Indices, States);
+            return precision[Indices[index]];
+        }
+    }
     private readonly List<MovementSnapshot> movementSnapshots = [];
     private HyperDashState[] movementStates = [];
     private int[] movementIndices = [];
@@ -116,7 +126,7 @@ public sealed partial class EditorView
             Math.Clamp(movementPanelStartY + y - movementPanelPointerY, plot.Y, plot.Bottom - panel.Height));
     }
 
-    private void EnsureMovementStates(IReadOnlyList<ConvertedCatchObject> objects, bool includeTiny = false)
+    private MovementSnapshot EnsureMovementStates(IReadOnlyList<ConvertedCatchObject> objects, bool includeTiny = false)
     {
         var snapshot = movementSnapshots.FirstOrDefault(s => ReferenceEquals(s.Source, objects)
             && s.CircleSize == Document.CircleSize && s.IncludeTiny == includeTiny);
@@ -135,6 +145,7 @@ public sealed partial class EditorView
         }
         movementStates = snapshot.States;
         movementIndices = snapshot.Indices;
+        return snapshot;
     }
 
     private uint MovementColour(CatchMovementMode mode) => mode switch
@@ -208,6 +219,10 @@ public sealed partial class EditorView
         return r;
     }
 
+    internal Rect? MovementModeBounds => MovementOverlayBounds is { } panel && !DistanceEditing
+        ? new(panel.Right - 106 * MovementPanelScale, panel.Y + 57 * MovementPanelScale, 96 * MovementPanelScale, 20 * MovementPanelScale)
+        : null;
+
     private void DrawMovementOverlay(ICanvas c)
     {
         MovementOverlayBounds = null;
@@ -230,7 +245,7 @@ public sealed partial class EditorView
             sources = ids.ToHashSet();
         }
         var selectedObject = placement ? placementGhost : DistanceReadoutObject();
-        EnsureMovementStates(objects, selectedObject?.Kind == CatchObjectKind.TinyDroplet);
+        var snapshot = EnsureMovementStates(objects, selectedObject?.Kind == CatchObjectKind.TinyDroplet);
         var indices = movementIndices;
         int first = Array.FindIndex(indices, i => sources.Contains(objects[i].SourceId)
             && (selectedObject is null || objects[i].EventIndex == selectedObject.EventIndex));
@@ -252,6 +267,83 @@ public sealed partial class EditorView
         MovementOverlayBounds = r;
         c.Fill(r, Chrome(0x171C24, Background), 6 * scale, .82f);
         c.Stroke(r, Chrome(0x424D5C, Muted), scale, 6 * scale);
+        if (DockWorkspaceState.ShowPrecision)
+            DrawPrecision(c, r, snapshot, sources.Count == 1 ? first : -1, placement);
+        else DrawMovementRange(c, r);
+        DrawDistanceFields(c, r);
+        if (MovementModeBounds is { } mode)
+        {
+            bool hovered = mode.Contains(mouseX, mouseY);
+            string text = L.Get(DockWorkspaceState.ShowPrecision ? "movement.standard" : "movement.precision");
+            c.Fill(mode, hovered ? Accent : Grid, 4 * scale, hovered ? .26f : .75f);
+            float size = MovementPanelFontSize * scale;
+            float width = Math.Min(c.MeasureText(text, size), mode.Width - 6 * scale);
+            c.Text(text, mode.X + (mode.Width - width) / 2, mode.Y + 2 * scale, size, hovered ? Accent : Foreground, width);
+        }
+    }
+
+    private void DrawPrecision(ICanvas c, Rect r, MovementSnapshot snapshot, int index, bool placement)
+    {
+        float scale = MovementPanelScale;
+        double? time = null, value = null;
+        precisionCalculator ??= new();
+        if (placement && index >= 0)
+        {
+            // A new arrival supplies the next movement needed to evaluate the preceding note.
+            double arrival = snapshot.Source[snapshot.Indices[index]].TimeMs;
+            while (index >= 0 && arrival - snapshot.Source[snapshot.Indices[index]].TimeMs < .5) index--;
+            if (index >= 0)
+            {
+                double previous = snapshot.Source[snapshot.Indices[index]].TimeMs;
+                while (index > 0 && snapshot.PrecisionAt(index, precisionCalculator) is null
+                    && previous - snapshot.Source[snapshot.Indices[index - 1]].TimeMs < .5) index--;
+            }
+        }
+        if (index >= 0)
+        {
+            time = snapshot.Source[snapshot.Indices[index]].TimeMs;
+            value = snapshot.PrecisionAt(index, precisionCalculator);
+        }
+        // Classify the displayed value so a rounded boundary and its label always agree.
+        double? ms = value is { } duration ? Math.Round(duration, 2) : null;
+        var (level, label, colour) = ms switch
+        {
+            null => (0, L.Get("movement.tolerance.unavailable"), Muted),
+            < 25 => (1, L.Get("movement.tolerance.veryTight"), Error),
+            < 50 => (2, L.Get("movement.tolerance.tight"), Gold),
+            < 100 => (3, L.Get("movement.tolerance.moderate"), MixThemeColour(Accent, Foreground, .55f)),
+            _ => (4, L.Get("movement.tolerance.lenient"), Accent)
+        };
+        float left = r.X + 10 * scale, right = r.Right - 10 * scale, y = r.Y + 7 * scale;
+        float size = MovementPanelFontSize * scale;
+        if (time is { } at) Detail(Time(at));
+        if (ms is { } finite && double.IsFinite(finite)) Detail(L.Get("movement.milliseconds", finite));
+
+        string title = L.Get("movement.precision");
+        float titleWidth = c.MeasureText(title, size);
+        float labelX = left;
+        if (titleWidth + 8 * scale + c.MeasureText(label, 13 * scale, true) <= right - left)
+        {
+            c.Text(title, left, y, size, Foreground, titleWidth);
+            labelX += titleWidth + 8 * scale;
+        }
+        c.Text(label, labelX, y - 2 * scale, 13 * scale, colour, right - labelX, true);
+
+        float gap = 3 * scale, width = (r.Width - 20 * scale - 3 * gap) / 4;
+        for (int i = 0; i < 4; i++)
+            c.Fill(new(left + i * (width + gap), r.Y + 27 * scale, width, 5 * scale), i < level ? colour : Grid, 2 * scale);
+
+        void Detail(string text)
+        {
+            float width = Math.Min(c.MeasureText(text, size), 80 * scale);
+            c.Text(text, right - width, y, size, Muted, width);
+            right -= width + 12 * scale;
+        }
+    }
+
+    private void DrawMovementRange(ICanvas c, Rect r)
+    {
+        float scale = MovementPanelScale;
         c.Text(L.Get("movement.previous", Label(MovementReadout.Previous)), r.X + 10 * scale, r.Y + 7 * scale, MovementPanelFontSize * scale, Foreground, r.Width / 2 - 14 * scale);
         string next = L.Get("movement.next", Label(MovementReadout.Next));
         float nextWidth = Math.Min(c.MeasureText(next, MovementPanelFontSize * scale), r.Width / 2 - 14 * scale);
@@ -275,8 +367,6 @@ public sealed partial class EditorView
             c.Line(x, y - scale, x, y + 7 * scale, Foreground, 1.5f * scale);
         }
         else c.Fill(new(left, y, length, 5 * scale), Grid, 2 * scale);
-
-        DrawDistanceFields(c, r);
 
         static string Label(CatchMovementRange? range) => range is { } value
             ? L.Get(value.Mode switch { CatchMovementMode.Stand => "movement.stand", CatchMovementMode.Walk => "movement.walk", CatchMovementMode.Dash => "movement.dash", _ => "movement.hyperdash" })

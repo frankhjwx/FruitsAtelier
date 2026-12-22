@@ -63,7 +63,8 @@ public sealed partial class EditorView
         importedCurveSliders = []; importedCurveOrder = []; importedCurveVisible.Clear();
         importedCurveRangeReady = false;
         importedCurveRange.Rebuild([], []);
-        osuCanvasSource = null; osuCanvasObjects = []; osuCanvasMaximumEnds = []; osuCanvasVisible.Clear();
+        osuCanvasSource = null; osuCanvasObjects = osuAuthoredObjects = []; osuCanvasMaximumEnds = []; osuCanvasVisible.Clear();
+        osuLinks.Clear();
         osuDistanceSource = null; osuDistanceReferences = [];
         osuObjectSnapSource = null; osuObjectSnapTargets = []; EndOsuDragSnap();
         osuDraftPathSource = osuDraftCandidate = null; osuDraftPath = []; osuDraftStrokePath = []; osuDraftInputs = default;
@@ -82,13 +83,15 @@ public sealed partial class EditorView
         lazerDistanceConversion = null; lazerDistanceReferences = []; lazerDistanceParentEnds.Clear();
         lazerGuideMovementSource = null; lazerGuideMovementObjects = []; lazerGuideMovementContexts = []; lazerGuideExcluded.Clear();
         lazerVisualSource = null; lazerAutoplay = null; lazerLighting = []; lazerCaught.Clear();
-        movementSnapshots.Clear(); movementStates = []; movementIndices = [];
+        movementSnapshots.Clear(); movementStates = []; movementIndices = []; precisionCalculator = null;
         sampleBankConversion = null; hitsoundingSampleBankConversion = null; hitsoundingSampleBankSelection.Clear();
         hitsoundingSampleBankTargetsAvailable = false; sliderSnapLabelSource = null; sliderSnapLabels.Clear();
         inspectorExport = null; inspectorSnapshot = null; inspectorRows.Clear();
         bookmarkEditingTime = bookmarkColourTime = null; bookmarkError = ""; bookmarkPanelScroll = 0;
         bookmarkColourPaste = null;
         bookmarkCommittedMove = null; bookmarkPickerHueTime = null;
+        RetireBeatmapRandomizer();
+        beatmapCanvasSource = null; beatmapOriginals.Clear(); beatmapOrigins.Clear();
         songDockSnapshot = randomDockSnapshot = patternDockSnapshot = null;
         liveSongSnapshot = liveRandomSnapshot = livePatternSnapshot = null;
         placementWriteCache = new(); placementSource = null; placementOrderSource = null; placementOrder = [];

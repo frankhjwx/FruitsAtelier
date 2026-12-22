@@ -7,7 +7,7 @@ English is the project and documentation baseline. Maintain technical documentat
 ## Language tables and new entries
 
 - Main table: [en.json](../src/FruitsAtelier.Core/Localization/en.json). English defines the complete key set.
-- Language tables: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `ru`, `es`, `fr`, `pl`, `nl`, `fil`, `id`, and `th`. Every table under `src/FruitsAtelier.Core/Localization` must match the main table's keys.
+- Language tables: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `ru`, `es`, `fr`, `de`, `pl`, `nl`, `fil`, `id`, and `th`. Every table under `src/FruitsAtelier.Core/Localization` must match the main table's keys.
 - Official osu! term references and dedicated-name rules: [Localization terminology](LOCALIZATION_TERMINOLOGY.md).
 - Code entry point: `using L = FruitsAtelier.Localization.Strings;`, then `L.Get("Module.SemanticKey", arguments...)`.
 

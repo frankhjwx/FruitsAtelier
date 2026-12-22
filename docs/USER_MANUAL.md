@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.6.2
+User Manual | Version 1.6.3
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.6.2. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.6.3. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -495,6 +495,8 @@ Click slider controls, double-click for a red segment boundary, and right-click 
 
 The osu! Distance Snapping multiplier is independent of Catch DS. The SV control sets the default for new Legacy Sliders; it does not rewrite existing sliders. Click the number for direct input.
 
+With **Movement Analysis** on, arrows on the osu! canvas show the order of movement over circles and sliders. Each distance appears beside its link and fades with it.
+
 ### Experimental lazer editing
 
 Enable **Settings → Experimental → lazer editing** for the alternate Catch presentation. It uses a fixed judgement line, an automatic catcher, gameplay visibility brackets and movement guides. It still edits Catch objects; it is not Testplay.
@@ -743,7 +745,7 @@ Place a fruit or new slider start near the desired spacing. FA uses the precedin
 
 Selecting an object shows **Prev** and **Next** in the floating movement panel. A whole slider uses its head for Prev and final tail for Next. Select a single fruit or slider child with a valid preceding neighbour to edit Prev DS; multi-object readouts are read-only.
 
-Click **Prev DS**, adjust the slider or numeric field, and press Enter to confirm. Escape cancels. Time stays fixed while X changes on the object's original side of its reference. Next is read-only. The **X** row also accepts a direct position.
+Click **Prev DS**, adjust the slider or numeric field, and press Enter to confirm. Escape cancels. Time stays fixed while X changes on the object's original side of its reference. Next is read-only. Click the **X** value to enter a position directly.
 
 ### Movement Analysis
 
@@ -794,7 +796,11 @@ Select an object or preview a placement to show the panel near the bottom centre
 
 Multiple selected parents show read-only incoming spacing at the earliest selected start and outgoing spacing at the latest selected end, excluding selected parents from the neighbour lookup. Missing or zero-duration intervals show a dash. Prev and Next highlight when their DS values differ by at most 0.02.
 
-For a valid single fruit or slider child, click **Prev DS** to edit its horizontal spacing, or the **X** row to enter its position. Next is read-only, and Lock Notes blocks edits. See Read or edit Prev DS for confirmation and cancellation.
+For a valid single fruit or slider child, click **Prev DS** to edit its horizontal spacing, or the **X** value to enter its position. Next is read-only, and Lock Notes blocks edits. See Read or edit Prev DS for confirmation and cancellation.
+
+Click **Precision** in the lower right to see how much timing leeway a movement allows. One filled segment means very tight timing (under 25 ms). Two mean 25 to under 50 ms, three mean 50 to under 100 ms and four mean at least 100 ms or no upper bound. An empty indicator means there is too little information to estimate the window.
+
+Check the timestamp to see which fruit or droplet the indicator measures. A selected slider uses its head. During placement, the estimate covers the preceding event with the proposed note in place. Click **Movement** to return to the movement range.
 
 ## Slider Inspector
 
@@ -891,7 +897,7 @@ The dialog supports timing-row copy/cut/paste. **OK** commits the draft as one u
 
 ### Slider Tick Rate
 
-Slider Tick Rate controls slider tick spacing. It is separate from the editor's placement Snap and the subdivision used by streams and stacks.
+Slider Tick Rate controls slider tick spacing. The Timing Panel accepts 0.5 and whole numbers from 1 to 8. At 1, click the left arrow to select 0.5. This setting is separate from the editor's placement Snap and the subdivision used by streams and stacks.
 
 ### Base SV
 
@@ -1187,6 +1193,22 @@ Finish drawing or dragging and press Ctrl+S. Saving persists the current FA diff
 
 The initial Songs export offer is shown once per workspace project. Keep in workspace saves without creating a Songs export. Songs associations apply per difficulty; FA-only difficulties remain in the FA project without publishing to Songs. Read the destination and any synchronization choices before accepting them.
 
+### Record a video
+
+Open **View → Recording Panel**. Drag the playhead to preview a frame, use
+Space to play or pause, and mark a range with **Set start** and **Set end**.
+The default export uses H.264, two passes, 1080p at 60 fps and 12 Mbps.
+Click the bitrate or dim value to type a number and press Enter. The size
+estimate updates as you adjust the range, audio and bitrate. The right-hand
+controls are remembered across difficulties and restarts.
+
+Gameplay includes autoplay, video and storyboard with 90% background dim.
+**Break indicators** controls warning arrows and section results together
+and starts off. **SB only** keeps the background and video with zero dim
+and hides gameplay. Music, hitsounds and storyboard samples have independent
+switches. Select **Export MP4** and choose a destination. Separate progress bars
+estimate the time left for audio preparation and video encoding. Esc cancels the export.
+
 ### Export a difficulty
 
 Use File → Export .osu or Ctrl+Alt+E. Create a new difficulty in osu! produces a separate difficulty; Update an existing difficulty replaces the chosen target after confirmation. Export .osu to another location writes a playable file without creating a Songs link or packaging resources. Check Song Setup metadata and the destination difficulty name.
@@ -1198,6 +1220,8 @@ The Library card's Export .osz packages playable difficulties and resources. Use
 ### Resolve external changes
 
 FA compares linked external data with the shared baseline. Choose simplified or individual resolution. Simplified resolution accepts other conflicts from osu! while retaining explicit review for object changes, editable-authoring conflicts, every red timing change, and timing or difficulty changes that affect playable events. Individual resolution exposes all categories. External-only sound edits can update unchanged local objects automatically when their editable structure can be preserved. Inspect the reviewed difficulty identity, category tabs, object details, normalized timing and result preview. Select local/external values for required differences, then apply. Linked resolutions can publish the selected result to the linked .osu; check the displayed destination. Cancel leaves the review unapplied.
+
+In either review mode, use **Entire map** at the bottom left to choose FA or osu! for all conflicts, including automatically selected metadata.
 
 Break ranges are shown in aligned columns and can be resolved independently. FAZ association and FAD import also use comparison; compare the imported version with the linked difficulty before applying changes. Review native objects/FA settings together where required to retain editable structure.
 
@@ -1224,6 +1248,8 @@ Choose a severity pill to show that severity only; click it again to restore all
 ### One-millisecond fixes
 
 Eligible Unsnapped hit objects, Unsnapped timing lines and Unsnapped kiai groups offer Fix for me. When other categories also have eligible offsets, choose the current section or all three. Each accepted correction is undoable; Cancel preserves content. Occupied boundaries and invalid durations are retained. Unused timing lines is a read-only report.
+
+For an editable Stream or Stack, **Fix for me** can restore a fractional start to correct one-millisecond offsets without splitting the pattern. For **Concurrent or conflicting timing lines**, it checks that gameplay and samples stay the same before combining duplicates or matching the settings of a red and green pair.
 
 Checking and export preserve those offsets until you apply a correction. The separate alignment prompt on opening a difficulty remains optional.
 
@@ -1253,11 +1279,11 @@ W/E/R toggles Whistle/Finish/Clap on selected Notes or on the selected fruit eve
 
 Unavailable sample files are skipped during playback. Library audition and file-operation failures leave editing available; operation errors appear in the status bar.
 
-Select red and green timing points with Ctrl-click or a marquee. **Ctrl+C**, then **Ctrl+V** in another difficulty, pastes at the original timestamps and replaces timing points of the same type at those timestamps in one undo step. Other timestamps remain unchanged. **5** adds an inherited point at the playhead. A selection containing red points cannot be dragged.
+Select red and green timing points with Ctrl-click or a marquee. **Ctrl+C**, then **Ctrl+V** in another difficulty, pastes at the original timestamps and replaces timing points of the same type at those timestamps in one undo step. Other timestamps remain unchanged. **5** adds an inherited point at the playhead or selects the existing green point there. A red and a green point can share a millisecond. Moving points onto another of the same type leaves them in place. A selection containing red points cannot be dragged.
 
-Select a single timing point and click its **Hitsound Set** or **Volume** row. Type a bank and index such as `S:2` for Soft 2, or a volume from 5 to 100 without the percent sign. Press **Enter** to apply. Click the **Kiai** switch on the left of the selected interval to toggle it immediately. Only the selected point changes.
+Select a single timing point and click its **Hitsound Set** or **Volume** row. Type a bank and index such as `S:2` for Soft 2, or a volume from 5 to 100 without the percent sign. Valid values take effect as you type or paste. Press **Enter** or click elsewhere to finish, or press **Esc** to cancel. One undo restores the entire edit. Click the **Kiai** switch on the left of the selected interval to toggle it immediately. Only the selected point changes.
 
-At a time without a timing point, edit the draft and choose **Apply to affecting timing line** or insert a new inherited point. Volume track clicks step by five percentage points; dragging and numeric input retain one-percent precision.
+At a time without a timing point, edit the draft and choose **Apply to affecting timing line** or **Add new inherited timing point here**. Volume track clicks step by five percentage points. Dragging and numeric input retain one-percent precision.
 
 Select exactly two adjacent green points with different volumes and matching SV, meter, sample bank/index and effects to show **Volume Ramp Generation**. Choose a beat interval and Generate. The endpoints stay unchanged, intermediate volume follows time across BPM changes, and the operation supports one-step undo.
 
@@ -1311,9 +1337,9 @@ and proposed additions, see the [compatibility review](KEY_BINDINGS_REVIEW.md).
 
 ### Hitsounding
 
-When editing **Hitsound Set** or **Volume** on a selected timing interval, **Enter** applies a valid value and **Esc** cancels the edit.
+Valid **Hitsound Set** and **Volume** values on a selected timing interval take effect as you type. Press **Enter** to finish or **Esc** to restore the original value.
 
-In the Hitsounding workspace, **5** adds an inherited timing point at the playhead.
+In Hitsounding, **5** adds an inherited timing point at the playhead or selects the one already at that millisecond.
 **F** toggles Notes highlights for the selected sound tags.
 **Ctrl+Left/Right** selects the previous or next sound-editable note beyond the
 current selection. Slider repeats count as notes. Slider ticks and SB samples
@@ -1618,6 +1644,18 @@ Lazer, click a binding, press a key combination, then **Use binding**. Confirm a
 conflicting assignment before replacing it. **Apply** saves the draft. Use the
 recorder's mouse buttons to cancel or clear; Esc and Enter can be assigned too.
 System shortcuts can intercept some combinations. See [Custom shortcuts](EDITOR_UI.md#custom-shortcuts).
+
+### Recording Panel
+
+Open **View → Recording Panel** to [preview and export a clip](RECORDING.md).
+
+| Input | Action |
+| --- | --- |
+| Space | Play or pause the preview. |
+| Left / Right | Pause and step one frame back or forward. |
+| Home / End | Jump to the start or end of the trim range. |
+| Enter / Esc in a numeric field | Keep the value or restore the previous one. |
+| Esc | Cancel an active export or close the panel. |
 
 ### Text fields, Library and other dialogs
 

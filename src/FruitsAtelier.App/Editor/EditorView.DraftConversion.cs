@@ -68,7 +68,9 @@ public sealed partial class EditorView
             Diagnostics = local.Diagnostics, Success = local.Success,
             MaxTickError = local.MaxTickError, MaxTinyError = local.MaxTinyError
         };
-        playableObjects = MergeDraftObjects(draftBaseObjects, local.Objects);
+        playableObjects = Document.BeatmapRandomizer is { Active: true } settings
+            ? BeatmapRandomizer.Preview(Document, settings, conversion.Objects)
+            : MergeDraftObjects(draftBaseObjects, local.Objects);
         if (first) RefreshConversionPresentation();
         UpdatePlacementMovement(playableObjects);
         hyperdashObjects = placementHyperdash;
@@ -127,7 +129,8 @@ public sealed partial class EditorView
             { _ = retired.Exception; deferredConversionTask = null; }
             return;
         }
-        if (draftTrack != Guid.Empty || history.HasActiveTransaction) return;
+        // Strength drags own one undo transaction while the worker coalesces successive values.
+        if (draftTrack != Guid.Empty || history.HasActiveTransaction && !beatmapDragging) return;
         if (deferredConversionTask is { IsCompleted: false }) return;
         if (deferredConversionTask is { } completed)
         {

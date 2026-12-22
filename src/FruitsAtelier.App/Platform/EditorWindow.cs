@@ -194,6 +194,12 @@ internal sealed partial class EditorWindow : IDisposable
                 Native.DestroyWindow(hwnd);
                 return 0;
             }
+            if (Environment.GetCommandLineArgs().Contains("--recording-render-check"))
+            {
+                Diagnostics.RecordingRenderCheck.Run(canvas);
+                Native.DestroyWindow(hwnd);
+                return 0;
+            }
             if (Environment.GetCommandLineArgs().Contains("--media-panel-render-check"))
             {
                 Diagnostics.MediaPanelRenderCheck.Run(canvas);
@@ -752,6 +758,7 @@ internal sealed partial class EditorWindow : IDisposable
         disposed = true;
         fileDropTarget?.Dispose(); fileDropTarget = null;
         // Browser shutdown and cache writes can wait for seconds; release playback before those waits.
+        view.StopRecording();
         view.StopTestplay();
         testplayPacer?.Dispose();
         audio.Dispose();

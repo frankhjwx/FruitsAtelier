@@ -61,14 +61,14 @@ internal static class OsuPlacementControlsTests
                 Check(ui.View.MovementAnalysisEnabled != analysis && baseline.ContentEquals(ui.View.Document),
                     "osu Movement Analysis toolbar toggle did not work independently of content.");
                 if (!ui.View.MovementAnalysisEnabled) ui.ClickText(texts[2].First);
-                Check(ui.Canvas.Lines.Any(l => l.Width == 3 && l.Opacity == .65f),
+                Check(CanvasFeedbackTests.MovementWings(ui).Any(),
                     "osu Movement Analysis did not draw the connection between objects.");
                 string ratio = L.Get("assist.ratio", previousSlider ? 1.2 : .6);
                 int withAnalysis = ui.Canvas.Texts.Count(t => t.Value == ratio);
                 ui.ClickText(texts[2].First);
                 Check(withAnalysis == ui.Canvas.Texts.Count(t => t.Value == ratio) + 1,
                     "osu Movement Analysis should measure horizontal DS from the preceding endpoint at base DPB.");
-                Check(!ui.Canvas.Lines.Any(l => l.Width == 3 && l.Opacity == .65f),
+                Check(!CanvasFeedbackTests.MovementWings(ui).Any(),
                     "Disabling osu Movement Analysis retained connection lines.");
             }
         }

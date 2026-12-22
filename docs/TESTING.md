@@ -26,6 +26,17 @@ Audio control through native pointer input at two sizes and 96/144/192 DPI in
 English and Chinese. Captures go under `artifacts/tests/playback-preferences/native`.
 Run `--aimod-render-check` for the shared report input and rendering boundaries.
 
+## Recording Panel
+
+Run `App.Tests --recording-check` for panel controls, gameplay and storyboard
+presets, audio channels, trim, size estimates, progress and editor isolation.
+On Windows, [build the encoder](RECORDING.md#building-the-encoder) before
+building the editor. From the repository root, launch `FruitsAtelier.App.exe`
+with `--render-check --recording-render-check` to exercise Direct2D preview,
+cancellation, audio preparation estimates and MP4 export. The check decodes
+the resulting AAC to verify stereo separation and peak levels with overlapping
+samples. Captures and clips go to `artifacts/tests/recording/`.
+
 ## Media panel
 
 `App.Tests --media-panel-check` covers root-only media discovery, opt-in subfolder
@@ -132,7 +143,9 @@ packages after successful publication or task completion unless explicitly retai
 
 Keep the caches required by `Run-Editor.cmd`: `artifacts/dotnet-home`,
 `artifacts/packages` and the Windows runtime at
-`artifacts/mapset-verifier/win-x64`. Preserve active outputs, explicitly requested
+`artifacts/mapset-verifier/win-x64`. Keep the verified recording encoder and
+source caches in `artifacts/recording/<rid>` and `artifacts/recording/sources`
+for subsequent builds. Preserve active outputs, explicitly requested
 deliverables and user source or resources. Check temporary Git worktrees for changes
 and remove clean ones through Git.
 
@@ -222,6 +235,24 @@ The fractional last-tick regression checks the 10x SV diagnostic, red bold statu
 rendering, recovery to a reachable position and atomic undo. The Core suite
 distinguishes the maximum SV limit from a lower explicit SV constraint. Native
 `--slider-endpoint-snap-render-check` captures the warning in English and Chinese.
+
+## Stored Beatmap Randomizer settings
+
+Run `--beatmap-randomizer-check` in Core.Tests for project round trips,
+unchanged gameplay positions and independent droplet processing. The same
+flag in App.Tests checks menu visibility, saved layouts, picking and placement.
+Formats.Tests `--export-path-check` covers linked writes and reopening a workspace.
+
+## Precision indicator
+
+Run `--note-precision-check` in Core.Tests and App.Tests. Core checks corrected
+reference values for jumps, stacks and streams, event filtering, simultaneous
+arrivals and missing context. App checks the four tolerance levels, unbounded
+and missing windows, selection, placement, layout persistence and narrow
+canvases. Use `App.Tests --canvas-feedback-performance` for placement with
+precision enabled. The native `--render-check --osu-canvas-render-check
+--canvas-feedback-render-check` captures the indicator in English and Chinese.
+Append `--osu-configured-skin` to use the selected skin.
 
 ## Movement Analysis labels
 
@@ -406,6 +437,10 @@ Kiai checks cover independent effect timing, retained SV and samples, occupied
 boundaries and undo/redo. Related-offset prompts cover current-section/all-section
 choices, cancellation, direct single-category fixes and one-step undo. Native
 captures include title-row fix buttons and these prompts at the tested sizes and DPI scales.
+The engine suite also checks fractional Stream/Stack starts and exported circle
+offsets. The interaction suite covers read-only snapping reports at both
+severities and coincident red/green settings. Core timing alignment tests cover
+duplicate precedence, occupied targets and offset safety at a BPM transition.
 
 `App.Tests --break-overlap-check` covers overview Shift-drag additions, Insert
 Break Time, both edge-drag directions, merged previews, cancellation and one-step
@@ -1979,11 +2014,17 @@ following paint, dragging a corridor anchor and bending a fill. It also measures
 pointer dispatch and painting while moving a 2,048-point brush stroke
 across a 4,096-cell grid.
 
+`App.Tests --mapset-verifier-engine-check` verifies that half-tempo sliders
+share red points across dense runs and preserve circle, tail and Kiai snapping
+without introducing nearby red-line warnings.
+
 `Core.Tests --slider-bpm-check` checks presets and custom multipliers, unchanged
 FSlider targets and native geometry, independent neighbour timing, equal-BPM
 coalescing, red/green public properties including hitsound overrides, export
-read-back, cache invalidation, conflicting heads, schema 47/48 persistence,
-representation conversion, undo and invalid or unreachable multipliers.
+read-back, shared grids after fruit and Kiai edits, AiMod snapping at Kiai
+transitions on and inside half-tempo sliders, cache invalidation,
+conflicting heads, schema 47/48 persistence, representation conversion, undo
+and invalid or unreachable multipliers.
 `App.Tests --slider-bpm-check` covers English/Chinese preset and Custom input,
 creation defaults, inspector changes, undo/redo, red-line visibility with SV
 hidden and standard editing on a difficulty with saved multipliers.
@@ -2029,7 +2070,8 @@ verify exclusive audition replacement and stop against silent PCM.
 The timeline-layout check also exercises bookmark toolbar actions in Timing.
 The panel check covers green handle dragging, group selection, Snap, live interval
 previews without committed conversion rebuilds, red-point protection, cancellation,
-undo/redo, inherited-point creation parity with Timing Panel, and block/handle
+undo/redo, inherited-point creation parity with Timing Panel, same-millisecond
+collisions during creation, draft application, Offset edits and group drags, and block/handle
 context menus that reopen Timing Helper or delete green points in both languages.
 Precise audition checks cover selection-only Play controls, progress and Stop,
 exclusive switching between timeline and library sounds, and unchanged map history
@@ -2037,7 +2079,8 @@ and playhead position. Native render checks include the active Precise control.
 
 `App.Tests --timing-presentation-check` covers Mapping BPM flags, the four
 Hitsounding timing tracks, independent merging of equal values, Kiai colours,
-inline bank and volume validation, Kiai toggling, undo at tied timestamps,
+live inline bank and volume edits, invalid input, tag and playback updates,
+Kiai toggling, undo at tied timestamps,
 original timing handles, red-point drag prevention, exact ruler seeking while
 playing or paused, and content/conversion reuse
 in English and Chinese at two window sizes.

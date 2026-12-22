@@ -39,12 +39,24 @@ public static class CollaborationSectionEditing
         return ids;
     }
 
+    private static bool AffectsLockedPositions(MapDocument document, HashSet<Guid> editable)
+    {
+        if (document.BeatmapRandomizer is not { Active: true } settings) return false;
+        var targets = settings.Targets?.ToHashSet();
+        bool Locked(Guid id) => !editable.Contains(id) && targets?.Contains(id) != false;
+        bool sliders = settings.Sliders != RandomizerSliders.Ignore;
+        return document.Fruits.Any(f => Locked(f.Id)) || sliders && document.ImportedSliders.Any(s => Locked(s.Id))
+            || document.Tracks.Any(t => (sliders || t.StreamSnapDivisor is not null) && Locked(t.Id));
+    }
+
     // Compare at the transaction boundary so paste, retiming and inspector edits obey the same interval lock.
     public static bool ChangesLockedContent(MapDocument before, MapDocument after)
     {
         if (before.CollaborationEditableRanges is not { } ranges) return false;
         var editableBefore = EditableParents(before, ranges);
         var editableAfter = EditableParents(after, ranges);
+        if (before.BeatmapRandomizer != after.BeatmapRandomizer
+            && (AffectsLockedPositions(before, editableBefore) || AffectsLockedPositions(after, editableAfter))) return true;
         var unchanged = before.UnchangedObjectIds(after).ToHashSet();
         bool Changed(IEnumerable<Guid> ids, HashSet<Guid> editable) => ids.Any(id => !editable.Contains(id) && !unchanged.Contains(id));
         static IEnumerable<Guid> Parents(MapDocument d) => d.Fruits.Select(f => f.Id).Concat(d.Tracks.Select(t => t.Id))

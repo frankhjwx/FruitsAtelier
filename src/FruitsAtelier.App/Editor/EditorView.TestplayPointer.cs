@@ -114,19 +114,27 @@ public sealed partial class EditorView
         foreach (var period in breakPeriods)
             if (playhead >= period.StartMs && playhead <= period.EndMs) { until = period.EndMs - playhead; break; }
         if (testplayResumeAt is double resume) until = resume - TestplayRealtime;
+        DrawWarningArrows(c, skin, new(0, 0, width, height), until);
+    }
+
+    private static void DrawWarningArrows(ICanvas c, CatchSkin? skin, Rect bounds, double until)
+    {
         // Stable video calibration: seven 100 ms flashes, 100 ms apart,
         // starting about 1450 ms before the first object / break end.
         double elapsed = 1450 - until;
         if (elapsed < 0 || elapsed >= 1300 || elapsed % 200 >= 100) return;
         for (int row = 0; row < 2; row++)
         {
-            float y = height * (row == 0 ? .14f : .86f);
-            DrawTestplayArrow(c, width * .09f, y, false, true, 1);
-            DrawTestplayArrow(c, width * .91f, y, true, true, 1);
+            float y = bounds.Y + bounds.Height * (row == 0 ? .14f : .86f);
+            DrawArrow(c, skin, bounds.Height, bounds.X + bounds.Width * .09f, y, false, true, 1);
+            DrawArrow(c, skin, bounds.Height, bounds.X + bounds.Width * .91f, y, true, true, 1);
         }
     }
 
     private void DrawTestplayArrow(ICanvas c, float x, float y, bool left, bool warning, float opacity)
+        => DrawArrow(c, skin, height, x, y, left, warning, opacity);
+
+    private static void DrawArrow(ICanvas c, CatchSkin? skin, float height, float x, float y, bool left, bool warning, float opacity)
     {
         var specific = skin?.MenuTexture(warning ? "arrow-warning" : "arrow-pause");
         var texture = specific ?? skin?.MenuTexture("play-warningarrow");

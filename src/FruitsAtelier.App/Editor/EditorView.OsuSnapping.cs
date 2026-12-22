@@ -17,12 +17,12 @@ public sealed partial class EditorView
         RefreshOsuCanvasVisible();
         var field = OsuCanvasBounds;
         double now = LazerPresentationTime;
-        if (ReferenceEquals(osuObjectSnapSource, osuCanvasObjects) && osuObjectSnapTime == now
+        if (ReferenceEquals(osuObjectSnapSource, osuAuthoredObjects) && osuObjectSnapTime == now
             && osuObjectSnapField == field && osuObjectSnapPlot == plot) return osuObjectSnapTargets;
         var targets = new List<OsuSnapTarget>();
         foreach (int index in osuCanvasVisible)
         {
-            var o = osuCanvasObjects[index];
+            var o = osuAuthoredObjects[index];
             if (o.Spinner || now <= o.Start - OsuCanvasPreempt) continue;
             double shift = -o.Stack * OsuCanvasRadius / 10;
             if (now < o.Start + 700 || o.Path.Count > 0 && now < o.End + 240) Add(o.X, o.Y);
@@ -34,7 +34,7 @@ public sealed partial class EditorView
                 if (plot.Contains(screen.X, screen.Y)) targets.Add(new(o.Id, x, y));
             }
         }
-        osuObjectSnapSource = osuCanvasObjects; osuObjectSnapTime = now;
+        osuObjectSnapSource = osuAuthoredObjects; osuObjectSnapTime = now;
         osuObjectSnapField = field; osuObjectSnapPlot = plot;
         return osuObjectSnapTargets = targets.ToArray();
     }
@@ -60,7 +60,7 @@ public sealed partial class EditorView
         EnsureOsuDistanceReferences();
         osuDragObjectTargets = OsuObjectSnapTargets();
         osuDragSnapHead = osuDragSnapTail = null; osuDragDistanceTarget = null;
-        var first = osuCanvasObjects.FirstOrDefault(o => objectSelection.Contains(o.Id) && !o.Spinner);
+        var first = osuAuthoredObjects.FirstOrDefault(o => objectSelection.Contains(o.Id) && !o.Spinner);
         if (first is null) return;
         double x = first.X, y = first.Y;
         var authored = Document.ImportedSliders.FirstOrDefault(s => s.Id == first.Id)?.RandomizationSource;
@@ -68,10 +68,10 @@ public sealed partial class EditorView
         var fruit = Document.Fruits.FirstOrDefault(f => f.Id == first.Id);
         if (fruit is not null) { x = fruit.X; y = fruit.Y; }
         osuDragSnapHead = (x, y);
-        var last = osuCanvasObjects.Last(o => objectSelection.Contains(o.Id) && !o.Spinner);
+        var last = osuAuthoredObjects.Last(o => objectSelection.Contains(o.Id) && !o.Spinner);
         var endpoint = last.Path.Count > 0 ? last.Path[^1] : new FruitsAtelier.Core.SliderPathPoint(last.X, last.Y);
         osuDragSnapTail = (endpoint.X, endpoint.GeometryY);
-        var previous = osuCanvasObjects.Where(o => !objectSelection.Contains(o.Id) && !o.Spinner && o.End < first.Start)
+        var previous = osuAuthoredObjects.Where(o => !objectSelection.Contains(o.Id) && !o.Spinner && o.End < first.Start)
             .MaxBy(o => o.End);
         if (previous is null) return;
         var tail = OsuPathPosition(previous, previous.Spans % 2 == 1 ? 1 : 0);
