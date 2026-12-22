@@ -117,6 +117,7 @@ if (args.Contains("--project-save-check")) { ProjectSaveTests.Run(); DifficultyS
 if (args.Contains("--difficulty-save-check")) { DifficultySaveTests.Run(); Console.WriteLine("PASS project background saves and recovery"); return 0; }
 if (args.Contains("--difficulty-save-performance")) { DifficultySavePerformance.Run(); return 0; }
 
+if (args.Contains("--note-precision-check")) { PrecisionIndicatorTests.Run(); Console.WriteLine("PASS Precision indicator selection, placement and workspace state"); return 0; }
 if (args.Contains("--movement-overlay-check")) { AssistToolsTests.MovementOverlay(); Console.WriteLine("PASS Movement overlay fractional bounds and input"); return 0; }
 if (args.Contains("--beatmap-randomizer-check")) { BeatmapRandomizerTests.Run(); Console.WriteLine("PASS Beatmap Randomizer dock, canvas editing and undo"); return 0; }
 if (args.Contains("--canvas-feedback-check")) { CanvasFeedbackTests.Run(); Console.WriteLine("PASS Canvas rotation, metadata, native streams, placement and timing feedback"); return 0; }
@@ -617,6 +618,7 @@ var tests = new (string Name, Action Run)[]
     ("Movement label cutoff persists and refreshes DS and speed labels", MovementLabelSettingsTests.Run),
     ("Movement Analysis toggles all four connection colours without editing content", AssistToolsTests.MovementAnalysis),
     ("Movement Analysis optionally includes tiny droplets without editing content", AssistToolsTests.TinyMovementDisplay),
+    ("Precision indicator follows playable events without changing authored spacing", PrecisionIndicatorTests.Run),
     ("Floating movement panel follows placement, selection, dragging and language", AssistToolsTests.MovementOverlay),
     ("Distance spacing placement, persistence, Alt and undo", AssistToolsTests.SpacingAndPlacement),
     ("Distance readouts, slider tails, base SV and layout", AssistToolsTests.DistanceRules),

@@ -1,6 +1,7 @@
 using FruitsAtelier.Core;
 try
 {
+if (args.Contains("--note-precision-check")) { NotePrecisionTests.Run(); Console.WriteLine("PASS Corrected catch note precision"); return 0; }
 if (args.Contains("--beatmap-randomizer-check")) { BeatmapRandomizerTests.Run(); Console.WriteLine("PASS Beatmap Randomizer"); return 0; }
 if (args.Contains("--slider-bpm-check")) { SliderBpmTests.Run(); Console.WriteLine("PASS independent slider BPM multipliers"); return 0; }
 if (args.Contains("--autoplay-check")) { AutoPreviewPerformanceTests.Run(); return 0; }
@@ -67,6 +68,7 @@ var tests = new (string Name, Action Run)[]
     ("Imported geometry follows snapshot inputs and shares readonly derived paths", ImportedGeometryMemoTests.Run),
     ("Hitsound snapshots retain sample fields without copying large path text", HitsoundSnapshotTests.Run),
     ("Packed slider points preserve snapshot ownership, exact values and project arrays", SliderControlPointsTests.Run),
+    ("Note precision uses corrected jumps, stacks and subsequent movement", NotePrecisionTests.Run),
     ("Movement prefix contexts preserve full-sequence hyperdash thresholds", HyperDashContextTests.Run),
     ("Catch lighting follows successful judgements and classic animation timing", CatchLightingTests.Run),
     ("Exact curve and internal NC snapshot comparisons avoid per-object allocation", CurveEvaluationTests.SnapshotEquality),

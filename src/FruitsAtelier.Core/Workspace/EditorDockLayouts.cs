@@ -19,6 +19,7 @@ public sealed class DockWorkspaceLayout
     public float? MovementX { get; set; }
     public float? MovementY { get; set; }
     public float MovementScale { get; set; } = 1;
+    public bool ShowPrecision { get; set; }
 }
 
 public sealed class DockGroupLayout

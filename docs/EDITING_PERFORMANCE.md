@@ -216,6 +216,11 @@ parents invalidated by a changed incoming RNG state. Emitted SV queries scan the
 current mutable timing points without rebuilding the full timing lookup per head.
 
 Placement previews share their hyperdash calculation with the movement readout.
+The indicator calculates corrected precision only when that mode is active
+for a single event. It reuses the movement snapshot's sorted indices and
+hyperdash states, retaining the resulting array for that snapshot. Each editor
+reuses the calculation's working notes until difficulty retirement. Tiny-inclusive
+snapshots do not calculate precision.
 The ordered playable merge input is retained only for one exported snapshot.
 An unstarted slider uses the same standalone ghost calculation as a fruit without
 applying fruit replacement rules. Unmappable export sequences retain full validation.

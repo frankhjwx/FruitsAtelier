@@ -24,6 +24,7 @@ public sealed partial class EditorView
         { var group = new DockGroup(DockPanel.Preview, 360); group.Panels.AddRange([DockPanel.Testplay, DockPanel.Notes, DockPanel.SongSetup, DockPanel.Media, DockPanel.PatternGallery, DockPanel.Discussion]); return group; }
         public (float X, float Y)? MovementPosition;
         public float MovementScale = 1;
+        public bool ShowPrecision;
         public int PreviewMod, PreviewDisplayMode;
         public bool PreciseHitsounds;
         public bool ShowHitsoundText = true;

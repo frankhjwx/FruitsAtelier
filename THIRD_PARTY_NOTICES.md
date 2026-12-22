@@ -89,6 +89,16 @@ The editor owns its models, curve editing and transactions. Catch conversion and
 
 ## Catch algorithms and display calculations
 
+The Movement Indicator's `CatchNotePrecision` adapts trig0n's movement model at
+[vernonlim/osu revision 6fb6847115b953a28044144611dbd6898cd4d458](https://github.com/vernonlim/osu/tree/6fb6847115b953a28044144611dbd6898cd4d458/osu.Game.Rulesets.Catch/Difficulty).
+It uses the event filtering in `CatchDifficultyCalculator`, movement and precision
+logic from `CatchDifficultyHitObject`, `CatchMovementPreprocessor`,
+`CatchDifficultyPreprocessor`, `CatchPreprocessingUtils`, their default tuning
+and the error function in `DifficultyCalculationUtils`. The MIT licence is retained
+in [LICENSE.osu.txt](src/FruitsAtelier.Core/Gameplay/LICENSE.osu.txt).
+The display follows the corrected `NotePrecision` value in
+`ObjectDifficultyValuesContainer` from [vernonlim/osu-tools revision 25edbd43d84a71d32e1284313100a696c951c9c5](https://github.com/vernonlim/osu-tools/tree/25edbd43d84a71d32e1284313100a696c951c9c5).
+
 Testplay opening preparation, Skip, pause/resume and background dim behavior references
 `DrawableRuleset.cs`, `SkipOverlay.cs`, `MasterGameplayClockContainer.cs`, `PauseOverlay.cs`,
 `GameplayMenuOverlay.cs`, `LegacyCursor.cs`, `LegacyCursorTrail.cs`,

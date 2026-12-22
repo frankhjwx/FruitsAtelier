@@ -781,7 +781,12 @@ public sealed partial class EditorView
         {
             MoveMovementPanel(x, y); movementPanelPointer = false;
             // Wait for release to distinguish a numeric-field click from a panel drag.
-            if (!movementPanelMoved && movementPanelCorner == 0) DistancePointerDown(movementPanelPointerX, movementPanelPointerY, button, shift);
+            if (!movementPanelMoved && movementPanelCorner == 0)
+            {
+                if (MovementModeBounds is { } mode && mode.Contains(movementPanelPointerX, movementPanelPointerY))
+                    DockWorkspaceState.ShowPrecision = !DockWorkspaceState.ShowPrecision;
+                else DistancePointerDown(movementPanelPointerX, movementPanelPointerY, button, shift);
+            }
             textSelecting = false;
             return;
         }

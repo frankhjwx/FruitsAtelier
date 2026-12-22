@@ -129,6 +129,23 @@ internal static class CanvasFeedbackRenderCheck
                 if (!editor.Document.ContentEquals(randomized))
                     throw new InvalidOperationException("Viewing randomized positions modified the map.");
 
+                var precision = new MapDocument { DurationMs = 10000, BeatLengthMs = 440 };
+                foreach (int x in new[] { 100, 200, 350, 100, 260, 70, 255 })
+                    precision.Fruits.Add(new() { X = x, Y = 80 + 36 * precision.Fruits.Count, TimeMs = 1000 + 110 * precision.Fruits.Count });
+                editor.LoadDocument(precision);
+                if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();
+                editor.UpdateTransport(1220, 10000, true, false, false, null, null);
+                editor.KeyDown('1', false, false); Paint();
+                var selected = editor.OsuCanvasScreen(350, 152);
+                editor.PointerDown(selected.X, selected.Y, 0, false, false);
+                editor.PointerUp(selected.X, selected.Y, 0); Paint();
+                var mode = editor.MovementModeBounds ?? throw new InvalidOperationException("Missing movement mode switch.");
+                editor.PointerDown(mode.X + 8, mode.Y + 8, 0, false, false);
+                editor.PointerUp(mode.X + 8, mode.Y + 8, 0);
+                editor.PointerMove(0, 0, false, false); Paint("movement-precision");
+                if (!editor.CaptureDockLayouts().Mapping!.ShowPrecision || !editor.Document.ContentEquals(precision))
+                    throw new InvalidOperationException("Precision mode did not toggle independently of content.");
+
                 void Paint(string? name = null)
                 {
                     var watch = System.Diagnostics.Stopwatch.StartNew();

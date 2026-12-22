@@ -234,6 +234,16 @@ verify that changing difficulty releases both outputs. The native
 `--render-check --osu-canvas-render-check --canvas-feedback-render-check`
 captures both canvases. Append `--osu-configured-skin` to use the selected skin.
 
+## Precision indicator
+
+Run `--note-precision-check` in Core.Tests and App.Tests. Core checks corrected
+reference values for jumps, stacks and streams, event filtering, simultaneous
+arrivals and missing context. App checks selection, placement, randomized
+positions, layout persistence and mode switching on narrow canvases. The
+canvas feedback render check captures the indicator in both languages.
+`App.Tests --canvas-feedback-performance` includes placement with precision
+and randomization enabled together.
+
 ## Movement Analysis labels
 
 `App.Tests --mapping-canvas-check` also checks the Movement Analysis label time

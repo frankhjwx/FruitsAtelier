@@ -83,7 +83,7 @@ public sealed partial class EditorView
         lazerDistanceConversion = null; lazerDistanceReferences = []; lazerDistanceParentEnds.Clear();
         lazerGuideMovementSource = null; lazerGuideMovementObjects = []; lazerGuideMovementContexts = []; lazerGuideExcluded.Clear();
         lazerVisualSource = null; lazerAutoplay = null; lazerLighting = []; lazerCaught.Clear();
-        movementSnapshots.Clear(); movementStates = []; movementIndices = [];
+        movementSnapshots.Clear(); movementStates = []; movementIndices = []; precisionCalculator = null;
         sampleBankConversion = null; hitsoundingSampleBankConversion = null; hitsoundingSampleBankSelection.Clear();
         hitsoundingSampleBankTargetsAvailable = false; sliderSnapLabelSource = null; sliderSnapLabels.Clear();
         inspectorExport = null; inspectorSnapshot = null; inspectorRows.Clear();
