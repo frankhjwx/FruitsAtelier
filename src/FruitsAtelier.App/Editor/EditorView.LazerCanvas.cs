@@ -90,15 +90,15 @@ public sealed partial class EditorView
 
     private void EnsureLazerCanvasVisuals()
     {
-        if (ReferenceEquals(lazerVisualSource, playableObjects) && lazerDodge == DodgeActive) return;
-        lazerVisualSource = playableObjects;
+        if (ReferenceEquals(lazerVisualSource, CanvasObjects) && lazerDodge == DodgeActive) return;
+        lazerVisualSource = CanvasObjects;
         lazerDodge = DodgeActive;
-        lazerAutoplay = lazerDodge ? CatchAutoPreview.Dodge(playableObjects, Document.CircleSize)
-            : new(playableObjects, Document.CircleSize, BuildLazerAutoplayTraversal(), lazerEditor: true);
-        lazerLighting = BuildLighting(playableObjects, lazerAutoplay, Document.CircleSize);
+        lazerAutoplay = lazerDodge ? CatchAutoPreview.Dodge(CanvasObjects, Document.CircleSize)
+            : new(CanvasObjects, Document.CircleSize, BuildLazerAutoplayTraversal(), lazerEditor: true);
+        lazerLighting = BuildLighting(CanvasObjects, lazerAutoplay, Document.CircleSize);
         lazerCaught.Clear();
         double halfWidth = CatchSize.CatchWidth(Document.CircleSize) / 2;
-        foreach (var item in playableObjects)
+        foreach (var item in CanvasObjects)
             lazerCaught[(item.SourceId, item.EventIndex)] = Math.Abs(item.X - lazerAutoplay.At(item.TimeMs).X) <= halfWidth;
     }
 
@@ -110,7 +110,7 @@ public sealed partial class EditorView
         var segmentRanks = bananaSegments.ToDictionary(group => group.Key, group => group.Value.Select((segment, index) =>
             (Start: OsuBeatmapWriter.QuantizeTime(segment.TimeMs), Rank: orderByEvent.GetValueOrDefault((group.Key, index),
                 orderByParent.GetValueOrDefault(group.Key, int.MaxValue)))).ToArray());
-        return playableObjects.OrderBy(Rank).ThenBy(item => item.EventIndex).ToArray();
+        return CanvasObjects.OrderBy(Rank).ThenBy(item => item.EventIndex).ToArray();
 
         int Rank(ConvertedCatchObject item)
         {

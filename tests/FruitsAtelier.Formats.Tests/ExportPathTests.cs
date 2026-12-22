@@ -5,6 +5,35 @@ internal static class ExportPathTests
 {
     public static void Run()
     {
+        WithFixture(85, (session, diff, songs, _) =>
+        {
+            var doc = diff.Document;
+            var source = doc.Fruits.Single();
+            doc.BeatmapRandomizer = new() { Enabled = true, Distribution = RandomizerDistribution.Binary, Strength = 40 };
+            var plan = WorkspaceExport.Plan(session, diff, songs, false, "Rain", true);
+            WorkspaceExport.Commit(session, plan);
+            WorkspaceProject.SaveDifficulty(session, diff.Id, doc, diff.Name);
+            var reopened = WorkspaceProject.Open(session.Directory);
+            var saved = reopened.Project.Difficulties.Single().Document;
+            double playableX = OsuBeatmapReader.ReadFile(plan.Target).Fruits.Single().X;
+            Check(Math.Abs(playableX - source.X) == 40 && saved.Fruits.Single().X == 100
+                && saved.BeatmapRandomizer == doc.BeatmapRandomizer, "workspace save retains the source behind randomized export");
+            var entry = reopened.Manifest.Difficulties.Single();
+            foreach (bool enabled in new[] { true, false })
+            {
+                saved.Fruits.Single().X = 150;
+                saved.BeatmapRandomizer = saved.BeatmapRandomizer! with { Enabled = enabled };
+                var merge = WorkspaceSynchronization.Merge(entry, saved,
+                    WorkspaceSynchronization.ReadStable(plan.Target), reopened.Directory, true);
+                Check(!merge.RequiresResolution, "unchanged linked export conflicted with local randomization");
+                var update = WorkspaceSynchronization.PlanLocalChanges(reopened, entry, merge);
+                WorkspaceExport.Commit(reopened, update);
+                double x = OsuBeatmapReader.ReadFile(update.Target).Fruits.Single().X;
+                Check(x == (enabled ? playableX + 50 : 150) && saved.Fruits.Single().X == 150,
+                    "linked save must apply the current effect once and preserve editable X");
+            }
+        });
+
         foreach (int directoryLength in new[] { 85, 125, 221 }) WithFixture(directoryLength, (session, diff, songs, set) =>
         {
             string title = new string('T', 190);

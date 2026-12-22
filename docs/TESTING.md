@@ -223,6 +223,17 @@ rendering, recovery to a reachable position and atomic undo. The Core suite
 distinguishes the maximum SV limit from a lower explicit SV constraint. Native
 `--slider-endpoint-snap-render-check` captures the warning in English and Chinese.
 
+## Beatmap Randomizer
+
+Run `--beatmap-randomizer-check` in Core.Tests for distribution, seed, selection,
+slider, droplet, hyperdash and persistence coverage and in App.Tests for the dock,
+preview, placement, picking and undo. Formats.Tests `--export-path-check` covers
+linked writes and reopening the workspace. App.Tests `--canvas-feedback-performance`
+compares placement with and without the effect. Run `--cache-lifetime-check` to
+verify that changing difficulty releases both outputs. The native
+`--render-check --osu-canvas-render-check --canvas-feedback-render-check`
+captures both canvases. Append `--osu-configured-skin` to use the selected skin.
+
 ## Movement Analysis labels
 
 `App.Tests --mapping-canvas-check` also checks the Movement Analysis label time

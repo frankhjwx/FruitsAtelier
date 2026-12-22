@@ -220,6 +220,8 @@ public static class OsuBeatmapReader
             throw new InvalidDataException(L.Get("bookmark.invalid"));
         if (!double.IsFinite(document.RandomizeDropletStrength) || document.RandomizeDropletStrength is < 0 or > 100)
             throw new InvalidDataException(L.Get("randomize.invalid"));
+        if (document.BeatmapRandomizer is { } effect && !effect.IsValid)
+            throw new InvalidDataException(L.Get("core.project.schema"));
         if (document.DistanceSnapRatios.Count > DistanceSnap.MaximumPresets || document.DistanceSnapRatios.Any(r => !double.IsFinite(r) || r < 0))
             throw new InvalidDataException(L.Get("core.distanceSnap.range"));
         if (!double.IsFinite(document.DistanceSpacing) || document.DistanceSpacing is < .1 or > 6)

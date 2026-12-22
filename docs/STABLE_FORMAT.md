@@ -73,6 +73,13 @@ These rules follow the [official format document](https://github.com/ppy/osu-wik
 
 ## Writer behavior
 
+With [Beatmap Randomizer](EDITOR_UI.md#beatmap-randomizer) enabled, the writer
+uses authored NM read-back as its reference and serializes a temporary copy.
+It checks event identity, kind and time, and optionally every NM hyperdash
+target. A slider whose path cannot preserve the required sequence may retain
+its original geometry. The published `.osu` contains normal hit objects.
+Effect settings belong to the [project](PROJECT_MODEL.md).
+
 Conversion and export preserve authored one-millisecond offsets in circles,
 slider heads, Stream/Stack subdivisions and spinner edges. Export applies ordinary
 integer truncation without automatically aligning these times to a beat grid.

@@ -27,6 +27,7 @@ public sealed partial class EditorView
     private object? osuCanvasSource;
     private double osuCanvasAr = double.NaN, osuCanvasCs;
     private OsuCanvasObject[] osuCanvasObjects = [];
+    private OsuCanvasObject[] osuAuthoredObjects = [];
     private double[] osuCanvasMaximumEnds = [];
     private readonly List<int> osuCanvasVisible = [];
     private Comparison<int>? osuCanvasLayerComparison;
@@ -72,26 +73,43 @@ public sealed partial class EditorView
 
     private void EnsureOsuCanvasObjects()
     {
-        object? source = (object?)playableExport ?? conversion;
+        object? source = (object?)CanvasOutput ?? conversion;
         if (ReferenceEquals(source, osuCanvasSource) && osuCanvasAr == Document.ApproachRate && osuCanvasCs == Document.CircleSize) return;
         osuCanvasSource = source; osuCanvasAr = Document.ApproachRate; osuCanvasCs = Document.CircleSize;
-        var map = playableExport?.ReadBack ?? Document;
+        var output = CanvasOutput;
+        bool gesture = output is null && contentDragPreview && Document.BeatmapRandomizer is { Active: true };
+        osuCanvasObjects = BuildOsuCanvasObjects(output, gesture);
+        osuAuthoredObjects = output?.BeforeRandomization is not null || gesture
+            ? BuildOsuCanvasObjects(output?.BeforeRandomization, false) : osuCanvasObjects;
+        osuCanvasMaximumEnds = new double[osuCanvasObjects.Length];
+        double maximum = double.NegativeInfinity;
+        for (int i = 0; i < osuCanvasObjects.Length; i++) osuCanvasMaximumEnds[i] = maximum = Math.Max(maximum, osuCanvasObjects[i].End);
+
+    }
+
+    private OsuCanvasObject[] BuildOsuCanvasObjects(OsuWriteResult? exported, bool gesture)
+    {
+        var offsets = gesture ? CanvasObjects.Where(o => o.Kind == CatchObjectKind.Fruit && o.EventIndex == 0)
+            .ToDictionary(o => o.SourceId, o => o.X) : null;
+        var before = exported?.BeforeRandomization?.ReadBack.ImportedSliders.ToDictionary(s => s.SourceOrder);
+        var map = exported?.ReadBack ?? Document;
         var sliders = conversion?.Sliders.ToDictionary(s => s.SourceId) ?? [];
         var importedSources = Document.ImportedSliders.ToDictionary(s => s.Id);
         var items = new List<OsuCanvasObject>();
         foreach (var f in map.Fruits)
         {
-            Guid id = playableExport is { } output && f.SourceOrder >= 0 && f.SourceOrder < output.ObjectSources.Count ? output.ObjectSources[f.SourceOrder] : f.Id;
-            items.Add(new() { Id = id, Start = f.TimeMs, End = f.TimeMs, X = f.X, Y = f.Y, Order = f.SourceOrder, Flags = Flags(f.OriginalLine) });
+            Guid id = exported is { } output && f.SourceOrder >= 0 && f.SourceOrder < output.ObjectSources.Count ? output.ObjectSources[f.SourceOrder] : f.Id;
+            items.Add(new() { Id = id, Start = f.TimeMs, End = f.TimeMs, X = offsets?.GetValueOrDefault(id, f.X) ?? f.X, Y = f.Y, Order = f.SourceOrder, Flags = Flags(f.OriginalLine) });
         }
         var timing = new TimingMap.Lookup(map);
         foreach (var s in map.ImportedSliders)
         {
-            Guid id = playableExport is { } output && s.SourceOrder >= 0 && s.SourceOrder < output.ObjectSources.Count ? output.ObjectSources[s.SourceOrder] : s.Id;
+            Guid id = exported is { } output && s.SourceOrder >= 0 && s.SourceOrder < output.ObjectSources.Count ? output.ObjectSources[s.SourceOrder] : s.Id;
             sliders.TryGetValue(id, out var converted);
-            if (converted is not { IsImported: true } || playableExport is not null
+            if (converted is not { IsImported: true } || exported is not null
                 && (!importedSources.TryGetValue(id, out var original) || s.OriginalLine != original.OriginalLine)) converted = null;
-            var drawn = !osuShowProcessedSliders && importedSources.TryGetValue(id, out var authored)
+            var drawn = !osuShowProcessedSliders && (before is null || before.GetValueOrDefault(s.SourceOrder)?.OriginalLine == s.OriginalLine)
+                && importedSources.TryGetValue(id, out var authored)
                 ? authored.RandomizationSource : null;
             var path = drawn is not null ? ImportedSliderConverter.Path(drawn)
                 : converted?.Path ?? ImportedSliderConverter.Path(s);
@@ -103,25 +121,31 @@ public sealed partial class EditorView
             if (!state.GenerateTicks) tick = 0;
             items.Add(Slider(id, s.TimeMs, duration, s.SourceOrder, Flags(s.OriginalLine), s.SpanCount, path, tick));
         }
-        if (playableExport is null)
+        if (exported is null)
             foreach (var t in map.Tracks)
                 if (sliders.TryGetValue(t.Id, out var s))
                     items.Add(Slider(t.Id, s.StartTimeMs, s.DurationMs, t.SourceOrder, Flags(t.OriginalLine), s.SpanCount, s.Path, s.TickDistance));
         foreach (var s in map.BananaShowers)
             items.Add(new() { Id = s.Id, Start = s.TimeMs, End = s.EndTimeMs, X = 256, Y = 192, Spinner = true, Order = s.SourceOrder, Flags = Flags(s.OriginalLine) });
-        osuCanvasObjects = items.OrderBy(i => i.Start).ThenBy(i => i.Order).ToArray();
+        if (offsets is not null)
+            foreach (var o in items)
+                if (o.Path.Count > 0 && offsets.TryGetValue(o.Id, out double x))
+                {
+                    double dx = x - o.X;
+                    o.Path = o.Path.Select(p => p with { X = p.X + dx }).ToArray();
+                    o.X = x;
+                }
+        var objects = items.OrderBy(i => i.Start).ThenBy(i => i.Order).ToArray();
         int number = 0, colour = -1;
         bool afterSpinner = false;
-        foreach (var o in osuCanvasObjects)
+        foreach (var o in objects)
         {
             if (!o.Spinner && (number == 0 || afterSpinner || (o.Flags & 4) != 0)) { number = 0; colour += 1 + ((o.Flags >> 4) & 7); }
             o.Number = o.Spinner ? 0 : ++number; o.NumberText = o.Number.ToString(CultureInfo.InvariantCulture);
             o.Colour = Math.Max(0, colour); afterSpinner = o.Spinner;
         }
-        ApplyOsuCanvasStacking();
-        osuCanvasMaximumEnds = new double[osuCanvasObjects.Length];
-        double maximum = double.NegativeInfinity;
-        for (int i = 0; i < osuCanvasObjects.Length; i++) osuCanvasMaximumEnds[i] = maximum = Math.Max(maximum, osuCanvasObjects[i].End);
+        ApplyOsuCanvasStacking(objects);
+        return objects;
 
         static int Flags(string? line) => line?.Split(',') is { Length: > 3 } p && int.TryParse(p[3], out int flags) ? flags : 0;
         static OsuCanvasObject Slider(Guid id, double start, double duration, int order, int flags, int spans, IReadOnlyList<SliderPathPoint> path, double tick)
@@ -134,7 +158,7 @@ public sealed partial class EditorView
         }
     }
 
-    private void ApplyOsuCanvasStacking()
+    private void ApplyOsuCanvasStacking(OsuCanvasObject[] objects)
     {
         double leniency = .7;
         foreach (var section in Document.OriginalSections)
@@ -142,14 +166,14 @@ public sealed partial class EditorView
                 foreach (var line in section.Lines)
                     if (line.Split(':', 2) is { Length: 2 } p && p[0].Trim() == "StackLeniency" && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) leniency = v;
         float threshold = (int)OsuCanvasPreempt * (float)leniency;
-        for (int i = osuCanvasObjects.Length - 1; i > 0; i--)
+        for (int i = objects.Length - 1; i > 0; i--)
         {
-            var current = osuCanvasObjects[i];
+            var current = objects[i];
             if (current.Spinner || current.Stack != 0) continue;
             bool sliderBranch = current.Path.Count > 0;
             for (int n = i - 1; n >= 0; n--)
             {
-                var previous = osuCanvasObjects[n];
+                var previous = objects[n];
                 if (previous.Spinner) continue;
                 if (sliderBranch ? current.Start - previous.Start > threshold : (int)current.Start - (int)previous.End > threshold) break;
                 var tail = OsuPathPosition(previous, previous.Spans % 2 == 0 ? 0 : 1);
@@ -162,7 +186,7 @@ public sealed partial class EditorView
                 {
                     int offset = current.Stack - previous.Stack + 1;
                     for (int j = n + 1; j <= i; j++)
-                        if (Distance(tail.X, tail.Y, osuCanvasObjects[j].X, osuCanvasObjects[j].Y) < 3) osuCanvasObjects[j].Stack -= offset;
+                        if (Distance(tail.X, tail.Y, objects[j].X, objects[j].Y) < 3) objects[j].Stack -= offset;
                     break;
                 }
                 if (Distance(previous.X, previous.Y, current.X, current.Y) < 3) { previous.Stack = current.Stack + 1; current = previous; }
@@ -226,6 +250,16 @@ public sealed partial class EditorView
                 if (Distance(point.X - shift, point.Y - shift, a.X + p * dx, a.GeometryY + p * dy) <= OsuCanvasRadius) return o.Id;
             }
         }
+        if (!ReferenceEquals(osuAuthoredObjects, osuCanvasObjects))
+            foreach (int index in osuCanvasVisible)
+            {
+                var o = osuAuthoredObjects[index];
+                if (o.Spinner || !CanSelectSlider(o.Id)) continue;
+                double shift = -o.Stack * OsuCanvasRadius / 10;
+                if (LazerPresentationTime < o.Start + 700 && Distance(point.X, point.Y, o.X + shift, o.Y + shift) <= OsuCanvasRadius) return o.Id;
+                if (o.Path.Count > 0 && LazerPresentationTime < o.End + 700
+                    && Distance(point.X, point.Y, o.Path[^1].X + shift, o.Path[^1].GeometryY + shift) <= OsuCanvasRadius) return o.Id;
+            }
         return null;
     }
 
@@ -253,6 +287,27 @@ public sealed partial class EditorView
             (float X, float Y) Point(double x, double y) => OsuCanvasScreen(x + shift, y + shift);
             var head = Point(o.X, o.Y);
             uint colour = OsuComboColour(o.Colour);
+            var original = osuAuthoredObjects[osuCanvasVisible[n]];
+            if (!ReferenceEquals(o, original) && o.Id == original.Id)
+            {
+                double originalShift = -original.Stack * OsuCanvasRadius / 10;
+                if (Distance(original.X + originalShift, original.Y + originalShift, o.X + shift, o.Y + shift) > .001)
+                {
+                    var at = OsuCanvasScreen(original.X + originalShift, original.Y + originalShift);
+                    DrawOsuCircle(c, at.X, at.Y, radius * 2, now >= o.Start ? 0xFFFFFF : colour, o.Number,
+                        o.Path.Count > 0 ? "sliderstartcircle" : "hitcircle", .30f * opacity * FadeAfter(o.Start, 700), o.NumberText);
+                }
+                if (original.Path.Count > 0 && o.Path.Count > 0)
+                {
+                    var a = original.Path[^1]; var b = o.Path[^1];
+                    if (Distance(a.X + originalShift, a.GeometryY + originalShift, b.X + shift, b.GeometryY + shift) > .001)
+                    {
+                        var at = OsuCanvasScreen(a.X + originalShift, a.GeometryY + originalShift);
+                        DrawOsuCircle(c, at.X, at.Y, radius * 2, now >= o.End ? 0xFFFFFF : colour,
+                            prefix: "sliderendcircle", opacity: .30f * opacity * FadeAfter(o.End, 700));
+                    }
+                }
+            }
             if (o.Path.Count > 0)
             {
                 float bodyOpacity = opacity * FadeAfter(o.End, 240);
@@ -356,7 +411,7 @@ public sealed partial class EditorView
         if (!movementAnalysis) return;
         EnsureDistanceLabelEvents();
         osuLinks.Clear();
-        var objects = placementMovementObjects ?? playableObjects;
+        var objects = placementMovementObjects ?? CanvasObjects;
         EnsureMovementStates(objects);
         var breaks = MovementBreakPeriods();
         var timing = SnapTiming();
@@ -364,7 +419,7 @@ public sealed partial class EditorView
         if (placementGhost is { } candidate && PlacementGhostPoint() is not null && osuDraftSlider is null)
         {
             var p = OsuInputPoint(mouseX, mouseY, useDistance: true, useObjects: true);
-            ghost = new() { Id = candidate.SourceId, Start = candidate.TimeMs, End = candidate.TimeMs, X = p.X, Y = p.Y };
+            ghost = new() { Id = candidate.SourceId, Start = candidate.TimeMs, End = candidate.TimeMs, X = CanvasRandomizer is { Active: true } ? candidate.X : p.X, Y = p.Y };
             int low = 0, high = osuCanvasObjects.Length;
             while (low < high) { int middle = low + (high - low) / 2; if (osuCanvasObjects[middle].Start <= ghost.Start) low = middle + 1; else high = middle; }
             int next = low < osuCanvasObjects.Length ? low : -1;
@@ -454,6 +509,13 @@ public sealed partial class EditorView
             var point = OsuInputPoint(mouseX, mouseY, useDistance: true, useObjects: true);
             var at = OsuCanvasScreen(point.X, point.Y);
             var style = OsuPlacementStyle(OsuPlacementTime);
+            if (CanvasRandomizer is { Active: true } && placementGhost is { } randomized && Math.Abs(randomized.X - point.X) > .5)
+            {
+                DrawOsuCircle(c, at.X, at.Y, (float)OsuCanvasRadius * OsuCanvasBounds.Width / 256, style.Colour, style.Number,
+                    prefix: tool == Tool.Slider ? "sliderstartcircle" : "hitcircle", opacity: .30f,
+                    label: style.Number.ToString(CultureInfo.InvariantCulture));
+                at = OsuCanvasScreen(randomized.X, point.Y);
+            }
             DrawOsuCircle(c, at.X, at.Y,
                 (float)OsuCanvasRadius * OsuCanvasBounds.Width / 256, style.Colour, style.Number,
                 prefix: tool == Tool.Slider ? "sliderstartcircle" : "hitcircle",

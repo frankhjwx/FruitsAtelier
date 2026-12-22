@@ -58,8 +58,8 @@ public sealed partial class EditorView
         {
             previewSource = conversion; cachedPreviewMod = previewMod;
             previewObjects = previewMod == 2
-                ? playableExport?.PlayableHardRockObjects ?? CatchPreviewMods.HardRock(Document, conversion!)
-                : playableObjects;
+                ? CanvasOutput?.PlayableHardRockObjects ?? CatchPreviewMods.HardRock(Document, conversion!)
+                : CanvasObjects;
             previewComboTimes = previewObjects.Where(item => item.Kind is CatchObjectKind.Fruit or CatchObjectKind.Droplet).Select(item => item.TimeMs).ToArray();
             previewMaximumCombo = previewComboTimes.Length;
             previewMaximumDroplets = previewObjects.Count(item => item.Kind == CatchObjectKind.TinyDroplet);

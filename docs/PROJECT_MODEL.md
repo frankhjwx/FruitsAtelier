@@ -59,6 +59,14 @@ inversion. These channels live in the difficulty document without an
 external image reference. The generated fruits remain ordinary playable
 parents. Editing retains the IDs of cells that remain in place.
 
+The optional [Beatmap Randomizer](EDITOR_UI.md#beatmap-randomizer) uses schema
+61 for a single difficulty and 62 for a multi-difficulty project.
+`MapDocument.BeatmapRandomizer` contains the distribution, strength, seed,
+slider policy, enable and hyperdash switches, and optional parent IDs. An absent
+setting is off. A null target list follows the entire difficulty. Stored IDs
+survive selection changes and undo. Random offsets and ghost positions are
+derived from the authoring data.
+
 Horizontal slider-event edits retain event times and the supported 10x SV ceiling.
 The remaining time to the next event therefore limits horizontal movement, including
 the last droplet's distance to the tail. A fractional head snap can change that

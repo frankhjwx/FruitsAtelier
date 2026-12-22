@@ -302,6 +302,9 @@ public sealed partial class EditorView
 
     private double? MovementLabelValue(ConvertedCatchObject from, ConvertedCatchObject to)
     {
+        if (CanvasRandomizer is { Active: true })
+            return !UsesSpeedDistanceSnap ? BaseDistanceRatio(from, to)
+                : to.TimeMs > from.TimeMs ? Math.Abs(to.X - from.X) / (to.TimeMs - from.TimeMs) : null;
         if (!UsesSpeedDistanceSnap && placementGhost is { } ghost && placementMovementObjects is not null)
         {
             if ((to.SourceId, to.EventIndex) == (ghost.SourceId, ghost.EventIndex)) return placementDistances.Previous;
@@ -355,7 +358,7 @@ public sealed partial class EditorView
     private void DrawMovementDistanceLabels(ICanvas c)
     {
         if (!movementAnalysis) return;
-        var objects = placementMovementObjects ?? playableObjects;
+        var objects = placementMovementObjects ?? CanvasObjects;
         EnsureMovementStates(objects, movementIncludeTinyDroplets);
         EnsureDistanceLabelLayout(c, objects);
         double endTime = PresentationViewStart + plot.Height / pixelsPerMs;

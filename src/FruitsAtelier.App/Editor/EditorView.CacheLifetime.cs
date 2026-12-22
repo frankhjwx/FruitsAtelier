@@ -63,7 +63,7 @@ public sealed partial class EditorView
         importedCurveSliders = []; importedCurveOrder = []; importedCurveVisible.Clear();
         importedCurveRangeReady = false;
         importedCurveRange.Rebuild([], []);
-        osuCanvasSource = null; osuCanvasObjects = []; osuCanvasMaximumEnds = []; osuCanvasVisible.Clear();
+        osuCanvasSource = null; osuCanvasObjects = osuAuthoredObjects = []; osuCanvasMaximumEnds = []; osuCanvasVisible.Clear();
         osuLinks.Clear(); osuLabelObstacles.Clear(); osuHeadMarkers.Clear();
         osuDistanceSource = null; osuDistanceReferences = [];
         osuObjectSnapSource = null; osuObjectSnapTargets = []; EndOsuDragSnap();
@@ -90,6 +90,8 @@ public sealed partial class EditorView
         bookmarkEditingTime = bookmarkColourTime = null; bookmarkError = ""; bookmarkPanelScroll = 0;
         bookmarkColourPaste = null;
         bookmarkCommittedMove = null; bookmarkPickerHueTime = null;
+        RetireBeatmapRandomizer();
+        beatmapCanvasSource = null; beatmapOriginals.Clear(); beatmapOriginalHypers = []; beatmapHypers = [];
         songDockSnapshot = randomDockSnapshot = patternDockSnapshot = null;
         liveSongSnapshot = liveRandomSnapshot = livePatternSnapshot = null;
         placementWriteCache = new(); placementSource = null; placementOrderSource = null; placementOrder = [];

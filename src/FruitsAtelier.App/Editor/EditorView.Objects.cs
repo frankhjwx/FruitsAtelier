@@ -56,6 +56,7 @@ public sealed partial class EditorView
     private ConvertedCatchObject? HitCatchObject(float x, float y, Guid? sourceId = null, bool includeLockedDroplets = false)
     {
         EnsureConversion();
+        RefreshBeatmapCanvas();
         if (IsLazerEditing) EnsureLazerCanvasVisuals();
         ConvertedCatchObject? closest = null;
         double distance = double.PositiveInfinity;
@@ -68,6 +69,9 @@ public sealed partial class EditorView
             if (!includeLockedDroplets && !CanSelectCatchObject(item)) continue;
             if (sourceId is { } id && item.SourceId != id) continue;
             var point = new MapPoint(item.TimeMs, item.X);
+            if (beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original)
+                && Math.Abs(x - Screen(new(original.TimeMs, original.X)).X) < Math.Abs(x - Screen(point).X))
+                point = new(original.TimeMs, original.X);
             double candidateDistance = PointerDistance(point, x, y);
             var p = Screen(point);
             float scale = CanvasObjectWidth / 512;
@@ -82,15 +86,15 @@ public sealed partial class EditorView
                 && item.TimeMs > previous.TimeMs && item.Kind == CatchObjectKind.Fruit
                 && Document.Tracks.Any(track => track.Id == item.SourceId && track.StreamSnapDivisor is not null);
             if (candidateDistance < distance || frontStreamFruit)
-            { closest = item; distance = candidateDistance; }
+            { closest = original ?? item; distance = candidateDistance; }
         }
         return closest;
     }
 
     // Conversion output is time-sorted; work scales with the visible time window.
-    private IEnumerable<ConvertedCatchObject> ObjectsInTimeRange(double start, double end)
+    private IEnumerable<ConvertedCatchObject> ObjectsInTimeRange(double start, double end, bool authored = false)
     {
-        var objects = playableObjects;
+        var objects = authored ? AuthoredObjects : CanvasObjects;
         int low = 0, high = objects.Count;
         while (low < high)
         {

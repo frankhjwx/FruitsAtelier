@@ -87,11 +87,11 @@ public sealed partial class EditorView
     private void RefreshSliderInspector()
     {
         var ids = ClipboardSelectedParentIds();
-        if (ReferenceEquals(inspectorSnapshot, convertedSnapshot) && ReferenceEquals(inspectorExport, playableExport)
+        if (ReferenceEquals(inspectorSnapshot, convertedSnapshot) && ReferenceEquals(inspectorExport, AuthoredExport)
             && inspectorSpeedMode == UsesSpeedDistanceSnap
             && inspectorTargets.Length == ids.Count && inspectorTargets.All(ids.Contains)) return;
         inspectorSpeedMode = UsesSpeedDistanceSnap;
-        inspectorSnapshot = convertedSnapshot; inspectorExport = playableExport; inspectorTargets = ids.ToArray(); inspectorTargetSet = ids;
+        inspectorSnapshot = convertedSnapshot; inspectorExport = AuthoredExport; inspectorTargets = ids.ToArray(); inspectorTargetSet = ids;
         var merge = ObjectStructureEditing.MergeSelection(Document, ids);
         mergeTargets = merge.Ids; mergeAllowsLinear = merge.AllowsLinear; mergeCurved = !mergeAllowsLinear; mergeError = "";
         inspectorMergeExpanded = false;
@@ -116,7 +116,7 @@ public sealed partial class EditorView
                 : min.ToString(format, System.Globalization.CultureInfo.InvariantCulture) + " – " + max.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
         }
         var starts = tracks.Select(t => t.Nodes[0].TimeMs).Concat(imported.Select(t => t.TimeMs)).ToArray();
-        var ends = tracks.Select(CurveMath.EndTimeMs).Concat(imported.Select(t => (playableExport is { } result && result.PlayableEndTimes.TryGetValue(t.Id, out var end) ? (double?)end : null)
+        var ends = tracks.Select(CurveMath.EndTimeMs).Concat(imported.Select(t => (AuthoredExport is { } result && result.PlayableEndTimes.TryGetValue(t.Id, out var end) ? (double?)end : null)
             ?? generated.FirstOrDefault(g => g.SourceId == t.Id)?.StartTimeMs + generated.FirstOrDefault(g => g.SourceId == t.Id)?.DurationMs ?? t.TimeMs)).ToArray();
         inspectorRows.Add(("inspector.selection", ids.Count.ToString()));
         inspectorRows.Add(("inspector.type", string.Join(" / ", tracks.Select(t => t.StreamSnapDivisor is null ? "FSlider" : t.Stack is null ? "Stream" : "Stack")
@@ -137,7 +137,7 @@ public sealed partial class EditorView
             .Distinct().ToArray();
         inspectorRows.Add(("inspector.dropletEffective", modes.Length == 0 ? "—"
             : L.Get(modes.Length == 1 ? modes[0] : "inspector.mixed")));
-        if (playableExport is { } exported)
+        if (AuthoredExport is { } exported)
         {
             var exportedTiming = new TimingMap.Lookup(exported.ReadBack);
             var sliders = exported.ReadBack.ImportedSliders.Where(s => s.SourceOrder >= 0 && s.SourceOrder < exported.ObjectSources.Count && ids.Contains(exported.ObjectSources[s.SourceOrder])).ToArray();
@@ -147,7 +147,7 @@ public sealed partial class EditorView
         var timing = renderedTiming ?? new TimingMap.Lookup(Document);
         var boundaries = Document.TimingPoints.Where(t => t.Uninherited).Select(t => t.TimeMs).Distinct().Order().ToArray();
         var previous = new Dictionary<Guid, ConvertedCatchObject>();
-        foreach (var item in playableObjects)
+        foreach (var item in AuthoredObjects)
         {
             if (!ids.Contains(item.SourceId) || item.Kind == CatchObjectKind.Banana) continue;
             if (previous.TryGetValue(item.SourceId, out var from))

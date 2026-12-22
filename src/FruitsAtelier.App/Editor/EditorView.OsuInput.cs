@@ -33,11 +33,11 @@ public sealed partial class EditorView
     private void EnsureOsuDistanceReferences()
     {
         EnsureOsuCanvasObjects();
-        if (ReferenceEquals(osuDistanceSource, osuCanvasObjects)) return;
+        if (ReferenceEquals(osuDistanceSource, osuAuthoredObjects)) return;
         var timing = SnapTiming();
         var imported = Document.ImportedSliders.ToDictionary(s => s.Id);
         var generated = conversion?.Sliders.ToDictionary(s => s.SourceId);
-        osuDistanceReferences = osuCanvasObjects.Where(o => !o.Spinner).Select(o =>
+        osuDistanceReferences = osuAuthoredObjects.Where(o => !o.Spinner).Select(o =>
         {
             var state = timing.At(o.Start);
             double x = o.X, y = o.Y;
@@ -51,7 +51,7 @@ public sealed partial class EditorView
             o.DistanceVelocity = 100 * Document.EffectiveSliderMultiplier * sv / state.BeatLengthMs;
             return (Time: o.End, X: x, Y: y, BeatLength: state.BeatLengthMs, Sv: sv);
         }).OrderBy(o => o.Time).ToArray();
-        osuDistanceSource = osuCanvasObjects;
+        osuDistanceSource = osuAuthoredObjects;
     }
 
     private bool IsReadOnlySlider(Guid id) => IsOsuCanvas
@@ -190,13 +190,13 @@ public sealed partial class EditorView
         if (notesLocked && tool != Tool.Select) { StatusMessage = L.Get("assist.locked"); return true; }
         if (tool == Tool.Fruit)
         {
-            var fruit = new Fruit { TimeMs = OsuPlacementTime, X = point.X, Y = point.Y };
+            var fruit = new Fruit { Id = placementId, TimeMs = OsuPlacementTime, X = point.X, Y = point.Y };
             if (Edit(L.Get("editor.command.addFruit"), () =>
             {
                 RemovePlacementConflicts(Document, fruit.TimeMs);
                 Document.Fruits.Add(fruit); ApplyPlacementFlags(fruit.Id);
                 Document.DurationMs = Math.Max(Document.DurationMs, fruit.TimeMs);
-            })) SelectObjects([fruit.Id], fruit.Id);
+            })) { placementId = Guid.NewGuid(); SelectObjects([fruit.Id], fruit.Id); }
             return true;
         }
         if (tool == Tool.Banana)
@@ -400,7 +400,8 @@ public sealed partial class EditorView
         {
             OsuPointerMove(x, y); EnsureOsuCanvasObjects();
             double now = playhead;
-            var ids = osuCanvasObjects.Where(o => OsuMarqueeContains(o, now)).Select(o => o.Id);
+            var ids = osuCanvasObjects.Where((o, i) => OsuMarqueeContains(o, now)
+                || !ReferenceEquals(osuAuthoredObjects, osuCanvasObjects) && OsuMarqueeContains(osuAuthoredObjects[i], now)).Select(o => o.Id);
             if (osuMarqueeAdditive) ids = ids.Concat(objectSelection);
             SelectObjects(ids.ToArray()); osuMarquee = false; drag = DragKind.None; return true;
         }

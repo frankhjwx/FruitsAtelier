@@ -171,6 +171,8 @@ public sealed partial class EditorView
             else if (objectSelection.Any(id => !CanSelectCollaborationObject(id))) SelectObjects(objectSelection, selection);
         }
         PumpRandomDock();
+        PumpBeatmapRandomizer();
+        RefreshBeatmapCanvas();
         AdvanceBoxScroll();
         UpdatePlacementHyperdash();
         if (drag == DragKind.Marquee && dragMoved) MoveBox(mouseX, mouseY);
@@ -619,6 +621,12 @@ public sealed partial class EditorView
                 && SelectedTrack is { } draftSlider && legacyDraft is { Count: > 0 }
                 && draftSlider.Nodes[^1].TimeMs > legacyDraft[^1].Point.TimeMs
                 && Math.Abs(item.TimeMs - draftSlider.Nodes[^1].TimeMs) < 1;
+            if (beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original))
+            {
+                var at = Screen(new(original.TimeMs, original.X));
+                DrawCatchObject(c, original, at.X, at.Y, CanvasObjectWidth, opacity * .30f, hyperStarts: beatmapOriginalHypers,
+                    animated: IsLazerEditing, presentationTime: LazerPresentationTime, approachRate: Document.ApproachRate);
+            }
             DrawCatchObject(c, item, p.X, p.Y, CanvasObjectWidth, opacity * (previewTail ? .6f : 1), hyperStarts: placementHyperdash,
                 animated: IsLazerEditing, presentationTime: LazerPresentationTime, approachRate: Document.ApproachRate);
             if (IsObjectSelected(item.SourceId))
@@ -923,6 +931,7 @@ public sealed partial class EditorView
             if (SelectedStreamsOnly) Item(L.Get("stream.convertBack"), ConvertStreamsBack, ClipboardInteractionReady && !notesLocked);
             Item(L.Get("sliderBatch.menu"), ConvertAllSliders, Document.ImportedSliders.Count > 0 && !SliderConversionBusy);
             Item(L.Get("randomize.title"), ShowRandomDock, ClipboardInteractionReady);
+            Item(L.Get("beatmapRandomizer.title"), ShowBeatmapRandomizer, ClipboardInteractionReady);
             Item(L.Get("slider.clearInternalNodes"), ClearSliderNodes, CanClearSliderNodes);
             Item(L.Get("aimod.title"), ShowAimod, ClipboardInteractionReady);
             Item(L.Get("mv.title"), ShowMapsetVerifier, ClipboardInteractionReady);

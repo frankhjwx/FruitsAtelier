@@ -191,7 +191,7 @@ public sealed partial class EditorView
         if (BeginDockPointer(x, y, button)) return;
         if (AimodPointer(x, y, button, shift, ctrl)) return;
         if (BookmarkPanelPointer(x, y, button)) return;
-        if (RandomDockPointer(x, y, button)) return;
+        if (BeatmapDockPointer(x, y, button) || RandomDockPointer(x, y, button)) return;
         if (DockContentInputAvailable && PanelVisible(DockPanel.SliderInspector) && menu < 0 && contextItems.Count == 0 && inspectorBounds.Contains(x, y))
         {
             if (button == 0) for (int i = hits.Count - 1; i >= 0; i--)
@@ -600,6 +600,7 @@ public sealed partial class EditorView
         if (dsBaseDragging) { UpdateDistanceBase(x); return; }
         if (HitsoundCopierVisible) { mouseX = x; mouseY = y; return; }
         if (dockHorizontalDrag is not null) { MoveDockHorizontal(x); return; }
+        if (beatmapDragging) { MoveBeatmapStrength(x); return; }
         if (randomDragging) { MoveRandomStrength(x); return; }
         if (SongSetupVisible || SongDockEditing && songDrag >= 0) { mouseX = x; mouseY = y; MoveSongSetup(x, y, shift); return; }
         if (dsSliderDrag >= 0) { UpdateDistanceSnapSlider(x, shift); return; }
@@ -798,6 +799,7 @@ public sealed partial class EditorView
         if (textSelecting && button == 0) { mouseY = y; MoveInputSelection(x); textSelecting = false; return; }
         if (HitsoundCopierVisible) return;
         if (dockHorizontalDrag is not null && button == 0) { MoveDockHorizontal(x); dockHorizontalDrag = null; return; }
+        if (beatmapDragging && button == 0) { MoveBeatmapStrength(x); beatmapDragging = false; return; }
         if (randomDragging && button == 0) { MoveRandomStrength(x); randomDragging = false; return; }
         if (SongSetupVisible || songDrag >= 0) { if (button == 0) { MoveSongSetup(x, y, shiftHeld); songDrag = -1; } return; }
         if (distanceDragging && button == 0) { UpdateDistanceSlider(x, shiftHeld); distanceDragging = false; return; }
@@ -1234,6 +1236,8 @@ public sealed partial class EditorView
         if (WheelDockHorizontal(x, y, delta, shift)) return;
         if (DockContentInputAvailable && CollaborationPanelVisible && collaborationBounds.Contains(x, y))
         { collaborationPanelScroll = Math.Clamp(collaborationPanelScroll - delta / 120 * 48, 0, Math.Max(0, collaborationContentHeight - collaborationBounds.Height)); return; }
+        if (BeatmapDockEditing && beatmapBounds.Contains(x, y))
+        { beatmapScroll = Math.Clamp(beatmapScroll - delta / 120 * 48, 0, Math.Max(0, BeatmapContentHeight - BeatmapViewportHeight)); return; }
         if (RandomDockEditing && randomBounds.Contains(x, y))
         { randomScroll = Math.Clamp(randomScroll - delta / 120 * 48, 0, Math.Max(0, RandomContentHeight - randomBounds.Height)); return; }
         if (DockContentInputAvailable && PanelVisible(DockPanel.SliderInspector) && inspectorBounds.Contains(x, y))
@@ -1642,6 +1646,12 @@ public sealed partial class EditorView
         { BookmarkKey(virtualKey, ctrl, shift); return; }
         if (BookmarkPanelAvailable && bookmarkColourTime is not null && virtualKey == 27)
         { bookmarkColourTime = null; bookmarkError = ""; return; }
+        if (BeatmapSeedFocused && !(ctrl && virtualKey == 'S'))
+        {
+            if (virtualKey == 27) { ResetBeatmapDraft(); return; }
+            if (virtualKey == 13) { beatmapSeedFocused = false; return; }
+            InputKey(BeatmapSeedInput, ref beatmapSeed, virtualKey, ctrl, shift, 16, RequestPasteField); return;
+        }
         if (RandomDockFocused && !(ctrl && virtualKey == 'S'))
         {
             if (virtualKey == 27) { randomField = -1; return; }
@@ -1924,6 +1934,7 @@ public sealed partial class EditorView
         if (NotesFocused && !char.IsControl(value)) { InsertNotes(value.ToString()); return; }
         if (MediaOffsetFocused && !char.IsControl(value)) { MediaOffsetText(value.ToString()); return; }
         if (BookmarkPanelFocused && !char.IsControl(value)) { BookmarkText(value.ToString()); return; }
+        if (BeatmapSeedFocused && !char.IsControl(value)) { BeatmapSeedText(value.ToString()); return; }
         if (RandomDockFocused && !char.IsControl(value)) { RandomDockText(value.ToString()); return; }
         if (SongDockFocused && !char.IsControl(value)) { PasteSongSetupText(value.ToString(), SongSetupInputSession); return; }
         if (PatternDockEditing && patternDockKind == 2 && bananaEditField >= 0) { BananaEditText(value.ToString()); return; }
@@ -2001,7 +2012,7 @@ public sealed partial class EditorView
         textSelecting = false;
         movementPanelPointer = false;
         songDrag = -1;
-        randomDragging = false; dockHorizontalDrag = null;
+        beatmapDragging = randomDragging = false; dockHorizontalDrag = null;
         if (hitsoundingHeadDrag) hitsoundingHeadRatio = hitsoundingHeadBefore;
         hitsoundingPanning = false;
         hitsoundingNoteGesture = HitsoundingNoteGesture.None;

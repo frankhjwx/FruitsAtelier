@@ -1,6 +1,7 @@
 using FruitsAtelier.Core;
 try
 {
+if (args.Contains("--beatmap-randomizer-check")) { BeatmapRandomizerTests.Run(); Console.WriteLine("PASS Beatmap Randomizer"); return 0; }
 if (args.Contains("--slider-bpm-check")) { SliderBpmTests.Run(); Console.WriteLine("PASS independent slider BPM multipliers"); return 0; }
 if (args.Contains("--autoplay-check")) { AutoPreviewPerformanceTests.Run(); return 0; }
 if (args.Contains("--autoplay-performance")) { AutoPreviewPerformanceTests.Run(); AutoPreviewPerformanceTests.Benchmark(); return 0; }
@@ -73,6 +74,7 @@ var tests = new (string Name, Action Run)[]
     ("Slider droplet overrides preserve defaults, caches, persistence and NM/HR export", SliderDropletModeTests.Run),
     ("Map derandomization exports HR tiny droplets on authored paths", DropletDerandomizationTests.Run),
     ("Droplet FX preserves deterministic targets, manual edits, history, persistence and export", DropletRandomizationTests.Run),
+    ("Beatmap Randomizer keeps source edits and applies deterministic gameplay positions", BeatmapRandomizerTests.Run),
     ("Binary recovery history preserves bytes, rejects corruption and retains audio", HistoryCompressionTests.Run),
     ("Save context rebasing avoids unchanged history work and preserves undo and redo", ContextRebaseTests.History),
     ("Fractional repeats share fixed targets during partial tiny compensation", PartialCompensationTests.FractionalRepeats),

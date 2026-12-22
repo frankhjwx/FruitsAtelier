@@ -194,7 +194,7 @@ public static class SliderRepresentationEditing
                 }
                 if (!settled) return new(false, [L.Get("core.conversion.iterationLimit")]);
             }
-            var expected = OsuBeatmapWriter.Serialize(candidate, compensateTinyDroplets, cache);
+            var expected = OsuBeatmapWriter.SerializeAuthored(candidate, compensateTinyDroplets, cache);
             var materialized = expected.ReadBack.ImportedSliders.ToDictionary(s => s.Id);
             candidate.Tracks.RemoveAll(t => sourceIds.Contains(t.Id));
             foreach (var source in sources)
@@ -215,7 +215,7 @@ public static class SliderRepresentationEditing
                 candidate.ImportedSliders.Add(slider);
             }
             if (sources.Any(s => s.SliderVelocityMultiplier is null)) CopyEmittedTiming(candidate, expected);
-            var actual = OsuBeatmapWriter.Serialize(candidate, compensateTinyDroplets, cache);
+            var actual = OsuBeatmapWriter.SerializeAuthored(candidate, compensateTinyDroplets, cache);
             CheckEquivalent(expected.PlayableObjects, actual.PlayableObjects);
             CheckEquivalent(expected.PlayableHardRockObjects, actual.PlayableHardRockObjects);
             if (!expected.ObjectSequenceMatches || !actual.ObjectSequenceMatches)
@@ -223,7 +223,7 @@ public static class SliderRepresentationEditing
             document.ImportedSliders.Clear(); document.ImportedSliders.AddRange(candidate.ImportedSliders);
             if (sources.Any(s => s.SliderVelocityMultiplier is null))
             { document.TimingPoints.Clear(); document.TimingPoints.AddRange(candidate.TimingPoints); }
-            return new(true, []) { ValidatedOutput = actual };
+            return new(true, []) { ValidatedOutput = document.BeatmapRandomizer is { Active: true } ? null : actual };
 
             double StoredVelocity(double velocity)
             {
@@ -248,7 +248,7 @@ public static class SliderRepresentationEditing
             var candidate = document.DeepClone();
             var batch = SliderImportEditing.ConvertFollowingMap(candidate, [id]);
             if (batch.Tracks.Count == 0) return new(false, batch.Failures.Select(f => f.Reason).ToArray());
-            _ = OsuBeatmapWriter.Serialize(candidate);
+            _ = OsuBeatmapWriter.SerializeAuthored(candidate);
             document.ImportedSliders.RemoveAll(s => s.Id == id);
             document.Tracks.Add(batch.Tracks[0]);
             return new(true, []);
@@ -264,7 +264,7 @@ public static class SliderRepresentationEditing
             var track = document.Tracks.FirstOrDefault(t => t.Id == id);
             if (track is null || track.StreamSnapDivisor is not null)
                 throw new ArgumentException(L.Get("core.importEditing.notFound"), nameof(id));
-            var before = OsuBeatmapWriter.Serialize(document, compensateTinyDroplets);
+            var before = OsuBeatmapWriter.SerializeAuthored(document, compensateTinyDroplets);
             var candidate = document.DeepClone();
             var slider = before.ReadBack.ImportedSliders.Single(s => s.Id == id).DeepClone();
             slider.BpmMultiplier = track.BpmMultiplier;
@@ -278,7 +278,7 @@ public static class SliderRepresentationEditing
             candidate.ImportedSliders.Add(slider);
             // Compatibility objects without independent SV still depend on emitted timing.
             if (candidate.ImportedSliders.Any(s => s.SliderVelocityMultiplier is null)) CopyEmittedTiming(candidate, before);
-            var after = OsuBeatmapWriter.Serialize(candidate, compensateTinyDroplets);
+            var after = OsuBeatmapWriter.SerializeAuthored(candidate, compensateTinyDroplets);
             CheckEquivalent(before.PlayableObjects, after.PlayableObjects);
             CheckEquivalent(before.PlayableHardRockObjects, after.PlayableHardRockObjects);
             if (!before.ObjectSequenceMatches || !after.ObjectSequenceMatches)

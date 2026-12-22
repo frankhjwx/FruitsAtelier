@@ -133,12 +133,12 @@ public static class SliderImportEditing
         foreach (var track in fitted.Tracks) track.DropletMode = sources.Single(s => s.Id == track.Id).DropletMode ?? SliderDropletMode.FollowMap;
         tracks.AddRange(fitted.Tracks);
         cancellation.ThrowIfCancellationRequested();
-        var output = OsuBeatmapWriter.Serialize(candidate);
+        var output = OsuBeatmapWriter.SerializeAuthored(candidate);
         if (!output.ObjectSequenceMatches) throw new InvalidOperationException(L.Get("core.importEditing.preservePositionsFailed"));
         var failures = fitted.Failures.ToList();
         if (document.SliderImportState == SliderImportState.Compensated)
         {
-            var original = OsuBeatmapWriter.Serialize(document);
+            var original = OsuBeatmapWriter.SerializeAuthored(document);
             var beforeNm = original.PlayableObjects.GroupBy(o => o.SourceId).ToDictionary(g => g.Key, g => g.ToArray());
             var beforeHr = original.PlayableHardRockObjects.GroupBy(o => o.SourceId).ToDictionary(g => g.Key, g => g.ToArray());
             var cache = new OsuWriteCache();
@@ -164,7 +164,7 @@ public static class SliderImportEditing
                 var remaining = tracks.Select(t => t.Id).ToHashSet();
                 candidate.ImportedSliders.RemoveAll(s => remaining.Contains(s.Id));
                 candidate.Tracks.AddRange(tracks);
-                output = OsuBeatmapWriter.Serialize(candidate, cache: cache);
+                output = OsuBeatmapWriter.SerializeAuthored(candidate, cache: cache);
             }
         }
         cancellation.ThrowIfCancellationRequested();

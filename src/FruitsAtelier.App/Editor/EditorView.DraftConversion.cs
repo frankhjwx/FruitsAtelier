@@ -12,7 +12,7 @@ public sealed partial class EditorView
     private CatchConversionCache draftConversionCache = new();
     private bool deferredConversion, deferredTestplay;
     public bool ConversionRefreshing => deferredConversion;
-    public bool ConversionNeedsRedraw => LegacyDropletRefreshBusy || LegacyDropletRefreshNeedsRedraw || (BananaEditVisible || PatternDockEditing && patternDockKind == 2) && bananaEditJob is { IsCompleted: true } || deferredConversion || deferredConversionTask is { IsCompleted: true };
+    public bool ConversionNeedsRedraw => beatmapJob is { IsCompleted: true } || LegacyDropletRefreshBusy || LegacyDropletRefreshNeedsRedraw || (BananaEditVisible || PatternDockEditing && patternDockKind == 2) && bananaEditJob is { IsCompleted: true } || deferredConversion || deferredConversionTask is { IsCompleted: true };
     private Task<DeferredConversion>? deferredConversionTask;
     private sealed record DeferredConversion(MapDocument Snapshot, EditorHistory Owner, bool Compensation,
         string Language, OsuWriteCache Cache, CatchConversionResult Conversion, OsuWriteResult? Export);
@@ -68,7 +68,9 @@ public sealed partial class EditorView
             Diagnostics = local.Diagnostics, Success = local.Success,
             MaxTickError = local.MaxTickError, MaxTinyError = local.MaxTinyError
         };
-        playableObjects = MergeDraftObjects(draftBaseObjects, local.Objects);
+        playableObjects = Document.BeatmapRandomizer is { Active: true } settings
+            ? BeatmapRandomizer.Preview(Document, settings, conversion.Objects)
+            : MergeDraftObjects(draftBaseObjects, local.Objects);
         if (first) RefreshConversionPresentation();
         UpdatePlacementMovement(playableObjects);
         hyperdashObjects = placementHyperdash;

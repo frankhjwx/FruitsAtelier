@@ -99,6 +99,35 @@ internal static class CanvasFeedbackRenderCheck
                 if (!editor.MovementAnalysisEnabled || !editor.Document.ContentEquals(dense))
                     throw new InvalidOperationException("Native analysis overlay lost its state or modified the map.");
 
+                var randomized = new MapDocument
+                {
+                    DurationMs = 10000,
+                    BeatmapRandomizer = new() { Enabled = true, Strength = 72,
+                        Distribution = RandomizerDistribution.Binary, PreserveHyperdashes = false }
+                };
+                foreach (var x in new[] { 144, 338, 186, 298, 158, 332 })
+                {
+                    int i = randomized.Fruits.Count;
+                    randomized.Fruits.Add(new() { Id = new Guid(i + 1, 0, 0, new byte[8]), X = x, Y = 100 + i * 45, TimeMs = 1000 + i * 200 });
+                }
+                editor.LoadDocument(randomized);
+                if (Environment.GetCommandLineArgs().Contains("--osu-configured-skin"))
+                {
+                    var configured = LibrarySettings.Load();
+                    editor.LibrarySettings.Workspace = Path.Combine(folder, "skin-workspace");
+                    editor.LibrarySettings.SelectedSkin = configured.SelectedSkin;
+                    editor.LibrarySettings.DefaultSkin = configured.DefaultSkin;
+                    editor.InitializeSkin();
+                }
+                editor.UpdateTransport(925, 10000, true, false, false, null, null);
+                editor.ShowBeatmapRandomizer();
+                if (!editor.IsOsuCanvas) editor.ToggleOsuCanvas();
+                Paint("randomizer-legacy");
+                editor.ToggleOsuCanvas();
+                Paint("randomizer-catch");
+                if (!editor.Document.ContentEquals(randomized))
+                    throw new InvalidOperationException("Viewing randomized positions modified the map.");
+
                 void Paint(string? name = null)
                 {
                     var watch = System.Diagnostics.Stopwatch.StartNew();

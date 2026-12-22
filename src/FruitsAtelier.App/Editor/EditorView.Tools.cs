@@ -163,7 +163,7 @@ public sealed partial class EditorView
     private int gridSize { get => EditingPreferences.GridLevel; set { EditingPreferences.GridLevel = value; SaveMapEditingPreferences(); } }
     private double SnapX(double x) => EffectiveGridSnap ? Math.Round(x / gridSize, MidpointRounding.AwayFromZero) * gridSize : x;
 
-    private readonly Guid placementId = Guid.NewGuid();
+    private Guid placementId = Guid.NewGuid();
     private OsuWriteCache placementWriteCache = new();
     private CatchConversionResult? placementSource;
     private MapPoint? cachedPlacementPoint;
@@ -188,7 +188,7 @@ public sealed partial class EditorView
         {
             cachedPlacementPoint = null; placementGhost = null; placementMovementObjects = null; placementDistances = (null, null);
             placementDraftTrack = null; placementDraftEvents = [];
-            placementHyperdash = hyperdashObjects;
+            placementHyperdash = beatmapHypers;
             return;
         }
         if (ReferenceEquals(placementSource, conversion) && point == cachedPlacementPoint
@@ -197,7 +197,7 @@ public sealed partial class EditorView
         placementSource = conversion; cachedPlacementPoint = point;
         cachedPlacementTool = tool; cachedPlacementStraight = StraightPointPlacement;
         cachedPreserveSameTimeObjects = LibrarySettings.PreserveSameTimeObjects;
-        placementGhost = null; placementMovementObjects = null; placementHyperdash = hyperdashObjects;
+        placementGhost = null; placementMovementObjects = null; placementHyperdash = beatmapHypers;
         placementDraftTrack = null; placementDraftEvents = [];
         placementDistances = (null, null);
         if (DraftIncludesEndpoint)
@@ -219,6 +219,7 @@ public sealed partial class EditorView
             RandomizeDropletStrength = Document.RandomizeDropletStrength, RandomizeDropletSeed = Document.RandomizeDropletSeed
         };
         bool localDraft = tool == Tool.Slider && draftTrack != Guid.Empty;
+        candidate.BeatmapRandomizer = CanvasRandomizer;
         if (!localDraft)
         {
             candidate.Fruits.AddRange(Document.Fruits);
@@ -256,7 +257,9 @@ public sealed partial class EditorView
                 placementDraftEvents = preview.Objects.Where(o => o.SourceId == draftTrack && o.TimeMs > committedEnd).ToArray();
             }
             var merged = MergeDraftObjects(draftBaseObjects, preview.Objects);
-            placementGhost = preview.Objects.LastOrDefault(o => o.SourceId == source && o.Kind == CatchObjectKind.Fruit);
+            if (CanvasRandomizer is { Active: true } settings)
+                merged = BeatmapRandomizer.Preview(Document, settings, MergeDraftObjects(draftBaseConversion!.Objects, preview.Objects));
+            placementGhost = merged.LastOrDefault(o => o.SourceId == source && o.Kind == CatchObjectKind.Fruit);
             if (placementGhost is { } target) UpdatePlacementDistances(target, merged);
             placementMovementObjects = merged;
             UpdatePlacementMovement(merged);
@@ -298,11 +301,11 @@ public sealed partial class EditorView
             {
                 EnsureOsuCanvasObjects();
                 double time = OsuBeatmapWriter.QuantizeTime(OsuPlacementTime);
-                int low = 0, high = osuCanvasObjects.Length;
-                while (low < high) { int middle = low + (high - low) / 2; if (osuCanvasObjects[middle].Start < time) low = middle + 1; else high = middle; }
-                for (int i = low; i < osuCanvasObjects.Length && osuCanvasObjects[i].Start == time; i++)
-                    if (!osuCanvasObjects[i].Spinner && osuCanvasObjects[i].Path.Count == 0
-                        && osuCanvasObjects[i].X == position.X && osuCanvasObjects[i].Y == position.Y) return null;
+                int low = 0, high = osuAuthoredObjects.Length;
+                while (low < high) { int middle = low + (high - low) / 2; if (osuAuthoredObjects[middle].Start < time) low = middle + 1; else high = middle; }
+                for (int i = low; i < osuAuthoredObjects.Length && osuAuthoredObjects[i].Start == time; i++)
+                    if (!osuAuthoredObjects[i].Spinner && osuAuthoredObjects[i].Path.Count == 0
+                        && osuAuthoredObjects[i].X == position.X && osuAuthoredObjects[i].Y == position.Y) return null;
             }
             return new(OsuPlacementTime, position.X);
         }
@@ -314,7 +317,7 @@ public sealed partial class EditorView
         var point = tool == Tool.Slider && !LegacyMode
             ? draftTrack == Guid.Empty ? PenStartPoint(mouseX, mouseY) : MapAt(mouseX, mouseY, true, clampX: false)
             : PlacementPoint(mouseX, mouseY);
-        if (tool == Tool.Fruit && ObjectsInTimeRange(point.TimeMs - 1, point.TimeMs + 1)
+        if (tool == Tool.Fruit && ObjectsInTimeRange(point.TimeMs - 1, point.TimeMs + 1, authored: true)
             .Any(item => item.Kind == CatchObjectKind.Fruit && Math.Abs(item.X - point.X) < .01)) return null;
         return point;
     }
@@ -347,6 +350,11 @@ public sealed partial class EditorView
         float diameter = CatchSize.FruitDiameter(Document.CircleSize) * CanvasObjectWidth / 512;
         bool hyper = placementGhost is { } ghost && placementHyperdash.Contains((ghost.SourceId, ghost.EventIndex));
         uint? glow = hyper ? HyperDashFruitColour : null;
+        if (CanvasRandomizer is { Active: true } && placementGhost is { } randomized && Math.Abs(randomized.X - point.X) > .5)
+        {
+            DrawCatchObject(c, randomized, p.X, p.Y, CanvasObjectWidth, .30f, hyperStarts: beatmapOriginalHypers);
+            p = Screen(new(point.TimeMs, randomized.X));
+        }
         if (skin is null || !skin.Draw(c, CatchSkinObject.Fruit, 0, p.X, p.Y, diameter, opacity: .6f, hyperColour: glow))
         {
             if (glow is uint colour) c.Circle(p.X, p.Y, diameter * .6f, colour, opacity: .42f);
@@ -378,20 +386,20 @@ public sealed partial class EditorView
     {
         if (!FruitPlacementContains(x, y)) return;
         var point = PlacementPoint(x, y);
-        var fruit = new Fruit { TimeMs = point.TimeMs, X = point.X };
+        var fruit = new Fruit { Id = placementId, TimeMs = point.TimeMs, X = point.X };
         if (Edit(L.Get("editor.command.addFruit"), () =>
         {
             RemovePlacementConflicts(Document, fruit.TimeMs);
             Document.Fruits.Add(fruit);
             ApplyPlacementFlags(fruit.Id);
             Document.DurationMs = Math.Max(Document.DurationMs, fruit.TimeMs);
-        })) { Select(fruit.Id); nextFruitNewCombo = false; }
+        })) { placementId = Guid.NewGuid(); Select(fruit.Id); nextFruitNewCombo = false; }
     }
 
     private bool TryPreviewFruitPlacement(MapPoint point)
     {
         bool replace = tool == Tool.Fruit && !IsOsuCanvas && !LibrarySettings.PreserveSameTimeObjects;
-        if (playableExport is null
+        if (AuthoredExport is not { } baseline
             || Document.Tracks.Any(t => t.StreamSnapDivisor is null && t.RandomizesDroplets(Document)
                 && t.Nodes.Count > 0 && t.Nodes[0].TimeMs >= point.TimeMs - 2)
             || Document.Tracks.Any(t => t.Nodes.Count > 0 && Math.Abs(t.Nodes[0].TimeMs - point.TimeMs) <= 2)
@@ -404,12 +412,12 @@ public sealed partial class EditorView
         double time = OsuBeatmapWriter.QuantizeTime(point.TimeMs);
         double x = Math.Round(point.X, MidpointRounding.AwayFromZero);
         placementGhost = new(placementId, 0, CatchObjectKind.Fruit, time, x, x, x, 0, true);
-        if (!ReferenceEquals(placementOrderSource, playableExport))
+        if (!ReferenceEquals(placementOrderSource, baseline))
         {
             // Grouped banana events retain the authoring parent ID while read-back contains separate segments.
-            var starts = playableExport.ReadBack.ImportedSliders.Select(s => (s.SourceOrder, s.TimeMs))
-                .Concat(playableExport.ReadBack.BananaShowers.Select(s => (s.SourceOrder, s.TimeMs)))
-                .GroupBy(s => playableExport.ObjectSources[s.SourceOrder])
+            var starts = baseline.ReadBack.ImportedSliders.Select(s => (s.SourceOrder, s.TimeMs))
+                .Concat(baseline.ReadBack.BananaShowers.Select(s => (s.SourceOrder, s.TimeMs)))
+                .GroupBy(s => baseline.ObjectSources[s.SourceOrder])
                 .ToDictionary(g => g.Key, g => g.Select(s => s.TimeMs).Order().ToArray());
             double ParentTime(ConvertedCatchObject item)
             {
@@ -418,9 +426,9 @@ public sealed partial class EditorView
                 int index = Array.BinarySearch(times, item.TimeMs);
                 return times[index >= 0 ? index : Math.Max(0, ~index - 1)];
             }
-            placementOrder = playableObjects.Select(o => (Object: o, ParentTime: ParentTime(o)))
+            placementOrder = baseline.PlayableObjects.Select(o => (Object: o, ParentTime: ParentTime(o)))
                 .OrderBy(o => o.Object.TimeMs).ThenBy(o => o.ParentTime).ToArray();
-            placementOrderSource = playableExport;
+            placementOrderSource = baseline;
         }
         var merged = new List<ConvertedCatchObject>(placementOrder.Length + 1);
         bool inserted = false;
@@ -434,8 +442,10 @@ public sealed partial class EditorView
             merged.Add(item);
         }
         if (!inserted) merged.Add(placementGhost);
-        placementMovementObjects = merged;
-        UpdatePlacementMovement(merged);
+        placementMovementObjects = CanvasRandomizer is { Active: true } settings
+            ? BeatmapRandomizer.Preview(Document, settings, merged) : merged;
+        placementGhost = placementMovementObjects.First(o => o.SourceId == placementId);
+        UpdatePlacementMovement(placementMovementObjects);
         return true;
     }
 

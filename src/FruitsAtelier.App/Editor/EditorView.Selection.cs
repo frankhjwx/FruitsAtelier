@@ -186,8 +186,9 @@ public sealed partial class EditorView
             {
                 if (!CanSelectCatchObject(item)) continue;
                 var point = Screen(new(item.TimeMs, item.X));
-                if (point.X >= selectionBox.X && point.X <= selectionBox.Right
-                    && point.Y >= selectionBox.Y && point.Y <= selectionBox.Bottom) ids.Add(item.SourceId);
+                if (selectionBox.Contains(point.X, point.Y)
+                    || beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original)
+                    && selectionBox.Contains(Screen(new(original.TimeMs, original.X)).X, point.Y)) ids.Add(item.SourceId);
             }
             SelectObjects(ids);
         }

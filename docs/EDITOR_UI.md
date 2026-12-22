@@ -899,6 +899,43 @@ the editor restores these values. They do not change map content or undo history
 Shift/Alt temporary snap overrides are not saved. Difficulties without saved
 preferences start with all three switches off and Grid Level Tiny (4 px).
 
+## Beatmap Randomizer
+
+Open **Beatmap Randomizer** from **Edit** or **Layout**. Each difficulty starts
+with randomization off. Enable it to preview horizontal offsets on the editing
+canvas. **Apply** saves the settings as one undoable change. **Cancel** restores
+the applied settings. Switching away from the tab discards the preview.
+Turning the effect off keeps its settings for later.
+
+**Whole difficulty** includes future objects. **Use selection** captures the
+selected parents, including complete sliders and Stream/Stack patterns. Select
+another group and click the selection count to replace it. Bananas keep their
+original positions.
+
+**Strength** ranges from 0 to 100 playfield pixels and defaults to 20. It sets
+the standard deviation before rounding and constraints. **Gaussian** favours
+small shifts, **Uniform** spreads them evenly across a fixed interval,
+**Laplace** combines a sharper peak with longer tails, and **Binary (±)** shifts
+left or right by the chosen strength. Enter a signed 32-bit **Seed** or click
+**Reroll**. Reusing the seed with the same objects and settings reproduces the
+same result.
+
+For sliders, choose **Ignore**, **Move as a whole** (the default), or
+**Individual notes**. Repeats share one path. Individual notes moves fruits
+and ordinary droplets along that path. TinyDroplets follow the resulting path
+and the [droplet settings](#droplet-randomization). Stream/Stack fruits move
+individually. **Preserve Hyperdashes** starts on and keeps the original NM
+hyperdash starts and targets across the full difficulty. The constrained count
+includes notes that required a retry or stayed in place because of playfield,
+movement or slider limits.
+
+The solid objects show the playable result. A moved object's original position
+uses the same skin at 30% opacity. Pick either position to edit the original.
+Placement, snapping, editable coordinates and slider controls use the original
+geometry. Movement Analysis and movement classifications use the playable
+positions. Preview, testplay and exported or linked `.osu` files use the applied
+effect. The project retains the original geometry and the settings.
+
 ## Droplet randomization
 
 **Droplet Settings** is an independent dock tab opened from Layout or Edit.
