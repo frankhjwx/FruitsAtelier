@@ -141,7 +141,9 @@ Metadata, Difficulty, Events, Timing, Colours and Objects, followed by audio or
 additional sections when present. Clean tabs are grey, unresolved tabs red,
 partially resolved tabs amber, and fully resolved tabs green. Clean categories
 remain readable. Choices stay in their category; object choices advance to the
-next unresolved group there. Whole-map choices remain available.
+next unresolved group there. In both simplified and individual review, the
+**Entire map** buttons at the bottom left let you choose FA or osu! for all
+conflicts, including automatically selected metadata.
 
 With a shared baseline, external-only object hitsound and sample edits apply
 without an Objects choice when the corresponding local objects are unchanged.

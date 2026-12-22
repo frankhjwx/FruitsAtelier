@@ -65,6 +65,18 @@ internal static class SimplifiedSynchronizationTests
                 Check(ui.View.DiscardConfirmationVisible, "Library responds to Escape after cancellation");
                 Check(ui.View.Document.ContentEquals(before) && File.ReadAllText(fixture.Source) == outside, "cancellation retains authoring and external data");
                 Console.WriteLine($"PASS cancel to responsive Library {locale} {size}");
+
+                using var timingReview = new Fixture(size);
+                timingReview.Change(Fixture.Text.Replace("Title:Original", "Title:Incoming").Replace("0,500,4", "0,400,4"));
+                var review = timingReview.Ui;
+                review.ClickText(L.Get("sync.mode.auto"));
+                review.ClickText(L.Get("sync.allExternal"));
+                Check(review.Canvas.Texts.Any(t => t.Value == L.Get("sync.fullConfirmTitle")), "whole-map osu! choice requires confirmation in simplified review");
+                review.ClickText(L.Get("sync.fullConfirmBack"));
+                review.ClickText(L.Get("sync.allLocal")); Wait(review);
+                Check(!review.View.SynchronizationVisible && review.View.Document.TimingPoints.Single().BeatLengthMs == 500
+                    && OsuBeatmapReader.Setting(review.View.Document, "Metadata", "Title") == "Original",
+                    "whole-map FA choice keeps local timing and overrides automatically chosen metadata");
             }
             using (var closing = new Fixture((980, 620)))
             {
