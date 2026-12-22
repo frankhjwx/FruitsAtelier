@@ -2525,10 +2525,9 @@ On the osu! canvas, analysis links draw over circles and slider bodies, with
 arrows indicating movement order. Each line brightens toward the destination.
 The line, arrow and distance label fade in together as the target approaches
 and fade out over 240 ms after its start. Short links bend around combo digits,
-and a return along the same path bends to the other side. Labels try both sides
-of each link, giving priority to the selection and pointer. The skin draws the
-combo digits. Coincident heads show a count outside the circles. Hover over
-the stack for combo numbers and times. Analysis leaves positions and picking unchanged.
+and a return along the same path bends to the other side. Each distance appears
+beside its own link, even when labels overlap. The skin draws the combo digits.
+Analysis leaves positions and picking unchanged.
 
 Hand-drawn Legacy Sliders also use Droplet Settings for Catch preview, Testplay
 and export. Their original two-dimensional controls and visible authored SV are retained
