@@ -29,12 +29,13 @@ See [Editing Controls](EDITOR_UI.md) for shortcuts, selection, and control-point
 | `.fpt` | Portable Pattern Gallery package |
 | `.csv` | Share section assignments and time ranges in [Collab Mapping](EDITOR_UI.md#collab-mapping) |
 | `.osk` | Import Catch skin images and configuration |
+| `.mp4` | Export autoplay or storyboard clips from the [Recording Panel](RECORDING.md) |
 
 Projects reference audio by path. Preserve the relative resource locations when moving a project. Exporting `.osu` quantizes times and path coordinates and reports read-back results; save the editor project to retain editable data.
 
 ## Current scope
 
-Supported features include multiple timing points, inherited SV, beat snapping, batch object operations, undo/redo, 13 interface languages, and MP3 / OGG / WAV playback and seeking. The preview uses AR, CS, and the selected skin to display objects and hyperdash markers.
+Supported features include multiple timing points, inherited SV, beat snapping, batch object operations, undo/redo, [14 interface languages](LOCALIZATION.md#language-tables-and-new-entries), and MP3 / OGG / WAV playback and seeking. The preview uses AR, CS, and the selected skin to display objects and hyperdash markers.
 
 Song playback supports 10%, 25%, 50%, 75%, 100%, and 150% speed. Hitsounds keep their original speed. Preview and Testplay share difficulty, visibility and speed mods. Varispeed and DT/HT change music pitch with playback speed. Other speed changes preserve pitch. Testplay starts from the selected position with its configured lead-in and supports movement, dash, combo feedback, pause and autoplay. Preview and testplay animate fruit and banana sprites and catcher effects; the editing canvas uses static sprites. Slider-to-stream conversion retains editable geometry and exports individual fruits.
 

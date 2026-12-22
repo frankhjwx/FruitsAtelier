@@ -33,7 +33,7 @@ From the repository root, using PowerShell 7 and the SDK pinned in `global.json`
 
 ```powershell
 ./scripts/Publish-Windows.ps1
-./scripts/Test-WindowsPackage.ps1 -Archive artifacts/releases/FruitsAtelier-1.6.2-win-x64.zip
+./scripts/Test-WindowsPackage.ps1 -Archive artifacts/releases/FruitsAtelier-1.6.3-win-x64.zip
 ```
 
 Prepare the [recording encoder build tools](RECORDING.md#building-the-encoder)
@@ -50,7 +50,7 @@ source, adapter, launcher, build script and dependency locks.
 The outputs are `artifacts/releases/FruitsAtelier-VERSION-win-x64.zip` and its
 `.zip.sha256` checksum, plus a Velopack full `.nupkg` and
 `releases.win-x64.json` update feed. The default version comes from `Directory.Build.props`
-(currently 1.6.2); `-Version` overrides it for a tagged release. `build-info.json` records the version, source commit, SDK, RID, and whether
+(currently 1.6.3); `-Version` overrides it for a tagged release. `build-info.json` records the version, source commit, SDK, RID, and whether
 the local checkout had uncommitted changes. Executable version metadata uses the
 same version and commit. Release builds run from the clean tagged commit.
 The window title displays this version beside the application name, omitting the
@@ -223,7 +223,8 @@ the published artifacts.
    repository policy must allow the release job's `contents: write` permission.
 6. Verify the published Release is not a draft and contains the versioned ZIP and
    SHA256, fixed-name ZIP and SHA256, full `.nupkg`, and
-   `releases.win-x64.json`, plus the MV corresponding-source ZIP and checksum.
+   `releases.win-x64.json`, plus the Mapset Verifier and FFmpeg corresponding-source
+   ZIPs and their checksums.
    Compare the ZIP checksum and confirm a public download
    succeeds. Confirm the packaged `build-info.json` records `$releaseCommit` and
    the intended version. Verify anonymous access to

@@ -1,5 +1,9 @@
 # Video decoding and storyboard images
 
+[Recording export](../../../docs/RECORDING.md) uses a separate FFmpeg executable.
+`RecordingExport` supplies rendered frames and a stereo mix to the encoder.
+The native libraries described below handle playback and media inspection.
+
 `ICanvas` receives map time from the editor's audio transport. Video position is
 map time minus the event's video offset. Decoding does not run a separate clock;
 pause and tempo changes therefore request the same source timestamp as audio.

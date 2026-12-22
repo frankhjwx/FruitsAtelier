@@ -11,6 +11,7 @@ The application uses C# 12 / .NET 10. Windows and macOS share the editor, data m
 | Drawing | DX11 / DXGI, Direct2D / DirectWrite, Vortice 3.6.2 | Avalonia 11.3.7, `MacCanvas` implements `ICanvas` |
 | Embedded website | WebView2 on a dedicated STA loop, child HWND | WKWebView hosted by Avalonia NativeControlHost |
 | PNG | Windows Imaging Component | Avalonia bitmaps |
+| [Recording](RECORDING.md) | Offscreen Direct2D frames | Offscreen Avalonia frames |
 | Audio | NAudio shared-mode WASAPI; Media Foundation / NVorbis / WAV reader | AVAudioEngine music with SoundTouch-prepared PCM; separate PCM hitsound mixer; NVorbis for OGG |
 
 See [Building and Testing](TESTING.md) for SDK selection and build commands, and [Third-party notices](../THIRD_PARTY_NOTICES.md) for package versions and licenses.
