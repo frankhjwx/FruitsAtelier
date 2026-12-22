@@ -188,7 +188,7 @@ public sealed partial class EditorView
         {
             cachedPlacementPoint = null; placementGhost = null; placementMovementObjects = null; placementDistances = (null, null);
             placementDraftTrack = null; placementDraftEvents = [];
-            placementHyperdash = beatmapHypers;
+            placementHyperdash = hyperdashObjects;
             return;
         }
         if (ReferenceEquals(placementSource, conversion) && point == cachedPlacementPoint
@@ -197,7 +197,7 @@ public sealed partial class EditorView
         placementSource = conversion; cachedPlacementPoint = point;
         cachedPlacementTool = tool; cachedPlacementStraight = StraightPointPlacement;
         cachedPreserveSameTimeObjects = LibrarySettings.PreserveSameTimeObjects;
-        placementGhost = null; placementMovementObjects = null; placementHyperdash = beatmapHypers;
+        placementGhost = null; placementMovementObjects = null; placementHyperdash = hyperdashObjects;
         placementDraftTrack = null; placementDraftEvents = [];
         placementDistances = (null, null);
         if (DraftIncludesEndpoint)
@@ -350,17 +350,16 @@ public sealed partial class EditorView
         float diameter = CatchSize.FruitDiameter(Document.CircleSize) * CanvasObjectWidth / 512;
         bool hyper = placementGhost is { } ghost && placementHyperdash.Contains((ghost.SourceId, ghost.EventIndex));
         uint? glow = hyper ? HyperDashFruitColour : null;
+        var origin = p;
         if (CanvasRandomizer is { Active: true } && placementGhost is { } randomized && Math.Abs(randomized.X - point.X) > .5)
-        {
-            DrawCatchObject(c, randomized, p.X, p.Y, CanvasObjectWidth, .30f, hyperStarts: beatmapOriginalHypers);
             p = Screen(new(point.TimeMs, randomized.X));
-        }
         if (skin is null || !skin.Draw(c, CatchSkinObject.Fruit, 0, p.X, p.Y, diameter, opacity: .6f, hyperColour: glow))
         {
             if (glow is uint colour) c.Circle(p.X, p.Y, diameter * .6f, colour, opacity: .42f);
             c.Circle(p.X, p.Y, diameter / 2, Foreground, opacity: .6f);
         }
         c.Line(Playfield.X, p.Y, Playfield.Right, p.Y, Gold, opacity: .4f);
+        if (origin != p) DrawBeatmapOrigin(c, new(origin, p, 1, true));
         if (tool == Tool.Fruit && !IsOsuCanvas && fruitFlowTarget is { } target)
         {
             var guide = Screen(target);

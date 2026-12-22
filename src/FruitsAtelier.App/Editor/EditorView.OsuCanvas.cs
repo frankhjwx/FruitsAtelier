@@ -75,10 +75,10 @@ public sealed partial class EditorView
 
     private void EnsureOsuCanvasObjects()
     {
-        object? source = (object?)CanvasOutput ?? conversion;
+        object? source = (object?)playableExport ?? conversion;
         if (ReferenceEquals(source, osuCanvasSource) && osuCanvasAr == Document.ApproachRate && osuCanvasCs == Document.CircleSize) return;
         osuCanvasSource = source; osuCanvasAr = Document.ApproachRate; osuCanvasCs = Document.CircleSize;
-        var output = CanvasOutput;
+        var output = playableExport;
         bool gesture = output is null && contentDragPreview && Document.BeatmapRandomizer is { Active: true };
         osuCanvasObjects = BuildOsuCanvasObjects(output, gesture);
         osuAuthoredObjects = output?.BeforeRandomization is not null || gesture
@@ -91,7 +91,7 @@ public sealed partial class EditorView
 
     private OsuCanvasObject[] BuildOsuCanvasObjects(OsuWriteResult? exported, bool gesture)
     {
-        var offsets = gesture ? CanvasObjects.Where(o => o.Kind == CatchObjectKind.Fruit && o.EventIndex == 0)
+        var offsets = gesture ? playableObjects.Where(o => o.Kind == CatchObjectKind.Fruit && o.EventIndex == 0)
             .ToDictionary(o => o.SourceId, o => o.X) : null;
         var before = exported?.BeforeRandomization?.ReadBack.ImportedSliders.ToDictionary(s => s.SourceOrder);
         var map = exported?.ReadBack ?? Document;
@@ -233,6 +233,25 @@ public sealed partial class EditorView
     {
         RefreshOsuCanvasVisible();
         var point = OsuCanvasPoint(x, y);
+        if (!ReferenceEquals(osuAuthoredObjects, osuCanvasObjects))
+        {
+            double hitRadius = OriginHitRadius * 512 / OsuCanvasBounds.Width;
+            foreach (int index in osuCanvasVisible)
+            {
+                var o = osuAuthoredObjects[index];
+                var result = osuCanvasObjects[index];
+                if (o.Spinner || o.Id != result.Id || !CanSelectSlider(o.Id) || OsuApproachOpacity(o.Start) <= 0) continue;
+                double shift = -o.Stack * OsuCanvasRadius / 10;
+                double resultShift = -result.Stack * OsuCanvasRadius / 10;
+                if (LazerPresentationTime < o.Start + 700 && HitOrigin(o.X, o.Y, result.X, result.Y)) return o.Id;
+                if (o.Path.Count > 0 && result.Path.Count > 0 && LazerPresentationTime < o.End + 700
+                    && HitOrigin(o.Path[^1].X, o.Path[^1].GeometryY, result.Path[^1].X, result.Path[^1].GeometryY)) return o.Id;
+
+                bool HitOrigin(double ax, double ay, double bx, double by) =>
+                    Distance(point.X, point.Y, ax + shift, ay + shift) <= hitRadius
+                    && Distance(ax + shift, ay + shift, bx + resultShift, by + resultShift) > .001;
+            }
+        }
         foreach (int index in osuCanvasVisible)
         {
             var o = osuCanvasObjects[index];
@@ -252,16 +271,6 @@ public sealed partial class EditorView
                 if (Distance(point.X - shift, point.Y - shift, a.X + p * dx, a.GeometryY + p * dy) <= OsuCanvasRadius) return o.Id;
             }
         }
-        if (!ReferenceEquals(osuAuthoredObjects, osuCanvasObjects))
-            foreach (int index in osuCanvasVisible)
-            {
-                var o = osuAuthoredObjects[index];
-                if (o.Spinner || !CanSelectSlider(o.Id)) continue;
-                double shift = -o.Stack * OsuCanvasRadius / 10;
-                if (LazerPresentationTime < o.Start + 700 && Distance(point.X, point.Y, o.X + shift, o.Y + shift) <= OsuCanvasRadius) return o.Id;
-                if (o.Path.Count > 0 && LazerPresentationTime < o.End + 700
-                    && Distance(point.X, point.Y, o.Path[^1].X + shift, o.Path[^1].GeometryY + shift) <= OsuCanvasRadius) return o.Id;
-            }
         return null;
     }
 
@@ -296,8 +305,7 @@ public sealed partial class EditorView
                 if (Distance(original.X + originalShift, original.Y + originalShift, o.X + shift, o.Y + shift) > .001)
                 {
                     var at = OsuCanvasScreen(original.X + originalShift, original.Y + originalShift);
-                    DrawOsuCircle(c, at.X, at.Y, radius * 2, now >= o.Start ? 0xFFFFFF : colour, o.Number,
-                        o.Path.Count > 0 ? "sliderstartcircle" : "hitcircle", .30f * opacity * FadeAfter(o.Start, 700), o.NumberText);
+                    beatmapOrigins.Add(new(at, head, opacity * FadeAfter(o.Start, 700), IsObjectSelected(o.Id)));
                 }
                 if (original.Path.Count > 0 && o.Path.Count > 0)
                 {
@@ -305,8 +313,7 @@ public sealed partial class EditorView
                     if (Distance(a.X + originalShift, a.GeometryY + originalShift, b.X + shift, b.GeometryY + shift) > .001)
                     {
                         var at = OsuCanvasScreen(a.X + originalShift, a.GeometryY + originalShift);
-                        DrawOsuCircle(c, at.X, at.Y, radius * 2, now >= o.End ? 0xFFFFFF : colour,
-                            prefix: "sliderendcircle", opacity: .30f * opacity * FadeAfter(o.End, 700));
+                        beatmapOrigins.Add(new(at, Point(b.X, b.GeometryY), opacity * FadeAfter(o.End, 700), IsObjectSelected(o.Id)));
                     }
                 }
             }
@@ -401,6 +408,7 @@ public sealed partial class EditorView
             }
             float FadeAfter(double eventTime, double duration) => (float)Math.Clamp(1 - (now - eventTime) / duration, 0, 1);
         }
+        DrawBeatmapOrigins(c);
         DrawOsuPlacementCircle(c);
         DrawOsuMovementConnections(c);
         DrawOsuCanvasControls(c);
@@ -413,7 +421,7 @@ public sealed partial class EditorView
         if (!movementAnalysis) return;
         EnsureDistanceLabelEvents();
         osuLinks.Clear();
-        var objects = placementMovementObjects ?? CanvasObjects;
+        var objects = placementMovementObjects ?? playableObjects;
         EnsureMovementStates(objects);
         var breaks = MovementBreakPeriods();
         var timing = SnapTiming();
@@ -512,17 +520,14 @@ public sealed partial class EditorView
             var point = OsuInputPoint(mouseX, mouseY, useDistance: true, useObjects: true);
             var at = OsuCanvasScreen(point.X, point.Y);
             var style = OsuPlacementStyle(OsuPlacementTime);
+            var origin = at;
             if (CanvasRandomizer is { Active: true } && placementGhost is { } randomized && Math.Abs(randomized.X - point.X) > .5)
-            {
-                DrawOsuCircle(c, at.X, at.Y, (float)OsuCanvasRadius * OsuCanvasBounds.Width / 256, style.Colour, style.Number,
-                    prefix: tool == Tool.Slider ? "sliderstartcircle" : "hitcircle", opacity: .30f,
-                    label: style.Number.ToString(CultureInfo.InvariantCulture));
                 at = OsuCanvasScreen(randomized.X, point.Y);
-            }
             DrawOsuCircle(c, at.X, at.Y,
                 (float)OsuCanvasRadius * OsuCanvasBounds.Width / 256, style.Colour, style.Number,
                 prefix: tool == Tool.Slider ? "sliderstartcircle" : "hitcircle",
                 label: style.Number.ToString(CultureInfo.InvariantCulture));
+            if (origin != at) DrawBeatmapOrigin(c, new(origin, at, 1, true));
         }
     }
 

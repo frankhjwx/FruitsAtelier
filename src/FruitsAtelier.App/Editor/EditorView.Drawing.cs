@@ -171,7 +171,7 @@ public sealed partial class EditorView
             else if (objectSelection.Any(id => !CanSelectCollaborationObject(id))) SelectObjects(objectSelection, selection);
         }
         PumpRandomDock();
-        PumpBeatmapRandomizer();
+        SyncBeatmapRandomizer();
         RefreshBeatmapCanvas();
         AdvanceBoxScroll();
         UpdatePlacementHyperdash();
@@ -624,8 +624,8 @@ public sealed partial class EditorView
             if (beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original))
             {
                 var at = Screen(new(original.TimeMs, original.X));
-                DrawCatchObject(c, original, at.X, at.Y, CanvasObjectWidth, opacity * .30f, hyperStarts: beatmapOriginalHypers,
-                    animated: IsLazerEditing, presentationTime: LazerPresentationTime, approachRate: Document.ApproachRate);
+                beatmapOrigins.Add(new(at, p, opacity, IsObjectSelected(item.SourceId),
+                    item.Kind is CatchObjectKind.TinyDroplet ? 2 : item.Kind is CatchObjectKind.Droplet ? 2.75f : 3.5f));
             }
             DrawCatchObject(c, item, p.X, p.Y, CanvasObjectWidth, opacity * (previewTail ? .6f : 1), hyperStarts: placementHyperdash,
                 animated: IsLazerEditing, presentationTime: LazerPresentationTime, approachRate: Document.ApproachRate);
@@ -653,6 +653,7 @@ public sealed partial class EditorView
                     DrawSliderSnapCaption(c, snapLabels.EndPosition, p.X, p.Y, radius, plot, line);
             }
         }
+        DrawBeatmapOrigins(c);
     }
 
     private void DrawInspector(ICanvas c)

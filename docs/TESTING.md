@@ -227,7 +227,7 @@ distinguishes the maximum SV limit from a lower explicit SV constraint. Native
 
 Run `--beatmap-randomizer-check` in Core.Tests for distribution, seed, selection,
 slider, droplet, hyperdash and persistence coverage and in App.Tests for the dock,
-preview, placement, picking and undo. Formats.Tests `--export-path-check` covers
+immediate updates, origin markers, placement, picking and undo. Formats.Tests `--export-path-check` covers
 linked writes and reopening the workspace. App.Tests `--canvas-feedback-performance`
 compares placement with and without the effect. Run `--cache-lifetime-check` to
 verify that changing difficulty releases both outputs. The native

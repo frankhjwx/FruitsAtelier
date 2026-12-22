@@ -69,9 +69,12 @@ public sealed partial class EditorView
             if (!includeLockedDroplets && !CanSelectCatchObject(item)) continue;
             if (sourceId is { } id && item.SourceId != id) continue;
             var point = new MapPoint(item.TimeMs, item.X);
-            if (beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original)
-                && Math.Abs(x - Screen(new(original.TimeMs, original.X)).X) < Math.Abs(x - Screen(point).X))
-                point = new(original.TimeMs, original.X);
+            if (beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original))
+            {
+                var at = Screen(new(original.TimeMs, original.X));
+                if (Distance(x, y, at.X, at.Y) <= OriginHitRadius && Math.Abs(x - at.X) < Math.Abs(x - Screen(point).X))
+                    point = new(original.TimeMs, original.X);
+            }
             double candidateDistance = PointerDistance(point, x, y);
             var p = Screen(point);
             float scale = CanvasObjectWidth / 512;
@@ -94,7 +97,7 @@ public sealed partial class EditorView
     // Conversion output is time-sorted; work scales with the visible time window.
     private IEnumerable<ConvertedCatchObject> ObjectsInTimeRange(double start, double end, bool authored = false)
     {
-        var objects = authored ? AuthoredObjects : CanvasObjects;
+        var objects = authored ? AuthoredObjects : playableObjects;
         int low = 0, high = objects.Count;
         while (low < high)
         {

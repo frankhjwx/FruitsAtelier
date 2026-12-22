@@ -9,54 +9,68 @@ public sealed partial class EditorView
 {
     private const string BeatmapSeedInput = "beatmapRandomizer.seed";
     private const float BeatmapContentHeight = 470;
-    private const float BeatmapFooterHeight = 62;
+    private const float BeatmapFooterHeight = 26;
     private float BeatmapViewportHeight => Math.Max(1, Math.Min(BeatmapContentHeight, beatmapBounds.Height - BeatmapFooterHeight));
     private Rect beatmapBounds, beatmapStrengthBounds;
     private float beatmapScroll;
     private bool beatmapDragging, beatmapSeedFocused;
     private string beatmapSeed = "";
     private MapDocument? beatmapOwner;
-    private BeatmapRandomizerSettings? beatmapSaved;
-    private BeatmapRandomizerSettings beatmapDraft = new();
-    private sealed record BeatmapPreview(MapDocument? Source, BeatmapRandomizerSettings Settings, OsuWriteResult? Output);
-    private Task<BeatmapPreview>? beatmapJob;
-    private BeatmapPreview? beatmapPreview;
+    private static readonly BeatmapRandomizerSettings DefaultRandomizer = new();
+    private BeatmapRandomizerSettings RandomizerSettings => Document.BeatmapRandomizer ?? DefaultRandomizer;
     private bool BeatmapPanelVisible => PanelVisible(DockPanel.BeatmapRandomizer);
     private bool BeatmapDockEditing => DockContentInputAvailable && BeatmapPanelVisible && ReferenceEquals(beatmapOwner, Document);
     private bool BeatmapSeedFocused => beatmapSeedFocused && BeatmapDockEditing && !notesLocked;
-    private bool BeatmapChanged => beatmapDraft != (beatmapSaved ?? DefaultRandomizer);
-    private static readonly BeatmapRandomizerSettings DefaultRandomizer = new();
     private bool ValidBeatmapSeed => int.TryParse(beatmapSeed, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
-    private bool BeatmapPreviewCurrent => beatmapPreview is { } preview && ReferenceEquals(preview.Source, convertedSnapshot)
-        && preview.Settings == beatmapDraft && !contentDragPreview && draftBaseConversion is null && !deferredConversion;
-    private OsuWriteResult? CanvasOutput => BeatmapPreviewCurrent ? beatmapPreview!.Output ?? playableExport : playableExport;
-    private IReadOnlyList<ConvertedCatchObject> CanvasObjects => BeatmapPreviewCurrent && beatmapPreview!.Output is { } output
-        ? output.PlayableObjects : playableObjects;
-
-    private BeatmapRandomizerSettings? CanvasRandomizer => BeatmapPreviewCurrent ? beatmapDraft : Document.BeatmapRandomizer;
+    private BeatmapRandomizerSettings? CanvasRandomizer => deferredConversion ? convertedSnapshot?.BeatmapRandomizer : Document.BeatmapRandomizer;
     private OsuWriteResult? AuthoredExport => playableExport?.BeforeRandomization ?? playableExport;
     private IReadOnlyList<ConvertedCatchObject> AuthoredObjects => contentDragPreview && Document.BeatmapRandomizer is { Active: true }
         ? conversion!.Objects : playableExport?.BeforeRandomization?.PlayableObjects ?? playableObjects;
     private IReadOnlyList<ConvertedCatchObject>? beatmapCanvasSource;
     private readonly Dictionary<(Guid, int), ConvertedCatchObject> beatmapOriginals = [];
-    private HashSet<(Guid SourceId, int EventIndex)> beatmapHypers = [], beatmapOriginalHypers = [];
+    private const float OriginHitRadius = 7;
+    private readonly List<BeatmapOrigin> beatmapOrigins = [];
+    private readonly record struct BeatmapOrigin((float X, float Y) At, (float X, float Y) Result,
+        float Opacity, bool Selected, float Radius = 3.5f);
+
+    private void DrawBeatmapOrigins(ICanvas c)
+    {
+        foreach (var origin in beatmapOrigins) DrawBeatmapOrigin(c, origin);
+        beatmapOrigins.Clear();
+    }
+
+    private void DrawBeatmapOrigin(ICanvas c, BeatmapOrigin origin)
+    {
+        var (at, result, opacity, selected, radius) = origin;
+        if (opacity <= 0) return;
+        bool active = selected || Distance(mouseX, mouseY, at.X, at.Y) <= OriginHitRadius
+            || Distance(mouseX, mouseY, result.X, result.Y) <= OriginHitRadius;
+        if (active)
+        {
+            float dx = result.X - at.X, dy = result.Y - at.Y;
+            float length = MathF.Sqrt(dx * dx + dy * dy);
+            if (length > radius + 5)
+            {
+                float t = (radius + 1) / length;
+                c.Line(at.X + dx * t, at.Y + dy * t, result.X, result.Y, Gold, 1, .75f * opacity);
+            }
+        }
+        c.Circle(at.X, at.Y, radius, 0x10131A, false, 3, opacity * .65f);
+        c.Circle(at.X, at.Y, radius, active ? Gold : 0xFFFFFF, false, 1.4f, opacity * (active ? 1 : .78f));
+    }
 
     private void RefreshBeatmapCanvas()
     {
-        var objects = CanvasObjects;
+        var objects = playableObjects;
         if (ReferenceEquals(beatmapCanvasSource, objects)) return;
         beatmapCanvasSource = objects;
         beatmapOriginals.Clear();
-        beatmapOriginalHypers = [];
         placementSource = null;
         previewSource = null;
-        beatmapHypers = ReferenceEquals(objects, playableObjects) ? hyperdashObjects
-            : HyperDashCalculator.GetHyperDashStarts(objects, Document.CircleSize);
         if (CanvasRandomizer is not { Active: true }) return;
         var original = contentDragPreview || draftBaseConversion is not null
-            ? conversion!.Objects : CanvasOutput?.BeforeRandomization?.PlayableObjects;
+            ? conversion!.Objects : playableExport?.BeforeRandomization?.PlayableObjects;
         if (original is null || original.Count != objects.Count) return;
-        beatmapOriginalHypers = HyperDashCalculator.GetHyperDashStarts(original, Document.CircleSize);
         for (int i = 0; i < objects.Count; i++)
         {
             var item = objects[i];
@@ -76,92 +90,47 @@ public sealed partial class EditorView
         contextItems.Clear();
     }
 
-    private void ResetBeatmapDraft()
-    {
-        beatmapOwner = Document;
-        beatmapSaved = Document.BeatmapRandomizer;
-        beatmapDraft = beatmapSaved ?? DefaultRandomizer;
-        beatmapSeed = beatmapDraft.Seed.ToString(CultureInfo.InvariantCulture);
-        beatmapSeedFocused = beatmapDragging = false;
-        beatmapPreview = null;
-    }
-
     private void RetireBeatmapRandomizer()
     {
-        if (beatmapJob is { } job)
-        {
-            retiredDifficultyWork.Add(job);
-            _ = job.ContinueWith(t => { _ = t.Exception; }, TaskScheduler.Default);
-        }
-        beatmapJob = null;
+        FinishBeatmapStrength(cancel: true);
         beatmapOwner = null;
-        beatmapSaved = null;
-        beatmapDraft = DefaultRandomizer;
-        beatmapPreview = null;
-        beatmapSeedFocused = beatmapDragging = false;
+        beatmapSeedFocused = false;
         beatmapScroll = 0;
     }
 
-    private void PumpBeatmapRandomizer()
+    private void SyncBeatmapRandomizer()
     {
         if (!BeatmapPanelVisible)
         {
-            if (beatmapOwner is not null || beatmapJob is not null) RetireBeatmapRandomizer();
+            if (beatmapOwner is not null) RetireBeatmapRandomizer();
             return;
         }
-        if (!ReferenceEquals(beatmapOwner, Document) || beatmapSaved != Document.BeatmapRandomizer)
-            ResetBeatmapDraft();
-        if (int.TryParse(beatmapSeed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed) && seed != beatmapDraft.Seed)
-            beatmapDraft = beatmapDraft with { Seed = seed };
-        if (beatmapJob is { IsCompleted: true } job)
+        if (!ReferenceEquals(beatmapOwner, Document))
         {
-            beatmapJob = null;
-            var done = job.GetAwaiter().GetResult();
-            if (ReferenceEquals(done.Source, convertedSnapshot) && done.Settings == beatmapDraft)
-                beatmapPreview = done;
+            beatmapOwner = Document;
+            beatmapSeedFocused = beatmapDragging = false;
         }
-        if (!ValidBeatmapSeed || !BeatmapChanged || notesLocked)
-        {
-            beatmapPreview = null;
-            return;
-        }
-        if (BeatmapPreviewCurrent || contentDragPreview || history.HasActiveTransaction || deferredConversion || convertedSnapshot is null) return;
-        if (!beatmapDraft.Active)
-        {
-            beatmapPreview = new(convertedSnapshot, beatmapDraft, playableExport?.BeforeRandomization ?? playableExport);
-            return;
-        }
-        // Only one detached conversion runs at a time. Coalesce slider moves and discard obsolete results.
-        if (beatmapJob is not null) return;
-        var source = convertedSnapshot;
-        var settings = beatmapDraft;
-        bool compensate = compensateTinyDroplets;
-        beatmapJob = Task.Run(() =>
-        {
-            var copy = source.DeepClone();
-            copy.BeatmapRandomizer = settings;
-            try
-            {
-                var result = OsuBeatmapWriter.Serialize(copy, compensate);
-                return new BeatmapPreview(source, settings, result.ObjectSequenceMatches ? result : null);
-            }
-            catch (InvalidDataException) { return new BeatmapPreview(source, settings, null); }
-        });
+        if (!BeatmapSeedFocused) beatmapSeed = RandomizerSettings.Seed.ToString(CultureInfo.InvariantCulture);
     }
 
-    private void ApplyBeatmapRandomizer()
+    private void ChangeRandomizer(BeatmapRandomizerSettings settings)
     {
-        PumpBeatmapRandomizer();
-        if (!BeatmapDockEditing || notesLocked || history.HasActiveTransaction || !ValidBeatmapSeed || !BeatmapChanged) return;
-        if (beatmapDraft.Active && (!BeatmapPreviewCurrent || beatmapPreview!.Output is null)) return;
-        if (Edit(L.Get("beatmapRandomizer.title"), () => Document.BeatmapRandomizer = beatmapDraft)) ResetBeatmapDraft();
+        if (notesLocked || history.HasActiveTransaction || !BeatmapDockEditing || settings == RandomizerSettings) return;
+        if (Edit(L.Get("beatmapRandomizer.title"), () => Document.BeatmapRandomizer = settings))
+            deferredConversion = true;
+    }
+
+    private void UpdateBeatmapSeed()
+    {
+        if (int.TryParse(beatmapSeed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed))
+            ChangeRandomizer(RandomizerSettings with { Seed = seed });
     }
 
     private void CaptureBeatmapSelection()
     {
         var ids = ClipboardSelectedParentIds();
         ids.ExceptWith(Document.BananaShowers.Select(s => s.Id));
-        if (ids.Count > 0) beatmapDraft = beatmapDraft with { Targets = ids.Order().ToArray() };
+        if (ids.Count > 0) ChangeRandomizer(RandomizerSettings with { Targets = ids.Order().ToArray() });
     }
 
     private void DrawBeatmapRandomizer(ICanvas c, Rect bounds)
@@ -174,17 +143,17 @@ public sealed partial class EditorView
         bool editable = !notesLocked && !history.HasActiveTransaction;
         int firstHit = hits.Count;
         c.Clip(viewport);
-        var settings = beatmapDraft;
+        var settings = RandomizerSettings;
         void Caption(string key, float at) => c.Text(L.Get(key), x, y + at, 12, Muted, w, true);
         Rect Row(float at) => new(x, y + at, w, 30);
         Rect Cell(float at, int col) => new(x + col * (half + 6), y + at, half, 30);
         ToggleSwitch(c, Row(2), L.Get("beatmapRandomizer.enabled"), settings.Enabled,
-            () => beatmapDraft = settings with { Enabled = !settings.Enabled });
+            () => ChangeRandomizer(settings with { Enabled = !settings.Enabled }));
         c.Line(x, y + 40, bounds.Right, y + 40, Grid);
         Caption("nc.scope", 50);
         bool hasSelection = objectSelection.Count > 0 && objectSelection.Count > Document.BananaShowers.Count(s => objectSelection.Contains(s.Id))
             || selectedTrack != Guid.Empty;
-        Button(c, Cell(72, 0), L.Get("beatmapRandomizer.all"), () => beatmapDraft = settings with { Targets = null },
+        Button(c, Cell(72, 0), L.Get("beatmapRandomizer.all"), () => ChangeRandomizer(settings with { Targets = null }),
             settings.Targets is null, editable);
         Button(c, Cell(72, 1), settings.Targets is null ? L.Get("beatmapRandomizer.useSelection")
             : L.Get("beatmapRandomizer.selected", settings.Targets.Length), CaptureBeatmapSelection,
@@ -194,7 +163,7 @@ public sealed partial class EditorView
         {
             int i = (int)distribution;
             Button(c, Cell(138 + i / 2 * 36, i % 2), L.Get("beatmapRandomizer." + distribution),
-                () => beatmapDraft = settings with { Distribution = distribution }, settings.Distribution == distribution, editable);
+                () => ChangeRandomizer(settings with { Distribution = distribution }), settings.Distribution == distribution, editable);
         }
         Caption("song.RandomizeDropletStrength", 218);
         string value = Number(settings.Strength);
@@ -215,17 +184,17 @@ public sealed partial class EditorView
         {
             int seed;
             do seed = Random.Shared.Next(); while (seed == settings.Seed);
-            beatmapSeed = seed.ToString(CultureInfo.InvariantCulture);
+            ChangeRandomizer(settings with { Seed = seed });
         }, enabled: editable);
         Caption("collab.slider", 338);
-        Button(c, Cell(360, 0), L.Get("beatmapRandomizer.Ignore"), () => beatmapDraft = settings with { Sliders = RandomizerSliders.Ignore },
+        Button(c, Cell(360, 0), L.Get("beatmapRandomizer.Ignore"), () => ChangeRandomizer(settings with { Sliders = RandomizerSliders.Ignore }),
             settings.Sliders == RandomizerSliders.Ignore, editable);
-        Button(c, Cell(360, 1), L.Get("beatmapRandomizer.Translate"), () => beatmapDraft = settings with { Sliders = RandomizerSliders.Translate },
+        Button(c, Cell(360, 1), L.Get("beatmapRandomizer.Translate"), () => ChangeRandomizer(settings with { Sliders = RandomizerSliders.Translate }),
             settings.Sliders == RandomizerSliders.Translate, editable);
-        Button(c, Row(396), L.Get("beatmapRandomizer.Individual"), () => beatmapDraft = settings with { Sliders = RandomizerSliders.Individual },
+        Button(c, Row(396), L.Get("beatmapRandomizer.Individual"), () => ChangeRandomizer(settings with { Sliders = RandomizerSliders.Individual }),
             settings.Sliders == RandomizerSliders.Individual, editable);
         ToggleSwitch(c, Row(434), L.Get("beatmapRandomizer.preserve"), settings.PreserveHyperdashes,
-            () => beatmapDraft = settings with { PreserveHyperdashes = !settings.PreserveHyperdashes });
+            () => ChangeRandomizer(settings with { PreserveHyperdashes = !settings.PreserveHyperdashes }));
         c.Unclip();
         for (int i = hits.Count - 1; i >= firstHit; i--)
         {
@@ -237,17 +206,12 @@ public sealed partial class EditorView
             float thumb = Math.Max(20, viewport.Height * viewport.Height / BeatmapContentHeight);
             c.Fill(new(viewport.Right + 5, viewport.Y + beatmapScroll / (BeatmapContentHeight - viewport.Height) * (viewport.Height - thumb), 3, thumb), Muted, 1);
         }
-        bool pending = BeatmapChanged && settings.Active && !BeatmapPreviewCurrent;
-        bool failed = BeatmapPreviewCurrent && settings.Active && beatmapPreview!.Output is null;
+        bool failed = !deferredConversion && settings.Active && playableExport is null;
         string status = notesLocked ? L.Get("assist.locked") : !ValidBeatmapSeed ? L.Get("randomize.invalid")
-            : pending ? L.Get("browser.loading") : failed ? L.Get("core.conversion.incomplete")
-            : settings.Active && CanvasOutput is { } output ? L.Get("beatmapRandomizer.constrained", output.RandomizerConstrained) : "";
+            : deferredConversion ? L.Get("browser.loading") : failed ? L.Get("core.conversion.incomplete")
+            : settings.Active && playableExport is { } output ? L.Get("beatmapRandomizer.constrained", output.RandomizerConstrained) : "";
         c.Line(x, viewport.Bottom, bounds.Right, viewport.Bottom, Grid);
         c.Text(status, x, viewport.Bottom + 6, 11, failed || !ValidBeatmapSeed ? Error : Muted, w);
-        float buttons = viewport.Bottom - y + 26;
-        Button(c, Cell(buttons, 0), L.Get("library.apply"), ApplyBeatmapRandomizer, true,
-            editable && ValidBeatmapSeed && BeatmapChanged && !pending && !failed);
-        Button(c, Cell(buttons, 1), L.Get("browser.cancel"), ResetBeatmapDraft, enabled: BeatmapChanged || !ValidBeatmapSeed);
     }
 
     private bool BeatmapDockPointer(float x, float y, int button)
@@ -258,6 +222,7 @@ public sealed partial class EditorView
         if (button != 0 || notesLocked || history.HasActiveTransaction) return true;
         if (y < beatmapBounds.Y + BeatmapViewportHeight && beatmapStrengthBounds.Contains(x, y))
         {
+            history.Begin(L.Get("beatmapRandomizer.title"));
             beatmapDragging = true;
             MoveBeatmapStrength(x);
             return true;
@@ -268,8 +233,26 @@ public sealed partial class EditorView
     }
 
     private void MoveBeatmapStrength(float x)
-        => beatmapDraft = beatmapDraft with { Strength = Math.Round(Math.Clamp((x - beatmapStrengthBounds.X) / beatmapStrengthBounds.Width, 0, 1) * 100, 1) };
+    {
+        if (!beatmapDragging || !ReferenceEquals(Document, beatmapOwner)) return;
+        double strength = Math.Round(Math.Clamp((x - beatmapStrengthBounds.X) / beatmapStrengthBounds.Width, 0, 1) * 100, 1);
+        if (strength == RandomizerSettings.Strength) return;
+        Document.BeatmapRandomizer = RandomizerSettings with { Strength = strength };
+        deferredConversion = true;
+    }
+
+    private void FinishBeatmapStrength(bool cancel)
+    {
+        if (!beatmapDragging) return;
+        beatmapDragging = false;
+        if (!ReferenceEquals(Document, beatmapOwner)) return;
+        if (cancel) history.Cancel();
+        else CommitContentHistory();
+    }
 
     private void BeatmapSeedText(string text)
-        => beatmapSeed = InsertInput(BeatmapSeedInput, beatmapSeed, new string(text.Where(c => char.IsAsciiDigit(c) || c is '-' or '+').ToArray()), 16);
+    {
+        beatmapSeed = InsertInput(BeatmapSeedInput, beatmapSeed, new string(text.Where(c => char.IsAsciiDigit(c) || c is '-' or '+').ToArray()), 16);
+        UpdateBeatmapSeed();
+    }
 }

@@ -124,7 +124,7 @@ public sealed partial class EditorView
         {
             // Keep both display policies for the current authoring, playable and placement snapshots.
             movementSnapshots.RemoveAll(s => s.CircleSize != Document.CircleSize
-                || !ReferenceEquals(s.Source, CanvasObjects) && !ReferenceEquals(s.Source, conversion?.Objects)
+                || !ReferenceEquals(s.Source, playableObjects) && !ReferenceEquals(s.Source, conversion?.Objects)
                     && !ReferenceEquals(s.Source, placementMovementObjects));
             snapshot = new(objects, Document.CircleSize, includeTiny,
                 HyperDashCalculator.Calculate(objects, Document.CircleSize, includeTiny),
@@ -162,7 +162,7 @@ public sealed partial class EditorView
     private void DrawMovementConnections(ICanvas c)
     {
         if (!movementAnalysis) return;
-        var objects = placementMovementObjects ?? CanvasObjects;
+        var objects = placementMovementObjects ?? playableObjects;
         var movementBreaks = MovementBreakPeriods();
         EnsureMovementStates(objects, movementIncludeTinyDroplets);
         double endTime = PresentationViewStart + plot.Height / pixelsPerMs;
@@ -213,7 +213,7 @@ public sealed partial class EditorView
         MovementOverlayBounds = null;
         MovementReadout = (null, null);
         if (SelectedShape() is not null || DodgeActive && SelectedDtb()?.Kind is DtbKind.Grid or DtbKind.Corridor) return;
-        IReadOnlyList<ConvertedCatchObject> objects = CanvasObjects;
+        IReadOnlyList<ConvertedCatchObject> objects = playableObjects;
         HashSet<Guid> sources;
         bool placement = PlacementGhostPoint() is not null;
         if (placement)

@@ -799,7 +799,7 @@ public sealed partial class EditorView
         if (textSelecting && button == 0) { mouseY = y; MoveInputSelection(x); textSelecting = false; return; }
         if (HitsoundCopierVisible) return;
         if (dockHorizontalDrag is not null && button == 0) { MoveDockHorizontal(x); dockHorizontalDrag = null; return; }
-        if (beatmapDragging && button == 0) { MoveBeatmapStrength(x); beatmapDragging = false; return; }
+        if (beatmapDragging && button == 0) { MoveBeatmapStrength(x); FinishBeatmapStrength(cancel: false); return; }
         if (randomDragging && button == 0) { MoveRandomStrength(x); randomDragging = false; return; }
         if (SongSetupVisible || songDrag >= 0) { if (button == 0) { MoveSongSetup(x, y, shiftHeld); songDrag = -1; } return; }
         if (distanceDragging && button == 0) { UpdateDistanceSlider(x, shiftHeld); distanceDragging = false; return; }
@@ -1648,9 +1648,9 @@ public sealed partial class EditorView
         { bookmarkColourTime = null; bookmarkError = ""; return; }
         if (BeatmapSeedFocused && !(ctrl && virtualKey == 'S'))
         {
-            if (virtualKey == 27) { ResetBeatmapDraft(); return; }
-            if (virtualKey == 13) { beatmapSeedFocused = false; return; }
-            InputKey(BeatmapSeedInput, ref beatmapSeed, virtualKey, ctrl, shift, 16, RequestPasteField); return;
+            if (virtualKey is 27 or 13) { beatmapSeedFocused = false; return; }
+            InputKey(BeatmapSeedInput, ref beatmapSeed, virtualKey, ctrl, shift, 16, RequestPasteField);
+            UpdateBeatmapSeed(); return;
         }
         if (RandomDockFocused && !(ctrl && virtualKey == 'S'))
         {
@@ -2012,7 +2012,8 @@ public sealed partial class EditorView
         textSelecting = false;
         movementPanelPointer = false;
         songDrag = -1;
-        beatmapDragging = randomDragging = false; dockHorizontalDrag = null;
+        FinishBeatmapStrength(cancel: true);
+        randomDragging = false; dockHorizontalDrag = null;
         if (hitsoundingHeadDrag) hitsoundingHeadRatio = hitsoundingHeadBefore;
         hitsoundingPanning = false;
         hitsoundingNoteGesture = HitsoundingNoteGesture.None;

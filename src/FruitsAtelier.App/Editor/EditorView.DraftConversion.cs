@@ -12,7 +12,7 @@ public sealed partial class EditorView
     private CatchConversionCache draftConversionCache = new();
     private bool deferredConversion, deferredTestplay;
     public bool ConversionRefreshing => deferredConversion;
-    public bool ConversionNeedsRedraw => beatmapJob is { IsCompleted: true } || LegacyDropletRefreshBusy || LegacyDropletRefreshNeedsRedraw || (BananaEditVisible || PatternDockEditing && patternDockKind == 2) && bananaEditJob is { IsCompleted: true } || deferredConversion || deferredConversionTask is { IsCompleted: true };
+    public bool ConversionNeedsRedraw => LegacyDropletRefreshBusy || LegacyDropletRefreshNeedsRedraw || (BananaEditVisible || PatternDockEditing && patternDockKind == 2) && bananaEditJob is { IsCompleted: true } || deferredConversion || deferredConversionTask is { IsCompleted: true };
     private Task<DeferredConversion>? deferredConversionTask;
     private sealed record DeferredConversion(MapDocument Snapshot, EditorHistory Owner, bool Compensation,
         string Language, OsuWriteCache Cache, CatchConversionResult Conversion, OsuWriteResult? Export);
@@ -129,7 +129,8 @@ public sealed partial class EditorView
             { _ = retired.Exception; deferredConversionTask = null; }
             return;
         }
-        if (draftTrack != Guid.Empty || history.HasActiveTransaction) return;
+        // Strength drags own one undo transaction while the worker coalesces successive values.
+        if (draftTrack != Guid.Empty || history.HasActiveTransaction && !beatmapDragging) return;
         if (deferredConversionTask is { IsCompleted: false }) return;
         if (deferredConversionTask is { } completed)
         {

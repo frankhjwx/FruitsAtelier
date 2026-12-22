@@ -358,7 +358,7 @@ public sealed partial class EditorView
     private void DrawMovementDistanceLabels(ICanvas c)
     {
         if (!movementAnalysis) return;
-        var objects = placementMovementObjects ?? CanvasObjects;
+        var objects = placementMovementObjects ?? playableObjects;
         EnsureMovementStates(objects, movementIncludeTinyDroplets);
         EnsureDistanceLabelLayout(c, objects);
         double endTime = PresentationViewStart + plot.Height / pixelsPerMs;

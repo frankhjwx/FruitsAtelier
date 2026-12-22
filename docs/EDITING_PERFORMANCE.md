@@ -405,9 +405,10 @@ Before handing off an editing change:
 
 ## Dock inspectors and live editing
 
-The Beatmap Randomizer dock coalesces parameter changes into a single detached
-preview job and publishes results only for the current conversion snapshot and
-matching settings. Committed output retains its original read-back. The canvas
+The Beatmap Randomizer dock applies settings directly to the current difficulty.
+The deferred conversion worker coalesces successive values during a strength
+drag and checks the full snapshot before publishing. The drag owns a single
+undo transaction. Output retains its original read-back. The canvas
 indexes changed positions once per display snapshot. Placement and drag feedback
 use the position solver on converted events, with provisional TinyDroplet offsets
 between adjacent slider events. Final slider paths and NM hyperdash targets are

@@ -45,72 +45,80 @@ internal static class BeatmapRandomizerTests
         ui.ClickFruit(first.Id);
         ui.ClickText(L.Get("ui.edit"));
         ui.ClickObjectAction(L.Get("beatmapRandomizer.title"));
+        Check(!ui.Canvas.Texts.Any(t => t.Value == L.Get("library.apply") || t.Value == L.Get("browser.cancel")),
+            "The dock should take effect directly.");
         Click("enabled");
+        Check(ui.View.IsDirty && ui.View.Document.BeatmapRandomizer is { Enabled: true }, "Toggle did not apply immediately.");
         Click("useSelection");
         Click("Binary");
         Click("preserve");
         Click("Individual");
         var strength = ui.Canvas.Texts.Last(t => t.Value == L.Get("song.RandomizeDropletStrength"));
-        ui.Click(strength.X + 8 + (strength.MaxWidth - 16) * .8f, strength.Y + 31);
+        float X(float fraction) => strength.X + 8 + (strength.MaxWidth - 16) * fraction;
+        float y = strength.Y + 31;
+        ui.View.PointerDown(X(.3f), y, 0, false, false); ui.Paint();
+        ui.View.PointerMove(X(.6f), y, false, false); ui.Paint();
+        Check(ui.View.Document.BeatmapRandomizer!.Strength == 60, "Strength did not follow pointer movement.");
+        ui.View.PointerUp(X(.8f), y, 0); ui.Paint();
+        Check(ui.View.Document.BeatmapRandomizer!.Strength == 80, "Release missed the final strength.");
+        ui.Key('Z', ctrl: true);
+        Check(ui.View.Document.BeatmapRandomizer is { Strength: 20, Sliders: RandomizerSliders.Individual },
+            "One drag should produce one undo step.");
+        ui.Key('Y', ctrl: true);
+        ui.View.PointerDown(X(.4f), y, 0, false, false); ui.Paint();
+        ui.View.CancelInteraction(); ui.Paint();
+        Check(ui.View.Document.BeatmapRandomizer!.Strength == 80, "Interrupted drag changed the previous strength.");
         var seed = ui.Canvas.Texts.Last(t => t.Value == L.Get("song.RandomizeDropletSeed"));
         ui.Click(seed.X + 20, seed.Y + 35);
         ui.Key('A', ctrl: true);
-        ui.Type("2147483648"); ui.Paint();
-        Check(ui.View.IsEditingText && ui.Canvas.Texts.Any(t => t.Value == L.Get("randomize.invalid")), "Invalid randomizer seed accepted.");
+        ui.View.PasteFieldText("2147483648"); ui.Paint();
+        Check(ui.View.IsEditingText && ui.Canvas.Texts.Any(t => t.Value == L.Get("randomize.invalid"))
+            && ui.View.Document.BeatmapRandomizer!.Seed == 1337, "Invalid randomizer seed accepted.");
         ui.Key('A', ctrl: true);
-        ui.View.PasteFieldText("-27"); ui.Key(13);
-        WaitForPreview(ui);
-        Check(!ui.View.IsDirty && ui.View.Document.ContentEquals(snapshot), "Preview mutated the project.");
-        Check(Ghost(ui, first) && !Ghost(ui, snapshot.Fruits[1]), "Preview did not respect the selected parents.");
-        ui.ClickObjectAction(L.Get("browser.cancel"));
-        Check(!Ghost(ui, first) && !ui.View.IsDirty, "Cancel left the randomizer active.");
-        Click("enabled");
-        Click("useSelection");
-        Click("Binary");
-        Click("preserve");
-        Click("Individual");
+        ui.View.PasteFieldText("-27"); ui.Paint();
+        Check(ui.View.Document.BeatmapRandomizer!.Seed == -27, "Seed required an extra confirmation.");
+        ui.Key(13);
+        WaitForOutput(ui);
+        Check(Origin(ui, first) && !Origin(ui, snapshot.Fruits[1]), "Effect did not respect selected parents.");
         Click("reroll");
-        WaitForPreview(ui);
-        ui.ClickObjectAction(L.Get("library.apply"));
         var applied = ui.View.Document.BeatmapRandomizer;
-        Check(applied is { Active: true, Distribution: RandomizerDistribution.Binary, Seed: not 1337,
+        Check(applied is { Active: true, Distribution: RandomizerDistribution.Binary, Seed: not -27, Strength: 80,
             PreserveHyperdashes: false, Sliders: RandomizerSliders.Individual, Targets.Length: 1 }
-            && applied.Targets[0] == first.Id, "Apply lost a draft setting.");
-        Check(ui.Fruit(first.Id).X == first.X && ui.View.IsDirty && Ghost(ui, first), "Apply changed authored positions.");
+            && applied.Targets[0] == first.Id, "Reroll lost another setting.");
+        WaitForOutput(ui);
+        Check(ui.Fruit(first.Id).X == first.X && ui.View.IsDirty && Origin(ui, first), "Randomizing changed authored positions.");
         ui.Key('Z', ctrl: true);
-        Check(ui.View.Document.ContentEquals(snapshot) && !Ghost(ui, first), "Apply was not one undo transaction.");
+        Check(ui.View.Document.BeatmapRandomizer == (applied! with { Seed = -27 }), "Reroll did not undo separately.");
         ui.Key('Y', ctrl: true);
-        Check(ui.View.Document.BeatmapRandomizer == applied && Ghost(ui, first), "Redo did not restore the randomizer.");
-        Click("enabled");
-        Check(!Ghost(ui, first), "Turning off the effect did not preview the original.");
-        ui.ClickObjectAction(L.Get("library.apply"));
-        Check(ui.View.Document.BeatmapRandomizer == (applied! with { Enabled = false }) && !Ghost(ui, first),
+        Check(ui.View.Document.BeatmapRandomizer == applied && Origin(ui, first), "Redo did not restore the randomizer.");
+        Click("enabled"); WaitForOutput(ui);
+        Check(ui.View.Document.BeatmapRandomizer == (applied! with { Enabled = false }) && !Origin(ui, first),
             "Turning off the effect lost its settings.");
         Click("enabled");
         Click("Gaussian");
         ui.LoadDocument(snapshot);
         ui.Paint();
-        Check(ui.View.Document.BeatmapRandomizer is null && !Ghost(ui, first), "Preview leaked into another document.");
+        Check(ui.View.Document.BeatmapRandomizer is null && !Origin(ui, first), "Output leaked into another document.");
 
         void Click(string suffix) => ui.ClickObjectAction(L.Get("beatmapRandomizer." + suffix));
     }
 
-    private static void WaitForPreview(Ui ui)
+    private static void WaitForOutput(Ui ui)
     {
         var clock = Stopwatch.StartNew();
         do
         {
             ui.Paint();
-            if (ui.Canvas.Texts.Any(t => t.Value == L.Get("beatmapRandomizer.constrained", 0))) return;
+            if (!ui.View.ConversionRefreshing) return;
             Thread.Sleep(2);
         } while (clock.Elapsed.TotalSeconds < 5);
-        throw new Exception("Preview did not settle: " + string.Join(", ", ui.Canvas.Texts.Where(t => t.X > 1020).Select(t => t.Value)));
+        throw new Exception("Randomizer did not settle: " + string.Join(", ", ui.Canvas.Texts.Where(t => t.X > 1020).Select(t => t.Value)));
     }
 
-    private static bool Ghost(Ui ui, Fruit fruit)
+    private static bool Origin(Ui ui, Fruit fruit)
     {
         var at = ui.ScreenAt(fruit.TimeMs, fruit.X);
-        return ui.Canvas.Circles.Any(c => c.Filled && Math.Abs(c.Opacity - .30f) < .001f
+        return ui.Canvas.Circles.Any(c => !c.Filled && c.Radius == 3.5f
             && Math.Abs(c.X - at.X) < .02 && Math.Abs(c.Y - at.Y) < .02);
     }
 
@@ -120,19 +128,30 @@ internal static class BeatmapRandomizerTests
         var original = ui.View.Document.DeepClone();
         var fruit = original.Fruits[0];
         double result = OsuBeatmapWriter.Serialize(original).PlayableObjects[0].X;
-        Check(Math.Abs(result - fruit.X) == 80 && Ghost(ui, fruit), "Original fruit was not drawn at 30% opacity.");
+        Check(Math.Abs(result - fruit.X) == 80 && Origin(ui, fruit), "Missing original position marker.");
         if (osu)
         {
             ui.View.ToggleOsuCanvas();
             ui.View.UpdateTransport(900, 10000, true, false, false, null, null);
             ui.Paint();
         }
+        var origin = Point(fruit.X);
+        var target = Point(result);
+        bool Connected() => ui.Canvas.Lines.Any(l => l.Width == 1 && Math.Abs(l.X2 - target.X) < .02
+            && Math.Abs(l.Y2 - target.Y) < .02 && Math.Abs(l.X1 - origin.X) < 5 && Math.Abs(l.Y1 - origin.Y) < .02);
+        Check(ui.Canvas.Circles.Any(c => !c.Filled && c.Radius == 3.5f && Math.Abs(c.X - origin.X) < .02
+            && Math.Abs(c.Y - origin.Y) < .02) && !Connected(), "Idle original position should have a ring only.");
+        ui.View.PointerMove(origin.X, origin.Y, false, false); ui.Paint();
+        Check(Connected(), "Hover should link the original and playable positions.");
+        ui.View.PointerMove(0, 0, false, false); ui.Paint();
+        Check(!Connected(), "Hover link survived pointer exit.");
         foreach (double x in new[] { fruit.X, result })
         {
             var p = Point(x);
             var to = Point(x + 32);
             ui.View.PointerDown(p.X, p.Y, 0, false, false); ui.Paint();
             Check(ui.View.SelectedObjectIds.Contains(fruit.Id), $"Cannot select object at {x} in osu={osu}.");
+            Check(Connected(), "Selection lost the link to the playable position.");
             ui.View.PointerMove(to.X, to.Y, false, false); ui.Paint();
             ui.View.PointerUp(to.X, to.Y, 0); ui.Paint();
             Check(Math.Abs(ui.Fruit(fruit.Id).X - fruit.X - 32) < 1.1,

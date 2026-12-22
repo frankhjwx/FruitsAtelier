@@ -91,7 +91,7 @@ public sealed partial class EditorView
         bookmarkColourPaste = null;
         bookmarkCommittedMove = null; bookmarkPickerHueTime = null;
         RetireBeatmapRandomizer();
-        beatmapCanvasSource = null; beatmapOriginals.Clear(); beatmapOriginalHypers = []; beatmapHypers = [];
+        beatmapCanvasSource = null; beatmapOriginals.Clear(); beatmapOrigins.Clear();
         songDockSnapshot = randomDockSnapshot = patternDockSnapshot = null;
         liveSongSnapshot = liveRandomSnapshot = livePatternSnapshot = null;
         placementWriteCache = new(); placementSource = null; placementOrderSource = null; placementOrder = [];
