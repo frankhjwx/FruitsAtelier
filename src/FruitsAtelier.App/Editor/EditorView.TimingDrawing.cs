@@ -7,6 +7,7 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
+    private static readonly double[] TimingTickRates = [.5, 1, 2, 3, 4, 5, 6, 7, 8];
     private static string TimingN(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 
     private void DrawTimingSetupContents(ICanvas c)
@@ -355,9 +356,23 @@ public sealed partial class EditorView
             }
             void Adjust(double delta)
             {
-                var current = SnapTiming().At(playhead);
-                double number = key == "bpm" ? 60000 / TimingMap.EffectiveBeatLength(timingResetPoint?.BeatLengthMs ?? current.BeatLengthMs) : key == "offset" ? timingResetPoint?.TimeMs ?? current.OffsetMs : Document.SliderTickRate;
-                double next = TimingPageValue(key, number) + delta;
+                double next;
+                if (key == "tickRate")
+                {
+                    int index = delta < 0
+                        ? Array.FindLastIndex(TimingTickRates, rate => rate < Document.SliderTickRate)
+                        : Array.FindIndex(TimingTickRates, rate => rate > Document.SliderTickRate);
+                    if (index < 0) return;
+                    next = TimingTickRates[index];
+                }
+                else
+                {
+                    var current = SnapTiming().At(playhead);
+                    double number = key == "bpm"
+                        ? 60000 / TimingMap.EffectiveBeatLength(timingResetPoint?.BeatLengthMs ?? current.BeatLengthMs)
+                        : timingResetPoint?.TimeMs ?? current.OffsetMs;
+                    next = TimingPageValue(key, number) + delta;
+                }
                 try { apply(next); } catch (ArgumentException ex) { timingError = ex.Message; }
             }
             TimingButton(c, new(input.X, y, 24, row), "‹", () => Step(-1), enabled: enabled);
@@ -371,7 +386,11 @@ public sealed partial class EditorView
         TimingApplyAllBounds = new(r.X, y, r.Width, row);
         TimingCheck(c, TimingApplyAllBounds, "timing.applyAll", timingApplyAll && DifficultyCount > 1,
             () => timingApplyAll = !timingApplyAll, enabled: DifficultyCount > 1); y += row + gap;
-        Number("tickRate", Document.SliderTickRate, v => { if (v < .5 || v > 8) throw new ArgumentException(L.Get("timing.range")); Edit(L.Get("timing.edit"), () => Document.SliderTickRate = v); });
+        Number("tickRate", Document.SliderTickRate, v =>
+        {
+            if (!TimingTickRates.Contains(v)) throw new ArgumentException(L.Get("timing.range"));
+            Edit(L.Get("timing.edit"), () => Document.SliderTickRate = v);
+        });
         c.Text(L.Get("timing.sliderVelocity"), r.X, y + 7, 12, Foreground, 95);
         TimingSliderVelocityLinkBounds = new(r.X + 100, y, r.Width - 100, row);
         TimingButton(c, TimingSliderVelocityLinkBounds, L.Get("timing.adjustSliderVelocity"), OpenDistanceSnapDialog);

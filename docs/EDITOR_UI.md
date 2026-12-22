@@ -998,6 +998,10 @@ section, including its start and excluding the next red point. BPM changes do no
 move these markers; the audio preview point stays fixed. The option starts off.
 Offset buttons step by 2 ms, Ctrl by 1 ms and Shift by 10 ms.
 
+**Slider Tick Rate** accepts 0.5 and integers from 1 to 8. At 1, click the
+left arrow to select 0.5. Click the right arrow to return to 1. The arrows
+stop at 0.5 and 8.
+
 **Apply BPM/Offset changes to all diffs** starts off when a project opens.
 For an existing red section, the fields, arrows and tap timing compare the
 entire red-line sequence before each edit. Difficulties must match in offset,
