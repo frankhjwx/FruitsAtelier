@@ -29,10 +29,16 @@ the same fades.
 **SB only** keeps the background, video and storyboard, hides gameplay and sets
 background dim to zero. Music, hitsounds and storyboard samples start enabled
 and can each be muted independently of picture layers.
-The export estimate uses the selected video bitrate plus 192 kb/s for AAC if
-any audio channel is enabled. Container overhead and encoder rate control can
-change the final size. Both passes render at the output frame rate. The remaining
-time is an estimate based on the current pass. Cancel keeps any existing file.
+When any audio channel is enabled, the size estimate includes the AAC target
+of 192 kb/s. Container overhead and encoder rate control can change the final
+size. The 44.1 kHz stereo mix preserves left and right channels and centers mono
+samples. If peaks exceed −1 dBFS, both channels are attenuated equally for the
+whole clip to leave headroom before AAC encoding.
+
+The audio progress bar estimates preparation time from distinct samples decoded
+and the duration mixed. The video progress bar then tracks both passes at the
+output frame rate, estimating time left from the current pass. Cancel keeps any
+existing file.
 
 ## Building the encoder
 

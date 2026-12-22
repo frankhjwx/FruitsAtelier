@@ -33,7 +33,9 @@ presets, audio channels, trim, size estimates, progress and editor isolation.
 On Windows, [build the encoder](RECORDING.md#building-the-encoder) before
 building the editor. From the repository root, launch `FruitsAtelier.App.exe`
 with `--render-check --recording-render-check` to exercise Direct2D preview,
-cancellation and MP4 export. Captures and clips go to `artifacts/tests/recording/`.
+cancellation, audio preparation estimates and MP4 export. The check decodes
+the resulting AAC to verify stereo separation and peak levels with overlapping
+samples. Captures and clips go to `artifacts/tests/recording/`.
 
 ## Media panel
 

@@ -146,12 +146,13 @@ public sealed partial class EditorView
         c.Stroke(new(mx, my, modal, 190), Grid, radius: 10);
         var progress = r.Progress;
         double fraction = progress.Fraction(s.Passes);
-        string label = progress.Pass == 0 ? L.Get("media.loading") :
+        string label = progress.Total == 0 ? L.Get("media.loading")
+            : progress.Pass == 0 ? $"{L.Get("settings.audio")} · {(int)(fraction * 100)}%" :
             L.Get("recording.progress", progress.Pass, s.Passes, Math.Min(99, (int)(fraction * 100)));
         c.Text(label, mx + 25, my + 22, 18, Foreground, modal - 50, true);
         c.Fill(new(mx + 25, my + 65, modal - 50, 10), Grid, 5);
         c.Fill(new(mx + 25, my + 65, (modal - 50) * (float)fraction, 10), Accent, 5);
-        string remaining = fraction >= 1 ? L.Get("recording.finalizing")
+        string remaining = progress.Pass > 0 && fraction >= 1 ? L.Get("recording.finalizing")
             : progress.Remaining(s.Passes) is { } seconds ? L.Get("recording.eta", Time(Math.Ceiling(seconds) * 1000)[..^4])
             : L.Get("recording.calculating");
         c.Text(remaining, mx + 25, my + 88, 14, Muted, modal - 50);
