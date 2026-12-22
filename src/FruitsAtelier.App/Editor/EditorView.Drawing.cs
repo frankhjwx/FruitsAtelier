@@ -290,15 +290,25 @@ public sealed partial class EditorView
         if (!difficultyTabsExpanded) DrawShapeCursor(c);
     }
 
+    private static Rect HeaderMenuBounds(int index) => index switch
+    {
+        0 => new(83, 6, 50, 28),
+        1 => new(136, 6, 74, 28),
+        2 => new(213, 6, 52, 28),
+        5 => new(268, 6, 70, 28),
+        4 => new(341, 6, 70, 28),
+        _ => default
+    };
+
     private void DrawChrome(ICanvas c)
     {
         DrawHeader(c);
         c.Fill(new(0, 40, width, 44), Panel);
-        Button(c, new(109, 6, 50, 28), L.Get("ui.file"), () => menu = menu == 0 ? -1 : 0, menu == 0);
-        Button(c, new(162, 6, 50, 28), L.Get("ui.edit"), () => menu = menu == 1 ? -1 : 1, menu == 1);
-        Button(c, new(215, 6, 50, 28), L.Get("ui.view"), () => { gridLevelMenuOpen = false; menu = menu == 2 ? -1 : 2; }, menu == 2);
-        Button(c, new(268, 6, 70, 28), L.Get("dock.layout"), () => menu = menu == 5 ? -1 : 5, menu == 5);
-        Button(c, new(341, 6, 70, 28), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4);
+        Button(c, HeaderMenuBounds(0), L.Get("ui.file"), () => menu = menu == 0 ? -1 : 0, menu == 0);
+        Button(c, HeaderMenuBounds(1), L.Get("ui.edit"), () => menu = menu == 1 ? -1 : 1, menu == 1, textPadding: 6, textRightPadding: 4);
+        Button(c, HeaderMenuBounds(2), L.Get("ui.view"), () => { gridLevelMenuOpen = false; menu = menu == 2 ? -1 : 2; }, menu == 2, textPadding: 6, textRightPadding: 4);
+        Button(c, HeaderMenuBounds(5), L.Get("dock.layout"), () => menu = menu == 5 ? -1 : 5, menu == 5);
+        Button(c, HeaderMenuBounds(4), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4);
         if (!difficultyTabsExpanded) DrawDifficultyTabs(c);
         Button(c, EditorSettingsButtonBounds, L.Get("library.settings"), OpenSettings);
         DrawSkinSelector(c);
@@ -1005,7 +1015,7 @@ public sealed partial class EditorView
             Separator();
             Item(L.Get("recording.title"), OpenRecording, !AudioLoading && !deferredConversion);
         }
-        float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : menu == 4 ? 341 : menu == 5 ? 268 : 109 + menu * 53;
+        float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : HeaderMenuBounds(menu).X;
         float top = menu == 3 ? difficultyAddButton.Bottom + 4 : 38;
         float rowHeight = menu == 2 ? Math.Clamp((height - top - 15 - 10 * items.Count(i => i.Separator))
             / items.Count(i => !i.Separator), 22, 34) : 34;

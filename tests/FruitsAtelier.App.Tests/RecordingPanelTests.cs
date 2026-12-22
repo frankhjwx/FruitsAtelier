@@ -9,7 +9,7 @@ internal static class RecordingPanelTests
         string language = L.Language;
         try
         {
-            foreach (string locale in new[] { "en", "zh-CN" })
+            foreach (string locale in new[] { "en", "de", "zh-CN" })
             {
                 L.SetLanguage(locale);
                 var ui = new Ui(false);

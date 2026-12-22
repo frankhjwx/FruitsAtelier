@@ -259,9 +259,7 @@ public sealed partial class EditorView
                     if (hits[i].Bounds.Contains(x, y)) { if (hits[i].Enabled) hits[i].Action(); return; }
                 return;
             }
-            bool sameHeader = menu is 4 or 5
-                ? new FruitsAtelier.App.Rendering.Rect(menu == 4 ? 341 : 268, 6, 70, 28).Contains(x, y)
-                : menu < 3 && new FruitsAtelier.App.Rendering.Rect(109 + menu * 53, 6, 50, 28).Contains(x, y);
+            bool sameHeader = menu != 3 && HeaderMenuBounds(menu).Contains(x, y);
             menu = -1;
             if (sameHeader) return;
             if (y >= 39) return;

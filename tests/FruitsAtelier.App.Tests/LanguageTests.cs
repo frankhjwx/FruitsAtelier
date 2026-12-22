@@ -36,6 +36,13 @@ internal static class LanguageTests
             Check(ui.Canvas.Texts.Count(t => t.Value == "AR 8 · CS 5 · NM") == 1, "Preview must have one compact stats line");
             Check(!ui.Canvas.Texts.Any(t => t.Value.Contains(" ms · NM") || t.Value == Strings.Get("ui.generated") || t.Value == Strings.Get("ui.previewSkin", "5", Strings.Get("ui.basicShapes"))), "Removed preview details remain visible");
             ui.View.RequestLanguagePreference = language => LanguagePreference.SaveLanguage(language, path);
+            ChooseLanguage(ui, "de");
+            Check(LanguagePreference.ReadLanguage(path) == "de" && ui.Canvas.Texts.Any(t => t.Value == "Datei")
+                && ui.View.Document.Name == "Preview" && !ui.View.IsDirty, "German UI should persist without renaming or editing the map.");
+            ui.ClickText("Bearbeiten");
+            Check(ui.Canvas.Texts.Any(t => t.Value == "Rückgängig"), "German Edit menu did not open.");
+            ui.ClickText("Bearbeiten");
+            Check(!ui.Canvas.Texts.Any(t => t.Value == "Rückgängig"), "German Edit menu did not close.");
             ChooseLanguage(ui, "zh-CN");
             Check(LanguagePreference.ReadLanguage(path) == "zh-CN" && !ui.View.IsDirty, "Language button persists choice without editing project");
         }
