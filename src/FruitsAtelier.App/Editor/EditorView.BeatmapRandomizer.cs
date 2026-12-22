@@ -13,7 +13,7 @@ public sealed partial class EditorView
     private float BeatmapViewportHeight => Math.Max(1, Math.Min(BeatmapContentHeight, beatmapBounds.Height - BeatmapFooterHeight));
     private Rect beatmapBounds, beatmapStrengthBounds;
     private float beatmapScroll;
-    private bool beatmapDragging, beatmapSeedFocused;
+    private bool beatmapDragging, beatmapStrengthWasUnset, beatmapSeedFocused;
     private string beatmapSeed = "";
     private MapDocument? beatmapOwner;
     private static readonly BeatmapRandomizerSettings DefaultRandomizer = new();
@@ -223,6 +223,7 @@ public sealed partial class EditorView
         if (y < beatmapBounds.Y + BeatmapViewportHeight && beatmapStrengthBounds.Contains(x, y))
         {
             history.Begin(L.Get("beatmapRandomizer.title"));
+            beatmapStrengthWasUnset = Document.BeatmapRandomizer is null;
             beatmapDragging = true;
             MoveBeatmapStrength(x);
             return true;
@@ -237,7 +238,8 @@ public sealed partial class EditorView
         if (!beatmapDragging || !ReferenceEquals(Document, beatmapOwner)) return;
         double strength = Math.Round(Math.Clamp((x - beatmapStrengthBounds.X) / beatmapStrengthBounds.Width, 0, 1) * 100, 1);
         if (strength == RandomizerSettings.Strength) return;
-        Document.BeatmapRandomizer = RandomizerSettings with { Strength = strength };
+        Document.BeatmapRandomizer = beatmapStrengthWasUnset && strength == DefaultRandomizer.Strength
+            ? null : RandomizerSettings with { Strength = strength };
         deferredConversion = true;
     }
 

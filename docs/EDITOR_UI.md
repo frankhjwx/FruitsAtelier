@@ -903,8 +903,9 @@ preferences start with all three switches off and Grid Level Tiny (4 px).
 
 Open **Beatmap Randomizer** from **Edit** or **Layout**. Each difficulty starts
 with randomization off. Changes take effect immediately and are saved with
-the difficulty. Dragging Strength creates one undo step. Turning the effect
-off keeps its settings for later.
+the difficulty. Dragging Strength creates one undo step. Press Esc during
+the drag to restore the starting strength. Turning the effect off keeps
+its settings for later.
 
 **Whole difficulty** includes future objects. **Use selection** captures the
 selected parents, including complete sliders and Stream/Stack patterns. Select
@@ -930,7 +931,8 @@ movement or slider limits.
 
 The solid objects show the playable result. A small hollow circle marks each
 moved object's original position. Hover over either centre or select the object
-to see a line joining the two positions. Pick either to edit the original.
+to see a line joining the two positions. Pick or box-select either centre to
+edit the original.
 Placement, snapping, editable coordinates and slider controls use the original
 geometry. Movement Analysis and movement classifications use the playable
 positions. Preview, testplay and exported or linked `.osu` files use the current

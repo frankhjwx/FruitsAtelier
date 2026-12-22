@@ -18,6 +18,8 @@ internal static class BeatmapRandomizerTests
             {
                 L.SetLanguage(locale);
                 Dock();
+                DifficultyChanges();
+                SelectionEdges();
                 EditPositions(false);
                 EditPositions(true);
                 Placement();
@@ -68,6 +70,10 @@ internal static class BeatmapRandomizerTests
         ui.View.PointerDown(X(.4f), y, 0, false, false); ui.Paint();
         ui.View.CancelInteraction(); ui.Paint();
         Check(ui.View.Document.BeatmapRandomizer!.Strength == 80, "Interrupted drag changed the previous strength.");
+        ui.View.PointerDown(X(.2f), y, 0, false, false); ui.Paint();
+        ui.Key(27);
+        Check(!ui.View.LibraryVisible && !ui.View.DiscardConfirmationVisible && !ui.View.WantsCapture && ui.View.Document.BeatmapRandomizer!.Strength == 80,
+            "Esc must cancel an in-progress strength drag without leaving the map.");
         var seed = ui.Canvas.Texts.Last(t => t.Value == L.Get("song.RandomizeDropletSeed"));
         ui.Click(seed.X + 20, seed.Y + 35);
         ui.Key('A', ctrl: true);
@@ -101,6 +107,54 @@ internal static class BeatmapRandomizerTests
         Check(ui.View.Document.BeatmapRandomizer is null && !Origin(ui, first), "Output leaked into another document.");
 
         void Click(string suffix) => ui.ClickObjectAction(L.Get("beatmapRandomizer." + suffix));
+    }
+
+    private static void DifficultyChanges()
+    {
+        var first = new MapDocument { DurationMs = 10000, Fruits = { new() { TimeMs = 1000, X = 220 } } };
+        var second = first.DeepClone();
+        second.BeatmapRandomizer = Active with { Seed = 925 };
+        var project = BeatmapProject.FromDocuments([first, second]);
+        var ui = new Ui(false);
+        ui.View.LoadProject(project, project.Difficulties[0].Id);
+        ui.View.ShowBeatmapRandomizer(); ui.Paint();
+        var slider = ui.Canvas.Texts.Last(t => t.Value == L.Get("song.RandomizeDropletStrength"));
+        float X(float fraction) => slider.X + 8 + (slider.MaxWidth - 16) * fraction;
+        float y = slider.Y + 31;
+        ui.View.PointerDown(X(.4f), y, 0, false, false); ui.Paint();
+        ui.View.PointerUp(X(.2f), y, 0); ui.Paint();
+        Check(!ui.View.IsDirty && ui.View.Document.BeatmapRandomizer is null, "Returning to default strength edited an untouched difficulty.");
+        ui.ClickObjectAction(L.Get("beatmapRandomizer.enabled"));
+        ui.ClickObjectAction(L.Get("beatmapRandomizer.Laplace"));
+        Check(ui.View.SwitchDifficulty(1), "Could not switch with conversion pending.");
+        WaitForOutput(ui);
+        Check(ui.View.Document.BeatmapRandomizer == second.BeatmapRandomizer && Origin(ui, second.Fruits[0]), "Sibling used the previous effect.");
+        ui.ClickObjectAction(L.Get("beatmapRandomizer.enabled"));
+        Check(ui.View.SwitchDifficulty(0), "Could not switch back to the edited difficulty.");
+        WaitForOutput(ui);
+        Check(ui.View.Document.BeatmapRandomizer is { Enabled: true, Distribution: RandomizerDistribution.Laplace },
+            "Switching difficulties lost the active settings.");
+        ui.Key('Z', ctrl: true);
+        Check(ui.View.Document.BeatmapRandomizer is { Enabled: true, Distribution: RandomizerDistribution.Gaussian },
+            "Undo included a sibling's changes.");
+    }
+
+    private static void SelectionEdges()
+    {
+        foreach (bool original in new[] { false, true })
+        foreach (int direction in new[] { -1, 1 })
+        {
+            var ui = Open(Active);
+            var fruit = ui.View.Document.Fruits[0];
+            double playable = OsuBeatmapWriter.Serialize(ui.View.Document).PlayableObjects[0].X;
+            var p = ui.ScreenAt(fruit.TimeMs, original ? fruit.X : playable);
+            float x = p.X + direction * 30;
+            ui.View.PointerDown(x, p.Y + direction * 90, 0, false, false); ui.Paint();
+            ui.View.PointerMove(p.X, p.Y, false, false); ui.Paint();
+            ui.View.PointerUp(p.X, p.Y, 0); ui.Paint();
+            Check(ui.View.SelectedObjectIds.SequenceEqual([fruit.Id]) && !ui.View.IsDirty,
+                $"Marquee missed the centre on an edge (original={original}, direction={direction}).");
+        }
     }
 
     private static void WaitForOutput(Ui ui)

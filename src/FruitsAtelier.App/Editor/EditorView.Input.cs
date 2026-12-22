@@ -2316,7 +2316,7 @@ public sealed partial class EditorView
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
         ClearNudgeSnap();
-        if (DrawingStroke || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
+        if (DrawingStroke || beatmapDragging || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
         if (maskEditor is { } mask && !ErrorVisible) { MaskDown(mask, x, y, button); return; }
         if (MediaRefinementVisible && !ErrorVisible) { MediaRefinementPointerDown(x, y, button); return; }
         timingContextRequest++;
@@ -2373,6 +2373,11 @@ public sealed partial class EditorView
     public void KeyDown(int virtualKey, bool ctrl, bool shift)
     {
         ClearNudgeSnap();
+        if (beatmapDragging)
+        {
+            if (virtualKey == 27) FinishBeatmapStrength(cancel: true);
+            return;
+        }
         if (virtualKey is 17 or 162 or 163 && draftTrack != Guid.Empty && !ErrorVisible && !SettingsOwnsInput)
             SetDrawingControlKey(true);
         if (drag is DragKind.Aspire or DragKind.DtbPath)

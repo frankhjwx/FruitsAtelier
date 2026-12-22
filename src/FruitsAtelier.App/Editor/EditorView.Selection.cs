@@ -179,18 +179,24 @@ public sealed partial class EditorView
         {
             var ids = boxAdds ? selectionBeforeBox.Objects.ToHashSet() : [];
             EnsureConversion();
+            RefreshBeatmapCanvas();
             double padding = CatchSize.FruitDiameter(Document.CircleSize) * CanvasObjectWidth / 512 / pixelsPerMs;
             double start = viewStart + (plot.Bottom - selectionBox.Bottom) / pixelsPerMs - padding;
             double end = viewStart + (plot.Bottom - selectionBox.Y) / pixelsPerMs + padding;
             foreach (var item in ObjectsInTimeRange(start, end))
             {
                 if (!CanSelectCatchObject(item)) continue;
-                var point = Screen(new(item.TimeMs, item.X));
-                if (selectionBox.Contains(point.X, point.Y)
-                    || beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original)
-                    && selectionBox.Contains(Screen(new(original.TimeMs, original.X)).X, point.Y)) ids.Add(item.SourceId);
+                if (ContainsCentre(item) || beatmapOriginals.TryGetValue((item.SourceId, item.EventIndex), out var original)
+                    && ContainsCentre(original)) ids.Add(item.SourceId);
             }
             SelectObjects(ids);
+
+            bool ContainsCentre(ConvertedCatchObject item)
+            {
+                var point = Screen(new(item.TimeMs, item.X));
+                return point.X >= selectionBox.X && point.X <= selectionBox.Right
+                    && point.Y >= selectionBox.Y && point.Y <= selectionBox.Bottom;
+            }
         }
         StatusMessage = boxAnchors ? L.Get("editor.status.boxAnchors", anchorSelection.Count) : L.Get("editor.status.boxObjects", objectSelection.Count);
     }
