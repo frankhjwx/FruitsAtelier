@@ -102,11 +102,11 @@ Sources: [shortcut operations](../src/FruitsAtelier.App/Editor/EditorView.Shortc
 
 ### No matching feature today
 
-F2 Design, I sprite library, Design W/A/S/D, Ctrl+, / Ctrl+.
-rotation, Ctrl+Shift+R rotation dialog, Ctrl+Shift+D polygon generation, and Ctrl+J
-geometric vertical flip need new functionality. In this editor the vertical axis
-is time, so geometric rotation/vertical flipping cannot safely be mapped onto
-canvas coordinates as an alias. Chat, client screenshot sharing, boss key and
+F2 Design, I sprite library, Design W/A/S/D, Ctrl+Shift+D polygon generation
+and Ctrl+J geometric vertical flip need new functionality. The Catch canvas uses
+time as its vertical axis, so a vertical flip would need explicit timing rules.
+See [Tools and selection](KEY_BINDINGS.md#tools-and-selection) for rotation.
+Chat, client screenshot sharing, boss key and
 client rendering/debug shortcuts are outside the editor compatibility scope.
 
 ## Context and platform considerations for follow-up work
