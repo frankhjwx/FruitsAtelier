@@ -63,6 +63,63 @@ internal static class LegacyCatchRules
         return velocity * beatLength / document.SliderTickRate * multiplier;
     }
 
+    internal static double CompensatedSv(MapDocument document, double sourceBase, double sourceSv, double beatLength,
+        double start, int spans, double spanLengthOrDuration, bool generated)
+    {
+        double ratio = sourceBase / document.EffectiveSliderMultiplier;
+        double sourceMagnitude = Math.Clamp((float)(100 / sourceSv), 10, 1000);
+        double scaled = sourceMagnitude / ratio;
+        float magnitude = (float)SliderMultiplierEditing.ScaleBeatLength(sourceMagnitude, ratio, requireRepresentable: false);
+        if (magnitude == scaled || scaled is < 10 or > 1000) return 100d / magnitude;
+
+        // Stable rounds travelled distance to float before truncating tick times. A one-ms
+        // shift also changes the tiny samples used to build an FSlider's entire path.
+        double originalVelocity = Velocity(beatLength, sourceBase, sourceSv);
+        double originalSpan = generated ? spanLengthOrDuration : spanLengthOrDuration / originalVelocity;
+        double length = generated ? originalSpan * originalVelocity : spanLengthOrDuration;
+        if (!double.IsFinite(originalSpan) || !double.IsFinite(length) || generated && length > MaximumPathLength)
+            return 100d / magnitude;
+        double originalSaved = generated && spans > 1 ? OsuBeatmapWriter.QuantizeBeatLength(length) / originalVelocity : originalSpan;
+        start = OsuBeatmapWriter.QuantizeTime(start);
+        var expected = CreateNested(start, originalSpan, originalVelocity,
+            TickDistance(document, originalVelocity, beatLength, sourceSv), length, spans, legacyImported: !generated);
+        if (Matches(magnitude)) return 100d / magnitude;
+        float lower = magnitude, upper = magnitude;
+        // Bound retries for dense or unusually long sliders.
+        int steps = Math.Min(64, MaximumNestedObjects / expected.Count);
+        for (int step = 0; step < steps; step++)
+        {
+            lower = MathF.BitDecrement(lower);
+            if (lower >= 10 && Matches(lower)) return 100d / lower;
+            upper = MathF.BitIncrement(upper);
+            if (upper <= 1000 && Matches(upper)) return 100d / upper;
+        }
+        return 100d / magnitude;
+
+        bool Matches(float candidate)
+        {
+            double sv = 100d / candidate;
+            double velocity = Velocity(beatLength, document.EffectiveSliderMultiplier, sv);
+            // Imported paths keep their length. Authored paths keep their span duration.
+            double distance = generated ? originalSpan * velocity : length;
+            double span = generated ? originalSpan : distance / velocity;
+            if (generated && distance > MaximumPathLength || Math.Abs(span - originalSpan) * spans >= .001) return false;
+            if (generated && spans > 1)
+            {
+                // Saving the length at 15 significant digits can move a repeat just below an integer.
+                double saved = OsuBeatmapWriter.QuantizeBeatLength(distance) / velocity;
+                for (int i = 1; i < spans; i++)
+                    if ((int)(start + originalSaved * i) != (int)(start + saved * i)) return false;
+            }
+            var actual = CreateNested(start, span, velocity, TickDistance(document, velocity, beatLength, sv),
+                distance, spans, legacyImported: !generated);
+            if (actual.Count != expected.Count) return false;
+            for (int i = 0; i < actual.Count; i++)
+                if (actual[i].Kind != expected[i].Kind || Math.Abs(actual[i].TimeMs - expected[i].TimeMs) >= .001) return false;
+            return true;
+        }
+    }
+
     public static List<NestedCatchEvent> CreateNested(double start, double duration, double velocity, double tickDistance, double length, int spanCount = 1,
         bool quantizeStart = false, bool legacyImported = false)
     {

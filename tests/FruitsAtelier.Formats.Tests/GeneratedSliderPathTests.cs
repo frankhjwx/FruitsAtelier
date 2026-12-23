@@ -5,6 +5,7 @@ internal static class GeneratedSliderPathTests
     public static void Run()
     {
         OptionalSamples();
+        RotatedSliderTail();
         foreach (int spans in new[] { 1, 3 })
         foreach (bool compensation in new[] { false, true })
         {
@@ -62,6 +63,20 @@ internal static class GeneratedSliderPathTests
                 map.Tracks.Add(track);
             }
         }
+    }
+
+    private static void RotatedSliderTail()
+    {
+        var map = new MapDocument { BeatLengthMs = 500, SliderMultiplier = 1.4, SliderTickRate = 2 };
+        var track = new CurveTrack { Kind = CurveKind.Linear, SliderVelocityMultiplier = 2 };
+        track.Nodes.AddRange([new() { TimeMs = 1000, X = 210 }, new() { TimeMs = 1500, X = 303 }]);
+        map.Tracks.Add(track);
+        SelectionRotation.Apply(map, new HashSet<Guid> { track.Id }, 5, false, true, .3, selectionOrigin: (210, -300));
+        var output = OsuBeatmapWriter.Serialize(map);
+        var points = output.ReadBack.ImportedSliders.Single().ControlPoints;
+        Check(points[^1] != points[^2], "Rotating a folded path duplicated its final control point.");
+        Check(output.ObjectSequenceMatches && Math.Abs(output.PlayableEndTimes[track.Id] - 1500) < 1e-6,
+            "The rotated slider tail moved off its beat on export.");
     }
 
     private static void OptionalSamples()

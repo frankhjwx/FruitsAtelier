@@ -126,9 +126,13 @@ Library. Finish a text edit with Enter before using page or file commands.
 | Ctrl+Z | Undo. |
 | Ctrl+Y / Ctrl+Shift+Z | Redo. |
 | Ctrl+H | Mirror selected objects around X=256. |
+| Ctrl+Shift+R | Open **Rotate by** with a live preview. Enter confirms the rotation and Esc cancels it. |
+| Ctrl+comma / Ctrl+period | Rotate by −5° / +5° on the Catch canvas or −90° / +90° on the osu! canvas. |
 | Ctrl+Shift+Left / Ctrl+Shift+Right | Move selected objects by the current horizontal grid step. |
 | J / K | Move selected objects earlier / later by one current Snap subdivision, using the earliest selected start's BPM. |
 | L | Toggle Lock Notes. |
+
+Catch rotation preserves the time of each standalone fruit and both endpoints of each FSlider, including in mixed selections. See [rotation controls](USER_MANUAL.md#rotation-and-selection) for curve restrictions.
 
 Undo and redo keep the current tool. Changed or removed objects lose their selection;
 unchanged selected objects retain it. Restored objects are not automatically selected.

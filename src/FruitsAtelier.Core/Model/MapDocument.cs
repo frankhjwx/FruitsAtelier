@@ -115,7 +115,7 @@ public sealed class CurveTrack
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? MinimumSliderVelocityMultiplier { get; set; }
 
-    internal double? SliderVelocitySeed { get; set; }
+    internal (double Sv, double Base)? SliderVelocitySeed { get; set; }
     internal double? FixedSliderVelocityMultiplier { get; set; }
 
     public bool RandomizesDroplets(MapDocument document) => DropletMode switch
@@ -191,6 +191,20 @@ public sealed class ImportedSlider
     private sealed record GeometryMemo(WeakReference<ImportedSliderGeometry> Geometry, SliderControlPoints Controls,
         long X, long Y, long Length, char PathType);
     private GeometryMemo? geometryMemo;
+    private sealed record VelocityMemo((double Base, double Effective, double Sv, double Beat, double TickRate,
+        double Start, double Length, int Spans) Input, double Value);
+    private VelocityMemo? velocityMemo;
+
+    internal double CompensatedVelocityMultiplier(MapDocument document, double sv, double beatLength)
+    {
+        var input = (document.SliderMultiplier, document.EffectiveSliderMultiplier, sv, beatLength,
+            document.SliderTickRate, TimeMs, PixelLength, SpanCount);
+        if (velocityMemo is { } memo && memo.Input == input) return memo.Value;
+        double value = LegacyCatchRules.CompensatedSv(document, document.SliderMultiplier, sv, beatLength,
+            TimeMs, SpanCount, PixelLength, generated: false);
+        velocityMemo = new(input, value);
+        return value;
+    }
 
     internal ImportedSliderGeometry GetGeometry()
     {
@@ -240,6 +254,7 @@ public sealed class ImportedSlider
         };
         copy.ControlPoints = ControlPoints.Share();
         copy.geometryMemo = geometryMemo;
+        copy.velocityMemo = velocityMemo;
         return copy;
     }
 

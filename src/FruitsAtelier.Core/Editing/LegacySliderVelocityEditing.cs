@@ -29,12 +29,12 @@ public static class LegacySliderVelocityEditing
         => heads.TryGetValue(time, out double exact) ? exact
             : heads.TryGetValue(Math.Truncate(time), out double quantized) ? quantized : null;
 
-    internal static Dictionary<double, double> HeadVelocities(MapDocument document)
+    internal static Dictionary<double, double> HeadVelocities(MapDocument document, TimingMap.Lookup timing)
     {
         var result = new Dictionary<double, double>();
         foreach (var slider in document.ImportedSliders.Where(s => s.SliderVelocityMultiplier is not null))
         {
-            double head = slider.TimeMs, sv = ImportedSliderConverter.SliderVelocityAt(document, slider);
+            double head = slider.TimeMs, sv = ImportedSliderConverter.SliderVelocityAt(document, slider, timing);
             if (result.TryGetValue(head, out double existing) && Math.Abs(existing - sv) > 1e-9)
                 throw new CatchConversionException(L.Get("core.writer.svCollision"));
             result[head] = sv;

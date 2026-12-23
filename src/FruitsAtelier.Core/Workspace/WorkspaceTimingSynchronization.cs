@@ -27,9 +27,10 @@ public static class WorkspaceTimingSynchronization
     public static void NormalizeDocument(MapDocument document)
     {
         LegacySliderVelocityEditing.Capture(document);
-        var timing = new TimingMap.Lookup(document);
+        var timing = new TimingMap.Lookup(document, applyMultiplierOverride: document.LegacySliderTicks);
         foreach (var track in document.Tracks.Where(t => t.Nodes.Count > 0))
-            track.SliderVelocitySeed ??= timing.At(track.Nodes[0].TimeMs).SliderVelocityMultiplier;
+            track.SliderVelocitySeed ??= (timing.At(track.Nodes[0].TimeMs).SliderVelocityMultiplier,
+                document.LegacySliderTicks ? document.EffectiveSliderMultiplier : document.SliderMultiplier);
         var points = Normalize(document.TimingPoints);
         document.TimingPoints.Clear(); document.TimingPoints.AddRange(points);
     }

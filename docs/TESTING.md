@@ -217,6 +217,9 @@ samples, and shared expansion budgets with independent variable scopes.
 
 ## Slider event timing
 
+`Formats.Tests --generated-slider-path-check` checks that rotating a folded
+FSlider preserves its tail time after export and read-back.
+
 `Formats.Tests --slider-timing-check` covers fractional sample greens within a
 slider head's integer millisecond, generated and imported sliders, preservation
 of sample/effect fields, later SV restoration, and cached/uncached equivalence.
@@ -913,7 +916,8 @@ directions, Legacy droplet effects, timing changes, failure atomicity and undo.
 
 `App.Tests --canvas-feedback-check` covers cross-canvas hitsounds/NC/sample banks,
 rotation shortcuts, live preview, cancellation, single-step undo and dialog dragging,
-fixed Catch start/end times, curve constraints and rollback, two-dimensional
+standalone fruit times and slider endpoints in mixed selections across BPM and
+SV changes, export read-back, curve constraints and rollback, two-dimensional
 Stream conversion, placement movement connections and Timing range navigation.
 Native `--render-check --osu-canvas-render-check --canvas-feedback-render-check`
 captures the rotation preview, moved dialog, Catch preview and Stream dialog,
@@ -1146,7 +1150,8 @@ and Stream setup with synthetic data. `Formats.Tests --benchmark-sv-edits` measu
 ordinary edits with an SV override and compares every export against uncached NM/HR
 output. `App.Tests --sv-performance` measures SV/DPB draft input and Apply validation.
 `App.Tests --sv-check` checks base SV compensation at Legacy heads, unused extreme
-timing, FSlider generation, NM/HR playback, cache equivalence, persistence and undo.
+timing, FSlider generation, droplet and repeat timing at millisecond boundaries,
+NM/HR playback, cache equivalence, persistence and undo.
 Run the same fixtures and build configuration before and after an optimization;
 capture console JSON in `artifacts/`. These are CPU/allocation measurements, not GPU
 presentation or physical input latency.

@@ -8,7 +8,7 @@ An independent osu!catch beatmap editor for Windows and macOS. Find a track, sha
 
 [Website](https://fruitsatelier.himiko.moe/) · [Download](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**Current version: 1.6.3**
+**Current version: 1.6.4**
 
 ![FruitsAtelier's editing canvas, object timeline, and Catch preview](assets/screenshots/twin-bloom.png)
 
@@ -17,7 +17,7 @@ An independent osu!catch beatmap editor for Windows and macOS. Find a track, sha
 ## Make your next Catch beatmap
 
 - **Start from your library.** Browse and search osu!stable Songs, import folders or `.osz` archives, and resume saved projects. Work on multiple difficulties in tabs; Library names stay visible while stars calculate in the background, then sort by descending rating.
-- **Shape patterns directly.** Place fruits and banana showers on a vertical canvas where horizontal position is Catch placement and vertical position is time. Pan and zoom, then move, duplicate, flip, and delete selections with undo and redo.
+- **Shape patterns directly.** Place fruits and banana showers on a vertical canvas where horizontal position is Catch placement and vertical position is time. Pan and zoom, then move, duplicate, flip, and delete selections with undo and redo. Press **Ctrl+Shift+R** to preview a rotation. On the Catch canvas, each standalone fruit and each slider endpoint stays at its original time.
 - **Tune timing and hitsounds.** Edit red and green timing points, tap tempo, resnap objects, and hear the beat metronome. Set new combos and hitsounds, including individual slider edges. Hitsound Copier (Beta) copies samples from another difficulty, with a preview before applying.
 - **Listen, preview, and testplay.** Play MP3, OGG, and WAV with hitsounds at 10%, 25%, 50%, 75%, 100%, or 150% speed. Share difficulty, visibility and speed mods between Preview and Testplay; testplay from the current position with configurable movement keys, dash, combo feedback, and optional autoplay. Enable Varispeed in Audio settings to make music pitch follow playback speed.
 - **Record a video.** Open [View → Recording Panel](docs/RECORDING.md) to trim an autoplay or storyboard clip and export an H.264 MP4. Choose music, hitsounds and storyboard samples independently.

@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.6.3
+User Manual | Version 1.6.4
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.6.3. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.6.4. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -505,7 +505,7 @@ Alt+wheel zooms around the catch line; middle-drag pans horizontally. Its X/Y zo
 
 ### Rotation and selection
 
-**Ctrl+Shift+R** opens Rotate by with a live preview, signed angle and origin/direction choices. OK commits one undo step; Escape restores the original selection. Catch rotation preserves the selection's time interval and rejects curves that would reverse time or produce invalid endpoints. Catch curves with repeats, stacks or manual droplet adjustments have additional restrictions. In osu! view rotation retains slider duration and length.
+**Ctrl+Shift+R** opens Rotate by with a live preview, signed angle and origin/direction choices. OK commits one undo step. Escape restores the original selection. Catch rotation preserves each standalone fruit's time and each slider's start and end times. It rejects curves that would reverse time or produce invalid endpoints. Catch curves with repeats, stacks or manual droplet adjustments have additional restrictions. In osu! view rotation retains slider duration and length.
 
 See Objects and selection and Snapping and spacing.
 
@@ -733,7 +733,7 @@ Beat Snap also offers 1/12 and 1/16 in its bar. Hold Alt to temporarily invert D
 
 At 192 DPB, 1.0 DS is 192 px over a beat or 96 px over half a beat. The shared base field uses DPB = 100 × SV. Changing its value validates base SV, DPB and rescaled DS presets together as one undoable edit, compensating slider output to retain playable positions and times. Switching the displayed SV/DPB units alone does not edit content.
 
-**SV (Slider Velocity)** describes travel along osu!'s geometric slider path. It does not control the falling speed in Catch Preview, which depends on AR. See base SV override.
+**SV (Slider Velocity)** describes travel along osu!'s geometric slider path. It does not control the falling speed in Catch Preview, which depends on AR. See [Base SV](#base-sv).
 
 ### Configure Distance Snap
 
@@ -901,9 +901,9 @@ Slider Tick Rate controls slider tick spacing. The Timing Panel accepts 0.5 and 
 
 ### Base SV
 
-In Timing Panel use **Slider Velocity → Adjust** to open Configure DS. Its shared numeric field edits base SV or DPB: select the unit button; DPB = 100 × SV. SV accepts 0.4–3.6 (DPB 40–360). The per-object Legacy SV in Inspector is a different value.
+In the Timing Panel, click **Adjust** beside **Slider Velocity** to open **Configure DS…**. Choose **SV** or **DPB** to change the unit of the shared field. DPB = 100 × SV. The range is 0.4–3.6 SV (40–360 DPB). The Inspector's Legacy SV applies to a single slider.
 
-Apply validates base SV, DPB and rescaled DS presets together before one undoable edit. Inherited SV compensation preserves exported NM/HR positions and times. The prior confirmed value remains active until validation succeeds; an invalid adjustment leaves the difficulty unchanged. Cancel discards the full draft.
+**Apply** checks the exported positions and times in both NM and HR, including droplets, tiny droplets and slider repeats. If the check passes, FA updates base SV, DPB and the rescaled DS presets in one undoable edit. If the check fails, the difficulty stays unchanged. **Cancel** discards the full draft.
 
 ### Section commands
 
@@ -1441,6 +1441,8 @@ Library. Finish a text edit with Enter before using page or file commands.
 | Ctrl+Z | Undo. |
 | Ctrl+Y / Ctrl+Shift+Z | Redo. |
 | Ctrl+H | Mirror selected objects around X=256. |
+| Ctrl+Shift+R | Preview a rotation in **Rotate by**. Enter confirms and Esc cancels. |
+| Ctrl+comma / Ctrl+period | Rotate by −5° / +5° in Catch or −90° / +90° in osu!. |
 | Ctrl+Shift+Left / Ctrl+Shift+Right | Move selected objects by the current horizontal grid step. |
 | J / K | Move selected objects earlier / later by one current Snap subdivision, using the earliest selected start's BPM. |
 | L | Toggle Lock Notes. |

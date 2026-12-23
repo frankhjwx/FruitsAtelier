@@ -44,8 +44,10 @@ internal sealed class SliderGeometry
                 double y = points[^1].GeometryY;
                 double room = direction > 0 ? 383 - y : y - 1;
                 if (room <= 1e-10) { direction = -direction; continue; }
-                double step = Math.Min(room, verticalTravel - moved);
-                moved += step;
+                double remaining = verticalTravel - moved;
+                double step = Math.Min(room, remaining);
+                // A rounding residue after a fold can emit a duplicate tail that prevents stable from extending the path.
+                moved = step == remaining ? verticalTravel : moved + step;
                 double x = moved >= verticalTravel ? b.X : a.X + dx * (moved / verticalTravel);
                 points.Add(new(x, y + direction * step));
                 if (points.Count > 65_536) throw new CatchConversionException(L.Get("core.sliderGeometry.pointLimit"));

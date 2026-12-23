@@ -640,8 +640,8 @@ single-span curves without Stack or droplet adjustments. Native osu! rotation us
 stable integer coordinates while retaining slider length, timing and repeat count.
 Each Catch curve keeps its exact start and end timestamps. After rotation, a
 uniform scale fits its duration back into the original interval while preserving
-the new leaning angle. A selection of standalone notes similarly retains its
-first and last timestamps; intermediate times remain strictly ordered.
+the new leaning angle. Rotation changes only the X position of each standalone
+fruit, preserving its exact timestamp even in a mixed selection with sliders.
 
 In osu! view the Fruit and Banana tools place circles and spinners. The Slider
 tool places Legacy controls and preserves their original two-dimensional path

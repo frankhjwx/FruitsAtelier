@@ -113,6 +113,7 @@ internal static class SliderMultiplierTests
             {
                 L.SetLanguage(locale);
                 DialogChanges();
+                RoundedSliderTiming();
                 UnusedTimingLimits();
                 foreach (double value in new[] { .4, 3.6, 1.3 })
                 {
@@ -198,6 +199,49 @@ internal static class SliderMultiplierTests
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void RoundedSliderTiming()
+    {
+        var map = new MapDocument { IsDemo = false, SliderMultiplier = 1.92 };
+        var track = new CurveTrack { Kind = CurveKind.Linear };
+        track.Nodes.AddRange([new() { TimeMs = 83, X = 30 }, new() { TimeMs = 883, X = 175 }]);
+        map.Tracks.Add(track);
+        var legacy = new ImportedSlider { TimeMs = 1700, X = 100, Y = 192, PathType = 'B', PixelLength = 200, SpanCount = 2 };
+        legacy.ControlPoints.AddRange([new(100, 192), new(200, 100), new(300, 192)]);
+        map.ImportedSliders.Add(legacy);
+        map.BananaShowers.Add(new() { TimeMs = 3000, EndTimeMs = 3400 });
+        var ui = new Ui(false); ui.LoadDocument(map);
+        var original = ui.View.Document.DeepClone();
+        var before = OsuBeatmapWriter.Serialize(original);
+        Check(before.PlayableObjects[1] is { Kind: CatchObjectKind.TinyDroplet, TimeMs: 145 }
+            && before.PlayableObjects.Any(o => o.Kind == CatchObjectKind.Droplet && o.TimeMs == 582),
+            "The first tiny precedes a tick just below an integer millisecond");
+        ui.View.OpenDistanceSnapDialog(); ui.Paint(); ui.ClickText(L.Get("ui.sv"));
+        Set(ui, "1.5"); ui.ClickText(L.Get("library.apply")); Wait(ui);
+        Check(!ui.View.DistanceSnapDialogVisible && ui.View.Document.EffectiveSliderMultiplier == 1.5,
+            "Lowering SV preserves the tiny at 145 ms and the rounded tick");
+        var after = OsuBeatmapWriter.Serialize(ui.View.Document);
+        Equivalent(before, after);
+        var reopened = ProjectSerializer.Read(ProjectSerializer.Serialize(ui.View.Document));
+        WorkspaceTimingSynchronization.NormalizeDocument(reopened);
+        Check(OsuBeatmapWriter.Serialize(reopened).Text == after.Text, "Reopening reproduces the compensated sliders");
+        SliderMultiplierEditing.Apply(reopened, 2);
+        Equivalent(before, OsuBeatmapWriter.Serialize(reopened));
+        ui.Key('Z', ctrl: true); Check(ui.View.Document.ContentEquals(original), "Undo restores the original slider");
+        ui.Key('Y', ctrl: true); Check(OsuBeatmapWriter.Serialize(ui.View.Document).Text == after.Text, "Redo restores compensated timing");
+
+        foreach (var (duration, value) in new[] { (500, 1.6), (800, 2.4) })
+        {
+            var repeat = new MapDocument { IsDemo = false, SliderMultiplier = 1.92 };
+            var repeated = new CurveTrack { Kind = CurveKind.Linear, SpanCount = 2 };
+            repeated.Nodes.AddRange([new() { TimeMs = 83, X = 30 }, new() { TimeMs = 83 + duration, X = 180 }]);
+            repeat.Tracks.Add(repeated);
+            var baseline = OsuBeatmapWriter.Serialize(repeat);
+            var validated = SliderMultiplierEditing.ValidateChange(repeat, value, cache: new OsuWriteCache());
+            Equivalent(baseline, validated);
+            Check(repeat.SliderMultiplierOverride is null, "Validation preserves authored timing until Apply");
+        }
     }
 
     private static MapDocument Fixture() => OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:2\nSliderTickRate:2\n[TimingPoints]\n0,500,4,1,0,80,1,1\n2000,400,3,2,1,60,1,0\n[HitObjects]\n100,192,500,2,0,L|300:192,2,200\n200,192,2500,2,0,L|400:192,1,200\n256,192,4000,8,0,5000\n");
