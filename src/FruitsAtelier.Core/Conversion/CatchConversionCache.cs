@@ -14,7 +14,7 @@ public sealed class CatchConversionCache
     private bool enableSliderBpmMultiplier;
     private double authoredSvScale = 1;
     private Dictionary<double, double> fixedHeads = [];
-    internal void Begin(MapDocument document, bool compensation)
+    internal void Begin(MapDocument document, bool compensation, TimingMap.Lookup lookup, Dictionary<double, double> headVelocities)
     {
         var current = (document.DurationMs, document.BeatLengthMs, document.TimingOffsetMs, document.ApproachRate,
             document.SliderMultiplier, document.SliderTickRate, compensation, document.RandomizeDropletStrength, document.RandomizeDropletSeed, document.DerandomizeFSliderDroplets, document.DerandomizeDropletsForHardRock,
@@ -23,9 +23,9 @@ public sealed class CatchConversionCache
         {
             entries.Clear(); trackPositions.Clear(); settings = current; enableSliderBpmMultiplier = document.EnableSliderBpmMultiplier;
         }
-        if (timing is null || !timing.MatchesTiming(document)) timing = new(document);
+        timing = lookup;
         authoredSvScale = document.SliderMultiplier / document.EffectiveSliderMultiplier;
-        fixedHeads = LegacySliderVelocityEditing.HeadVelocities(document);
+        fixedHeads = headVelocities;
         seen.Clear();
     }
     internal void End()

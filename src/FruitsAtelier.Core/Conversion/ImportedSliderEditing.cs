@@ -39,12 +39,13 @@ public static class ImportedSliderEditing
             .ToDictionary(g => g.Key, g => g.OrderBy(o => o.EventIndex).ToArray());
         var candidates = new List<CurveTrack>();
         var failures = new List<SliderConversionFailure>();
+        var timing = new TimingMap.Lookup(document);
         foreach (var source in document.ImportedSliders.Where(s => wanted.Contains(s.Id)))
         {
             cancellation.ThrowIfCancellationRequested();
             try
             {
-                double duration = ImportedSliderConverter.DurationMs(document, source) / source.SpanCount;
+                double duration = ImportedSliderConverter.DurationMs(document, source, timing) / source.SpanCount;
                 if (!double.IsFinite(duration) || duration < CurveMath.MinimumAnchorSpacingMs
                     || !original.TryGetValue(source.Id, out var objects))
                     throw new InvalidOperationException(L.Get("core.importEditing.invalidPath"));
@@ -53,7 +54,7 @@ public static class ImportedSliderEditing
                     BpmMultiplier = source.BpmMultiplier, Id = source.Id, EndpointSnap = source.EndpointSnap, SourceOrder = source.SourceOrder, OriginalLine = source.OriginalLine,
                     Name = L.Get("core.names.importedSlider", source.PathType, source.TimeMs),
                     SpanCount = source.SpanCount, Kind = CurveKind.Linear, CompensateTinyDroplets = true,
-                    SliderVelocitySeed = ImportedSliderConverter.SliderVelocityAt(document, source)
+                    SliderVelocitySeed = (ImportedSliderConverter.SliderVelocityAt(document, source, timing), document.EffectiveSliderMultiplier)
                 };
                 track.Nodes.Add(new Anchor { TimeMs = source.TimeMs, X = objects[0].X });
                 track.Nodes.Add(new Anchor { TimeMs = source.TimeMs + duration, X = objects.First(o => o.Kind == CatchObjectKind.Fruit && o.EventIndex > 0).X });
@@ -156,7 +157,7 @@ public static class ImportedSliderEditing
                     BpmMultiplier = slider.BpmMultiplier, Id = slider.Id, EndpointSnap = slider.EndpointSnap, SourceOrder = slider.SourceOrder, OriginalLine = slider.OriginalLine,
                     Name = L.Get("core.names.importedSlider", slider.PathType, slider.TimeMs),
                     SpanCount = slider.SpanCount, CompensateTinyDroplets = true,
-                    SliderVelocitySeed = sv
+                    SliderVelocitySeed = (sv, document.EffectiveSliderMultiplier)
                 };
                 paths.Add(slider.Id, (path, velocity));
                 fallbackLevel[slider.Id] = 0;

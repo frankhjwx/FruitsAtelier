@@ -67,7 +67,7 @@ public static class CollaborationMapping
         LegacySliderVelocityEditing.Capture(result);
         var targetTiming = new TimingMap.Lookup(target);
         foreach (var track in result.Tracks.Where(t => t.Nodes.Count > 0))
-            track.SliderVelocitySeed ??= targetTiming.At(track.Nodes[0].TimeMs).SliderVelocityMultiplier;
+            track.SliderVelocitySeed ??= (targetTiming.At(track.Nodes[0].TimeMs).SliderVelocityMultiplier, target.EffectiveSliderMultiplier);
         var excluded = new List<ExcludedObject>();
         var sliderLengths = new ImportedSliderLengthCache();
         RemoveParents(result, ParentIds(target, time => assigned.Any(r => Contains(r, time, finalEnd))).ToHashSet());
@@ -108,7 +108,7 @@ public static class CollaborationMapping
             foreach (var track in source.Tracks.Where(t => selected.Contains(t.Id)))
             {
                 var copy = track.DeepClone(); RemapTrack(copy, Remap);
-                copy.SliderVelocitySeed ??= timing.At(track.Nodes[0].TimeMs).SliderVelocityMultiplier;
+                copy.SliderVelocitySeed ??= (timing.At(track.Nodes[0].TimeMs).SliderVelocityMultiplier, source.EffectiveSliderMultiplier);
                 if (!synchronizeObjectHitsounds) copy.OriginalLine = WithoutObjectSamples(copy.OriginalLine);
                 copy.DropletMode = track.RandomizesDroplets(source) ? SliderDropletMode.Randomize : SliderDropletMode.Derandomize;
                 result.Tracks.Add(copy);

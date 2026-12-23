@@ -1,6 +1,9 @@
 namespace FruitsAtelier.Core;
 
-public readonly record struct TimingState(double OffsetMs, double BeatLengthMs, double SliderVelocityMultiplier, bool GenerateTicks, int Meter = 4);
+public readonly record struct TimingState(double OffsetMs, double BeatLengthMs, double SliderVelocityMultiplier, bool GenerateTicks, int Meter = 4)
+{
+    internal double? SourceSliderVelocityMultiplier { get; init; }
+}
 public readonly record struct BeatGridLine(double TimeMs, bool IsBeat, bool IsTimingBoundary, int Subdivision = 1, bool IsMeasure = false);
 
 public static class TimingMap
@@ -56,7 +59,8 @@ public static class TimingMap
             // Only sliders inheriting timing SV require exact compensation of these states.
             double sv = ratio == 1 ? 1 : 100 / SliderMultiplierEditing.ScaleBeatLength(100, ratio, requiredStates!.Contains(-1));
             bool generateTicks = true;
-            initial = new(offset, beatLength, sv, generateTicks, meter);
+            bool retainSource = ratio != 1;
+            initial = new(offset, beatLength, sv, generateTicks, meter) { SourceSliderVelocityMultiplier = retainSource ? 1 : null };
             times = new double[groups.Length]; states = new TimingState[groups.Length];
             RedTimes = groups.Where(g => g.Red is not null).Select(g => g.TimeMs).ToArray();
             for (int i = 0; i < groups.Length; i++)
@@ -65,10 +69,12 @@ public static class TimingMap
                 if (group.Red is TimingPoint red) { beatLength = EffectiveBeatLength(red.BeatLengthMs); offset = red.TimeMs; meter = red.Meter; }
                 // At equal time a green point overrides red-point SV, even when its source line precedes the red.
                 var difficulty = group.Green ?? group.Red;
+                double? sourceSv = null;
                 if (difficulty is not null)
                 {
                     sv = difficulty.BeatLengthMs < 0 ? Math.Clamp(100 / -difficulty.BeatLengthMs,
                         LegacyCatchRules.MinimumSliderVelocityMultiplier, LegacyCatchRules.MaximumSliderVelocityMultiplier) : 1;
+                    if (retainSource) sourceSv = sv;
                     if (ratio != 1 && !double.IsNaN(difficulty.BeatLengthMs))
                     {
                         double magnitude = difficulty.BeatLengthMs < 0 ? Math.Clamp((float)-difficulty.BeatLengthMs, 10, 1000) : 100;
@@ -77,7 +83,7 @@ public static class TimingMap
                     generateTicks = !double.IsNaN(difficulty.BeatLengthMs);
                 }
                 times[i] = group.TimeMs;
-                states[i] = new(offset, beatLength, sv, generateTicks, meter);
+                states[i] = new(offset, beatLength, sv, generateTicks, meter) { SourceSliderVelocityMultiplier = sourceSv };
             }
         }
 

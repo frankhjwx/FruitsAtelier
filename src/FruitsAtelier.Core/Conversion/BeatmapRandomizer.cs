@@ -238,7 +238,7 @@ public static class BeatmapRandomizer
             {
                 Id = slider.Id, OriginalLine = slider.OriginalLine, SourceOrder = slider.SourceOrder,
                 SpanCount = slider.SpanCount, BpmMultiplier = slider.BpmMultiplier,
-                SliderVelocitySeed = ImportedSliderConverter.SliderVelocityAt(map, slider, timing),
+                SliderVelocitySeed = (ImportedSliderConverter.SliderVelocityAt(map, slider, timing), map.EffectiveSliderMultiplier),
                 DropletMode = slider.DropletMode ?? (slider.RandomizesDroplets(map)
                     ? SliderDropletMode.Randomize : SliderDropletMode.Derandomize),
                 DropletRandomization = slider.RandomizationTrack?.DropletRandomization

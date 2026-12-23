@@ -17,9 +17,6 @@ public static class CatchStreamConverter
         {
             return new() { Sliders = [], Objects = [], Diagnostics = [error.Message], Success = false };
         }
-        Dictionary<double, double> fixedHeads;
-        try { fixedHeads = LegacySliderVelocityEditing.HeadVelocities(document); }
-        catch (CatchConversionException error) { return new() { Sliders = [], Objects = [], Diagnostics = [error.Message], Success = false }; }
         var sliders = new List<GeneratedSlider>();
         var objects = new List<ConvertedCatchObject>();
         var diagnostics = new List<string>();
@@ -35,13 +32,16 @@ public static class CatchStreamConverter
         }
 
         var timing = new TimingMap.Lookup(document);
+        Dictionary<double, double> fixedHeads;
+        try { fixedHeads = LegacySliderVelocityEditing.HeadVelocities(document, timing); }
+        catch (CatchConversionException error) { return new() { Sliders = [], Objects = [], Diagnostics = [error.Message], Success = false }; }
         hardRockCompensation = document.DerandomizeDropletsForHardRock
             && (document.DerandomizeFSliderDroplets || document.Tracks.Any(t => t.StreamSnapDivisor is null && t.DropletMode is not null && !t.RandomizesDroplets(document)));
         if (hardRockCompensation)
             cache ??= new CatchConversionCache();
-        cache?.Begin(document, compensateTinyDroplets);
+        cache?.Begin(document, compensateTinyDroplets, timing, fixedHeads);
         Dictionary<Guid, CatchLegacyRandom>? hardRockStates = hardRockCompensation
-            ? HardRockRandomStates(document, cache!, timing ??= new(document), fixedHeads, compensateTinyDroplets) : null;
+            ? HardRockRandomStates(document, cache!, timing, fixedHeads, compensateTinyDroplets) : null;
         var parents = document.Fruits.Select(f => new Source(f.TimeMs, f.SourceOrder, f, null, null, null))
             .Concat(document.Tracks.Select(t => new Source(t.Nodes.Count > 0 ? t.Nodes[0].TimeMs : 0, t.SourceOrder, null, t, null, null)))
             .Concat(document.ImportedSliders.Select(s => new Source(s.TimeMs, s.SourceOrder, null, null, s, null)))
@@ -110,7 +110,7 @@ public static class CatchStreamConverter
                 bool compensate = track.DropletMode is not null ? !track.RandomizesDroplets(document)
                     : document.DerandomizeFSliderDroplets || (track.CompensateTinyDroplets ?? compensateTinyDroplets);
                 var converted = ConvertTrack(document, track, compensate,
-                    ref rng, (timing ??= new(document)).At(track.Nodes[0].TimeMs), effectRng, cache?.PositionAtTime(track), hardRockBefore,
+                    ref rng, timing.At(track.Nodes[0].TimeMs), effectRng, cache?.PositionAtTime(track), hardRockBefore,
                     track.FixedSliderVelocityMultiplier ?? track.SliderVelocityMultiplier * document.SliderMultiplier / document.EffectiveSliderMultiplier ?? LegacySliderVelocityEditing.ConstraintAt(fixedHeads, track.Nodes[0].TimeMs));
                 sliders.Add(converted.Slider);
                 objects.AddRange(converted.Objects);
@@ -156,21 +156,36 @@ public static class CatchStreamConverter
         positionAtTime ??= time => CurveMath.PositionAtTime(track, time);
         double start = track.Nodes[0].TimeMs;
         double duration = track.Nodes[^1].TimeMs - start;
-        double sv = fixedSv ?? Math.Max(track.SliderVelocitySeed ?? timing.SliderVelocityMultiplier,
-            track.MinimumSliderVelocityMultiplier * document.SliderMultiplier / document.EffectiveSliderMultiplier ?? 0);
+        // Automatic SV rounds to six decimals. Keep that rounding in the seed's base
+        // so a base change can reproduce the same path before export quantization.
+        double fitBase = fixedSv is null && !document.LegacySliderTicks
+            ? track.SliderVelocitySeed?.Base ?? document.SliderMultiplier : document.EffectiveSliderMultiplier;
+        double scale = fitBase / document.EffectiveSliderMultiplier;
+        double initialSv = track.SliderVelocitySeed?.Sv ?? (scale != 1 ? timing.SourceSliderVelocityMultiplier : null) ?? timing.SliderVelocityMultiplier;
+        double requested = fixedSv ?? Math.Max(initialSv,
+            track.MinimumSliderVelocityMultiplier * document.SliderMultiplier / fitBase ?? 0);
+        if (scale != 1) requested = Math.Clamp(requested, LegacyCatchRules.MinimumSliderVelocityMultiplier / scale,
+            LegacyCatchRules.MaximumSliderVelocityMultiplier / scale);
         // Inherited beat lengths round to float; leave room below the path-length limit.
-        double maximumSv = Math.Min(LegacyCatchRules.MaximumSliderVelocityMultiplier,
-            Math.Max(sv, LegacyCatchRules.MaximumPathLength * timing.BeatLengthMs
-                / (duration * 100 * document.EffectiveSliderMultiplier) * (1 - 1e-7)));
-        if (fixedSv is not null) maximumSv = sv;
+        double effectiveLimit = Math.Min(LegacyCatchRules.MaximumSliderVelocityMultiplier / scale,
+            Math.Max(requested, LegacyCatchRules.MaximumPathLength * timing.BeatLengthMs
+                / (duration * 100 * fitBase) * (1 - 1e-7)));
+        if (fixedSv is not null) effectiveLimit = requested;
         bool randomize = track.RandomizesDroplets(document);
         // Native offsets must act on the base path, preserving repeat geometry and edge clamping.
         bool nativeRandomize = randomize && document.RandomizeDropletStrength == 20 && document.RandomizeDropletSeed == 1337
             && (track.DropletRandomization?.Adjustments.Count ?? 0) == 0;
         bool compensate = !nativeRandomize && (randomize || requestCompensation);
+        // Repeat compensation can use the full speed budget. Preserve its original fit
+        // unless an edited path actually needs the additional speed of a higher base.
+        double maximumSv = compensate || nativeRandomize
+            ? Math.Min(effectiveLimit, Math.Max(requested, LegacyCatchRules.MaximumSliderVelocityMultiplier)) : effectiveLimit;
 
         for (int attempt = 0; attempt < 18; attempt++)
         {
+            double sv = scale == 1 ? requested : requested is >= .1 and <= 10
+                ? LegacyCatchRules.CompensatedSv(document, fitBase, requested, timing.BeatLengthMs, start, track.SpanCount, duration, generated: true)
+                : Math.Clamp(requested * scale, LegacyCatchRules.MinimumSliderVelocityMultiplier, LegacyCatchRules.MaximumSliderVelocityMultiplier);
             double velocity = LegacyCatchRules.Velocity(timing.BeatLengthMs, document.EffectiveSliderMultiplier, sv);
             double length = duration * velocity;
             double tickDistance = LegacyCatchRules.TickDistance(document, velocity, timing.BeatLengthMs, sv);
@@ -189,38 +204,41 @@ public static class CatchStreamConverter
                 LegacyCatchRules.ApplyRandomSequence(nested, ref hrRng);
             }
             var targetAtTime = randomize ? DropletRandomization.Targets(document, track, nested, positionAtTime, effectRng) : positionAtTime;
-            List<MapPoint> samples;
+            List<MapPoint>? samples;
             try { samples = Samples(track, nested, compensate, nativeRandomize ? positionAtTime : targetAtTime); }
             catch (TinyConstraintException) when (compensate)
             {
-                if (sv < maximumSv)
+                if (requested < maximumSv)
                 {
-                    sv = maximumSv;
+                    requested = maximumSv;
                     continue;
                 }
-                samples = TinyCompensationFitter.Fit(track, nested, velocity, positionAtTime, targetAtTime);
+                samples = null;
             }
 
             double requiredVelocity = 0;
-            for (int i = 1; i < samples.Count; i++)
+            for (int i = 1; i < samples?.Count; i++)
                 requiredVelocity = Math.Max(requiredVelocity, Math.Abs(samples[i].X - samples[i - 1].X) / (samples[i].TimeMs - samples[i - 1].TimeMs));
 
-            if (requiredVelocity > velocity * (1 + 1e-12))
+            if (samples is null || requiredVelocity > velocity * (1 + 1e-12))
             {
-                if (sv < maximumSv)
+                if (requested < maximumSv)
                 {
-                    double requestedSv = requiredVelocity * timing.BeatLengthMs / (100 * document.EffectiveSliderMultiplier);
-                    sv = Math.Min(maximumSv,
-                        Math.Max(sv * 1.01, Math.Ceiling(requestedSv * 1.01 * 1_000_000) / 1_000_000));
+                    double requestedSv = requiredVelocity * timing.BeatLengthMs / (100 * fitBase);
+                    requested = Math.Min(maximumSv,
+                        Math.Max(requested * 1.01, Math.Ceiling(requestedSv * 1.01 * 1_000_000) / 1_000_000));
                     continue;
                 }
                 // Recovered repeat samples can be one millisecond apart. Native offsets
                 // still need a realizable path when those samples exceed the SV limit.
-                if (compensate || nativeRandomize)
+                if (!compensate && !nativeRandomize)
+                    throw new CatchConversionException(L.Get("core.conversion.speedLimit", velocity, requiredVelocity));
+                try { samples = TinyCompensationFitter.Fit(track, nested, velocity, positionAtTime, targetAtTime); }
+                catch (CatchConversionException) when (maximumSv < effectiveLimit)
                 {
-                    samples = TinyCompensationFitter.Fit(track, nested, velocity, positionAtTime, targetAtTime);
+                    requested = maximumSv = effectiveLimit;
+                    continue;
                 }
-                else throw new CatchConversionException(L.Get("core.conversion.speedLimit", velocity, requiredVelocity));
             }
 
             var geometry = SliderGeometry.Create(samples, velocity);

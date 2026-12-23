@@ -296,6 +296,10 @@ invalidating conversion. Apply queues detached validation; draft controls stay
 inactive until it completes, while Cancel discards the pending result. Only the
 current, matching snapshot may commit SV, DPB and DS presets in one undo step.
 FSlider fitting and export read-back use the candidate's effective base.
+Each independent Legacy slider retains one compensated SV for its source and
+effective bases, authored SV, effective beat length, tick rate, start, length
+and span count. Clones share this immutable result. A changed input replaces
+it on the next lookup, so repeated timing queries skip the rounding search.
 Each write cache retains one current baseline and one validated override result,
 keyed by document content, effective base, Tiny compensation and language. The baseline ignores
 only the editing-lock flag. Content edits invalidate pending

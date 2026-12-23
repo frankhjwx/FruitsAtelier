@@ -160,7 +160,8 @@ public static class SliderRepresentationEditing
             foreach (var slider in sources)
             {
                 var baseline = tracks[slider.Id];
-                baseline.SliderVelocitySeed = initialVelocities[slider.Id] * document.SliderMultiplier / document.EffectiveSliderMultiplier;
+                baseline.SliderVelocitySeed = (initialVelocities[slider.Id] * document.SliderMultiplier / document.EffectiveSliderMultiplier,
+                    document.EffectiveSliderMultiplier);
                 baseline.DropletMode = slider.DropletMode ?? baseline.DropletMode ?? SliderDropletMode.FollowMap;
                 baseline.DropletRandomization ??= new();
                 baseline.DropletRandomization.Enabled = true;
@@ -186,7 +187,7 @@ public static class SliderRepresentationEditing
                         if (group.All(t => Math.Abs(fittedSliders[t.Id].SliderVelocityMultiplier - sv) <= 1e-9)) continue;
                         // Legacy determines the shared SV; other tracks must fit it without driving it upward.
                         foreach (var track in group)
-                            if (sourceIds.Contains(track.Id)) track.SliderVelocitySeed = sv;
+                            if (sourceIds.Contains(track.Id)) track.SliderVelocitySeed = (sv, document.EffectiveSliderMultiplier);
                             else track.FixedSliderVelocityMultiplier = sv;
                         changed = true;
                     }

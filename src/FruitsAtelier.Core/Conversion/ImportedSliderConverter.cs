@@ -21,8 +21,15 @@ public static class ImportedSliderConverter
         if (!double.IsFinite(sv) || sv < .1 - 1e-12 || sv > 10 + 1e-12)
             throw new CatchConversionException(L.Get("timing.sliderMultiplierSvLimit"));
         if (stored is { } original && document.EffectiveSliderMultiplier != document.SliderMultiplier)
+        {
+            if (!document.LegacySliderTicks && slider.ProcessedSliderVelocityMultiplier is null && slider.PixelLength > 0)
+            {
+                var state = SliderBpm.Apply(document, (lookup ?? new(document)).At(slider.TimeMs), slider.BpmMultiplier);
+                return slider.CompensatedVelocityMultiplier(document, original, state.BeatLengthMs);
+            }
             sv = 100 / SliderMultiplierEditing.ScaleBeatLength(100 / original,
                 document.SliderMultiplier / document.EffectiveSliderMultiplier, requireRepresentable: false);
+        }
         return Math.Clamp(sv, .1, 10);
     }
 
