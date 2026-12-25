@@ -78,6 +78,9 @@ static class HitsoundTests
             int oldCount = snapshot![0].Fruits.Count;
             preloadView.Document.Fruits.Add(new() { TimeMs = 1000 });
             Require(snapshot[0].Fruits.Count == oldCount, "Loader snapshots do not observe live editor changes");
+#if WINDOWS
+            BackgroundPreload(root);
+#endif
             CopiedTimingPlayback(root);
             Scheduler();
             ScheduledPlayback();
@@ -85,6 +88,40 @@ static class HitsoundTests
         }
         finally { Directory.Delete(root, true); }
     }
+#if WINDOWS
+    private static void BackgroundPreload(string root)
+    {
+        string path = Path.Combine(root, "reload.wav");
+        var map = new MapDocument { SourcePath = Path.Combine(root, "map.osu") };
+        map.Fruits.Add(new() { TimeMs = 5000, X = 100, OriginalLine = "100,192,5000,1,0,0:0:0:0:reload.wav" });
+        using var failed = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        using var mixer = new FruitsAtelier.App.Audio.HitsoundPlayer(_ =>
+        {
+            failed.Set();
+            resume.Wait(TimeSpan.FromSeconds(10));
+        });
+        File.WriteAllBytes(path, []);
+        mixer.PreloadProject([map.DeepClone()]);
+        var previous = mixer.Preparation;
+        try
+        {
+            Require(failed.Wait(TimeSpan.FromSeconds(5)) && !previous.IsCompleted,
+                "Opening returns while the sample loader is still working");
+            File.Copy(Path.Combine(root, "Custom.wav"), path, overwrite: true);
+            mixer.PreloadProject([new MapDocument(), map.DeepClone()]);
+            Require(mixer.Preparation.Wait(TimeSpan.FromSeconds(5)), "The new bank loads independently");
+        }
+        finally { resume.Set(); previous.GetAwaiter().GetResult(); }
+
+        File.Delete(path);
+        mixer.Queue(new(CatchObjectKind.Fruit, path, 1));
+        var pcm = new float[4096];
+        mixer.Read(pcm, 0, pcm.Length);
+        Require(pcm.Any(v => v != 0), "A late failure cannot replace PCM from a newer project using the same path");
+    }
+#endif
+
     private static void StackedBananas()
     {
         var map = new MapDocument { AudioPath = "music.wav", DurationMs = 5000 };

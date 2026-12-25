@@ -46,8 +46,13 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
     private float loopGain, loopTargetGain;
     private readonly AudioDiagnosticLog diagnostics = new(diagnosticDirectory);
     private readonly object gate = new();
-    private readonly Dictionary<string, float[]> cache = new();
-    private long cacheBytes;
+    private sealed class SampleBank
+    {
+        public readonly Dictionary<string, float[]> Samples = new();
+        public long Bytes;
+    }
+    private volatile SampleBank bank = new();
+    internal Task Preparation { get; private set; } = Task.CompletedTask;
     private long scheduledCount, immediateCount, droppedVoices, lateVoices;
     private double maximumLateMs, nextMixDiagnosticMs;
     private readonly List<(float[] Samples, double Position, float Volume)> voices = new();
@@ -74,15 +79,29 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
     public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(HitsoundSamples.SampleRate, 1);
     public void PreloadProject(IReadOnlyList<MapDocument> documents, IEnumerable<string>? skinFolders = null)
     {
-        Stop(); cache.Clear(); cacheBytes = 0;
-        foreach (var document in documents)
+        Stop();
+        var current = bank = new SampleBank();
+        var folders = skinFolders?.ToArray();
+        Preparation = Task.Run(() =>
         {
-            document.Tracks.RemoveAll(t => t.Nodes.Count < 2);
-            var objects = CatchStreamConverter.Convert(document).Objects;
-            var resolver = new HitsoundResolver(document, objects, skinFolders);
-            foreach (var sound in objects.Concat(SpinnerHitsounds.Events(document)).SelectMany(resolver.Resolve).DistinctBy(s => s.FilePath ?? $"{s.Kind}/{s.SampleSet}/{s.Name}"))
-                Prepare(sound);
-        }
+            try
+            {
+                foreach (var document in documents)
+                {
+                    if (current != bank) return;
+                    document.Tracks.RemoveAll(t => t.Nodes.Count < 2);
+                    var objects = CatchStreamConverter.Convert(document).Objects;
+                    if (current != bank) return;
+                    var resolver = new HitsoundResolver(document, objects, folders);
+                    foreach (var item in objects.Concat(SpinnerHitsounds.Events(document)))
+                    {
+                        if (current != bank) return;
+                        foreach (var sound in resolver.Resolve(item)) GetSamples(sound, current);
+                    }
+                }
+            }
+            catch (Exception error) { log?.Invoke(error.ToString()); }
+        });
     }
     public void Prepare(Hitsound sound) { if (!unavailable) GetSamples(sound); }
     Task ILibraryMusicPlayer.PrepareLoopAsync(Hitsound sound) => Task.Run(() => Prepare(sound));
@@ -119,7 +138,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
     }
     public double PlayExclusiveAudition(Hitsound sound)
     {
-        Stop(); cache.Clear(); cacheBytes = 0;
+        Stop(); bank = new();
         if (unavailable) return 0;
         var samples = GetSamples(sound);
         if (samples.Length == 0) return 0;
@@ -249,7 +268,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
                     owner.nextMixDiagnosticMs = AudioDiagnosticLog.NowMs + 250;
                     owner.diagnostics.Write("hitsoundMix", new { startMs, speed, framesRead, frames, rate,
                         owner.scheduledCount, owner.immediateCount, owner.droppedVoices, owner.lateVoices, owner.maximumLateMs,
-                        pending = owner.scheduled.Count, live = owner.voices.Count, owner.cacheBytes, volume = owner.Volume });
+                        pending = owner.scheduled.Count, live = owner.voices.Count, cacheBytes = owner.bank.Bytes, volume = owner.Volume });
                 }
             }
             framesRead += frames;
@@ -272,10 +291,15 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
             voices.Add((decoded, 0, gain));
         }
     }
-    private float[] GetSamples(Hitsound sound)
+    private float[] GetSamples(Hitsound sound) => GetSamples(sound, bank);
+
+    private float[] GetSamples(Hitsound sound, SampleBank current)
     {
         string key = sound.FilePath ?? $"{sound.Kind}/{sound.SampleSet}/{sound.Name}";
-        if (cache.TryGetValue(key, out var cached)) return cached;
+        lock (current)
+            if (current.Samples.TryGetValue(key, out var cached)) return cached;
+
+        // A playback miss can race the loader. Decode outside the lock and count only the first published copy.
         float[] samples = sound.FilePath is null ? HitsoundSamples.Create(sound) : [];
         if (sound.FilePath is not null)
         {
@@ -306,7 +330,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
                     while ((count = source.Read(buffer, 0, buffer.Length)) > 0)
                     {
                         if (decoded.Count + count > 4 * 1024 * 1024) throw new InvalidDataException("Hitsound exceeds decoded size limit.");
-                        decoded.AddRange(buffer.Take(count));
+                        decoded.AddRange(buffer.AsSpan(0, count));
                     }
                     samples = decoded.ToArray();
                     if (diagnostics.Enabled) diagnostics.Write("hitsoundDecoded", new { fileName = Path.GetFileName(sound.FilePath),
@@ -321,9 +345,18 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
                 log?.Invoke(ex.ToString());
             }
         }
-        if (cacheBytes + samples.LongLength * 4 > 256 * 1024 * 1024) { log?.Invoke("Hitsound project PCM bank exceeds 256 MiB; sample skipped: " + key); samples = []; }
-        cache[key] = samples; cacheBytes += samples.LongLength * 4;
-        return samples;
+        lock (current)
+        {
+            if (current.Samples.TryGetValue(key, out var cached)) return cached;
+            if (current.Bytes + samples.LongLength * 4 > 256 * 1024 * 1024)
+            {
+                log?.Invoke("Hitsound project PCM bank exceeds 256 MiB; sample skipped: " + key);
+                samples = [];
+            }
+            current.Samples[key] = samples;
+            current.Bytes += samples.LongLength * 4;
+            return samples;
+        }
     }
     public int Read(float[] buffer, int offset, int count)
     {
@@ -355,6 +388,7 @@ internal sealed class HitsoundPlayer(Action<string>? log = null, string? diagnos
     public void Dispose()
     {
         unavailable = true;
+        bank = new();
         try { Stop(); }
         finally { EndLiveOutput(); auditionOutput?.Dispose(); auditionMixer?.Dispose(); diagnostics.Dispose(); }
     }

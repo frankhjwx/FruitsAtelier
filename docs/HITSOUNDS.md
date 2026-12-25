@@ -77,9 +77,11 @@ so playback does not repeatedly attempt decoding. Synthesized samples remain ava
 when no file is assigned. Imported `.osk` files include supported WAV, OGG and MP3 hitnormal, hitwhistle, hitfinish, hitclap and slidertick samples for all three banks. Skin switches invalidate resolved events and preload the new sample bank across difficulties. Older imported caches are re-extracted from their stored archives when selected. Within a skin, WAV takes precedence over OGG and MP3; a selected skin always takes precedence over the fallback skin regardless of file format.
 
 Opening a project preloads the samples referenced by every difficulty, including notes far
-beyond the current playhead. The editor supplies isolated document snapshots. macOS builds
-the PCM bank on a background loader and waits for it before starting playback; Windows
-preloads during project opening. Identical file paths share decoded memory. A project bank
+beyond the current playhead. The editor supplies isolated document snapshots to a
+background loader. Windows can display the project while the bank loads and decode
+a missing sample on demand. Each reload replaces the bank so an earlier loader cannot
+publish into it. macOS waits for preparation before starting playback.
+Identical file paths share decoded memory. A project bank
 has a 256 MiB limit and source/decoded samples have a 16 MiB limit. Samples beyond the bank
 limit are skipped and logged rather than evicting earlier samples and decoding them again
 during playback. Replacing a project releases its previous bank. Newly edited events are
