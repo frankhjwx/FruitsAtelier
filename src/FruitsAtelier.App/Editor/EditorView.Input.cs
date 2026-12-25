@@ -190,6 +190,7 @@ public sealed partial class EditorView
         }
         if (BeginDockPointer(x, y, button)) return;
         if (AimodPointer(x, y, button, shift, ctrl)) return;
+        if (PatternSearchPointer(x, y, button)) return;
         if (BookmarkPanelPointer(x, y, button)) return;
         if (BeatmapDockPointer(x, y, button) || RandomDockPointer(x, y, button)) return;
         if (DockContentInputAvailable && PanelVisible(DockPanel.SliderInspector) && menu < 0 && contextItems.Count == 0 && inspectorBounds.Contains(x, y))
@@ -566,6 +567,7 @@ public sealed partial class EditorView
         if (discussionTextPressed is not null) { mouseX = x; mouseY = y; MoveDiscussionTextSelection(x, y); return; }
         if (discussionQuoteDrag is not null) { MoveDiscussionQuoteScrollbar(y); return; }
         if (discussionScrollbarDragging) { MoveDiscussionScrollbar(y); return; }
+        if (patternScrollGrab.HasValue) { MovePatternScroll(y); return; }
         if (verifierScrollbarDragging) { mouseX = x; mouseY = y; MoveVerifierScrollbar(y); return; }
         if (mediaScrollbarDragging) { mouseX = x; mouseY = y; MoveMediaScrollbar(y); return; }
         if (GalleryTagsVisible) { mouseX = x; mouseY = y; if (!PatternNameVisible) { if (MoveGalleryTagOrder(x, y)) return; if (textSelecting && GalleryTagTextFocused) MoveInputSelection(x); else MoveGalleryTagColour(x, y); } return; }
@@ -758,6 +760,7 @@ public sealed partial class EditorView
         if (discussionTextPressed is not null) { EndDiscussionTextSelection(x, y); return; }
         if (discussionQuoteDrag is not null) { MoveDiscussionQuoteScrollbar(y); discussionQuoteDrag = null; return; }
         if (discussionScrollbarDragging) { MoveDiscussionScrollbar(y); discussionScrollbarDragging = false; return; }
+        if (patternScrollGrab.HasValue && button == 0) { MovePatternScroll(y); patternScrollGrab = null; return; }
         if (verifierScrollbarDragging && button == 0) { MoveVerifierScrollbar(y); verifierScrollbarDragging = false; return; }
         if (mediaScrollbarDragging && button == 0) { MoveMediaScrollbar(y); mediaScrollbarDragging = false; return; }
         if (GalleryTagsVisible) { if (button == 0) { if (EndGalleryTagOrder(x, y)) return; if (!PatternNameVisible) MoveGalleryTagColour(x, y); galleryTagDrag = 0; textSelecting = false; } return; }
@@ -932,6 +935,7 @@ public sealed partial class EditorView
         if (CollaborationReportVisible) return;
         if (AcknowledgementsVisible) return;
         if (TogglePaneSeparator(x, y)) return;
+        if (PatternSearchPointer(x, y, 0, doubleClick: true)) return;
         if (HitsoundingLibraryDoubleClick(x, y)) return;
         if (HitsoundingPageVisible && DockContentInputAvailable && y >= 122 && y < TransportTop)
         {
@@ -1243,6 +1247,8 @@ public sealed partial class EditorView
         if (TimingModal || TimingWindowContains(x, y))
         { if (TimingSetupVisible && timingListBounds.Contains(x, y)) timingScroll = Math.Max(0, timingScroll - (int)(delta / 120) * 3); return; }
         if (WheelDockHorizontal(x, y, delta, shift)) return;
+        if (PatternSearchInput && patternSearchBounds.Contains(x, y))
+        { patternScroll = Math.Clamp(patternScroll - delta / 120 * PatternRowHeight, 0, patternMaxScroll); return; }
         if (DockContentInputAvailable && CollaborationPanelVisible && collaborationBounds.Contains(x, y))
         { collaborationPanelScroll = Math.Clamp(collaborationPanelScroll - delta / 120 * 48, 0, Math.Max(0, collaborationContentHeight - collaborationBounds.Height)); return; }
         if (BeatmapDockEditing && beatmapBounds.Contains(x, y))
@@ -1991,6 +1997,7 @@ public sealed partial class EditorView
         discussionPreviewDragging = false;
         ClearDiscussionTextSelection();
         discussionScrollbarDragging = false; discussionQuoteDrag = null;
+        patternScrollGrab = null;
         verifierScrollbarDragging = false;
         mediaScrollbarDragging = false; mediaPickDragging = false;
         CancelPatternGalleryInteraction();

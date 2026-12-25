@@ -1,0 +1,111 @@
+using FruitsAtelier.Core;
+using L = FruitsAtelier.Localization.Strings;
+
+internal static class PatternSearchUiTests
+{
+    public static void Run()
+    {
+        string language = L.Language;
+        try
+        {
+            foreach (string locale in new[] { "en", "zh-CN" }) Exercise(locale);
+        }
+        finally { L.SetLanguage(language); }
+    }
+
+    private static void Exercise(string locale)
+    {
+        L.SetLanguage(locale);
+        var map = new MapDocument { DurationMs = 20000, BeatLengthMs = 500, SliderMultiplier = 2 };
+        for (int i = 0; i < 64; i++)
+            map.Fruits.Add(new() { TimeMs = 1000 + i * 125, X = i % 2 == 0 ? 100 : 185 });
+        var ui = new Ui(overview: false);
+        ui.LoadDocument(map);
+        var view = ui.View;
+        ui.Resize(980, 620);
+        ui.ClickText(L.Get("dock.layout"));
+        ui.ClickText(L.Get("patternSearch.title"));
+        Wait(63);
+        Check(view.CaptureDockLayouts().Mapping?.Right?.Active == "PatternSearch", "Dock layout persistence");
+        Check(ui.Canvas.Circles.Any(d => view.PatternGrid.Contains(d.X, d.Y)), "No preview notes");
+        var grid = view.PatternGrid;
+        var matches = view.PatternMatches;
+        view.Wheel(grid.X + 20, grid.Y + 30, -12000, false); ui.Paint();
+        Check(ReferenceEquals(matches, view.PatternMatches) && !ui.Canvas.Texts.Any(t => t.Value == "00:01:000" && t.X >= grid.X),
+            "Scroll does not rebuild the index or paint offscreen rows");
+        view.Wheel(grid.X + 20, grid.Y + 30, 12000, false); ui.Paint();
+        PanelClick("patternSearch.hardest"); Wait(63);
+        PanelClick("patternSearch.strain"); Wait(63);
+        Check(view.PatternMatches.SequenceEqual(view.PatternMatches.OrderByDescending(m => m.Strain)), "Strain header sorts hardest first");
+        PanelClick("ui.timeField"); Wait(63);
+        grid = view.PatternGrid;
+        var first = ui.Canvas.Texts.Single(t => t.Value == "00:01:000" && grid.Contains(t.X, t.Y));
+        var second = ui.Canvas.Texts.Single(t => t.Value == "00:01:125" && grid.Contains(t.X, t.Y));
+        Check(Math.Abs(first.X - second.X) < 1 && second.Y > first.Y + 40, "Timestamps in separate aligned rows");
+        view.PointerDoubleClick(grid.Right - 35, second.Y + 3, false, false); ui.Paint();
+        Check(view.PlayheadMs == 1125, "Double-click anywhere in a row seeks the selected start");
+        view.PointerDoubleClick(grid.X + 30, grid.Y + 25, false, false); ui.Paint();
+        Check(view.PlayheadMs == 1000, "Double-click must seek the first event");
+        view.Wheel(grid.X + 20, grid.Y + 30, -120, false); ui.Paint();
+        view.PointerDoubleClick(grid.X + 30, grid.Y + 25, false, false); ui.Paint();
+        Check(view.PlayheadMs == 1125, "Hit testing after a one-row scroll");
+        view.Wheel(grid.X + 20, grid.Y + 30, 120, false); ui.Paint();
+        view.PointerDoubleClick(grid.X + 30, grid.Y + 25, false, false); ui.Paint();
+        Check(view.PlayheadMs == 1000, "Return to the first row for selection");
+        PanelClick("patternSearch.spacing"); Wait(63);
+        PanelClick("ds.speedUnit"); Wait(63);
+        Check(Math.Abs(view.PatternMatches[0].Spacing - .68) < 1e-6, "Absolute speed");
+        PanelClick("osu.distanceSpacing"); Wait(63);
+        Check(Math.Abs(view.PatternMatches[0].Spacing - 1.7) < 1e-6, "DS units");
+        PanelClick("patternSearch.ms"); Wait(63);
+        Change("125", "124");
+        Wait(0);
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.empty")), "Empty search");
+        Change("124", "125"); Wait(63);
+        PanelClick("inspector.type"); PanelClick("patternSearch.chain"); Wait(0);
+        PanelClick("patternSearch.similar"); Wait(0);
+        ui.Key('1');
+        ui.ClickMap(1000, 100); ui.ClickMap(1125, 185, ctrl: true);
+        PanelClick("patternSearch.copy"); Wait(62);
+        Check(view.PatternMatches[0].StartMs == 1125 && view.PatternMatches[1].StartMs == 1250, "Find both directions");
+        Check(!view.IsDirty && view.Document.ContentEquals(map), "Searching changed the map");
+        ui.ClickMap(1250, 100); ui.Key(46); Wait(60);
+        ui.Key('Z', true); Wait(62);
+        PanelClick("song.difficulty"); Wait(63);
+        ui.LoadDocument(new MapDocument { DurationMs = 10000 });
+        Wait(0);
+        PanelClick("patternSearch.similar"); Wait(0);
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.select")), "Reference survived a difficulty replacement");
+
+        void PanelClick(string key)
+        {
+            var labels = ui.Canvas.Texts.Where(t => t.X >= view.PatternGrid.X && t.Y < view.PatternGrid.Y && t.Value == L.Get(key));
+            var label = labels.OrderBy(t => t.Y).First();
+            ui.Click(label.X + 3, label.Y + 4);
+        }
+
+        void Change(string from, string to)
+        {
+            var field = ui.Canvas.Texts.Single(t => t.X >= view.PatternGrid.X && t.Y < view.PatternGrid.Y && t.Value == from);
+            ui.Click(field.X + 3, field.Y + 4); ui.Type(to); ui.Key(13);
+        }
+
+        void Wait(int expected)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            do
+            {
+                if (view.PatternSearchNeedsRedraw) ui.Paint();
+                if (view.PatternMatches.Count == expected && !ui.Canvas.Texts.Any(t => t.Value == L.Get("gallery.loading"))) return;
+                Thread.Sleep(1);
+            } while (clock.ElapsedMilliseconds < 3000);
+            throw new Exception($"Expected {expected} matches, found {view.PatternMatches.Count}. " +
+                string.Join(", ", ui.Canvas.Texts.Where(t => t.X >= view.PatternGrid.X).Select(t => t.Value)));
+        }
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

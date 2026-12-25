@@ -94,6 +94,7 @@ if (args.Contains("--history-maintenance-check")) { DeferredHistoryUiTests.Run()
 if (args.Length == 3 && args[0] == "--library-search-profile") { LibrarySearchTests.Profile(args[1], args[2]); return 0; }
 if (args.Contains("--library-search-check")) { LibrarySearchTests.Run(); return 0; }
 if (args.Contains("--pattern-clipboard-check")) { PatternClipboardTests.Run(); Console.WriteLine("PASS pattern text clipboard and import"); return 0; }
+if (args.Contains("--pattern-search-check")) { PatternSearchUiTests.Run(); Console.WriteLine("PASS Pattern Search dock"); return 0; }
 if (args.Contains("--pattern-gallery-check")) { PatternGalleryUiTests.Run(); PatternEditingTests.Run(); PatternSourceTests.Run(); Console.WriteLine("PASS Pattern Gallery, editing sessions and source navigation"); return 0; }
 if (args.Contains("--cross-difficulty-clipboard-check")) { CrossDifficultyClipboardTests.Run(); Console.WriteLine("PASS mapset clipboard, target settings, independent SV, undo and rejection"); return 0; }
 if (args.Length == 3 && args[0] == "--new-difficulty-profile") return NewDifficultyPerformance.Run(args[1], args[2]);
@@ -408,6 +409,7 @@ var tests = new (string Name, Action Run)[]
     ("Storyboard sources retain scenes across unrelated General edits", StoryboardSourceCacheTests.Run),
     ("Opening a map offers undoable object and timing alignment", TimingAlignmentUiTests.Run),
     ("Stored Beatmap Randomizer settings preserve layout and authored coordinates", BeatmapRandomizerTests.Run),
+    ("Pattern Search dock filters, seeks and refreshes after edits", PatternSearchUiTests.Run),
     ("Pattern Gallery preserves previews, placement and editing sessions", () => { PatternGalleryUiTests.Run(); PatternEditingTests.Run(); PatternSourceTests.Run(); }),
     ("Discussions, replies, annotations and timestamp navigation", DiscussionTests.Run),
     ("Collab Mapping panel edits per-difficulty references and synchronizes sources", CollaborationMappingUiTests.Run),

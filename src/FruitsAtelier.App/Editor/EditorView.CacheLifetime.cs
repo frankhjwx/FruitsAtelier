@@ -44,6 +44,7 @@ public sealed partial class EditorView
         hitsoundingAdditionLinks = []; hitsoundingAdditionTimes = []; hitsoundingRedPoints = []; hitsoundingGreenPoints = [];
         RetireDifficultyStoryboard(preserveMedia);
         ClearDiscussionRegions();
+        RetirePatternSearch();
         difficultyMediaReusePending = preserveMedia && (!difficultyGraphicsReleasePending || difficultyMediaReusePending);
         difficultyGraphicsReleasePending = true;
         projectMemoryReclaimPending = true;

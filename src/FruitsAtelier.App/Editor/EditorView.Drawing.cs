@@ -1017,7 +1017,7 @@ public sealed partial class EditorView
         }
         float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : HeaderMenuBounds(menu).X;
         float top = menu == 3 ? difficultyAddButton.Bottom + 4 : 38;
-        float rowHeight = menu == 2 ? Math.Clamp((height - top - 15 - 10 * items.Count(i => i.Separator))
+        float rowHeight = menu is 2 or 5 ? Math.Clamp((height - top - 15 - 10 * items.Count(i => i.Separator))
             / items.Count(i => !i.Separator), 22, 34) : 34;
         MenuBounds = new(x, top, 282, 11 + items.Sum(item => item.Separator ? 10 : rowHeight));
         var rect = MenuBounds;
@@ -1039,8 +1039,8 @@ public sealed partial class EditorView
             }
             if (item.Heading)
             {
-                c.Text(item.Label, rect.X + 15, y + 8, 12, Foreground, rect.Width - 30, true);
-                y += 34;
+                c.Text(item.Label, rect.X + 15, y + (rowHeight - 18) / 2, 12, Foreground, rect.Width - 30, true);
+                y += rowHeight;
                 continue;
             }
             bool submenu = (menu == 2 || menu == 4) && y == rect.Y + 7;

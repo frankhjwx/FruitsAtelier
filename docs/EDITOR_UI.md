@@ -285,6 +285,45 @@ Requests have a deadline covering headers and body reads, and changing mapsets o
 closing the editor cancels pending work. Editing remains available while loading
 or offline. Maps without online IDs show an empty-state explanation.
 
+## Pattern Search
+
+Open **Layout → Pattern Search** in Mapping. The dock searches only the active
+difficulty. Each row shows the pattern, start time, duration in milliseconds
+and movement strain. Spacing searches also show the matching DS or speed.
+Scroll the table or drag the scrollbar and double-click anywhere in a row to
+seek to its start. In a narrow dock use Shift + wheel to see more columns.
+Click the Time or Strain header to sort by time or hardest first.
+Edits, undo and redo refresh the results on commit.
+
+- **Difficulty** starts a window at each Fruit or Droplet and includes subsequent
+  notes up to one beat away, accounting for tempo changes. A window needs at
+  least two notes. The score sums the movement strain added by each transition
+  in the window, using the [Catch movement calculation](CATCH_DIFFICULTY.md)
+  on the playable NM sequence. Incoming movement affects the calculation.
+  Strain accumulated before the window is excluded.
+- **Spacing** compares consecutive notes. Enter an inclusive minimum and maximum
+  in [DS](#distance-spacing-and-object-flags) or px/ms. Choose the snap divisor
+  with − and + for a one-subdivision gap (2 ms rounding tolerance), or choose
+  **ms** to require the exact interval. Press Enter or click outside a numeric
+  field to apply it. Each unit retains its own range.
+- **Type** uses the full sequence to identify Dash and HDash. **Edge Dash**
+  finds a Dash within the specified margin of becoming a hyperdash (5 px
+  initially). **Hyper Chain** requires at least three consecutive hyperdashes
+  at the same 1/4 or 1/8 spacing. These are search filters for reviewing
+  [osu!catch patterns](https://osu.ppy.sh/wiki/en/Ranking_criteria/osu%21catch).
+- **Similar** uses **Copy selection** to capture consecutive whole objects,
+  including a single slider with multiple notes. Candidates must match the
+  note types, relative timing, horizontal offsets and sampled slider bodies.
+  Set the allowed error in pixels and milliseconds independently. Every search
+  includes horizontal reflections of the entire pattern. The source itself is excluded.
+  Changing the selection or editing the map leaves the reference intact.
+  Switching difficulties clears it.
+
+All modes limit results to one beat unless the copied reference is longer.
+In that case Similar compares the entire reference duration within the time
+tolerance. Tiny droplets and bananas do not define movement steps. Searching
+does not change the map, selection, clipboard or gallery.
+
 ## Pattern Gallery
 
 Use **Layout → Pattern Gallery** to save consecutive selections, browse skinned

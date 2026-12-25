@@ -204,7 +204,7 @@ Scroll over an overflowing tab bar to reveal other tabs without changing the sel
 
 ### Editing panels
 
-Song Setup, Slider Inspector, Stream/Stack, Droplet Settings, AiMod, Collab Mapping, Pattern Gallery, Discussion and Mapset Verifier can occupy docks. Valid content fields generally apply immediately with undo; a drag commits on release. A Settings dialog still uses Apply where indicated.
+Song Setup, Slider Inspector, Stream/Stack, Droplet Settings, AiMod, Collab Mapping, Pattern Gallery, Pattern Search, Discussion and Mapset Verifier can occupy docks. Valid content fields generally apply immediately with undo; a drag commits on release. A Settings dialog still uses Apply where indicated.
 
 Use **Shift+F** or long-press an object to open selection-aware actions. In experimental lazer editing, right-clicking an object opens the same action list. **Ctrl+Shift+F** opens Stream/Stack in Catch; in osu! it converts the selection to individual notes along geometric paths. **Ctrl+Shift+M** opens merge controls in Inspector.
 
@@ -839,6 +839,14 @@ Keep a grouped pattern to adjust its parameters later. Separating the pattern cr
 ### Check the playable result
 
 Use Catch Preview and Testplay to inspect the shower boundaries and surrounding movement. The preview shows bananas generated from the shower interval. FSlider streams and stacks use their own conversion settings.
+
+## Find patterns in the current difficulty
+
+Open **Layout → Pattern Search** to see the hardest passages first. Choose
+**Spacing** to find a DS or speed range, **Type** to review dashes and hyper
+chains, or **Similar → Copy selection** to look for another occurrence of a
+selected passage. Double-click a result to jump to its start.
+See [Pattern Search](EDITOR_UI.md#pattern-search) for window lengths and tolerances.
 
 ## Pattern Gallery
 
