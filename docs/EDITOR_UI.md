@@ -289,10 +289,12 @@ or offline. Maps without online IDs show an empty-state explanation.
 
 Open **Layout → Pattern Search** in Mapping. The dock searches only the active
 difficulty. Each row shows the pattern, start time, duration in milliseconds
-and movement strain. Spacing searches also show the matching DS or speed.
-Scroll the table or drag the scrollbar and double-click anywhere in a row to
-seek to its start. In a narrow dock use Shift + wheel to see more columns.
-Click the Time or Strain header to sort by time or hardest first.
+and movement strain. **DS / Speed** also shows the matching DS or speed.
+Scroll the table or drag the scrollbar. Double-click anywhere in a row to
+seek to its start and select the matching objects. Slider events select their
+parent slider. In a narrow dock use Shift + wheel to see more columns.
+Choose **Hardest first** or **Earliest first** from **Sort**, or click the
+Strain or Time column header.
 Edits, undo and redo refresh the results on commit.
 
 - **Difficulty** starts a window at each Fruit or Droplet and includes subsequent
@@ -301,10 +303,11 @@ Edits, undo and redo refresh the results on commit.
   in the window, using the [Catch movement calculation](CATCH_DIFFICULTY.md)
   on the playable NM sequence. Incoming movement affects the calculation.
   Strain accumulated before the window is excluded.
-- **Spacing** compares consecutive notes. Enter an inclusive minimum and maximum
-  in [DS](#distance-spacing-and-object-flags) or px/ms. Choose the snap divisor
-  with − and + for a one-subdivision gap (2 ms rounding tolerance), or choose
-  **ms** to require the exact interval. Press Enter or click outside a numeric
+- **DS / Speed** compares consecutive notes. Under **Measure**, choose
+  [Distance Snap (DS)](#distance-spacing-and-object-flags) or **Speed (px/ms)**
+  and enter an inclusive minimum and maximum. Set **Timing** to **Beat snap**
+  and use − and + to adjust the interval (2 ms rounding tolerance), or select
+  **Milliseconds** to enter an exact gap. Press Enter or click outside a numeric
   field to apply it. Each unit retains its own range.
 - **Type** uses the full sequence to identify Dash and HDash. **Edge Dash**
   finds a Dash within the specified margin of becoming a hyperdash (5 px
@@ -321,8 +324,9 @@ Edits, undo and redo refresh the results on commit.
 
 All modes limit results to one beat unless the copied reference is longer.
 In that case Similar compares the entire reference duration within the time
-tolerance. Tiny droplets and bananas do not define movement steps. Searching
-does not change the map, selection, clipboard or gallery.
+tolerance. Tiny droplets and bananas do not define movement steps. Filtering
+leaves the current selection intact. Searching and navigating results preserve
+the map, clipboard and gallery.
 
 ## Pattern Gallery
 

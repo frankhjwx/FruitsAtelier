@@ -105,20 +105,6 @@ public sealed partial class EditorView
 
         switch (query.Mode)
         {
-            case PatternSearchMode.Difficulty:
-                string hint = L.Get("patternSearch.hint");
-                if (c.MeasureText(hint, 11) <= w)
-                {
-                    c.Text(hint, x, y + 3, 11, Muted, w);
-                    y += 26;
-                }
-                else
-                {
-                    foreach (var line in hint.Split(" · "))
-                    { c.Text(line, x, y + 3, 11, Muted, w); y += 15; }
-                    y += 8;
-                }
-                break;
             case PatternSearchMode.Type:
                 Type(0, PatternType.EdgeDash, L.Get("patternSearch.edge"));
                 Type(1, PatternType.HyperChain, L.Get("patternSearch.chain"));
@@ -127,51 +113,61 @@ public sealed partial class EditorView
                 y += 60;
                 if (query.Type == PatternType.EdgeDash)
                 {
-                    c.Text(L.Get("patternSearch.margin"), x, y + 6, 11, Muted, w * .6f);
-                    Numeric(x + w * .6f, w * .4f, query.EdgePixels, value => patternQuery = patternQuery with { EdgePixels = value });
+                    c.Text(L.Get("patternSearch.margin"), x, y + 6, 11, Muted, w * .64f);
+                    Numeric(x + w * .64f, w * .36f, query.EdgePixels, L.Get("patternSearch.pixels"),
+                        value => patternQuery = patternQuery with { EdgePixels = value });
                     y += 30;
                 }
                 break;
             case PatternSearchMode.Spacing:
-                float group = narrow ? w : w * .45f;
-                Chip(new(x, y, group * .4f - 3, 26), L.Get("osu.distanceSpacing"), () => SetUnits(false), !query.PixelsPerMs);
-                Chip(new(x + group * .4f, y, group * .6f - 3, 26), L.Get("ds.speedUnit"), () => SetUnits(true), query.PixelsPerMs);
-                if (narrow) y += 30;
-                float fx = narrow ? x : x + group + 4;
-                float fw = (bounds.Right - fx - 16) / 2;
-                Numeric(fx, fw, query.Minimum, value => patternQuery = patternQuery with { Minimum = value });
-                c.Text("–", fx + fw + 4, y + 5, 12, Muted);
-                Numeric(fx + fw + 16, fw, query.Maximum, value => patternQuery = patternQuery with { Maximum = value });
-                y += 30;
-                Chip(new(x, y, group * .6f - 3, 26), L.Get("ui.snap"),
-                    () => patternQuery = patternQuery with { IntervalMs = null }, query.IntervalMs is null);
-                Chip(new(x + group * .6f, y, group * .4f - 3, 26), L.Get("patternSearch.ms"),
-                    () => patternQuery = patternQuery with { IntervalMs = patternMs }, query.IntervalMs is not null);
+                float choiceWidth = narrow ? w : Math.Min(w * .46f, 174);
+                float start = narrow ? x : x + choiceWidth + 10;
+                float span = bounds.Right - start, half = (span - 6) / 2;
+                string ds = L.Get("patternSearch.ds");
+                string speed = L.Get("patternSearch.velocity");
+                if (!narrow) Caption(x, choiceWidth, "patternSearch.measure");
+                Choice(new(x, narrow ? y : y + 17, choiceWidth, 26), query.PixelsPerMs ? speed : ds,
+                    ds, speed, query.PixelsPerMs, SetUnits);
+                if (narrow) y += 31;
+                Caption(start, half, "patternSearch.minimum");
+                Caption(start + half + 6, half, "patternSearch.maximum");
+                y += 17;
+                string suffix = query.PixelsPerMs ? L.Get("patternSearch.speed") : "×";
+                Numeric(start, half, query.Minimum, suffix, value => patternQuery = patternQuery with { Minimum = value });
+                Numeric(start + half + 6, half, query.Maximum, suffix, value => patternQuery = patternQuery with { Maximum = value });
+                y += 32;
+                string beat = L.Get("patternSearch.beat");
+                string exact = L.Get("patternSearch.exact");
+                Caption(x, choiceWidth, narrow ? "patternSearch.interval" : "patternSearch.timing");
+                if (!narrow) Caption(start, span, "patternSearch.interval");
+                y += 17;
+                Choice(new(x, y, choiceWidth, 26), query.IntervalMs is null ? beat : exact, beat, exact,
+                    query.IntervalMs.HasValue, useMs => patternQuery = patternQuery with { IntervalMs = useMs ? patternMs : null });
                 if (narrow) y += 30;
                 if (query.IntervalMs is { } ms)
-                    Numeric(fx, bounds.Right - fx, ms, value => patternQuery = patternQuery with { IntervalMs = patternMs = value });
+                    Numeric(start, span, ms, L.Get("patternSearch.ms"), value => patternQuery = patternQuery with { IntervalMs = patternMs = value });
                 else
                 {
                     int snap = Array.IndexOf(SnapDivisors, query.SnapDivisor);
-                    Chip(new(fx, y, 28, 26), "−", () => SetSnap(snap - 1), enabled: snap > 0);
-                    string label = L.Get("ui.snapDivisor", query.SnapDivisor);
-                    c.Text(label, (fx + bounds.Right - c.MeasureText(label, 12)) / 2, y + 5, 12, Foreground);
+                    Chip(new(start, y, 28, 26), "−", () => SetSnap(snap - 1), enabled: snap > 0);
+                    string label = L.Get("patternSearch.beatFraction", query.SnapDivisor);
+                    float size = Math.Clamp(12 * (span - 60) / Math.Max(1, c.MeasureText(label, 12)), 9, 12);
+                    c.Text(label, (start + bounds.Right - c.MeasureText(label, size)) / 2, y + 5, size, Foreground, span - 56);
                     Chip(new(bounds.Right - 28, y, 28, 26), "+", () => SetSnap(snap + 1), enabled: snap + 1 < SnapDivisors.Length);
                 }
-                y += 30;
+                y += 34;
                 break;
             case PatternSearchMode.Similar:
                 Chip(new(x, y, w, 26), L.Get("patternSearch.copy"), Capture,
                     enabled: patternIndex is not null && !RatingEditInProgress && !history.HasActiveTransaction);
-                y += 30;
-                c.Text(L.Get("patternSearch.tolerance"), x, y + 6, 11, Muted, narrow ? w : w * .3f);
-                if (narrow) y += 25;
-                float start = narrow ? x : x + w * .3f, gap = (bounds.Right - start) / 2;
-                Numeric(start, gap - 25, query.ToleranceX, value => patternQuery = patternQuery with { ToleranceX = value });
-                c.Text(L.Get("patternSearch.pixels"), start + gap - 21, y + 6, 11, Muted);
-                Numeric(start + gap, gap - 25, query.ToleranceMs, value => patternQuery = patternQuery with { ToleranceMs = value });
-                c.Text(L.Get("patternSearch.ms"), bounds.Right - 21, y + 6, 11, Muted);
                 y += 31;
+                float gap = (w - 6) / 2;
+                Caption(x, gap, "patternSearch.positionTolerance");
+                Caption(x + gap + 6, gap, "patternSearch.timeTolerance");
+                y += 17;
+                Numeric(x, gap, query.ToleranceX, L.Get("patternSearch.pixels"), value => patternQuery = patternQuery with { ToleranceX = value });
+                Numeric(x + gap + 6, gap, query.ToleranceMs, L.Get("patternSearch.ms"), value => patternQuery = patternQuery with { ToleranceMs = value });
+                y += 32;
                 if (query.Reference is { } reference)
                 {
                     c.Text($"{Time(reference.StartMs)} – {Time(reference.EndMs)}", x, y + 2, 11, Muted, w);
@@ -180,10 +176,15 @@ public sealed partial class EditorView
                 break;
         }
 
-        float sortWidth = Math.Min(w * .6f, 124);
-        c.Text(L.Get("patternSearch.count", patternMatches.Count), x, y + 6, 11, Muted, w - sortWidth - 4);
-        Chip(new(bounds.Right - sortWidth, y, sortWidth, 26), L.Get(query.HardestFirst ? "patternSearch.hardest" : "patternSearch.time"),
-            () => patternQuery = patternQuery with { HardestFirst = !patternQuery.HardestFirst });
+        string hardest = L.Get("patternSearch.hardest"), earliest = L.Get("patternSearch.time");
+        string count = L.Get("patternSearch.count", patternMatches.Count);
+        float sortWidth = Math.Min(w, Math.Max(c.MeasureText(L.Get("library.sortBy", hardest), 11),
+            c.MeasureText(L.Get("library.sortBy", earliest), 11)) + 36);
+        bool stack = c.MeasureText(count, 11) + 8 + sortWidth > w;
+        c.Text(count, x, y + (stack ? 0 : 6), 11, Muted, w);
+        if (stack) { y += 18; sortWidth = w; }
+        Choice(new(bounds.Right - sortWidth, y, sortWidth, 26), L.Get("library.sortBy", query.HardestFirst ? hardest : earliest),
+            hardest, earliest, !query.HardestFirst, byTime => patternQuery = patternQuery with { HardestFirst = !byTime });
         y += 32;
         if (bounds.Bottom > y) DrawPatternResults(c, new(x, y, w, bounds.Bottom - y));
         c.Unclip();
@@ -203,14 +204,41 @@ public sealed partial class EditorView
             Button(c, r, label, action, active, enabled, fontSize: size, textPadding: padding, textRightPadding: 2);
         }
 
-        void Numeric(float left, float width, double value, Action<double> apply)
+        void Caption(float left, float width, string key)
+        {
+            string label = L.Get(key);
+            float size = Math.Clamp(11 * width / Math.Max(1, c.MeasureText(label, 11)), 9, 11);
+            c.Text(label, left, y, size, Muted, width);
+        }
+
+        void Choice(Rect r, string label, string first, string second, bool secondActive, Action<bool> select)
+        {
+            float size = Math.Clamp(11 * (r.Width - 28) / Math.Max(1, c.MeasureText(label, 11)), 9, 11);
+            Button(c, r, label, Open, fontSize: size, textPadding: 7, textRightPadding: 20);
+            c.Text("▾", r.Right - 16, r.Y + 5, 12, Muted, 14);
+
+            void Open()
+            {
+                contextItems.Clear();
+                contextItems.Add(new(first, () => select(false), Active: !secondActive));
+                contextItems.Add(new(second, () => select(true), Active: secondActive));
+                float menuWidth = Math.Min(width, Math.Max(180, r.Width));
+                contextBounds = new(Math.Clamp(r.X, 0, width - menuWidth),
+                    Math.Clamp(r.Bottom + 2, 0, Math.Max(0, height - ContextMenuHeight)), menuWidth, ContextMenuHeight);
+            }
+        }
+
+        void Numeric(float left, float width, double value, string suffix, Action<double> apply)
         {
             var r = new Rect(left, y, Math.Max(22, width), 26);
             int index = fields.Count;
             bool focused = editField == index;
             c.Fill(r, Background, 4);
             c.Stroke(r, focused ? fieldError.Length > 0 ? Error : Accent : Grid, radius: 4);
-            DrawInputText(c, new(r.X + 5, r.Y + 5, r.Width - 10, 18), focused ? editBuffer : Number(value), 12, focused, "numeric:" + index);
+            string text = focused ? editBuffer : Number(value);
+            float available = Math.Max(1, r.Width - 13 - c.MeasureText(suffix, 11));
+            DrawInputText(c, new(r.X + 5, r.Y + 5, available, 18), text, 12, focused, "numeric:" + index);
+            c.Text(suffix, r.X + 8 + Math.Min(available, c.MeasureText(text, 12)), y + 6, 11, Muted);
             fields.Add(new(r, L.Get("patternSearch.title"), value, v => apply(Math.Max(0, v)), false, Preference: true));
         }
 
@@ -360,7 +388,14 @@ public sealed partial class EditorView
             else if (doubleClick)
             {
                 int row = (int)((y - patternGrid.Y + patternScroll) / PatternRowHeight);
-                if ((uint)row < patternMatches.Count) SeekTo(patternMatches[row].StartMs);
+                if ((uint)row < patternMatches.Count && patternIndex is not null && ReferenceEquals(patternSnapshot, convertedSnapshot)
+                    && !RatingEditInProgress && !history.HasActiveTransaction)
+                {
+                    var match = patternMatches[row];
+                    tool = Tool.Select;
+                    SelectObjects(patternIndex.SourceIds(match));
+                    SeekTo(match.StartMs);
+                }
             }
             return true;
         }
@@ -368,7 +403,13 @@ public sealed partial class EditorView
         for (int i = hits.Count - 1; i >= 0; i--)
             if (hits[i].Bounds.Contains(x, y)) { if (hits[i].Enabled) hits[i].Action(); return true; }
         for (int i = 0; i < fields.Count; i++)
-            if (fields[i].Bounds.Contains(x, y)) { FocusField(i); break; }
+            if (fields[i].Bounds.Contains(x, y))
+            {
+                FocusField(i);
+                editBuffer = fields[i].Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                SelectInput("numeric:" + i, editBuffer);
+                break;
+            }
         return true;
     }
 

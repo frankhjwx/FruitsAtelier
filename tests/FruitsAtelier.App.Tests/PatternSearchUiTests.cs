@@ -34,7 +34,8 @@ internal static class PatternSearchUiTests
         Check(ReferenceEquals(matches, view.PatternMatches) && !ui.Canvas.Texts.Any(t => t.Value == "00:01:000" && t.X >= grid.X),
             "Scroll does not rebuild the index or paint offscreen rows");
         view.Wheel(grid.X + 20, grid.Y + 30, 12000, false); ui.Paint();
-        PanelClick("patternSearch.hardest"); Wait(63);
+        Choose(L.Get("library.sortBy", L.Get("patternSearch.hardest")), "patternSearch.time"); Wait(63);
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("library.sortBy", L.Get("patternSearch.time"))), "Sort shows the active order");
         PanelClick("patternSearch.strain"); Wait(63);
         Check(view.PatternMatches.SequenceEqual(view.PatternMatches.OrderByDescending(m => m.Strain)), "Strain header sorts hardest first");
         PanelClick("ui.timeField"); Wait(63);
@@ -42,10 +43,14 @@ internal static class PatternSearchUiTests
         var first = ui.Canvas.Texts.Single(t => t.Value == "00:01:000" && grid.Contains(t.X, t.Y));
         var second = ui.Canvas.Texts.Single(t => t.Value == "00:01:125" && grid.Contains(t.X, t.Y));
         Check(Math.Abs(first.X - second.X) < 1 && second.Y > first.Y + 40, "Timestamps in separate aligned rows");
+        ui.Key('2');
         view.PointerDoubleClick(grid.Right - 35, second.Y + 3, false, false); ui.Paint();
-        Check(view.PlayheadMs == 1125, "Double-click anywhere in a row seeks the selected start");
+        Check(view.PlayheadMs == 1125 && view.ActiveTool == "Select"
+            && view.SelectedObjectIds.ToHashSet().SetEquals(map.Fruits.Skip(1).Take(5).Select(f => f.Id)),
+            "Double-click anywhere in a row seeks and selects exactly the notes in that window");
         view.PointerDoubleClick(grid.X + 30, grid.Y + 25, false, false); ui.Paint();
-        Check(view.PlayheadMs == 1000, "Double-click must seek the first event");
+        Check(view.PlayheadMs == 1000 && view.SelectedObjectIds.ToHashSet().SetEquals(map.Fruits.Take(5).Select(f => f.Id)),
+            "Double-click replaces the previous selection");
         view.Wheel(grid.X + 20, grid.Y + 30, -120, false); ui.Paint();
         view.PointerDoubleClick(grid.X + 30, grid.Y + 25, false, false); ui.Paint();
         Check(view.PlayheadMs == 1125, "Hit testing after a one-row scroll");
@@ -53,19 +58,25 @@ internal static class PatternSearchUiTests
         view.PointerDoubleClick(grid.X + 30, grid.Y + 25, false, false); ui.Paint();
         Check(view.PlayheadMs == 1000, "Return to the first row for selection");
         PanelClick("patternSearch.spacing"); Wait(63);
-        PanelClick("ds.speedUnit"); Wait(63);
+        foreach (string key in new[] { "minimum", "maximum", "interval" })
+            Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch." + key)), $"Missing {key} caption");
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.beatFraction", 4)), "Interval includes the beat unit");
+        Change("1.6", "1.75"); Wait(0);
+        Change("1.75", "1.6"); Wait(63);
+        Choose(L.Get("patternSearch.ds"), "patternSearch.velocity"); Wait(63);
         Check(Math.Abs(view.PatternMatches[0].Spacing - .68) < 1e-6, "Absolute speed");
-        PanelClick("osu.distanceSpacing"); Wait(63);
+        Choose(L.Get("patternSearch.velocity"), "patternSearch.ds"); Wait(63);
         Check(Math.Abs(view.PatternMatches[0].Spacing - 1.7) < 1e-6, "DS units");
-        PanelClick("patternSearch.ms"); Wait(63);
+        Choose(L.Get("patternSearch.beat"), "patternSearch.exact"); Wait(63);
         Change("125", "124");
         Wait(0);
         Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.empty")), "Empty search");
         Change("124", "125"); Wait(63);
+        grid = view.PatternGrid;
+        view.PointerDoubleClick(grid.X + 20, grid.Y + 20, false, false); ui.Paint();
+        Check(view.SelectedObjectIds.ToHashSet().SetEquals(map.Fruits.Take(2).Select(f => f.Id)), "Spacing selects the matched pair");
         PanelClick("inspector.type"); PanelClick("patternSearch.chain"); Wait(0);
         PanelClick("patternSearch.similar"); Wait(0);
-        ui.Key('1');
-        ui.ClickMap(1000, 100); ui.ClickMap(1125, 185, ctrl: true);
         PanelClick("patternSearch.copy"); Wait(62);
         Check(view.PatternMatches[0].StartMs == 1125 && view.PatternMatches[1].StartMs == 1250, "Find both directions");
         Check(!view.IsDirty && view.Document.ContentEquals(map), "Searching changed the map");
@@ -76,6 +87,26 @@ internal static class PatternSearchUiTests
         Wait(0);
         PanelClick("patternSearch.similar"); Wait(0);
         Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.select")), "Reference survived a difficulty replacement");
+
+        var curveMap = new MapDocument { DurationMs = 10000, BeatLengthMs = 500, SliderMultiplier = 2 };
+        var track = new CurveTrack { Kind = CurveKind.Bezier };
+        track.Nodes.AddRange([new() { TimeMs = 1500, X = 120, HandleOut = new(80, 40) },
+            new() { TimeMs = 1750, X = 120, HandleIn = new(-80, 40) }]);
+        curveMap.Tracks.Add(track);
+        ui.LoadDocument(curveMap);
+        PanelClick("song.difficulty"); Wait(1);
+        grid = view.PatternGrid;
+        view.PointerDoubleClick(grid.X + 20, grid.Y + 20, false, false); ui.Paint();
+        Check(view.PlayheadMs == 1500 && view.SelectedObjectIds.SequenceEqual([track.Id]) && !view.IsDirty,
+            "A curve's nested events select their parent slider once");
+
+        void Choose(string current, string key)
+        {
+            var control = ui.Canvas.Texts.Single(t => t.X >= view.PatternGrid.X && t.Y < view.PatternGrid.Y && t.Value == current);
+            ui.Click(control.X + 3, control.Y + 4);
+            var item = ui.Canvas.Texts.Last(t => t.Value == L.Get(key));
+            ui.Click(item.X + 3, item.Y + 4);
+        }
 
         void PanelClick(string key)
         {

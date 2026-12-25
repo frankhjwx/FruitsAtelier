@@ -843,9 +843,10 @@ Use Catch Preview and Testplay to inspect the shower boundaries and surrounding 
 ## Find patterns in the current difficulty
 
 Open **Layout → Pattern Search** to see the hardest passages first. Choose
-**Spacing** to find a DS or speed range, **Type** to review dashes and hyper
-chains, or **Similar → Copy selection** to look for another occurrence of a
-selected passage. Double-click a result to jump to its start.
+**DS / Speed** to find a range at a given note interval, **Type** to review
+dashes and hyper chains, or **Similar → Copy selection** to look for another
+occurrence of a selected passage. Double-click a row to jump to its start
+and select the matching objects on the canvas.
 See [Pattern Search](EDITOR_UI.md#pattern-search) for window lengths and tolerances.
 
 ## Pattern Gallery

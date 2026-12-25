@@ -727,8 +727,9 @@ for the same navigation and merge assertions in every other supported language.
 `Core.Tests --pattern-search-check` covers DS and speed, exact intervals, tempo
 boundaries, movement context, one-beat limits, long references, mirror tolerances
 and curved or repeated sliders. `App.Tests --pattern-search-check` checks the
-dock, aligned rows, numeric input, scrolling, seeking, edit and undo refresh,
-and reference lifetime in English and Chinese.
+dock, aligned rows, sort and unit menus, numeric input, scrolling, double-click
+navigation and selection, edit and undo refresh, and reference lifetime in English
+and Chinese.
 
 `Core.Tests --pattern-placement-check` checks beat-relative placement, optional
 horizontal speed preservation, bounds, stream/stack data, destination droplet

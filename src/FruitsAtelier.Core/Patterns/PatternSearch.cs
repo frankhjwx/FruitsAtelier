@@ -218,6 +218,12 @@ public sealed class PatternSearch
         return true;
     }
 
+    public IEnumerable<Guid> SourceIds(PatternMatch result)
+    {
+        for (int i = result.First; i <= result.Last; i++)
+            yield return points[i].Note.SourceId;
+    }
+
     public PatternPreviewData Preview(PatternMatch result, out double width)
     {
         var notes = new List<ConvertedCatchObject>();
