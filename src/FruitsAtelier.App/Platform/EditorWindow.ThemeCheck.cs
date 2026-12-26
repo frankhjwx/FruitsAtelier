@@ -14,6 +14,7 @@ internal sealed partial class EditorWindow
         Directory.CreateDirectory(folder);
         string language = L.Language;
         var original = view.LibrarySettings.EditorTheme;
+        var originalCustom = view.LibrarySettings.CustomTheme;
         var preference = view.RequestViewPreference;
         view.RequestViewPreference = null;
         try
@@ -31,8 +32,21 @@ internal sealed partial class EditorWindow
                 var selector = view.EditorThemeSelectorBounds;
                 Click(selector.X + 12, selector.Y + 12); Paint();
                 Native.GetClientRect(hwnd, out var size);
-                float top = Math.Clamp(selector.Bottom + 4, 0, Math.Max(0, size.Bottom * 96 / uiDpi - 236));
+                int menuHeight = 12 + Enum.GetValues<EditorThemeId>().Length * 32;
+                float top = Math.Clamp(selector.Bottom + 4, 0, Math.Max(0, size.Bottom * 96 / uiDpi - menuHeight));
                 Click(selector.X + 12, top + 6 + (int)theme * 32 + 16); Paint();
+                if (theme == EditorThemeId.Custom)
+                {
+                    var dialog = view.CustomThemeBounds;
+                    uint previous = view.TitleBarBackground;
+                    Click(dialog.X + 40, dialog.Y + 112); Paint();
+                    Click(dialog.X + 390, dialog.Y + 289); Paint();
+                    Click(dialog.X + (locale == "en" ? 524 : 586), dialog.Y + 335); Paint();
+                    if (view.TitleBarBackground != previous) throw new InvalidOperationException("Preview changed the title bar.");
+                    Capture($"Custom-{locale}-preview");
+                    Click(dialog.Right - 72, dialog.Bottom - 36); Paint();
+                    if (view.TitleBarBackground == previous) throw new InvalidOperationException("Custom palette did not update the title bar.");
+                }
                 CheckTitleBar();
                 Capture($"{theme}-{locale}-settings");
                 view.ApplySettings(Path.Combine(folder, "settings.json"), force: true); Paint();
@@ -41,9 +55,16 @@ internal sealed partial class EditorWindow
                 view.KeyDown(27, false, false); Paint(); Capture($"{theme}-{locale}-editor");
                 CheckTitleBar();
             }
-            AppLog.Write("Editor theme native checks passed: seven palettes, settings input and persistence in English and Chinese.");
+            AppLog.Write("Editor theme native checks passed for presets and custom colours in English and Chinese.");
         }
-        finally { Native.ShowWindow(hwnd, 0); view.LibrarySettings.EditorTheme = original; view.RequestViewPreference = preference; L.SetLanguage(language); }
+        finally
+        {
+            Native.ShowWindow(hwnd, 0);
+            view.LibrarySettings.EditorTheme = original;
+            view.LibrarySettings.CustomTheme = originalCustom;
+            view.RequestViewPreference = preference;
+            L.SetLanguage(language);
+        }
 
         void Paint() => WndProc(hwnd, 0x000F, 0, 0);
         void CheckTitleBar()

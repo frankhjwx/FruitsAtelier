@@ -805,7 +805,7 @@ public sealed partial class EditorView
         if (libraryField < 0) return;
         if (key == 13 && libraryField == 5)
         {
-            if (CommitSettingsColourHex()) { settingsColourIndex = -1; libraryField = -1; }
+            if (CommitSettingsColourHex() && customThemePreview is null) CloseSettingsColourPicker();
             return;
         }
         if (ctrl && key == 86) { RequestPasteLibrary?.Invoke(); return; }
@@ -816,6 +816,6 @@ public sealed partial class EditorView
     private string LibraryFieldValue
     {
         get => libraryField switch { 0 => draftWorkspace, 1 => draftOsuRoot, 2 => libraryQuery, 3 => exportName, 4 => draftDefaultSkin, 5 => settingsColourHex, 6 => collectionDialogText, 8 => shortcutQuery, 7 => draftMapperUsernames, _ => "" };
-        set { switch (libraryField) { case 8: shortcutQuery = value; workspaceScroll = 0; break; case 7: draftMapperUsernames = value; break; case 0: draftWorkspace = value; break; case 1: draftOsuRoot = value; break; case 2: libraryQuery = value; libraryScroll = 0; libraryResultsReady = false; QueueLibrarySearch(); RememberLibraryPosition(); break; case 3: exportName = value; break; case 4: draftDefaultSkin = value; break; case 6: collectionDialogText = value; collectionDialogScroll = 0; collectionDialogError = ""; break; case 5: settingsColourHex = value; settingsColourError = ""; break; } }
+        set { switch (libraryField) { case 8: shortcutQuery = value; workspaceScroll = 0; break; case 7: draftMapperUsernames = value; break; case 0: draftWorkspace = value; break; case 1: draftOsuRoot = value; break; case 2: libraryQuery = value; libraryScroll = 0; libraryResultsReady = false; QueueLibrarySearch(); RememberLibraryPosition(); break; case 3: exportName = value; break; case 4: draftDefaultSkin = value; break; case 6: collectionDialogText = value; collectionDialogScroll = 0; collectionDialogError = ""; break; case 5: EditSettingsColourHex(value); break; } }
     }
 }

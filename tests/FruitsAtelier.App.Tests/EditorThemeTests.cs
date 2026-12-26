@@ -14,12 +14,18 @@ internal static class EditorThemeTests
         Check(LibrarySettings.Load(path).EditorTheme == EditorThemeId.Graphite, "Older settings retain Graphite.");
         File.WriteAllText(path, "{\"EditorTheme\":999}");
         Check(LibrarySettings.Load(path).EditorTheme == EditorThemeId.Graphite, "Unknown theme falls back safely.");
-        Check(Enum.GetValues<EditorThemeId>().Length == 7, "Seven editor themes are available.");
+        var presets = Enum.GetValues<EditorThemeId>().Where(id => id != EditorThemeId.Custom).ToArray();
+        Check(presets.Length == 7, "Seven preset themes are available alongside Custom.");
         try
         {
             CheckSeasonalTheme(root);
             foreach (string locale in new[] { "en", "zh-CN" })
-            foreach (var theme in Enum.GetValues<EditorThemeId>())
+            {
+                L.SetLanguage(locale);
+                CheckCustomTheme(root);
+            }
+            foreach (string locale in new[] { "en", "zh-CN" })
+            foreach (var theme in presets)
             {
                 L.SetLanguage(locale);
                 var ui = new Ui(false); ui.Resize(1440, 900);
@@ -30,12 +36,12 @@ internal static class EditorThemeTests
                 bool dirty = ui.View.IsDirty;
                 string? skin = ui.View.LibrarySettings.SelectedSkin;
                 ui.View.OpenSettings(); ui.Paint(); ui.ClickText(L.Get("settings.appearance"));
-                Select();
+                Select(ui, theme);
                 Check(ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(theme).Panel), "Preview updates panel colors.");
                 Check(ui.View.LibrarySettings.EditorTheme == EditorThemeId.Graphite, "Preview does not persist before Apply.");
                 ui.Key(27);
                 Check(ui.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Graphite).Background), "Cancel restores original colors.");
-                ui.View.OpenSettings(); ui.Paint(); ui.ClickText(L.Get("settings.appearance")); Select();
+                ui.View.OpenSettings(); ui.Paint(); ui.ClickText(L.Get("settings.appearance")); Select(ui, theme);
                 ui.View.ApplySettings(path, force: true); ui.Paint(); ui.Key(27);
                 Check(LibrarySettings.Load(path).EditorTheme == theme, "Applied theme survives persistence.");
                 Check(ReferenceEquals(ui.View.Document, document) && ui.View.IsDirty == dirty, "Theme changes preserve map content and dirty state.");
@@ -44,21 +50,92 @@ internal static class EditorThemeTests
                 other.View.LibrarySettings.EditorTheme = EditorThemeId.Graphite; other.Paint();
                 Check(other.Canvas.Fills.Any(f => f.Color == EditorThemePalette.For(EditorThemeId.Graphite).Background), "Theme is per editor instance.");
                 var palette = EditorThemePalette.For(theme);
-                Check(!ui.View.LightEditorTheme, "All seven editor themes use dark surfaces.");
+                Check(!ui.View.LightEditorTheme, "All preset themes use dark surfaces.");
                 Check(Contrast(palette.Foreground, palette.Panel) >= 4.5 && Contrast(palette.Muted, palette.Surface) >= 3,
                     "Themes retain readable body and secondary text.");
-
-                void Select()
-                {
-                    var bounds = ui.View.EditorThemeSelectorBounds;
-                    ui.Click(bounds.X + 12, bounds.Y + 12);
-                    string name = L.Get("settings.theme." + theme.ToString().ToLowerInvariant());
-                    var item = ui.Canvas.Texts.Last(t => t.Value == name || t.Value == "✓ " + name);
-                    ui.Click(item.X + 3, item.Y + 3);
-                }
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void Select(Ui ui, EditorThemeId theme)
+    {
+        var bounds = ui.View.EditorThemeSelectorBounds;
+        ui.Click(bounds.X + 12, bounds.Y + 12);
+        string name = L.Get("settings.theme." + theme.ToString().ToLowerInvariant());
+        var item = ui.Canvas.Texts.Last(t => t.Value == name || t.Value == "✓ " + name);
+        ui.Click(item.X + 3, item.Y + 3);
+    }
+
+    private static void CheckCustomTheme(string root)
+    {
+        string path = Path.Combine(root, "custom.json");
+        var ui = new Ui(false);
+        ui.Resize(760, 580);
+        var view = ui.View;
+        view.LibrarySettings.Workspace = root;
+        view.LibrarySettings.OsuRoot = "";
+        view.LibrarySettings.EditorTheme = EditorThemeId.Forest;
+        var original = EditorThemePalette.For(EditorThemeId.Forest);
+        var document = view.Document;
+        bool dirty = view.IsDirty;
+        bool Open() => ui.Canvas.Texts.Any(t => t.Value == L.Get("settings.customTheme"));
+        void Click(string key)
+        {
+            var label = ui.Canvas.Texts.Last(t => t.Value == L.Get(key));
+            ui.Click(label.X + 2, label.Y + 3);
+        }
+        void Hex(string text)
+        {
+            var field = ui.Canvas.Texts.Last(t => t.Value.StartsWith('#'));
+            ui.Click(field.X + 4, field.Y + 4);
+            ui.Key('A', ctrl: true); ui.Type(text); ui.Paint();
+        }
+        view.OpenSettings(); ui.Paint(); ui.ClickSettingsCategory("settings.appearance");
+        Select(ui, EditorThemeId.Custom);
+        var dialog = view.CustomThemeBounds;
+        Check(Open() && dialog.Width < view.SettingsBounds.Width && dialog.Height < view.SettingsBounds.Height &&
+            ui.Canvas.Texts.Any(t => t.Value == $"#{original.Panel:X6}"), "Custom opens a compact copy of the current preset.");
+        Click("settings.theme.panels");
+        Hex("#112233");
+        Check(ui.Canvas.Fills.Any(f => f.Color == 0x112233 && f.Bounds.Width > 200) &&
+            view.TitleBarBackground == original.Panel && view.LibrarySettings.CustomTheme is null,
+            "Valid HEX changes only the miniature preview.");
+        ui.Click(view.SettingsBounds.Right - 32, view.SettingsBounds.Y + 24);
+        Check(Open(), "The preview blocks the underlying Settings close button.");
+        ui.Key(27);
+        Check(!Open() && view.TitleBarBackground == original.Panel, "Escape dismisses only the preview.");
+        Select(ui, EditorThemeId.Custom);
+        Click("settings.theme.panels");
+        Hex("#BAD"); Click("settings.indicatorDone");
+        Check(Open() && ui.Canvas.Texts.Any(t => t.Value == L.Get("song.invalidHex")), "Invalid HEX blocks confirmation.");
+        Hex("#112233"); ui.Key(13);
+        Check(Open() && view.TitleBarBackground == original.Panel, "Entering a colour does not confirm the theme.");
+        Click("settings.theme.errors"); Hex("ED8675");
+        Click("settings.indicatorDone");
+        Check(!Open() && view.TitleBarBackground == 0x112233 && view.LibrarySettings.CustomTheme is null,
+            "Done updates the settings draft before Apply.");
+        Click("ui.edit"); Click("settings.indicatorReset");
+        Check(ui.Canvas.Texts.Any(t => t.Value == $"#{EditorThemePalette.For(EditorThemeId.Graphite).Panel:X6}")
+            && view.TitleBarBackground == 0x112233, "Reset copies Graphite only into the preview.");
+        Click("settings.indicatorCancel");
+        Check(view.TitleBarBackground == 0x112233, "Cancelling a reset retains the confirmed draft.");
+        view.ApplySettings(path); ui.Paint();
+        var expected = original with { Panel = 0x112233, Error = 0xED8675 };
+        var saved = LibrarySettings.Load(path);
+        Check(saved.EditorTheme == EditorThemeId.Custom && saved.CustomTheme == expected, "Custom colours round trip.");
+        Click("ui.edit"); Click("settings.theme.panels"); Hex("#102335"); Click("settings.indicatorDone");
+        view.ApplySettings(path); ui.Paint();
+        expected = expected with { Panel = 0x102335 };
+        Check(LibrarySettings.Load(path).CustomTheme == expected, "Editing the active custom theme replaces its colours.");
+        Select(ui, EditorThemeId.Rose); view.ApplySettings(path); ui.Paint();
+        Check(LibrarySettings.Load(path).CustomTheme == expected, "Presets preserve the custom palette.");
+        Select(ui, EditorThemeId.Custom); Click("settings.indicatorDone");
+        Check(view.TitleBarBackground == expected.Panel, "Reselecting Custom recalls the same palette.");
+        ui.Key(27);
+        Check(view.TitleBarBackground == EditorThemePalette.For(EditorThemeId.Rose).Panel, "Closing Settings restores the saved preset.");
+        Check(ReferenceEquals(document, view.Document) && dirty == view.IsDirty && view.LibrarySettings.StandIndicatorColour == LibrarySettings.DefaultStandIndicatorColour,
+            "Theme editing preserves the map and independent colour settings.");
     }
 
     private sealed class Clock(int offset = 8) : TimeProvider
@@ -254,6 +331,14 @@ internal static class EditorThemeTests
         Check(ui.View.IsTestplaying && NewYear() && !Lanterns() && !Confetti() && ui.View.LibraryMusicTrack is null,
             "Only New Year colours remain in testplay.");
         ui.View.StopTestplay();
+        ui = Start();
+        OpenChoices(); ui.ClickText(L.Get("settings.theme.custom"));
+        Check(NewYear() && ui.View.LibraryMusicTrack == LibraryMusic.ChineseNewYear, "The preview preserves the current Library theme.");
+        ui.ClickText(L.Get("settings.indicatorDone")); ui.View.ApplySettings(path); ui.Key(27);
+        ui = Start();
+        Check(ui.View.LibrarySettings.EditorTheme == EditorThemeId.Custom && !Visible() && !Lanterns() && !Confetti()
+            && ui.View.LibraryMusicTrack is null && ui.View.TitleBarBackground == EditorThemePalette.For(EditorThemeId.Midnight).Panel,
+            "Custom restores only the regular colours when the Library reopens.");
     }
 
     private static double Contrast(uint a, uint b)

@@ -149,6 +149,8 @@ public sealed class LibrarySettings
         get => editorTheme;
         set => editorTheme = Enum.IsDefined(value) ? value : EditorThemeId.Graphite;
     }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public EditorThemePalette? CustomTheme { get; set; }
     public const int DefaultUiScalePercent = 150;
     public const int MinimumUiScalePercent = 50;
     public const int MaximumUiScalePercent = 200;

@@ -110,10 +110,20 @@ and **Enter** retries. Keep the original media alongside a recovered project.
 
 ## Editor themes
 
-**Settings → Appearance → Editor theme** offers seven dark themes: Graphite, Studio, Black Pearl,
-Midnight, Forest, Rose and Slate. Selecting a theme previews the editor colours
-immediately; **Apply** saves it for subsequent launches. Closing Settings without
-applying restores the saved theme. Graphite is the default for existing settings.
+**Settings → Appearance → Editor theme** offers seven dark presets and one
+**Custom** theme. Selecting Graphite (the default), Studio, Black Pearl, Midnight,
+Forest, Rose or Slate previews the preset immediately.
+
+Choose **Custom** to open a small preview above Appearance. The first edit starts
+from the selected regular theme. Select a colour on the left, then drag in the
+colour picker or enter a six-digit HEX value. Only the miniature editor changes
+while you work. **Reset colours** copies the Graphite palette into the preview.
+**Cancel** or Esc discards the preview. **Done** shows the colours across the
+editor. Use **Edit** beside the selected Custom theme to adjust it again.
+
+**Apply** saves the selection and custom colours for subsequent launches.
+Switching to a preset keeps the custom palette available. Closing Settings
+without applying restores the saved selection and colours.
 
 Themes colour the shared editor interface, including the library, panels, menus,
 dialogs and canvas surfaces. The osu! skin selector remains independent: themes
