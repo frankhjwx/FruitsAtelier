@@ -5,8 +5,8 @@
 - [README](README.md): startup instructions and documentation index.
 - [Architecture](docs/ARCHITECTURE.md): modules and platform boundaries.
 - Before changing interactive editing or its derived data, read [Editing performance](docs/EDITING_PERFORMANCE.md) and follow its hot-path and verification requirements.
-- [Windows releases](docs/RELEASING.md): branch, tag, package, and publication workflow, including the mandatory AI execution policy and pre-release documentation review.
-- After publishing a GitHub release, provide a copyable Discord Markdown announcement of at most 2,000 characters using the format in [Windows releases](docs/RELEASING.md#discord-announcement).
+- [Desktop releases](docs/RELEASING.md): branch, tag, package, and publication workflow, including the mandatory AI execution policy and pre-release documentation review.
+- After publishing a GitHub release, provide a copyable Discord Markdown announcement of at most 2,000 characters using the format in [Desktop releases](docs/RELEASING.md#discord-announcement).
 - Depending on the change, read [Editing Controls](docs/EDITOR_UI.md), [Data Model](docs/PROJECT_MODEL.md), [File Format](docs/STABLE_FORMAT.md), or [Localization Maintenance](docs/LOCALIZATION.md).
 
 ## Code Conventions

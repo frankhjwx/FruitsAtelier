@@ -40,7 +40,7 @@ Do not upload source tooling, deployment configuration, capture projects, or log
 ## Release downloads
 
 The Windows download buttons use GitHub's `/releases/latest/download/FruitsAtelier-win-x64.zip`
-URL. The Windows release workflow uploads this fixed-name copy and its SHA256
+URL. The Desktop release workflow uploads this fixed-name copy and its SHA256
 alongside the versioned ZIP before publishing each release. The alias has exactly
 the same bytes as the versioned package. Future stable releases update the download
 automatically without deploying the website or giving CI access to the web server.

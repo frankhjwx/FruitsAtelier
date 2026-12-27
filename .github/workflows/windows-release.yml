@@ -1,4 +1,4 @@
-name: Windows release
+name: Desktop release
 
 on:
   push:
@@ -10,7 +10,7 @@ on:
         required: true
         type: string
       publish:
-        description: 'Publish the verified tag assets (existing public releases are never overwritten)'
+        description: 'Publish the verified assets or add a missing Linux archive to a Windows release'
         type: boolean
         default: false
 
@@ -23,6 +23,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  linux:
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      ref: ${{ github.event_name == 'push' && github.sha || inputs.tag }}
+
   build:
     runs-on: windows-2022
     outputs:
@@ -112,7 +117,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' || inputs.publish
-    needs: build
+    needs: [build, linux]
     runs-on: windows-2022
     permissions:
       contents: write
@@ -124,6 +129,10 @@ jobs:
         with:
           name: windows-${{ needs.build.outputs.version }}
           path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: FruitsAtelier-linux-x64
+          path: linux-assets
       - name: Publish the verified assets
         shell: bash
         env:
@@ -131,9 +140,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
           SOURCE_COMMIT: ${{ needs.build.outputs.commit }}
+          LINUX_COMMIT: ${{ needs.linux.outputs.commit }}
+          ADD_MISSING_LINUX: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT" || { echo 'Tag moved since the build; refusing to publish.'; exit 1; }
+          test "$LINUX_COMMIT" = "$SOURCE_COMMIT" || { echo 'Linux and Windows sources differ.'; exit 1; }
+          linux="FruitsAtelier-${RELEASE_TAG#v}-linux-x64.tar.gz"
+          cp "linux-assets/$linux" "linux-assets/$linux.sha256" release-assets/
           (cd release-assets && for checksum in *.sha256; do
             tr -d '\r' < "$checksum" | sha256sum --check - || exit 1
           done)
@@ -142,16 +156,29 @@ jobs:
           notes="docs/releases/$RELEASE_TAG.md"
           test -f "$notes" || { echo "Missing release notes: $notes"; exit 1; }
           if state=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
-            test "$state" = true || { echo 'Published releases are not overwritten. Use a new version tag.'; exit 1; }
+            if [[ "$state" != true ]]; then
+              test "$ADD_MISSING_LINUX" = true || { echo 'Release already published.'; exit 1; }
+              assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+              for file in release-assets/*; do
+                name=${file##*/}
+                if [[ "$name" == "$linux" || "$name" == "$linux.sha256" ]]; then
+                  if grep -Fxq "$name" <<< "$assets"; then echo "Already published: $name"; exit 1; fi
+                else
+                  grep -Fxq "$name" <<< "$assets" || { echo "Missing original asset: $name"; exit 1; }
+                fi
+              done
+              gh release upload "$RELEASE_TAG" "release-assets/$linux" "release-assets/$linux.sha256"
+              exit 0
+            fi
           else
             flags=()
             if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
             gh release create "$RELEASE_TAG" --verify-tag --draft --title "FruitsAtelier $RELEASE_TAG" --notes-file "$notes" "${flags[@]}"
           fi
           gh release edit "$RELEASE_TAG" --notes-file "$notes"
-          gh release upload "$RELEASE_TAG" release-assets/*.zip release-assets/*.sha256 release-assets/*.nupkg release-assets/releases.*.json --clobber
+          gh release upload "$RELEASE_TAG" release-assets/*.zip release-assets/*.tar.gz release-assets/*.sha256 release-assets/*.nupkg release-assets/releases.*.json --clobber
           gh release edit "$RELEASE_TAG" --draft=false
-      - name: Verify anonymous updater discovery
+      - name: Verify anonymous release and updater discovery
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.build.outputs.tag }}

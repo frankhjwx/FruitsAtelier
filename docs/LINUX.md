@@ -4,7 +4,7 @@ FruitsAtelier targets x86-64 Linux desktops with glibc, X11 or XWayland, and an 
 
 ## Run a packaged build
 
-Download the `FruitsAtelier-linux-x64` artifact from a successful [Desktop regression](https://github.com/frankhjwx/FruitsAtelier/actions/workflows/desktop.yml) run. Unzip the artifact, then verify and extract the tarball. Keep the extracted folder together.
+Download `FruitsAtelier-VERSION-linux-x64.tar.gz` and its matching `.sha256` file from [GitHub Releases](https://github.com/frankhjwx/FruitsAtelier/releases/latest) into an empty directory. Verify the checksum before extracting the tarball. Keep the extracted folder together.
 
 On Debian 13 or Ubuntu 24.04, install the desktop libraries and fonts through your package manager.
 
