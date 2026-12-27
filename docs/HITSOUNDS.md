@@ -44,14 +44,14 @@ an unfinished object and while the Banana placement tool is active. A selected b
 shower edits the spinner end sample; its Whistle, Finish and Clap controls are also editable.
 
 The menus close on selection, an outside click or Escape. The shared editor implements
-the same controls on Windows and macOS. The underlying fields follow the
+the same controls on Windows, macOS and Linux. The underlying fields follow the
 [osu! sample format](https://osu.ppy.sh/wiki/en/Client/File_formats/osu_(file_format)#custom-hit-samples).
 
 **Settings → Audio → Use skin's sound samples** is enabled by default. Disabling it
 skips both the selected and configured default skin's audio and uses packaged samples
 for skin fallback. Beatmap-provided samples and skin visuals remain unchanged. The
 preference is saved immediately; changing it clears scheduled hitsounds and preloads
-the project's samples again for preview, testplay and sample audition on both platforms.
+the project's samples again for preview, testplay and sample audition on all platforms.
 
 `HitsoundResolver` reads the object's preserved `.osu` line, including FSliders converted
 from imported sliders. Timing points provide the sample bank, custom index, and volume;

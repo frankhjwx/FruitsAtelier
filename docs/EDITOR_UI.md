@@ -585,8 +585,8 @@ switching difficulties waits until validation completes.
 ## Remembered window and canvas preferences
 
 Closing the editor saves its normal window size and maximized state for the next
-launch. Restored sizes fit the current monitor's work area. Windows and macOS keep
-separate window sizes; fullscreen retains the preceding windowed size and state.
+launch. Restored sizes fit the current monitor's work area. Each platform saves its own
+window size. Fullscreen retains the preceding windowed size and state.
 Startup setup and acknowledgement windows do not replace these preferences.
 
 The Catch canvas **Slider Path** and **Selection Rect** switches are saved globally
@@ -850,7 +850,7 @@ Keyboard and mouse differences are listed in the
 
 ## Acknowledgements
 
-Normal Windows and macOS launches require confirmation of the current
+Normal launches on Windows, macOS and Linux require confirmation of the current
 acknowledgements before starting the library or opening a supplied beatmap.
 The English-only notice fills its own compact, borderless startup window,
 bounded to 820 × 740 logical pixels and 85% of the monitor work area after UI
@@ -879,7 +879,8 @@ directory under `artifacts/acknowledgements-debug`, allowing an earlier preview
 to remain open. The `--acknowledgements-preview`
 option uses a new isolated confirmation file under `artifacts/tests/acknowledgements-preview`
 each time and preserves the normal confirmation record. On macOS, use
-`./Run-Editor-Mac.command --acknowledgements-preview`.
+`./Run-Editor-Mac.command --acknowledgements-preview`. On Linux, use
+`bash Run-Editor-Linux.sh --acknowledgements-preview`.
 
 ## First-time setup
 
@@ -1392,16 +1393,16 @@ trying the other mode for audio delay or sound/picture mismatch. **Apply** saves
 the preference and switches presentation immediately, including paused editing
 and Library. No diagnostic launcher or restart is needed. Closing without applying discards the draft.
 Testplay uses its [own display and audio setting](#testplay). Diagnostic display launchers
-override this preference for their run. macOS does not expose this Windows setting.
+override this preference for their run. This display setting is specific to Windows.
 
 **General → Fullscreen**, below Display mode on Windows, toggles fullscreen on
-Windows and macOS. Apply saves and activates the choice; closing Settings discards
+Windows, macOS and Linux. Apply saves and activates the choice. Closing Settings discards
 an unapplied choice. **Alt+Enter** switches immediately and saves the preference,
 including in Library, Settings and testplay. Holding the keys switches only once.
 The shortcut updates the fullscreen choice in an open Settings draft while keeping
 other pending changes. Windows uses borderless fullscreen on the current monitor;
-leaving restores the previous window bounds and maximized state. macOS uses native
-fullscreen. New installations start windowed, and subsequent launches restore the
+leaving restores the previous window bounds and maximized state. On macOS and Linux, Avalonia requests
+fullscreen from the window system. New installations start windowed, and subsequent launches restore the
 saved fullscreen preference. Fullscreen does not change beatmap content or history.
 
 Settings Workspace, Audio and embedded Updates show their controls without the

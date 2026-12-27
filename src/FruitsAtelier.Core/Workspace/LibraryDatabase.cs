@@ -50,7 +50,7 @@ public sealed class LibrarySettings
     public const uint DefaultWalkIndicatorColour = 0x63B99D;
     public const uint DefaultDashIndicatorColour = 0xD6B365;
     public const uint DefaultHyperDashIndicatorColour = 0xCE7683;
-    public string Workspace { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FruitsAtelier Workspace");
+    public string Workspace { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify), "FruitsAtelier Workspace");
     private string osuRoot = "", legacySongs = "";
     public string OsuRoot { get => osuRoot; set { osuRoot = value; legacySongs = ""; } }
     public string? SelectedSkin { get; set; }
@@ -268,7 +268,7 @@ public sealed class LibrarySettings
     public string? LegacySongs { get => legacySongs.Length == 0 ? null : legacySongs; set { if (value is not null) Songs = value; } }
     [System.Text.Json.Serialization.JsonIgnore]
     public string Skins => string.IsNullOrWhiteSpace(OsuRoot) ? "" : Path.Combine(OsuRoot, "Skins");
-    public static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FruitsAtelier", "library.json");
+    public static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "FruitsAtelier", "library.json");
     // Settings drafts replace changed collections; unchanged preference data stays shared.
     public LibrarySettings ShallowCopy() => (LibrarySettings)MemberwiseClone();
     public static LibrarySettings Load(string? path = null) => File.Exists(path ?? SettingsPath)

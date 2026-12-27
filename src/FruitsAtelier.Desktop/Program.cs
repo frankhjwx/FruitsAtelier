@@ -61,7 +61,7 @@ internal static class DesktopPaths
             directory = directory.Parent;
         }
         if (OperatingSystem.IsLinux())
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FruitsAtelier");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "FruitsAtelier");
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "FruitsAtelier");
     }
     public static void Log(string text)

@@ -139,7 +139,7 @@ internal sealed partial class ImageCache : IDisposable
 internal sealed partial class DesktopCanvas(DrawingContext context, ImageCache images, double renderScale = 1) : ICanvas, IDisposable
 {
     private static readonly FontFamily TextFonts = new(OperatingSystem.IsLinux()
-        ? "Liberation Sans, DejaVu Sans, Noto Sans CJK SC" : "Arial, PingFang SC");
+        ? "Liberation Sans, DejaVu Sans, Noto Sans CJK SC, Noto Sans Thai" : "Arial, PingFang SC");
     public void ReleaseDifficultyResources() => images.ReleaseDifficultyResources();
     public void ReleaseDifficultyResources(bool preserveMedia) => images.ReleaseDifficultyResources(preserveMedia);
     private readonly Stack<DrawingContext.PushedState> clips = [];

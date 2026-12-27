@@ -29,6 +29,6 @@ public static class OsuBrowser
     }
 
     public static string ProfileDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "FruitsAtelier", "Browser", "osu");
 }

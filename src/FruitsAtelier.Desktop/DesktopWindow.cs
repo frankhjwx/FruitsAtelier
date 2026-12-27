@@ -89,6 +89,7 @@ internal sealed partial class DesktopWindow : Window
             normalWidth = change.NewSize.Width; normalHeight = change.NewSize.Height;
         });
         View.ApplyAudioVolume();
+        if (OperatingSystem.IsLinux()) View.HitsoundLookaheadMs = 225;
         View.RequestScheduleHitsound = (sound, time) =>
         {
             if (audio.HitsoundHostTime(time) is { } deadline) hitsounds.Schedule(sound, deadline);
@@ -559,6 +560,7 @@ internal sealed partial class DesktopWindow : Window
     private async Task SmokeCheck()
     {
 #if LINUX_HOST
+        if (Program.Arguments.Contains("--linux-input-check")) { await LinuxInputCheck(); return; }
         if (Program.Arguments.Contains("--linux-package-check")) { await LinuxPackageCheck(); return; }
         if (Program.Arguments.Contains("--linux-browser-check")) { await LinuxBrowserCheck(); return; }
 #endif

@@ -11,10 +11,20 @@ internal static class LinuxDesktopTests
         string home = Path.Combine(root, "home"), data = Path.Combine(root, "data"), config = Path.Combine(root, "config");
         if (!OperatingSystem.IsLinux() || !Path.GetFileName(root).StartsWith("desktop.", StringComparison.Ordinal) ||
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) != home ||
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) != data ||
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) != config ||
-            Directory.EnumerateFileSystemEntries(config).Any() || Directory.EnumerateFileSystemEntries(data).Any())
+            Environment.GetEnvironmentVariable("XDG_DATA_HOME") != data ||
+            Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") != config ||
+            Directory.Exists(config) || Directory.Exists(data))
             throw new InvalidOperationException("Linux integration tests require a fresh isolated desktop profile.");
+
+        if (!Path.IsPathFullyQualified(new LibrarySettings().Workspace) ||
+            Path.GetDirectoryName(LibrarySettings.SettingsPath) != Path.Combine(config, "FruitsAtelier") ||
+            Path.GetDirectoryName(AcknowledgementsPreference.SettingsPath) != Path.Combine(config, "FruitsAtelier") ||
+            Path.GetDirectoryName(OsuLinkPreferences.DefaultPath) != Path.Combine(config, "FruitsAtelier") ||
+            OsuBrowser.ProfileDirectory != Path.Combine(data, "FruitsAtelier", "Browser", "osu"))
+            throw new InvalidOperationException("A fresh Linux profile resolved paths relative to the working directory.");
+        Console.WriteLine("PASS absolute workspace and XDG paths before first launch");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(config);
 
         string name = "回收站 sample.osu", sample = Path.Combine(home, name);
         File.WriteAllText(sample, "fixture");

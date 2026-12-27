@@ -54,12 +54,37 @@ static class MusicPcmAlignmentTests
             Console.WriteLine($"PASS PCM frequency {frequency:F2} Hz (expected {expectedFrequency:F2})");
         }
         Console.WriteLine("PASS actual PCM alignment at all supported speed extremes, pitch modes, seek and resume");
+        if (OperatingSystem.IsLinux())
+        {
+            music.Pause(); hits.Stop();
+            music.SetPlaybackSpeed(1);
+            string mp3 = HitsoundDefaults.FindInterface("pause-loop") ?? throw new FileNotFoundException("pause-loop.mp3");
+            var waveform = await DesktopWaveformDecoder.Load(mp3, default);
+            await music.LoadAsync(mp3);
+            if (!music.State.CanPlay || waveform.Peak(0, waveform.DurationMs) <= 0)
+                throw new InvalidDataException(music.State.Error ?? "No MP3 waveform");
+            music.MonitorPcm(); music.Play();
+            await Task.Delay(700);
+            if (music.RenderedOnset == 0) throw new InvalidDataException("No MP3 output");
+            music.Pause();
+            foreach (int rate in new[] { 22050, 48000 })
+            {
+                string tone = Path.Combine(folder, $"input-{rate}.wav");
+                Wave(tone, 0, 3, 440, rate);
+                await music.LoadAsync(tone); music.MonitorPcm();
+                music.Play(); await Task.Delay(300); music.Seek(1000); await Task.Delay(600);
+                if (!music.State.IsPlaying || Math.Abs(music.RenderedFrequency - 440) > 2)
+                    throw new InvalidDataException($"Unexpected resampled output at {rate} Hz: {music.RenderedFrequency:F2} Hz");
+                music.Pause();
+            }
+            Console.WriteLine("PASS MP3 waveform and playback, 22.05 and 48 kHz resampling after seek");
+        }
     }
 
-    private static void Wave(string path, double start, double length, double frequency = 1000)
+    private static void Wave(string path, double start, double length, double frequency = 1000, int rate = 44100)
     {
         using var writer = new BinaryWriter(File.Create(path));
-        const int rate = 44100, frames = rate * 3;
+        int frames = rate * 3;
         writer.Write("RIFF"u8); writer.Write(36 + frames * 2); writer.Write("WAVEfmt "u8); writer.Write(16);
         writer.Write((short)1); writer.Write((short)1); writer.Write(rate); writer.Write(rate * 2);
         writer.Write((short)2); writer.Write((short)16); writer.Write("data"u8); writer.Write(frames * 2);

@@ -35,7 +35,7 @@ internal static class DesktopOsuLinks
         string icon = Path.Combine(AppContext.BaseDirectory, "assets", "branding", "app-icon.png");
         if (executable.Any(char.IsControl) || icon.Any(char.IsControl))
             throw new InvalidOperationException(L.Get("osuLinks.clearFailed"));
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "applications");
+        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "applications");
         Directory.CreateDirectory(folder);
         string command = executable.Replace("\\", "\\\\\\\\").Replace("\"", "\\\\\"").Replace("$", "\\\\$").Replace("`", "\\\\`").Replace("%", "%%");
         string entry = $"""

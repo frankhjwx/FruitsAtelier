@@ -17,6 +17,11 @@ if [[ $# == 0 ]]; then
     for project in "${projects[@]}"; do
         dotnet build "$project" -c Release -p:RestoreLockedMode=true
     done
+    mkdir -p artifacts/linux-check
+    profile=$(mktemp -d "$PWD/artifacts/linux-check/desktop.XXXXXXXX")
+    trap 'rm -rf -- "$profile"' EXIT
+    export XDG_CONFIG_HOME="$profile/test-config" XDG_DATA_HOME="$profile/test-data" XDG_CACHE_HOME="$profile/cache"
+    mkdir -p "$profile/home" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
     run tests/FruitsAtelier.Core.Tests
     run tests/FruitsAtelier.Gameplay.Tests
     run tests/FruitsAtelier.Formats.Tests --skip-external-fixtures
@@ -26,10 +31,6 @@ if [[ $# == 0 ]]; then
     run macOS/tests/App --storyboard-drop-check
     run macOS/tests/App --mapset-verifier-check
     run macOS/tests/App --mapset-verifier-engine-check
-    mkdir -p artifacts/linux-check
-    profile=$(mktemp -d "$PWD/artifacts/linux-check/desktop.XXXXXXXX")
-    trap 'rm -rf -- "$profile"' EXIT
-    mkdir -p "$profile/"{home,config,data,cache}
     HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" XDG_CACHE_HOME="$profile/cache" \
         tests/FruitsAtelier.Mac.Tests/bin/Release/net10.0/FruitsAtelier.Mac.Tests --linux-desktop-check "$profile" || failed=1
     run tests/FruitsAtelier.Mac.Tests --offline-audio-check
@@ -68,7 +69,7 @@ test ! -e "$app/libbass.so"
 export HOME="$testroot/home" XDG_CONFIG_HOME="$testroot/config" XDG_DATA_HOME="$testroot/data" XDG_CACHE_HOME="$testroot/cache"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 cd "$testroot"
-for mode in '' --host-check --library-exit-check --linux-package-check --linux-browser-check; do
+for mode in '' --host-check --library-exit-check --linux-input-check --linux-package-check --linux-browser-check; do
     echo "Testing packaged editor --smoke-check $mode"
     timeout 180 "$app/FruitsAtelier.Linux" --smoke-check ${mode:+"$mode"} || failed=1
 done

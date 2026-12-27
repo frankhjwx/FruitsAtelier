@@ -99,7 +99,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential pkg-config nasm \
             libsndfile1-dev libsamplerate0-dev libsdl2-dev libwebkit2gtk-4.1-dev libx11-dev \
-            xvfb xauth dbus-x11 desktop-file-utils fonts-liberation fonts-noto-cjk
+            xvfb xauth dbus-x11 xdotool desktop-file-utils fonts-liberation fonts-noto-cjk fonts-noto-core
       - uses: actions/cache@v4
         with:
           path: artifacts/packages

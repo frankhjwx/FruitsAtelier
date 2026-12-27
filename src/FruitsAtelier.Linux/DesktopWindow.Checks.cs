@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -11,6 +12,26 @@ namespace FruitsAtelier.Desktop;
 
 internal sealed partial class DesktopWindow
 {
+    private async Task LinuxInputCheck()
+    {
+        View.ShowLibrary();
+        editor.Refresh();
+        editor.Focus();
+        string? copied = null;
+        View.RequestCopyText = text => copied = text;
+        string id = TryGetPlatformHandle()!.Handle.ToString();
+        using var keyboard = Process.Start(new ProcessStartInfo("xdotool")
+        {
+            ArgumentList = { "windowfocus", id, "key", "--window", id, "--delay", "40",
+                "ctrl+f", "t", "w", "o", "space", "w", "o", "r", "d", "s", "ctrl+a", "ctrl+c" }
+        })!;
+        await keyboard.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        if (keyboard.ExitCode != 0) throw new InvalidOperationException("X11 keyboard input failed");
+        await WaitForCheck(() => copied is not null, "Ctrl+C did not copy the library query");
+        if (copied != "two words") throw new InvalidOperationException($"Incorrect X11 text input '{copied}'");
+        Console.WriteLine("PASS native X11 text input and Ctrl+F/A/C shortcuts");
+    }
+
     private async Task LinuxPackageCheck()
     {
         string folder = Path.Combine(DesktopPaths.Artifacts, DesktopPaths.CheckFolder, "package", Guid.NewGuid().ToString("N"));

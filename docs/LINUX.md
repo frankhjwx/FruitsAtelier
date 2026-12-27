@@ -10,7 +10,7 @@ On Debian 13 or Ubuntu 24.04, install the desktop libraries and fonts through yo
 
 ```bash
 sudo apt install libsdl2-2.0-0 libsndfile1 libsamplerate0 libwebkit2gtk-4.1-0 \
-    libx11-6 libice6 libsm6 libfontconfig1 fonts-liberation fonts-noto-cjk xdg-utils
+    libx11-6 libice6 libsm6 libfontconfig1 fonts-liberation fonts-noto-cjk fonts-noto-core xdg-utils
 sha256sum -c FruitsAtelier-*-linux-x64.tar.gz.sha256
 tar -xzf FruitsAtelier-*-linux-x64.tar.gz
 ./FruitsAtelier/FruitsAtelier.Linux
@@ -26,7 +26,7 @@ Install the pinned .NET SDK from `global.json`, Python 3 and the build dependenc
 
 ```bash
 sudo apt install build-essential pkg-config nasm libsndfile1-dev libsamplerate0-dev \
-    libsdl2-dev libwebkit2gtk-4.1-dev libx11-dev xvfb xauth dbus-x11 desktop-file-utils
+    libsdl2-dev libwebkit2gtk-4.1-dev libx11-dev xvfb xauth dbus-x11 xdotool desktop-file-utils
 python3 scripts/Build-MapsetVerifier.py --runtime linux-x64
 bash Run-Editor-Linux.sh
 ```
@@ -42,6 +42,6 @@ dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' \
 
 The suite checks the shared project model, editor, skinning, map formats and verifier. It checks trash, scheme registration and forwarding inside a temporary desktop profile. It uses SDL's dummy device by default. Set `SDL_AUDIODRIVER=pulseaudio` to exercise a PulseAudio or PipeWire-Pulse session with muted PCM. Tests inspect sample onset and frequency before muting. Check acoustic latency and display timing separately on physical hardware.
 
-Package tests launch the extracted application with isolated settings. They exercise editing, workspace recovery, real audio callbacks, recording and decoding a short clip, the bundled verifier, and an embedded browser loading a local page. Inspect screenshots under `artifacts/linux-check/`.
+Package tests launch the extracted application with isolated settings. They exercise X11 keyboard input, editing, workspace recovery, real audio callbacks, recording and decoding a short clip, the bundled verifier, and an embedded browser loading a local page. Inspect screenshots under `artifacts/linux-check/`.
 
 The package script writes the tarball, checksum and corresponding source archives to `artifacts/linux/`. Distribute the matching [recording encoder](RECORDING.md#building-the-encoder) and [Mapset Verifier](MAPSET_VERIFIER.md#local-preparation-and-ai-development) source archives alongside the binary.

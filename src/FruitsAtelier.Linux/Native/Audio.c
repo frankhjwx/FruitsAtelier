@@ -41,27 +41,23 @@ int fa_waveform_read(Decoder *d, float *out, int count) {
     return frames == 0 && sf_error(d->file) ? -1 : frames * d->info.channels;
 }
 
+static int read_stereo(Decoder *d, float *out, int frames) {
+    int channels = d->info.channels;
+    if (channels == Channels) return (int)sf_readf_float(d->file, out, frames);
+    int count = (int)sf_readf_float(d->file, d->source, frames);
+    for (int i = 0; i < count; i++) {
+        out[2*i] = d->source[i*channels];
+        out[2*i+1] = d->source[i*channels + (channels > 1)];
+    }
+    return count;
+}
 static long decode_block(void *context, float **out) {
     Decoder *d = context;
-    int channels = d->info.channels;
-    long frames = (long)sf_readf_float(d->file, d->source, Block);
-    for (long i = 0; i < frames; i++) {
-        d->stereo[2*i] = d->source[i*channels];
-        d->stereo[2*i+1] = d->source[i*channels + (channels > 1)];
-    }
     *out = d->stereo;
-    return frames;
+    return read_stereo(d, *out, Block);
 }
 static int decode(Decoder *d, float *out, int frames) {
-    if (d->info.samplerate == (int)FA_RATE) {
-        if (d->info.channels == Channels) return (int)sf_readf_float(d->file, out, frames);
-        int count = (int)sf_readf_float(d->file, d->source, frames);
-        for (int i = 0; i < count; i++) {
-            out[2*i] = d->source[i*d->info.channels];
-            out[2*i+1] = d->source[i*d->info.channels + (d->info.channels > 1)];
-        }
-        return count;
-    }
+    if (d->info.samplerate == (int)FA_RATE) return read_stereo(d, out, frames);
     if (!d->resampler) {
         int error;
         d->resampler = src_callback_new(decode_block, SRC_SINC_FASTEST, Channels, &error, d);
@@ -92,7 +88,10 @@ static pthread_mutex_t lifecycle = PTHREAD_MUTEX_INITIALIZER;
 static Music *songs[Streams];
 static FAMix *banks[Streams];
 static int users;
-static _Atomic double renderedTime, callbackTime, blockSeconds;
+// The editor schedules 225 ms of map time ahead. At 1.5x that leaves
+// 50 ms to deliver each event even with a 100 ms device queue.
+static const double MaxQueueSeconds = .100;
+static _Atomic double submittedThrough, clockOffset;
 
 static double monotonic(void) {
     struct timespec ts;
@@ -100,8 +99,8 @@ static double monotonic(void) {
     return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 double fa_audio_host_time(void) {
-    double base = atomic_load(&renderedTime);
-    return base + fmin(atomic_load(&blockSeconds), fmax(0, monotonic() - atomic_load(&callbackTime)));
+    double end = atomic_load(&submittedThrough);
+    return fmin(end, monotonic() + atomic_load(&clockOffset));
 }
 static void observe(Music *m, float value, double time) {
     if (!m->observed) {
@@ -134,10 +133,14 @@ static void output(void *unused, Uint8 *bytes, int size) {
     (void)unused;
     float *out = (float *)bytes;
     unsigned frames = size / (Channels * sizeof(float));
-    double time = atomic_load(&renderedTime) + atomic_load(&blockSeconds);
-    atomic_store(&callbackTime, monotonic());
-    atomic_store(&renderedTime, time);
-    atomic_store(&blockSeconds, frames / FA_RATE);
+    double time = atomic_load(&submittedThrough);
+    double end = time + frames / FA_RATE;
+    // PulseAudio can request many blocks together on wake. Interpolate across
+    // that queue while bounding the clock by the actual submitted samples.
+    double now = monotonic();
+    double position = fmax(end - MaxQueueSeconds, fmin(time, now + atomic_load(&clockOffset)));
+    atomic_store(&clockOffset, position - now);
+    atomic_store(&submittedThrough, end);
     memset(bytes, 0, size);
     for (int s = 0; s < Streams; s++) {
         Music *m = songs[s];
@@ -163,9 +166,8 @@ static bool attach(Music *song, FAMix *bank) {
         SDL_AudioSpec spec = { .freq = (int)FA_RATE, .channels = Channels, .format = AUDIO_F32SYS, .samples = 512, .callback = output };
         device = SDL_OpenAudioDevice(NULL, 0, &spec, NULL, 0);
         if (!device) { SDL_QuitSubSystem(SDL_INIT_AUDIO); goto fail; }
-        atomic_store(&renderedTime, monotonic());
-        atomic_store(&callbackTime, monotonic());
-        atomic_store(&blockSeconds, 0);
+        atomic_store(&clockOffset, 0);
+        atomic_store(&submittedThrough, monotonic());
     }
     SDL_LockAudioDevice(device);
     for (int i = 0; i < Streams; i++) {

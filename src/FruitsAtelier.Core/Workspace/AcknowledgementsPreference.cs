@@ -6,7 +6,7 @@ public sealed class AcknowledgementsPreference
 {
     public const int CurrentVersion = 2;
     public int AcceptedVersion { get; set; }
-    public static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    public static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "FruitsAtelier", "acknowledgements.json");
 
     public static bool IsAccepted(string? path = null)

@@ -352,7 +352,10 @@ internal sealed class EditorControl : Control, IDisposable
             if (View.RecoveryActive && alreadyHeld) { e.Handled = true; return; }
             View.SetModifiers(e.KeyModifiers.HasFlag(KeyModifiers.Alt), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             View.KeyDown(DesktopInput.VirtualKey(e.Key, true), DesktopInput.Control(e.KeyModifiers), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
-            e.Handled = View.IsTestplaying || View.CapturingTestplayKey || View.CapturingShortcut || e.Key is Key.Tab or Key.Space or Key.Back or Key.Delete or Key.Enter or Key.Escape
+            // Avalonia skips text input for handled keys. Keep Space available in paths and search fields.
+            e.Handled = View.IsTestplaying || View.CapturingTestplayKey || View.CapturingShortcut
+                || e.Key is Key.Tab or Key.Back or Key.Delete or Key.Enter or Key.Escape
+                || e.Key == Key.Space && !View.IsEditingText && !View.LibraryTextFocused
                 || DesktopInput.Control(e.KeyModifiers) || e.KeyModifiers.HasFlag(KeyModifiers.Alt) && e.Key is Key.Left or Key.Right or Key.Up or Key.Down;
             Refresh();
         }

@@ -266,7 +266,7 @@ star order. That set’s ranking is retained across page changes and invalidated
 reference discovery or a new browser snapshot. Selection changes and retirement
 stop obsolete ranking work before its next difficulty; stale results are not published.
 
-Opening a library project runs on a background worker on both platforms. The library
+Opening a library project runs on a background worker on all platforms. The library
 shows a loading overlay and blocks further content operations until the result is
 published on the UI thread. Waiting for workspace maintenance's project lock does
 not block window painting or message handling. Failed opens retain the current
@@ -374,7 +374,7 @@ Skin archives are limited to 256 MiB, selected files to 16 MiB each and 64 MiB t
 ## Audio and lifecycle
 
 Window shutdown stops testplay and releases music, setup preview and hitsound
-outputs before waiting for browser shutdown or filesystem cleanup on both platforms.
+outputs before waiting for browser shutdown or filesystem cleanup on all platforms.
 
 Windows `AudioTransport` serializes load, play, pause, and seek operations on a worker; the UI reads immutable state snapshots. MP3 loading builds a bounded PCM cache, decoding eligible tracks in parallel with verified overlaps. Pause holds the published position captured when requested and rebuilds output at that source frame; later seeks take precedence. Seek and EOF replay also rebuild output. SoundTouch.Net 2.3.2 preserves pitch for ordinary tempo changes and changes playback rate for Varispeed or DT/HT; timestamped hitsounds are mixed afterward at their original sample speed. Device elapsed time is multiplied by tempo to recover map time. Changing speed rebuilds output at its consumed position. See the [Windows audio reference](../src/FruitsAtelier.App/Audio/REFERENCE.md).
 
