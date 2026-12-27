@@ -16,13 +16,13 @@ internal static class LinuxDesktopTests
             Directory.Exists(config) || Directory.Exists(data))
             throw new InvalidOperationException("Linux integration tests require a fresh isolated desktop profile.");
 
-        if (!Path.IsPathFullyQualified(new LibrarySettings().Workspace) ||
+        if (!new LibrarySettings().Workspace.StartsWith(home + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
             Path.GetDirectoryName(LibrarySettings.SettingsPath) != Path.Combine(config, "FruitsAtelier") ||
             Path.GetDirectoryName(AcknowledgementsPreference.SettingsPath) != Path.Combine(config, "FruitsAtelier") ||
             Path.GetDirectoryName(OsuLinkPreferences.DefaultPath) != Path.Combine(config, "FruitsAtelier") ||
             OsuBrowser.ProfileDirectory != Path.Combine(data, "FruitsAtelier", "Browser", "osu"))
-            throw new InvalidOperationException("A fresh Linux profile resolved paths relative to the working directory.");
-        Console.WriteLine("PASS absolute workspace and XDG paths before first launch");
+            throw new InvalidOperationException("A fresh Linux profile resolved paths outside its isolated directories.");
+        Console.WriteLine("PASS isolated workspace and XDG paths before first launch");
         Directory.CreateDirectory(data);
         Directory.CreateDirectory(config);
 

@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-dummy}"
+unset XDG_DOCUMENTS_DIR
 
 failed=0
 run() {
@@ -20,8 +21,9 @@ if [[ $# == 0 ]]; then
     mkdir -p artifacts/linux-check
     profile=$(mktemp -d "$PWD/artifacts/linux-check/desktop.XXXXXXXX")
     trap 'rm -rf -- "$profile"' EXIT
-    export XDG_CONFIG_HOME="$profile/test-config" XDG_DATA_HOME="$profile/test-data" XDG_CACHE_HOME="$profile/cache"
-    mkdir -p "$profile/home" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+    # The default workspace is in Documents, outside the XDG settings and data folders.
+    export HOME="$profile/home" XDG_CONFIG_HOME="$profile/test-config" XDG_DATA_HOME="$profile/test-data" XDG_CACHE_HOME="$profile/cache"
+    mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
     run tests/FruitsAtelier.Core.Tests
     run tests/FruitsAtelier.Gameplay.Tests
     run tests/FruitsAtelier.Formats.Tests --skip-external-fixtures
@@ -31,7 +33,7 @@ if [[ $# == 0 ]]; then
     run macOS/tests/App --storyboard-drop-check
     run macOS/tests/App --mapset-verifier-check
     run macOS/tests/App --mapset-verifier-engine-check
-    HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" XDG_CACHE_HOME="$profile/cache" \
+    XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" \
         tests/FruitsAtelier.Mac.Tests/bin/Release/net10.0/FruitsAtelier.Mac.Tests --linux-desktop-check "$profile" || failed=1
     run tests/FruitsAtelier.Mac.Tests --offline-audio-check
     run tests/FruitsAtelier.Mac.Tests
