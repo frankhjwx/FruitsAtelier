@@ -16,7 +16,7 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
 
     public async Task<Dictionary<long, string>> Checksums(long setId, CancellationToken token)
     {
-        byte[] page = await Get($"beatmapsets/{setId}", "text/html", 8 * 1024 * 1024, token);
+        byte[] page = await Get($"beatmapsets/{setId}", "text/html", 8 * 1024 * 1024, token, cacheable: true);
         string html = Encoding.UTF8.GetString(page);
         var tag = Regex.Match(html, """<script\b[^>]*\bid\s*=\s*["']json-beatmapset["'][^>]*>""",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -41,7 +41,7 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
     public Task<byte[]> Download(long id, CancellationToken token)
         => Get($"osu/{id}", "text/plain", OsuBeatmapReader.MaximumFileBytes, token);
 
-    private async Task<byte[]> Get(string path, string accept, int limit, CancellationToken token)
+    private async Task<byte[]> Get(string path, string accept, int limit, CancellationToken token, bool cacheable = false)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -49,7 +49,8 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
             var delay = nextRequest - DateTimeOffset.UtcNow;
             if (delay > TimeSpan.FromSeconds(2)) throw new HttpRequestException();
             if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
-            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+            // Once sent, finish a public page so scrolling back can reuse it. Waiting requests remain cancellable.
+            using var budget = cacheable ? new CancellationTokenSource() : CancellationTokenSource.CreateLinkedTokenSource(token);
             budget.CancelAfter(TimeSpan.FromSeconds(15));
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://osu.ppy.sh/" + path);
             request.Headers.UserAgent.ParseAdd("FruitsAtelier (+https://github.com/frankhjwx/FruitsAtelier)");

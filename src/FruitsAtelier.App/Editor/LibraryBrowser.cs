@@ -107,6 +107,10 @@ internal sealed class LibraryBrowser
         var result = new LibraryBrowser(snapshot, db, query, projects, filter, organization) { TopIndex = topIndex };
         int first = topIndex >= 0 ? topIndex : result.IndexAtOffset(offset);
         result.AddPage(first / PageSize * PageSize, snapshot.Page(first / PageSize * PageSize));
+        // Publish both sides of a page boundary together, including after an index refresh.
+        int nextPage = (first / PageSize + 1) * PageSize;
+        if (nextPage < result.Count && result.OffsetOf(nextPage) - result.OffsetOf(first) <= 16)
+            result.AddPage(nextPage, snapshot.Page(nextPage));
         if (selectedIndex < 0) selectedIndex = snapshot.FirstMapIndex;
         if (selectedIndex >= 0 && result.Get(selectedIndex) is null)
             result.AddPage(selectedIndex / PageSize * PageSize, snapshot.Page(selectedIndex / PageSize * PageSize));
@@ -267,7 +271,7 @@ internal sealed class LibraryBrowser
     {
         if (snapshot is null || retired || retiringForReorder || pageTask is not null || Count == 0) return;
         int start = Math.Clamp(first, 0, Count - 1) / PageSize * PageSize;
-        int end = Math.Min(Count - 1, last) / PageSize * PageSize;
+        int end = Math.Min(Count - 1, last + 12) / PageSize * PageSize;
         for (int page = start; page <= end; page += PageSize)
         {
             if (pages.ContainsKey(page)) continue;
@@ -281,7 +285,7 @@ internal sealed class LibraryBrowser
         var maps = new List<LibraryMap>();
         lock (gate)
         {
-            if (snapshot is null || retired || retiringForReorder) return maps;
+            if (snapshot is null || retired || retiringForReorder) throw new OperationCanceledException();
             for (int offset = 0; offset < set.Count; offset += 128)
             {
                 token.ThrowIfCancellationRequested();

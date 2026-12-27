@@ -86,9 +86,23 @@ internal static class LibraryBeatmapUpdateTests
                 Check(!Has("library.beatmap.availableCount", 1) && !Has("library.beatmap.review", 2), "F5 drops displayed results immediately");
                 Wait(() => Has("library.beatmap.review", 1) && Has("library.beatmap.local") && !view.LibraryLoading);
                 Check(site.Requests.Count == 3 && site.Requests.Last().Path == "/beatmapsets/100", "F5 renews the page, retaining local match history");
+                Check(Has("library.beatmap.current") && Has("library.beatmap.check"), "matched difficulties and a set-specific refresh are visible");
+                online[3] = original[3];
+                Click(L.Get("library.beatmap.check"));
+                Wait(() => Has("library.beatmap.checking"));
+                Check(canvas.Circles.Any(c => c.X > 314 && c.X < 630 && c.Radius == 1.25f), "checking card animates");
+                Check(Has("library.beatmap.review", 1), "refreshing keeps the difficulty list in place");
+                Click(L.Get("library.beatmap.review", 1));
+                Check(!view.DiscardConfirmationVisible, "a pending refresh cannot apply an old comparison");
+                Wait(() => Has("library.beatmap.check") && Has("library.beatmap.current") && !Has("library.beatmap.review", 1));
+                Check(site.Requests.Count == 4 && site.Requests.Last().Path == "/beatmapsets/100"
+                    && WorkspaceProject.Hash(paths[2]) == local, "manual refresh bypasses just this page and performs no downloads");
                 view.RequestLibraryOpen = (map, select) => view.BeginLibraryOpen(map, selectDifficulty: select);
                 var title = canvas.Texts.First(t => t.Value == "Set 100" && t.X == 314);
                 view.PointerDoubleClick(title.X + 2, title.Y + 2, false, false);
+                Wait(() => view.WorkspaceSession?.Manifest.Difficulties[2].SourceHash == local);
+                Check(view.DifficultySyncState(2) == WorkspaceSyncState.Current,
+                    "an automatically accepted sibling cannot reopen an empty whole-map prompt before the rescan");
                 Wait(() => view.SynchronizationVisible && !view.SynchronizationBusy && !view.LibraryVisible);
                 Check(view.WorkspaceSession?.Directory == session.Directory && Has("sync.allExternal"),
                     "normal project open reaches existing resolve");
@@ -161,12 +175,27 @@ internal static class LibraryBeatmapUpdateTests
             view.Wheel(320, 250, -240, false); Paint();
             var visible = canvas.Texts.Where(t => t.X == 314 && t.Y < 578 && t.Value.StartsWith("Set "))
                 .Select(t => "/beatmapsets/" + t.Value[4..]).ToArray();
+            Check(canvas.Texts.Any(t => t.Value == L.Get("library.beatmap.unchecked"))
+                && canvas.Circles.Count(c => c.Radius == 1.25f) >= 8 * visible.Length, "queued visible cards animate before the first response");
             start = DateTime.UtcNow;
             while (site.Requests.Count < visible.Length + 2 && DateTime.UtcNow - start < TimeSpan.FromSeconds(18)) { Paint(); Thread.Sleep(10); }
             var calls = site.Requests.ToArray();
             Check(calls.Select(c => c.Path).SequenceEqual(visible.Concat(["/beatmapsets/117", "/beatmapsets/118"]))
                 && calls.Zip(calls.Skip(1)).All(pair => pair.Second.Time - pair.First.Time >= TimeSpan.FromMilliseconds(950)),
                 "visible cards precede the two adjacent preloaded rows, with spaced requests");
+            Paint();
+            Check(canvas.Texts.Count(t => t.X > 314 && t.X < 636 && t.Value == L.Get("library.beatmap.current")) == visible.Length
+                && !canvas.Circles.Any(c => c.Radius == 1.25f), "matching cards replace the spinner with a positive result");
+            view.RefreshLibrary();
+            start = DateTime.UtcNow;
+            do
+            {
+                Paint();
+                Check(canvas.Texts.Count(t => t.X > 314 && t.X < 636 && t.Value == L.Get("library.beatmap.current")) == visible.Length,
+                    "a local index refresh retains all visible version labels");
+                Thread.Sleep(10);
+            } while (view.LibraryLoading && DateTime.UtcNow - start < TimeSpan.FromSeconds(45));
+            Check(!view.LibraryLoading && site.Requests.Count == calls.Length, "unchanged pages do not requery the website");
             view.Wheel(320, 250, 480, false); Paint();
             view.KeyDown(27, false, false); Paint();
             Thread.Sleep(1150); Paint();
@@ -192,7 +221,8 @@ internal static class LibraryBeatmapUpdateTests
                 && (path.StartsWith("/beatmapsets/") || path.StartsWith("/osu/")), "anonymous public website GET");
             Requests.Enqueue((path, DateTime.UtcNow));
             int id = int.Parse(uri.Segments.Last());
-            var page = JsonSerializer.Serialize(new { id, beatmaps = files.Select((file, i) => new
+            byte[][] online = files.Length == 1 ? [Map(id, 1, "Rain", 100)] : files;
+            var page = JsonSerializer.Serialize(new { id, beatmaps = online.Select((file, i) => new
                 { id = i + 1, checksum = Convert.ToHexString(MD5.HashData(file)).ToLowerInvariant(), convert = false }) });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = path.StartsWith("/osu/")
                 ? new ByteArrayContent(BadDownload ? [1, 2, 3] : files[id - 1])

@@ -81,8 +81,19 @@ internal static class LibraryOrganizationRenderCheck
                     Paint(); Capture("osu-collection");
                     if (dpi == 96)
                     {
-                        using var http = new HttpClient(new VersionPage());
+                        var page = new VersionPage();
+                        using var http = new HttpClient(page);
                         view.BeatmapUpdates = new(http);
+                        Capture("version-queued");
+                        for (int i = 0; i < 250 && !page.Requested; i++) { Paint(); Thread.Sleep(10); }
+                        Capture("version-checking");
+                        page.Reply.SetResult(Convert.ToHexString(System.Security.Cryptography.MD5.HashData(
+                            File.ReadAllBytes(Path.Combine(paths[0], "map.osu")))));
+                        for (int i = 0; i < 250 && typeof(EditorView).GetProperty("SelectedVersions", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view) is null; i++)
+                        { Paint(); Thread.Sleep(10); }
+                        Capture("version-matched");
+                        view.PointerDown(size.Item1 - 80, 286, 0, false, false);
+                        view.PointerUp(size.Item1 - 80, 286, 0);
                         for (int i = 0; i < 250 && !view.DiscardConfirmationVisible; i++)
                         {
                             Paint();
@@ -191,11 +202,17 @@ internal static class LibraryOrganizationRenderCheck
     }
     private sealed class VersionPage : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        public volatile bool Requested;
+        public TaskCompletionSource<string> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            if (!Requested) { Requested = true; hash = await Reply.Task.WaitAsync(cancellationToken); }
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {
-                Content = new StringContent("""<script id="json-beatmapset">{"id":456,"beatmaps":[{"id":123,"checksum":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}</script>""")
-            });
+                Content = new StringContent($$"""<script id="json-beatmapset">{"id":456,"beatmaps":[{"id":123,"checksum":"{{hash}}"}]}</script>""")
+            };
+        }
     }
 
     private static void WriteOsuCollectionFixture(string root, string directory)

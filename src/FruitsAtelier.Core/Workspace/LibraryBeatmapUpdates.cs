@@ -22,7 +22,8 @@ public sealed class LibraryBeatmapUpdates(HttpClient? client = null)
     // An in-flight response can only populate the cache it started with.
     public void Refresh() => Interlocked.Exchange(ref pages, []);
 
-    public async Task<LibraryBeatmapVersion[]> CheckAsync(string workspace, IReadOnlyList<LibraryMap> rows, CancellationToken token)
+    public async Task<LibraryBeatmapVersion[]> CheckAsync(string workspace, IReadOnlyList<LibraryMap> rows, CancellationToken token,
+        bool refresh = false)
     {
         var cache = Volatile.Read(ref pages);
         var files = new List<(LibraryMap Row, LibraryMap Source)>();
@@ -44,7 +45,7 @@ public sealed class LibraryBeatmapUpdates(HttpClient? client = null)
         foreach (var set in files.GroupBy(f => f.Source.BeatmapSetId))
         {
             token.ThrowIfCancellationRequested();
-            if (!cache.TryGetValue(set.Key, out var page) || page.Expires <= DateTimeOffset.UtcNow)
+            if (refresh || !cache.TryGetValue(set.Key, out var page) || page.Expires <= DateTimeOffset.UtcNow)
             {
                 try
                 {

@@ -23,6 +23,9 @@ internal static class LibraryScaleTests
             using var snapshot = database.SearchSnapshot("");
             Check(snapshot.Count == 140, "difficulties share one set");
             Check(snapshot.Page(64).Count == 64 && snapshot.Page(128).Count == 12, "page boundaries");
+            var boundary = LibraryBrowser.Create(database, "", false, null, null, 63);
+            try { Check(boundary.Get(63) is not null && boundary.Get(64) is not null, "refresh publishes both sides of the visible page boundary"); }
+            finally { boundary.Retire(); }
             var last = snapshot.Page(139).Single();
             Check(last.Count == 2 && snapshot.FindIndex(last.Key) == 139, "set count and stable key lookup");
             Check(snapshot.Difficulties(last, 1).Single().Difficulty == "Diff 1", "difficulty offset");

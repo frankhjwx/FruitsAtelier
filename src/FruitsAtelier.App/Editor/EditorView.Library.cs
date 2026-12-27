@@ -465,13 +465,14 @@ public sealed partial class EditorView
                 var result = searchTask.GetAwaiter().GetResult();
                 if (runningOrganizationKey != LibrarySearchKey || runningSearchQuery != libraryQuery || runningSearchMyMaps != libraryMyMapsOnly || runningSearchFavourites != libraryFavouritesOnly
                     || runningFavouriteRevision != libraryFavouriteRevision
-                    || runningSearchSelection != selectedLibraryGroup || runningSearchScroll != libraryScroll)
+                    || runningSearchSelection != selectedLibraryGroup)
                 { result.Retire(); searchTask = null; searchTaskQuery = "\0"; return; }
                 float fraction = libraryScroll - (int)libraryScroll;
                 result.RetainDetails(libraryBrowser);
                 libraryBrowser?.Retire(); libraryBrowser = result;
                 libraryBrowserQuery = runningSearchQuery;
-                if (result.TopIndex >= 0 && !libraryPointerActive) libraryScroll = result.OffsetOf(result.TopIndex) + fraction;
+                // A scroll during a refresh changes the viewport, not the query. Keep the new position and page it in.
+                if (result.TopIndex >= 0 && runningSearchScroll == libraryScroll) libraryScroll = result.OffsetOf(result.TopIndex) + fraction;
                 if (selectedLibraryGroup is null || scanTask is not { IsCompleted: false }) selectedLibraryGroup = result.Selected?.Key;
                 libraryResultsReady = true;
                 if (libraryResultsReady) RememberLibraryPosition();
@@ -604,7 +605,13 @@ public sealed partial class EditorView
             float y = libraryListBounds.Y + (libraryBrowser!.OffsetOf(i) - libraryScroll) * 86;
             var rect = new Rect(214, y, listWidth, 78);
             var group = libraryBrowser?.Get(i);
-            if (group is null) { c.Fill(rect, Surface, 6); continue; }
+            if (group is null)
+            {
+                c.Fill(rect, Surface, 6);
+                DrawLibrarySpinner(c, rect.X + 22, y + 39, Muted);
+                c.Text(L.Get("browser.loading"), rect.X + 38, y + 30, 13, Muted, listWidth - 50);
+                continue;
+            }
             if (group.Header is { } header)
             {
                 rect = new(214, y, listWidth, 26);
@@ -677,7 +684,8 @@ public sealed partial class EditorView
         c.Text(DisplayMetadata(map.Artist, map.ArtistUnicode) + " · " + map.Creator, x, 201, 12, Muted, 288);
         c.Text(map.Tags, x, 228, 12, Muted, 288);
         c.Text(map.Directory, x, 250, 11, Muted, 288);
-        Button(c, new(x, 272, 288, 38), L.Get(map.ProjectPath is null ? "library.start" : "library.continue"), () => OpenSelectedLibraryMap(map));
+        Button(c, new(x, 272, BeatmapUpdates is null ? 288 : 154, 38), L.Get(map.ProjectPath is null ? "library.start" : "library.continue"), () => OpenSelectedLibraryMap(map));
+        if (BeatmapUpdates is not null) DrawCheckButton(c, x + 162, group);
         DrawUpdateButton(c, x, group);
         float firstY = ShowUpdateButton ? 368 : 334;
         int count = LibraryVisibleDifficulties;
@@ -707,14 +715,26 @@ public sealed partial class EditorView
             c.Text(diff.Difficulty, x + 32, y + 3, 13, diff.ExternalMissing || diff.ReferenceSearching ? Chrome(0x718092, Muted) : Foreground, 200);
             if (diff.ReferenceSearching) c.Text(L.Get("sync.searchingReference"), x + 32, y + 20, 10, Muted, 200);
             else if (diff.ExternalMissing) c.Text(L.Get("sync.missingBadge"), x + 32, y + 20, 10, Chrome(0x718092, Muted), 200);
-            else if (SelectedVersions is { } versions && versions.States.TryGetValue(diff.Path, out var state) && state != BeatmapVersionState.Current)
-                c.Text(VersionLabel(state), x + 32, y + 20, 10, state switch
+            else if (!CheckingVersion(group) && SelectedVersions is { } versions && versions.States.TryGetValue(diff.Path, out var state))
+            {
+                if (diff.Mode != 2)
+                    c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, y + 20, 10, Muted, 118);
+                float indent = diff.Mode == 2 ? 0 : 124;
+                c.Text(VersionLabel(state), x + 32 + indent, y + 20, 10, state switch
                 {
+                    BeatmapVersionState.Current => MatchedColour,
                     BeatmapVersionState.Available => UpdateColour,
                     BeatmapVersionState.Unavailable => Muted,
                     _ => Gold
-                }, 254);
+                }, 254 - indent);
+            }
             else if (diff.Mode != 2) c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, y + 20, 10, Muted, 200);
+            else if (BeatmapUpdates is not null)
+            {
+                bool checking = CheckingVersion(group) && (diff.LinkedOsuPath is not null
+                    || diff.Path.EndsWith(".osu", StringComparison.OrdinalIgnoreCase) && diff.BeatmapId > 0 && diff.BeatmapSetId > 0);
+                c.Text(L.Get(checking ? "library.beatmap.checking" : "library.beatmap.unchecked"), x + 32, y + 20, 10, checking ? UpdateColour : Muted, 254);
+            }
             c.Text(stars is null ? "—" : stars.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "★", x + 238, y + 3, 12, Foreground, 60);
         }
         DrawLibraryScrollbar(c, new(width - 16, firstY, 8, count * 40), libraryDiffScroll, group.Count, count, true);

@@ -237,21 +237,29 @@ does not enumerate the entire library.
 
 After scrolling stops for 500 ms, Library checks the visible cards, prioritizing
 the selected card. It can then check the next two preloaded rows with known IDs,
-starting at most one preloaded card every three seconds. A change of view cancels
-obsolete checks. The local index scan never queues network work for the whole library.
+starting at most one preloaded card every three seconds. Local pagination reads
+ahead independently. Scrolling cancels obsolete queued requests. A page already
+requested can finish and populate the cache for the next visit.
 The checks read public osu! beatmapset pages anonymously. Requests send online IDs
 without cookies, API credentials, filenames or local file contents. Checks and
 confirmed downloads share one request slot with a one-second minimum interval and
 back off on server throttling. Page results are cached for 15 minutes, failures for
-two minutes. **F5** clears online results across all categories and rescans the
-Library. It preserves the rate limit and the last known matching file checksums.
+two minutes. Refreshing the local index keeps valid results for unchanged cards.
+**Check updates** requests fresh results for the selected set without downloading
+any difficulties. **F5** clears online results across all categories and rescans
+the Library. It preserves the rate limit and the last known matching file checksums.
 
-The card counts updated and differing difficulties. **Review updates** lists
+Queued cards show a spinner beside **Not checked**. The active card shows
+**Checking…**. A green check indicates a match and shows the matched count
+when only some difficulties could be verified. The details pane shows the
+result for each difficulty. **Review updates** lists
 individual files. An unchanged local file whose online checksum has changed
 since a confirmed match is preselected. A mismatch with no known direction
 starts unchecked. Local edits against an unchanged online version are labelled
 separately and excluded. Checks use the exact linked `.osu` bytes, including
-line endings. An unlinked FA difficulty has no external file to update.
+line endings. Resolving a conflict with FA content can leave an exported file
+different from the online version. An unlinked FA difficulty has no external
+file to update.
 
 **Confirm update** downloads only checked difficulties from the public
 `/osu/{BeatmapID}` file URLs. Enter and Escape cancel the confirmation.

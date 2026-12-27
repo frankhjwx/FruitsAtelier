@@ -18,6 +18,7 @@ public sealed partial class EditorView
     private bool syncCommitCompletesSave;
     private bool syncCommitPreservesActiveDifficulty;
     private bool reviewAfterAutomaticSync;
+    private Guid[] syncCommitAccepted = [];
     private HashSet<Guid> syncCommitObjectChanges = [];
     private bool SearchingReference(int index) => syncTask is not null && index >= 0 && index < difficulties.Count && syncSearching.Contains(difficulties[index].Id);
     private Task<WorkspaceSession>? syncCommitTask;
@@ -141,6 +142,8 @@ public sealed partial class EditorView
             bool preserveActiveDifficulty = syncCommitPreservesActiveDifficulty;
             bool reviewActive = reviewAfterAutomaticSync;
             reviewAfterAutomaticSync = false;
+            var accepted = syncCommitAccepted;
+            syncCommitAccepted = [];
             var objectChanges = syncCommitObjectChanges;
             syncCommitObjectChanges = [];
             syncCommitAllowsEditing = false;
@@ -150,6 +153,14 @@ public sealed partial class EditorView
             try
             {
                 var session = committed.GetAwaiter().GetResult();
+                // Switching tabs can precede the follow-up scan. Do not reopen an already accepted change.
+                foreach (var id in accepted)
+                {
+                    if (syncStatuses.TryGetValue(id, out var previousStatus))
+                        syncStatuses[id] = previousStatus with { State = WorkspaceSyncState.Current };
+                    syncMerges.Remove(id);
+                    syncComparisons.Remove(id);
+                }
                 var continuation = afterSynchronization; afterSynchronization = null;
                 // Resolving one difficulty must not consume a pending project-wide save.
                 if (completesSave && continuation == (Action)SaveProject && pendingExports.Count == 0) continuation = null;
@@ -294,6 +305,7 @@ public sealed partial class EditorView
                     reviewAfterAutomaticSync = !backgroundOnly && result.Merges.TryGetValue(difficulties[activeDifficulty].Id, out var activeMerge)
                         && activeMerge.RequiresResolution;
                     syncCommitPreservesActiveDifficulty = true;
+                    syncCommitAccepted = automatic.Select(s => s.DifficultyId).ToArray();
                     syncCommitAllowsEditing = automatic.Length > 0 && automatic.All(s => result.LocalExports.ContainsKey(s.DifficultyId))
                         && !(canAdd && result.Scan.Additions.Count > 0);
                     syncCommitCompletesSave = syncCommitAllowsEditing && result.LocalExports.ContainsKey(syncDifficulty);
@@ -469,6 +481,7 @@ public sealed partial class EditorView
         bool fieldsOnly = fieldReview is not null && fieldReview.Conflicts.Count > 0
             && fieldReview.Conflicts.All(c => !c.Key.StartsWith('$'));
         syncPreserveHistory = fieldsOnly;
+        syncCommitAccepted = [diff.Id];
         syncCommitObjectChanges = fieldReview is { HasAutomaticObjectChanges: true } ? [diff.Id] : [];
         syncPage = "applying";
         syncCommitTask = Task.Run(() =>
