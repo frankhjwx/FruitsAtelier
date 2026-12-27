@@ -15,6 +15,18 @@ internal static class PatternSearchTests
         Check(index.Find(spacing with { IntervalMs = 100, SnapDivisor = 8 }).Single().StartMs == 2000, "Milliseconds replace snap");
         Check(index.Find(spacing with { PixelsPerMs = true, Minimum = .64, Maximum = .64 }).Single().StartMs == 1000, "Absolute speed");
         Check(index.Find(spacing with { IntervalMs = 624, Minimum = 0, Maximum = 100 }).Count == 0, "MS search beat limit");
+        var range = spacing with { IntervalRangeMs = (125, 126), SnapDivisor = 8 };
+        Check(index.Find(range).Select(m => m.StartMs).SequenceEqual([1000d, 1125, 1250]),
+            "Interval range includes both endpoints independently of beat snap");
+        Check(index.Find(range with { IntervalRangeMs = (125.5, 126.5) }).Single().StartMs == 1250,
+            "Fractional interval bounds use the actual gap");
+        Check(index.Find(range with { IntervalRangeMs = (125, 125) }).SequenceEqual(index.Find(spacing with { IntervalMs = 125 })),
+            "Equal interval bounds match exact timing");
+        Check(index.Find(range with { PixelsPerMs = true, Minimum = .64, Maximum = .65 }).Single().StartMs == 1000,
+            "Speed and time ranges both apply");
+        Check(index.Find(range with { IntervalRangeMs = (126, 125) }).Count == 0, "Inverted time bounds reject all gaps");
+        Check(index.Find(range with { IntervalRangeMs = (600, 640), Minimum = 0, Maximum = 100 }).Count == 0,
+            "Interval ranges respect the one-beat limit");
 
         var timing = Map((1000, 0), (1250, 10), (1350, 400), (1351, 300));
         timing.TimingPoints.AddRange([new() { TimeMs = 0, BeatLengthMs = 500 }, new() { TimeMs = 1250, BeatLengthMs = 200 }]);

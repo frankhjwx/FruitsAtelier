@@ -71,6 +71,16 @@ internal static class PatternSearchUiTests
         Change("125", "124");
         Wait(0);
         Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.empty")), "Empty search");
+        Choose(L.Get("patternSearch.exact"), "patternSearch.intervalRange"); Wait(63);
+        Change("120", "125"); Wait(63);
+        Change("130", "124"); Wait(0);
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.range")), "Reversed time bounds show the range error");
+        Change("124", "126"); Wait(63);
+        Change("125", "125.5"); Wait(0);
+        Choose(L.Get("patternSearch.intervalRange"), "patternSearch.beat"); Wait(63);
+        Choose(L.Get("patternSearch.beat"), "patternSearch.intervalRange"); Wait(0);
+        Change("125.5", "123"); Wait(63);
+        Choose(L.Get("patternSearch.intervalRange"), "patternSearch.exact"); Wait(0);
         Change("124", "125"); Wait(63);
         grid = view.PatternGrid;
         view.PointerDoubleClick(grid.X + 20, grid.Y + 20, false, false); ui.Paint();

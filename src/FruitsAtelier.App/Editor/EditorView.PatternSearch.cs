@@ -21,6 +21,7 @@ public sealed partial class EditorView
     private float patternScroll, patternMaxScroll;
     private float? patternScrollGrab;
     private double patternMs = 125;
+    private (double Minimum, double Maximum) patternIntervalRange = (120, 130);
     private (double Low, double High) otherPatternRange = (.5, 1);
     private bool PatternSearchInput => DockContentInputAvailable && PanelVisible(DockPanel.PatternSearch)
         && menu < 0 && contextItems.Count == 0 && !panelMenuOpen;
@@ -126,11 +127,13 @@ public sealed partial class EditorView
                 string ds = L.Get("patternSearch.ds");
                 string speed = L.Get("patternSearch.velocity");
                 if (!narrow) Caption(x, choiceWidth, "patternSearch.measure");
-                Choice(new(x, narrow ? y : y + 17, choiceWidth, 26), query.PixelsPerMs ? speed : ds,
-                    ds, speed, query.PixelsPerMs, SetUnits);
+                Choice(new(x, narrow ? y : y + 17, choiceWidth, 26), query.PixelsPerMs ? speed : ds, () =>
+                {
+                    Option(ds, !query.PixelsPerMs, () => SetUnits(false));
+                    Option(speed, query.PixelsPerMs, () => SetUnits(true));
+                });
                 if (narrow) y += 31;
-                Caption(start, half, "patternSearch.minimum");
-                Caption(start + half + 6, half, "patternSearch.maximum");
+                RangeCaptions(start, half);
                 y += 17;
                 string suffix = query.PixelsPerMs ? L.Get("patternSearch.speed") : "×";
                 Numeric(start, half, query.Minimum, suffix, value => patternQuery = patternQuery with { Minimum = value });
@@ -138,13 +141,32 @@ public sealed partial class EditorView
                 y += 32;
                 string beat = L.Get("patternSearch.beat");
                 string exact = L.Get("patternSearch.exact");
-                Caption(x, choiceWidth, narrow ? "patternSearch.interval" : "patternSearch.timing");
-                if (!narrow) Caption(start, span, "patternSearch.interval");
-                y += 17;
-                Choice(new(x, y, choiceWidth, 26), query.IntervalMs is null ? beat : exact, beat, exact,
-                    query.IntervalMs.HasValue, useMs => patternQuery = patternQuery with { IntervalMs = useMs ? patternMs : null });
+                string range = L.Get("patternSearch.intervalRange");
+                bool useRange = query.IntervalRangeMs.HasValue;
+                if (!narrow) Caption(x, choiceWidth, "patternSearch.timing");
+                if (!useRange)
+                {
+                    Caption(start, span, "patternSearch.interval");
+                    y += 17;
+                }
+                Choice(new(x, !narrow && useRange ? y + 17 : y, choiceWidth, 26),
+                    useRange ? range : query.IntervalMs.HasValue ? exact : beat, () =>
+                {
+                    Option(beat, !useRange && !query.IntervalMs.HasValue,
+                        () => patternQuery = patternQuery with { IntervalMs = null, IntervalRangeMs = null });
+                    Option(exact, query.IntervalMs.HasValue,
+                        () => patternQuery = patternQuery with { IntervalMs = patternMs, IntervalRangeMs = null });
+                    Option(range, useRange, () => patternQuery = patternQuery with { IntervalMs = null, IntervalRangeMs = patternIntervalRange });
+                });
                 if (narrow) y += 30;
-                if (query.IntervalMs is { } ms)
+                if (query.IntervalRangeMs is { } interval)
+                {
+                    RangeCaptions(start, half);
+                    y += 17;
+                    Numeric(start, half, interval.Minimum, L.Get("patternSearch.ms"), value => SetIntervalRange(value, interval.Maximum));
+                    Numeric(start + half + 6, half, interval.Maximum, L.Get("patternSearch.ms"), value => SetIntervalRange(interval.Minimum, value));
+                }
+                else if (query.IntervalMs is { } ms)
                     Numeric(start, span, ms, L.Get("patternSearch.ms"), value => patternQuery = patternQuery with { IntervalMs = patternMs = value });
                 else
                 {
@@ -183,8 +205,11 @@ public sealed partial class EditorView
         bool stack = c.MeasureText(count, 11) + 8 + sortWidth > w;
         c.Text(count, x, y + (stack ? 0 : 6), 11, Muted, w);
         if (stack) { y += 18; sortWidth = w; }
-        Choice(new(bounds.Right - sortWidth, y, sortWidth, 26), L.Get("library.sortBy", query.HardestFirst ? hardest : earliest),
-            hardest, earliest, !query.HardestFirst, byTime => patternQuery = patternQuery with { HardestFirst = !byTime });
+        Choice(new(bounds.Right - sortWidth, y, sortWidth, 26), L.Get("library.sortBy", query.HardestFirst ? hardest : earliest), () =>
+        {
+            Option(hardest, query.HardestFirst, () => patternQuery = patternQuery with { HardestFirst = true });
+            Option(earliest, !query.HardestFirst, () => patternQuery = patternQuery with { HardestFirst = false });
+        });
         y += 32;
         if (bounds.Bottom > y) DrawPatternResults(c, new(x, y, w, bounds.Bottom - y));
         c.Unclip();
@@ -211,7 +236,15 @@ public sealed partial class EditorView
             c.Text(label, left, y, size, Muted, width);
         }
 
-        void Choice(Rect r, string label, string first, string second, bool secondActive, Action<bool> select)
+        void RangeCaptions(float left, float half)
+        {
+            Caption(left, half, "patternSearch.minimum");
+            Caption(left + half + 6, half, "patternSearch.maximum");
+        }
+
+        void Option(string label, bool active, Action select) => contextItems.Add(new(label, select, Active: active));
+
+        void Choice(Rect r, string label, Action populate)
         {
             float size = Math.Clamp(11 * (r.Width - 28) / Math.Max(1, c.MeasureText(label, 11)), 9, 11);
             Button(c, r, label, Open, fontSize: size, textPadding: 7, textRightPadding: 20);
@@ -220,8 +253,7 @@ public sealed partial class EditorView
             void Open()
             {
                 contextItems.Clear();
-                contextItems.Add(new(first, () => select(false), Active: !secondActive));
-                contextItems.Add(new(second, () => select(true), Active: secondActive));
+                populate();
                 float menuWidth = Math.Min(width, Math.Max(180, r.Width));
                 contextBounds = new(Math.Clamp(r.X, 0, width - menuWidth),
                     Math.Clamp(r.Bottom + 2, 0, Math.Max(0, height - ContextMenuHeight)), menuWidth, ContextMenuHeight);
@@ -240,6 +272,12 @@ public sealed partial class EditorView
             DrawInputText(c, new(r.X + 5, r.Y + 5, available, 18), text, 12, focused, "numeric:" + index);
             c.Text(suffix, r.X + 8 + Math.Min(available, c.MeasureText(text, 12)), y + 6, 11, Muted);
             fields.Add(new(r, L.Get("patternSearch.title"), value, v => apply(Math.Max(0, v)), false, Preference: true));
+        }
+
+        void SetIntervalRange(double minimum, double maximum)
+        {
+            patternIntervalRange = (minimum, maximum);
+            patternQuery = patternQuery with { IntervalRangeMs = patternIntervalRange };
         }
 
         void SetSnap(int i) => patternQuery = patternQuery with { SnapDivisor = SnapDivisors[i] };
@@ -295,7 +333,7 @@ public sealed partial class EditorView
             patternMaxScroll = 0;
             string label = patternError ?? L.Get(patternTask is not null ? "gallery.loading"
                 : patternQuery.Mode == PatternSearchMode.Similar && patternQuery.Reference is null ? "patternSearch.select"
-                : spacing && patternQuery.Minimum > patternQuery.Maximum ? "patternSearch.range" : "patternSearch.empty");
+                : patternQuery.HasInvalidRange ? "patternSearch.range" : "patternSearch.empty");
             float y = grid.Y + 10;
             if (c.MeasureText(label, 12) <= grid.Width - 8)
                 c.Text(label, grid.X + 4, y, 12, patternError is null ? Muted : Error, grid.Width - 8);

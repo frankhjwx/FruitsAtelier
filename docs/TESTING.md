@@ -731,7 +731,7 @@ export mode and audio format using twelve cases. Section synchronization runs th
 multi-megabyte Events payload once in English and uses smaller multi-page payloads
 for the same navigation and merge assertions in every other supported language.
 
-`Core.Tests --pattern-search-check` covers DS and speed, exact intervals, tempo
+`Core.Tests --pattern-search-check` covers DS and speed, exact and ranged intervals, tempo
 boundaries, movement context, one-beat limits, long references, mirror tolerances
 and curved or repeated sliders. `App.Tests --pattern-search-check` checks the
 dock, aligned rows, sort and unit menus, numeric input, scrolling, double-click

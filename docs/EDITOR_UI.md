@@ -301,9 +301,9 @@ Requests have a deadline covering headers and body reads, and changing mapsets o
 closing the editor cancels pending work. Editing remains available while loading
 or offline. Maps without online IDs show an empty-state explanation.
 
-## Pattern Search
+## Pattern Searcher
 
-Open **Layout → Pattern Search** in Mapping. The dock searches only the active
+Open **Layout → Pattern Searcher** in Mapping. The dock searches only the active
 difficulty. Each row shows the pattern, start time, duration in milliseconds
 and movement strain. **DS / Speed** also shows the matching DS or speed.
 Scroll the table or drag the scrollbar. Double-click anywhere in a row to
@@ -321,10 +321,11 @@ Edits, undo and redo refresh the results on commit.
   Strain accumulated before the window is excluded.
 - **DS / Speed** compares consecutive notes. Under **Measure**, choose
   [Distance Snap (DS)](#distance-spacing-and-object-flags) or **Speed (px/ms)**
-  and enter an inclusive minimum and maximum. Set **Timing** to **Beat snap**
-  and use − and + to adjust the interval (2 ms rounding tolerance), or select
-  **Milliseconds** to enter an exact gap. Press Enter or click outside a numeric
-  field to apply it. Each unit retains its own range.
+  and enter an inclusive minimum and maximum. Under **Timing**, use **Beat snap**
+  with − and + to adjust the interval (2 ms rounding tolerance), **Exact (ms)**
+  for one gap, or **Interval range (ms)** for an inclusive minimum and maximum
+  gap between notes. Press Enter or click outside a numeric field to apply it.
+  Switching units or timing modes preserves their values.
 - **Type** uses the full sequence to identify Dash and HDash. **Edge Dash**
   finds a Dash within the specified margin of becoming a hyperdash (5 px
   initially). **Hyper Chain** requires at least three consecutive hyperdashes

@@ -13,6 +13,9 @@ public sealed record PatternQuery
     public double Maximum { get; init; } = 1.8;
     public int SnapDivisor { get; init; } = 4;
     public double? IntervalMs { get; init; }
+    public (double Minimum, double Maximum)? IntervalRangeMs { get; init; }
+    public bool HasInvalidRange => Mode == PatternSearchMode.Spacing
+        && (Minimum > Maximum || IntervalRangeMs is { } range && range.Minimum > range.Maximum);
     public double EdgePixels { get; init; } = 5;
     public PatternReference? Reference { get; init; }
     public double ToleranceX { get; init; } = 5;
@@ -126,6 +129,7 @@ public sealed class PatternSearch
 
     public IReadOnlyList<PatternMatch> Find(PatternQuery query, CancellationToken cancellation = default)
     {
+        if (query.HasInvalidRange) return [];
         var results = new List<PatternMatch>();
         int windowEnd = 0, chainEnd = -1;
         for (int i = 0; i + 1 < points.Length; i++)
@@ -159,7 +163,11 @@ public sealed class PatternSearch
                         break;
                     case PatternSearchMode.Spacing:
                         if (gap <= 0 || spacing < query.Minimum - 1e-9 || spacing > query.Maximum + 1e-9) continue;
-                        if (query.IntervalMs is { } ms ? Math.Abs(gap - ms) > 1e-7 : !Snapped(i, query.SnapDivisor)) continue;
+                        if (query.IntervalRangeMs is { } range)
+                        {
+                            if (gap < range.Minimum - 1e-7 || gap > range.Maximum + 1e-7) continue;
+                        }
+                        else if (query.IntervalMs is { } ms ? Math.Abs(gap - ms) > 1e-7 : !Snapped(i, query.SnapDivisor)) continue;
                         break;
                     case PatternSearchMode.Type when query.Type == PatternType.HyperChain:
                         int divisor = Snapped(i, 4) ? 4 : Snapped(i, 8) ? 8 : 0;

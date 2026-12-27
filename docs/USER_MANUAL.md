@@ -204,7 +204,7 @@ Scroll over an overflowing tab bar to reveal other tabs without changing the sel
 
 ### Editing panels
 
-Song Setup, Slider Inspector, Stream/Stack, Droplet Settings, AiMod, Collab Mapping, Pattern Gallery, Pattern Search, Discussion and Mapset Verifier can occupy docks. Valid content fields generally apply immediately with undo; a drag commits on release. A Settings dialog still uses Apply where indicated.
+Song Setup, Slider Inspector, Stream/Stack, Droplet Settings, AiMod, Collab Mapping, Pattern Gallery, Pattern Searcher, Discussion and Mapset Verifier can occupy docks. Valid content fields generally apply immediately with undo; a drag commits on release. A Settings dialog still uses Apply where indicated.
 
 Use **Shift+F** or long-press an object to open selection-aware actions. In experimental lazer editing, right-clicking an object opens the same action list. **Ctrl+Shift+F** opens Stream/Stack in Catch; in osu! it converts the selection to individual notes along geometric paths. **Ctrl+Shift+M** opens merge controls in Inspector.
 
@@ -842,12 +842,13 @@ Use Catch Preview and Testplay to inspect the shower boundaries and surrounding 
 
 ## Find patterns in the current difficulty
 
-Open **Layout → Pattern Search** to see the hardest passages first. Choose
-**DS / Speed** to find a range at a given note interval, **Type** to review
-dashes and hyper chains, or **Similar → Copy selection** to look for another
-occurrence of a selected passage. Double-click a row to jump to its start
-and select the matching objects on the canvas.
-See [Pattern Search](EDITOR_UI.md#pattern-search) for window lengths and tolerances.
+Open **Layout → Pattern Searcher** to see the hardest passages first. In
+**DS / Speed**, filter consecutive notes by beat snap, an exact gap or a
+range of gaps in milliseconds. Choose **Type** to review dashes and hyper
+chains, or **Similar → Copy selection** to find another occurrence of a
+selected passage. Double-click a row to jump to its start and select the
+matching objects on the canvas.
+See [Pattern Searcher](EDITOR_UI.md#pattern-searcher) for window lengths and tolerances.
 
 ## Pattern Gallery
 
