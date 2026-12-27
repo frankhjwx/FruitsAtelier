@@ -63,9 +63,9 @@ The application uses the following NuGet packages, pinned by project files and `
 | ppy.osu.Framework.NativeLibs (FFmpeg libraries only) | 2025.806.0-nativelibs | MIT package; FFmpeg LGPL-2.1-or-later |
 | TagLibSharp | 2.3.0 | LGPL-2.1-only |
 
-The WebView2 SDK license is retained in `src/FruitsAtelier.App/Platform/Licenses/WebView2.txt` and copied to Windows outputs. The browser runtime is supplied by Microsoft Edge WebView2 on Windows and system WebKit on macOS.
+The WebView2 SDK license is retained in `src/FruitsAtelier.App/Platform/Licenses/WebView2.txt` and copied to Windows outputs. The browser runtime is supplied by Microsoft Edge WebView2 on Windows, system WebKit on macOS and WebKitGTK on Linux.
 
-Package metadata is available in the restored package `.nuspec` files under `artifacts/packages`. Source builds use the installed .NET 10 runtime; self-contained Windows and macOS packages include it. Audio source references and limits are recorded in [Audio/REFERENCE.md](src/FruitsAtelier.App/Audio/REFERENCE.md); licence texts in `Audio/Licenses` are copied to builds.
+Package metadata is available in the restored package `.nuspec` files under `artifacts/packages`. Source builds use the installed .NET 10 runtime; self-contained Windows, macOS and Linux packages include it. Audio source references and limits are recorded in [Audio/REFERENCE.md](src/FruitsAtelier.App/Audio/REFERENCE.md); licence texts in `Audio/Licenses` are copied to builds.
 
 Source and notices: [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows), [Vortice.Mathematics](https://github.com/amerkoleci/Vortice.Mathematics), [SharpGenTools](https://github.com/SharpGenTools/SharpGenTools).
 
@@ -228,21 +228,28 @@ licence independently of the MIT-licensed implementation.
 
 No default skin archive is distributed in this repository. The built-in classic hit-lighting textures are documented separately above. `assets/skins/default.osk` is an optional, Git-ignored local archive; when present, it is copied to local build outputs. Artwork rights remain with their respective owners. Permission to use an archive locally is not a grant to publicly redistribute the artwork; confirm the applicable resource licence before distributing a build containing it. Without a skin, the editor uses geometric fallback rendering. Importing an `.osk` never executes its contents.
 
-## macOS host dependencies
+## Avalonia desktop host dependencies
 
-The separate `FruitsAtelier.Mac` project uses Avalonia 11.3.7 (MIT;
+The `FruitsAtelier.Mac` and `FruitsAtelier.Linux` projects use Avalonia 11.3.7 (MIT;
 Copyright 2013–2025 The AvaloniaUI Project), MicroCom.Runtime 0.11.0 (MIT;
 Copyright 2021 Nikita Tsukanov), SkiaSharp 2.88.9 and HarfBuzzSharp 8.3.1.1.
-The complete dependency versions and integrity hashes are in its `packages.lock.json`.
+The complete dependency versions and integrity hashes are in each project’s `packages.lock.json`.
 License texts and Skia/HarfBuzz third-party notices are in
-`src/FruitsAtelier.Mac/Licenses` and are copied into the application bundle.
+`src/FruitsAtelier.Desktop/Licenses` and are copied into the application bundle.
 Avalonia source version: `0834dbbbb9252406b08f2e74e8f328cc5ba502ee`.
 No Avalonia source files were copied into the editor.
 
 Tmds.DBus.Protocol is pinned to the 0.21.3 security backport (MIT;
 https://github.com/tmds/Tmds.DBus, revision
 `8cb04f66c330b64244e996ff68f685f27f7381a0`) for Avalonia's D-Bus integration.
-Its license is retained in `src/FruitsAtelier.Mac/Licenses/Tmds.DBus.Protocol.txt`.
+Its license is retained in `src/FruitsAtelier.Desktop/Licenses/Tmds.DBus.Protocol.txt`.
+
+The Linux host dynamically links the distribution's SDL2 (zlib), libsndfile
+(LGPL-2.1-or-later), libsamplerate (BSD-2-Clause), GLib/GIO and GTK 3
+(LGPL-2.1-or-later), Xlib (MIT) and WebKitGTK 4.1 (WebKit LGPL and BSD terms).
+These system libraries are installed separately through the distribution package
+manager. The Linux bridge and browser helper in `src/FruitsAtelier.Linux/Native`
+are project code.
 
 OGG decoding reuses NVorbis 0.10.4 under the existing license above.
 `Native/Audio.m` is project-owned glue to the system AVFoundation framework.
@@ -313,11 +320,11 @@ license independently of the application code.
 
 ## SoundTouch.Net
 
-Windows and macOS music tempo processing dynamically link **SoundTouch.Net 2.3.2**, licensed under LGPL-2.1-or-later.
+Windows, macOS and Linux music tempo processing dynamically link **SoundTouch.Net 2.3.2**, licensed under LGPL-2.1-or-later.
 Copyright (c) Olli Parviainen (SoundTouch) and Olaf Woudenberg (C# port, 2011–2019).
 The unmodified package corresponds to [owoudenberg/soundtouch.net commit 98e5b8fd2f8efed0ddf7c8f66b435bfb231659dc](https://github.com/owoudenberg/soundtouch.net/tree/98e5b8fd2f8efed0ddf7c8f66b435bfb231659dc); its complete corresponding source is available there.
 The library remains a separate, replaceable assembly. The license is shipped as `Audio/Licenses/SoundTouch.Net.txt`.
-The macOS bundle ships that license as `Licenses/SoundTouch.Net.txt`.
+The macOS and Linux packages ship that license as `Licenses/SoundTouch.Net.txt`.
 
 ## Windows automatic updates
 
@@ -417,5 +424,5 @@ The shared Preview/Testplay Hidden fade timing and Flashlight radius, combo fact
 and transition speed adapt `CatchModHidden.cs` and `CatchModFlashlight.cs` from
 [ppy/osu revision 48c4800e3ae4ee752452cdff83bd3787ccf3105f](https://github.com/ppy/osu/tree/48c4800e3ae4ee752452cdff83bd3787ccf3105f).
 The MIT notice is retained in `src/FruitsAtelier.Core/Gameplay/LICENSE.osu.txt`.
-The Windows and macOS renderers implement the circular smoothstep mask using
+The Windows and Avalonia renderers implement the circular smoothstep mask using
 native radial gradients. Mod artwork is read from the user's configured skins.

@@ -112,7 +112,7 @@ if the queue is full. Pause/seek cancellation invalidates queued and active voic
 changing their generation. The engine is stopped before its sample memory is released.
 
 The Mac host queues the next
-100 ms of events with original beatmap timestamps. `MacAudio` maps its music device clock
+100 ms of events with original beatmap timestamps. `DesktopAudio` maps its music device clock
 to the monotonic host clock used by the source node's render timestamps. Music starts/resumes
 with a 150 ms scheduling lead. This lead delays startup, not hitsounds relative to music.
 Before starting or resuming, the music player stops its previous output session, restores

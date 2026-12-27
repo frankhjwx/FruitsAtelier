@@ -61,7 +61,7 @@ public sealed partial class EditorView
     }
     private static string BindingName(ShortcutBinding binding) => string.Join(" + ", binding.Keys
         .OrderBy(k => k == 17 ? -4 : k == 18 ? -3 : k == 16 ? -2 : ShortcutBinding.Modifier(k) ? -1 : k)
-        .Select(k => k switch { 9 => "Tab", 27 => "Esc", 91 or 92 => OperatingSystem.IsMacOS() ? "Command" : "Win",
+        .Select(k => k switch { 9 => "Tab", 27 => "Esc", 91 or 92 => OperatingSystem.IsMacOS() ? "Command" : OperatingSystem.IsLinux() ? "Super" : "Win",
             17 when OperatingSystem.IsMacOS() => "Cmd", 18 when OperatingSystem.IsMacOS() => "Option", _ => KeyName(k) }));
     private string ShortcutContext(ShortcutCommand command) => L.Get("shortcuts.context",
         L.Get("shortcuts.scope." + command.Scope), L.Get(command.Lazer ? "shortcuts.lazer" : "shortcuts.default"));

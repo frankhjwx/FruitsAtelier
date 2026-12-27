@@ -21,7 +21,7 @@ internal static class RecoveryStateMatrixTests
             ("retained project notes", RetainedProjectNotes),
             ("same-frame package failure", SameFrameFazFailure),
             ("modal input matrix", ModalInputMatrix),
-            ("Mac native recovery episodes", MacRecoveryEpisodes),
+            ("Mac native recovery episodes", DesktopRecoveryEpisodes),
             ("small recovery viewport", SmallRecoveryViewport),
             ("slider diagnostic budget", SliderDiagnosticBudget),
             ("diagnostic preview caps", DiagnosticPreviewCaps) })
@@ -199,14 +199,14 @@ internal static class RecoveryStateMatrixTests
         }
     }
 
-    private static void MacRecoveryEpisodes()
+    private static void DesktopRecoveryEpisodes()
     {
         var ui = new Ui(false);
         int refreshes = 0, nestedInputs = 0, nativePanels = 0;
-        FruitsAtelier.Mac.MacUiBoundary? boundary = null;
+        FruitsAtelier.Desktop.DesktopUiBoundary? boundary = null;
         boundary = new(ui.View, _ => { }, () => refreshes++);
         ui.View.RequestPausePlayback = () => boundary.Run(() => nestedInputs++);
-        var renderer = new FruitsAtelier.Mac.MacRenderRecovery(boundary.Report, _ => nativePanels++);
+        var renderer = new FruitsAtelier.Desktop.DesktopRenderRecovery(boundary.Report, _ => nativePanels++);
         for (int episode = 1; episode <= 3; episode++)
         {
             renderer.BeginFrame(false);

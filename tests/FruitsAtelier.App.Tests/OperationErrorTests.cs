@@ -7,8 +7,8 @@ internal static class OperationErrorTests
         ErrorModalPriority();
         ErrorCleanupFailure();
         BoundedErrorLayout();
-        MacCallbackRecovery();
-        MacRecoveryClose();
+        DesktopCallbackRecovery();
+        DesktopRecoveryClose();
         RetainedPatternRecovery();
         StoryboardAudioRecovery();
         foreach (string language in new[] { "en", "zh-CN" })
@@ -211,10 +211,10 @@ internal static class OperationErrorTests
         }
     }
 
-    private static void MacRecoveryClose()
+    private static void DesktopRecoveryClose()
     {
         int closes = 0, errors = 0, confirmations = 0;
-        var recoveryClose = new FruitsAtelier.Mac.MacRecoveryClose(_ => errors++);
+        var recoveryClose = new FruitsAtelier.Desktop.DesktopRecoveryClose(_ => errors++);
         var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var first = recoveryClose.Request(() => { confirmations++; return pending.Task; }, () => closes++);
         recoveryClose.Request(() => { confirmations++; return Task.FromResult(true); }, () => closes++).GetAwaiter().GetResult();
@@ -228,7 +228,7 @@ internal static class OperationErrorTests
         if (closes != 1 || recoveryClose.Pending) throw new Exception("A later confirmed recovery close could not complete.");
     }
 
-    private static void MacCallbackRecovery()
+    private static void DesktopCallbackRecovery()
     {
         var ui = new Ui(false);
         ui.View.Document.Fruits.Add(new() { TimeMs = 1234, X = 42 });
@@ -236,7 +236,7 @@ internal static class OperationErrorTests
         int cleanups = 0;
         ui.View.RequestPausePlayback = () => cleanups++;
         int refreshes = 0;
-        var boundary = new FruitsAtelier.Mac.MacUiBoundary(ui.View,
+        var boundary = new FruitsAtelier.Desktop.DesktopUiBoundary(ui.View,
             _ => throw new UnauthorizedAccessException("Injected unwritable log"),
             () => { refreshes++; throw new IOException("Injected failed invalidation"); });
         boundary.Run(() => throw new InvalidOperationException("Injected native input callback"));
@@ -248,7 +248,7 @@ internal static class OperationErrorTests
         boundary.Run(() => ui.View.SaveRecoveryCopy(path));
         if (!retained.ContentEquals(FruitsAtelier.Core.ProjectSerializer.ReadProjectFile(path).Difficulties[0].Document))
             throw new Exception("Native callback recovery did not keep saving available.");
-        string preview = FruitsAtelier.Mac.MacUiBoundary.Preview(new string('x', 8191) + "😀" + new string('x', 1_000_000));
+        string preview = FruitsAtelier.Desktop.DesktopUiBoundary.Preview(new string('x', 8191) + "😀" + new string('x', 1_000_000));
         if (preview.Length > 8193 || char.IsHighSurrogate(preview[^2]) || !preview.EndsWith("…"))
             throw new Exception("Native fallback diagnostics exceeded their Unicode-safe preview budget.");
     }

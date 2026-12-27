@@ -91,7 +91,7 @@ python scripts/Build-MapsetVerifier.py
 ```
 
 Local builds locate the engine under `artifacts/mapset-verifier/<runtime>/`.
-Windows and Mac publication scripts bundle the pinned engine and licenses under
+Windows, Linux and Mac publication scripts bundle the pinned engine and licenses under
 `mapset-verifier/`. They publish the engine without its own .NET runtime. A separate
 `FruitsAtelier.MapsetVerifier.Launcher` process next to the editor uses the editor's
 bundled runtime and version; an assembly load context resolves MV's managed and
@@ -120,7 +120,7 @@ The corresponding-source ZIP is placed beside the app under `artifacts/macos/`.
 AI development follows the upstream-check rule in [AGENTS.md](../AGENTS.md).
 `python scripts/Update-MapsetVerifier.py` explicitly checks GitHub's latest formal
 release; drafts and prereleases are excluded. Run with `--update-locks` on the
-build script when accepting a changed pin, for `win-x64`, `osx-arm64` and `osx-x64`.
+build script when accepting a changed pin, for `win-x64`, `osx-arm64`, `osx-x64` and `linux-x64`.
 `Run-Editor.cmd` and ordinary builds neither select a newer version nor perform
 upstream update checks. An offline session can continue using the existing pin.
 The upstream check requires network access to `api.github.com`, and a changed pin

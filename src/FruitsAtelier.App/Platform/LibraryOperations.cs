@@ -154,7 +154,7 @@ public static class LibraryOperations
             return;
         }
         if (!File.Exists(path)) throw new FileNotFoundException(null, path);
-        var start = new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "/usr/bin/open" : "notepad.exe") { UseShellExecute = false };
+        var start = new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "/usr/bin/open" : OperatingSystem.IsLinux() ? "xdg-open" : "notepad.exe") { UseShellExecute = false };
         if (OperatingSystem.IsMacOS()) start.ArgumentList.Add("-t");
         start.ArgumentList.Add(Path.GetFullPath(path));
         System.Diagnostics.Process.Start(start);

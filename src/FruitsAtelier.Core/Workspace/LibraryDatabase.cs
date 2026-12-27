@@ -174,6 +174,7 @@ public sealed class LibrarySettings
     // Hosts retain their native dimensions: Windows outer pixels and macOS logical client units.
     public EditorWindowPreferences? WindowsWindow { get; set; }
     public EditorWindowPreferences? MacWindow { get; set; }
+    public EditorWindowPreferences? LinuxWindow { get; set; }
     public bool ShowSliderPaths { get; set; } = true;
     public bool ShowSelectionRect { get; set; } = true;
     public uint StandIndicatorColour { get; set; } = DefaultStandIndicatorColour;

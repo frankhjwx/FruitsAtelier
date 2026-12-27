@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><DefineConstants>$(DefineConstants);LINUX_HOST</DefineConstants></PropertyGroup>
+  <Import Project="../FruitsAtelier.Desktop/Desktop.props" />
+  <ItemGroup>
+    <Content Include="$(Pkgppy_osu_Framework_NativeLibs)/runtimes/linux-x64/native/libav*.so.*;$(Pkgppy_osu_Framework_NativeLibs)/runtimes/linux-x64/native/libswscale.so.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Condition="$([MSBuild]::IsOSPlatform('Linux'))" Include="$(IntermediateOutputPath)native/libFruitsAtelierAudio.so" Link="libFruitsAtelierAudio.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Condition="$([MSBuild]::IsOSPlatform('Linux'))" Include="$(IntermediateOutputPath)native/FruitsAtelier.Browser" Link="FruitsAtelier.Browser" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildLinuxHost" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Inputs="Native/Audio.c;Native/Desktop.c;Native/Browser.c;../FruitsAtelier.Desktop/HitMixer.h;$(MSBuildProjectFullPath)" Outputs="$(IntermediateOutputPath)native/libFruitsAtelierAudio.so;$(IntermediateOutputPath)native/FruitsAtelier.Browser">
+    <MakeDir Directories="$(IntermediateOutputPath)native" />
+    <Exec Command="cc -std=c11 -Wall -Wextra -O2 -shared -fPIC -Wl,-z,defs Native/Audio.c Native/Desktop.c -o &quot;$(IntermediateOutputPath)native/libFruitsAtelierAudio.so&quot; `pkg-config --cflags --libs sdl2 sndfile samplerate gio-unix-2.0` -lm -pthread" />
+    <Exec Command="cc -std=c11 -Wall -Wextra -O2 Native/Browser.c -o &quot;$(IntermediateOutputPath)native/FruitsAtelier.Browser&quot; `pkg-config --cflags --libs webkit2gtk-4.1 x11`" />
+  </Target>
+</Project>

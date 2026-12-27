@@ -1,11 +1,11 @@
 using FruitsAtelier.Core;
-using FruitsAtelier.Mac;
+using FruitsAtelier.Desktop;
 
-static class MacAuditionTests
+static class DesktopAuditionTests
 {
     internal static async Task Run(string wave)
     {
-        using var player = new MacHitsoundPlayer(muted: true);
+        using var player = new DesktopHitsoundPlayer(muted: true);
         var sound = new Hitsound(CatchObjectKind.Fruit, wave, .5f);
         await player.PrepareAndPlayAsync(sound);
         await Task.Delay(80);

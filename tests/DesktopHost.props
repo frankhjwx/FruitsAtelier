@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <DesktopHost Condition="'$(DesktopHost)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">Linux</DesktopHost>
+    <DesktopHost Condition="'$(DesktopHost)' == ''">Mac</DesktopHost>
+    <NuGetLockFilePath Condition="'$(DesktopHost)' == 'Linux'">packages.linux.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/FruitsAtelier.$(DesktopHost)/FruitsAtelier.$(DesktopHost).csproj" />
+  </ItemGroup>
+</Project>

@@ -32,7 +32,7 @@ jobs:
         if: steps.upstream.outputs.changed == 'true'
         shell: pwsh
         run: |
-          foreach ($rid in @('win-x64', 'osx-arm64', 'osx-x64')) {
+          foreach ($rid in @('win-x64', 'osx-arm64', 'osx-x64', 'linux-x64')) {
             python scripts/Build-MapsetVerifier.py --runtime $rid --update-locks
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

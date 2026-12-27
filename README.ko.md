@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | **한국어**
 
-Windows와 macOS에서 사용할 수 있는 독립 osu!catch 비트맵 편집기입니다. 곡 선택부터 패턴 제작, 테스트 플레이까지 하나의 작업 공간에서 진행하세요.
+Windows, macOS, Linux에서 사용할 수 있는 독립 osu!catch 비트맵 편집기입니다. 곡 선택부터 패턴 제작, 테스트 플레이까지 하나의 작업 공간에서 진행하세요.
 
 [공식 웹사이트](https://fruitsatelier.himiko.moe/) · [다운로드](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
@@ -64,6 +64,10 @@ bash scripts/Install-Mac-SDK.sh
 ```
 
 패키징하기 전에 [녹화 인코더 빌드 도구(영어)](docs/RECORDING.md#building-the-encoder)를 설치하세요. `bash scripts/Publish-Mac.sh`로 독립 실행 앱을 만들 수 있습니다. 자세한 내용은 [macOS 가이드(영어)](docs/MACOS.md)를 참고하세요.
+
+### Linux
+
+X11 또는 XWayland를 지원하는 x64 데스크톱에서 Linux용 tar.gz 파일을 풀고 `./FruitsAtelier/FruitsAtelier.Linux`를 실행하세요. 다운로드, 패키지 설치 및 소스 빌드 방법은 [Linux 가이드(영어)](docs/LINUX.md)를 참고하세요.
 
 ## 사용 안내와 커뮤니티
 

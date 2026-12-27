@@ -4,7 +4,7 @@
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-An independent osu!catch beatmap editor for Windows and macOS. Find a track, shape a pattern, and play it back—all in one workspace.
+An independent osu!catch beatmap editor for Windows, macOS and Linux. Find a track, shape a pattern, and play it back—all in one workspace.
 
 [Website](https://fruitsatelier.himiko.moe/) · [Download](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
@@ -64,6 +64,10 @@ bash scripts/Install-Mac-SDK.sh
 ```
 
 Install the [recording encoder build tools](docs/RECORDING.md#building-the-encoder) before packaging. Run `bash scripts/Publish-Mac.sh` to create a standalone app. See the [macOS guide](docs/MACOS.md) for details.
+
+### Linux
+
+On an x64 desktop with X11 or XWayland, extract the Linux tarball and run `./FruitsAtelier/FruitsAtelier.Linux`. See the [Linux guide](docs/LINUX.md) for download, dependencies and source builds.
 
 ## Learn the editor
 

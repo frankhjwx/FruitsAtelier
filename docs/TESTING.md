@@ -1,5 +1,8 @@
 # Building and Testing
 
+[Linux builds and regression tests](LINUX.md#build-and-test) cover the Avalonia host,
+SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
+
 ## Empty difficulty identity
 
 `Formats.Tests --reference-discovery-check` covers empty difficulties at known

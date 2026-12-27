@@ -1,5 +1,5 @@
 using FruitsAtelier.Core;
-using FruitsAtelier.Mac;
+using FruitsAtelier.Desktop;
 
 static class MusicPcmAlignmentTests
 {
@@ -7,12 +7,12 @@ static class MusicPcmAlignmentTests
     // derived transport clock. Both native mixers mute after the observations.
     internal static async Task Run()
     {
-        string folder = Path.Combine(MacPaths.Artifacts, "tests", "mac-pcm-alignment");
+        string folder = Path.Combine(DesktopPaths.Artifacts, "tests", "pcm-alignment");
         Directory.CreateDirectory(folder);
         string musicPath = Path.Combine(folder, "music.wav"), hitPath = Path.Combine(folder, "hit.wav");
         Wave(musicPath, 0, 3); Wave(hitPath, 0, .1);
-        using var music = new MacAudio(muted: true);
-        using var hits = new MacHitsoundPlayer(muted: true);
+        using var music = new DesktopAudio(muted: true);
+        using var hits = new DesktopHitsoundPlayer(muted: true);
         await music.LoadAsync(musicPath);
         if (!music.State.CanPlay) throw new Exception(music.State.Error);
         music.MonitorPcm();

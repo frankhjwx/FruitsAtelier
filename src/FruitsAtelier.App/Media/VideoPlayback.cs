@@ -326,13 +326,16 @@ internal static class FFmpegRuntime
             ffmpeg.GetOrLoadLibrary = name =>
             {
                 int version = ffmpeg.LibraryVersionMap[name];
-                string file = OperatingSystem.IsWindows() ? $"{name}-{version}.dll" : $"lib{name}.{version}.dylib";
-                string rid = OperatingSystem.IsWindows() ? "win-x64" : "osx";
+                string file = OperatingSystem.IsWindows() ? $"{name}-{version}.dll" :
+                    OperatingSystem.IsLinux() ? $"lib{name}.so.{version}" : $"lib{name}.{version}.dylib";
+                string rid = OperatingSystem.IsWindows() ? "win-x64" : OperatingSystem.IsLinux() ? "linux-x64" : "osx";
                 string nested = System.IO.Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", file);
                 string flat = System.IO.Path.Combine(AppContext.BaseDirectory, file);
                 return NativeLibrary.Load(File.Exists(flat) ? flat : nested);
             };
             ffmpeg.av_log_set_level(ffmpeg.AV_LOG_ERROR);
+            // The packaged ELF libraries have no runpath. Resolve libavformat's dependencies by SONAME first.
+            if (OperatingSystem.IsLinux()) _ = ffmpeg.avcodec_version();
             initialized = true;
         }
     }

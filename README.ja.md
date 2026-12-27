@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | **日本語** | [한국어](README.ko.md)
 
-Windows と macOS 向けの独立した osu!catch ビートマップエディターです。曲を選び、パターンを作り、試しにプレイするまでを、ひとつのワークスペースで行えます。
+Windows、macOS、Linux 向けの独立した osu!catch ビートマップエディターです。曲を選び、パターンを作り、試しにプレイするまでを、ひとつのワークスペースで行えます。
 
 [公式サイト](https://fruitsatelier.himiko.moe/) · [ダウンロード](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
@@ -64,6 +64,10 @@ bash scripts/Install-Mac-SDK.sh
 ```
 
 パッケージ化の前に[録画エンコーダーのビルドツール（英語）](docs/RECORDING.md#building-the-encoder)をインストールしてください。`bash scripts/Publish-Mac.sh` で単体のアプリを作成できます。詳しくは [macOS ガイド（英語）](docs/MACOS.md)を参照してください。
+
+### Linux
+
+X11 または XWayland に対応した x64 デスクトップで Linux 版の tar.gz を展開し、`./FruitsAtelier/FruitsAtelier.Linux` を実行します。ダウンロード、依存パッケージ、ソースからのビルドについては [Linux ガイド（英語）](docs/LINUX.md)を参照してください。
 
 ## 使い方とコミュニティ
 

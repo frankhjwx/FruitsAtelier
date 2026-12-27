@@ -10,7 +10,7 @@ internal static class WindowPreferenceTests
         string path = Path.Combine(root, "settings.json");
         File.WriteAllText(path, "{}");
         var defaults = LibrarySettings.Load(path);
-        Check(defaults.ShowSliderPaths && defaults.ShowSelectionRect && defaults.WindowsWindow is null && defaults.MacWindow is null,
+        Check(defaults.ShowSliderPaths && defaults.ShowSelectionRect && defaults.WindowsWindow is null && defaults.MacWindow is null && defaults.LinuxWindow is null,
             "Older settings must retain the existing startup defaults.");
         string language = L.Language;
         try
@@ -38,9 +38,11 @@ internal static class WindowPreferenceTests
             Check(before.ContentEquals(ui.View.Document) && dirty == ui.View.IsDirty, "Canvas preferences changed beatmap content.");
             saved.WindowsWindow = new() { Width = 1234, Height = 789, Maximized = true };
             saved.MacWindow = new() { Width = 1100, Height = 700 };
+            saved.LinuxWindow = new() { Width = 1200, Height = 800 };
             saved.Save(path);
             var restored = LibrarySettings.Load(path);
             Check(restored.WindowsWindow is { Width: 1234, Height: 789, Maximized: true }
+                && restored.LinuxWindow is { Width: 1200, Height: 800, Maximized: false }
                 && restored.MacWindow is { Width: 1100, Height: 700, Maximized: false }, "Window settings did not round-trip.");
             Check(!new EditorWindowPreferences { Width = double.NaN, Height = 900 }.HasValidSize()
                 && !new EditorWindowPreferences { Width = 1200, Height = -1 }.HasValidSize(), "Invalid window dimensions were accepted.");

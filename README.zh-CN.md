@@ -4,7 +4,7 @@
 
 [English](README.md) | **简体中文** | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-适用于 Windows 和 macOS 的独立 osu!catch 谱面编辑器。从选曲、编排到试玩，在同一个工作区里完成你的下一张 Catch 谱面。
+适用于 Windows、macOS 和 Linux 的独立 osu!catch 谱面编辑器。从选曲、编排到试玩，在同一个工作区里完成你的下一张 Catch 谱面。
 
 [官网](https://fruitsatelier.himiko.moe/) · [下载](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
@@ -64,6 +64,10 @@ bash scripts/Install-Mac-SDK.sh
 ```
 
 打包前请安装[录制编码器构建工具（英文）](docs/RECORDING.md#building-the-encoder)。运行 `bash scripts/Publish-Mac.sh` 生成独立应用，详见 [macOS 指南（英文）](docs/MACOS.md)。
+
+### Linux
+
+在支持 X11 或 XWayland 的 x64 桌面上，解压 Linux 版 tar.gz，运行 `./FruitsAtelier/FruitsAtelier.Linux`。下载、依赖安装和源码构建步骤见 [Linux 指南（英文）](docs/LINUX.md)。
 
 ## 使用指南与交流
 
