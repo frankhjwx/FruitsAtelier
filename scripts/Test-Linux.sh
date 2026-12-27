@@ -3,10 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-dummy}"
 
+failed=0
 run() {
     local project=$1
     shift
-    dotnet run --project "$project" -c Release --no-build -- "$@"
+    if ! dotnet run --project "$project" -c Release --no-build -- "$@"; then
+        echo "FAIL $project $*" >&2
+        failed=1
+    fi
 }
 if [[ $# == 0 ]]; then
     projects=(tests/FruitsAtelier.{Core,Gameplay,Formats}.Tests macOS/tests/{App,Skinning,SkinArchive} tests/FruitsAtelier.Mac.Tests)
@@ -24,7 +28,7 @@ if [[ $# == 0 ]]; then
     run macOS/tests/App --mapset-verifier-engine-check
     run tests/FruitsAtelier.Mac.Tests --offline-audio-check
     run tests/FruitsAtelier.Mac.Tests
-    exit
+    exit "$failed"
 fi
 
 if [[ $# != 2 || $1 != --package ]]; then

@@ -23,6 +23,10 @@ static void state(void) {
         (webkit_web_view_is_loading(view) ? 4 : 0) | (failed ? 8 : 0);
     g_print("state\t%d\t%s\n", flags, website(page) ? page : "");
 }
+static void notify(GObject *object, GParamSpec *property, gpointer data) {
+    (void)object; (void)property; (void)data;
+    state();
+}
 static void changed(WebKitWebView *web, WebKitLoadEvent event, gpointer data) {
     (void)web; (void)data;
     if (event == WEBKIT_LOAD_STARTED) failed = FALSE;
@@ -110,8 +114,8 @@ int main(int argc, char **argv) {
     g_object_unref(context);
     g_object_unref(manager);
     g_signal_connect(view, "load-changed", G_CALLBACK(changed), NULL);
-    g_signal_connect_swapped(view, "notify::uri", G_CALLBACK(state), NULL);
-    g_signal_connect_swapped(view, "notify::is-loading", G_CALLBACK(state), NULL);
+    g_signal_connect(view, "notify::uri", G_CALLBACK(notify), NULL);
+    g_signal_connect(view, "notify::is-loading", G_CALLBACK(notify), NULL);
     g_signal_connect(view, "load-failed", G_CALLBACK(failure), NULL);
     g_signal_connect(view, "web-process-terminated", G_CALLBACK(terminated), NULL);
     g_signal_connect(view, "decide-policy", G_CALLBACK(policy), NULL);

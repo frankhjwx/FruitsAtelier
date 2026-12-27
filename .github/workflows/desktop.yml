@@ -114,10 +114,14 @@ jobs:
       - name: Prepare pinned Mapset Verifier engine
         run: python3 scripts/Build-MapsetVerifier.py --runtime linux-x64
       - name: Run Linux editor and audio regressions
+        id: regression
         run: bash scripts/Test-Linux.sh
       - name: Build standalone Linux x64 package
+        id: package
+        if: "!cancelled() && steps.regression.outcome != 'skipped'"
         run: bash scripts/Publish-Linux.sh
       - name: Test extracted editor, browser, recording and verifier
+        if: "!cancelled() && steps.package.outcome == 'success'"
         run: dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash scripts/Test-Linux.sh --package artifacts/linux/*-linux-x64.tar.gz
       - uses: actions/upload-artifact@v4
         if: always()
