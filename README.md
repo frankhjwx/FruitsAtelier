@@ -69,7 +69,7 @@ Install the [recording encoder build tools](docs/RECORDING.md#building-the-encod
 
 ### Linux
 
-On an x64 desktop with X11 or XWayland, extract the Linux tarball and run `./FruitsAtelier/FruitsAtelier.Linux`. See the [Linux guide](docs/LINUX.md) for download, dependencies and source builds.
+Download the Linux x64 tarball and checksum from [Releases](https://github.com/frankhjwx/FruitsAtelier/releases/latest). On an X11 or XWayland desktop, verify and extract the tarball and run `./FruitsAtelier/FruitsAtelier.Linux`. See the [Linux guide](docs/LINUX.md) for download, dependencies and source builds.
 
 ## Learn the editor
 

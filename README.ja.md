@@ -69,7 +69,7 @@ bash scripts/Install-Mac-SDK.sh
 
 ### Linux
 
-X11 または XWayland に対応した x64 デスクトップで Linux 版の tar.gz を展開し、`./FruitsAtelier/FruitsAtelier.Linux` を実行します。ダウンロード、依存パッケージ、ソースからのビルドについては [Linux ガイド（英語）](docs/LINUX.md)を参照してください。
+[Releases](https://github.com/frankhjwx/FruitsAtelier/releases/latest) から Linux x64 版の tar.gz とチェックサムをダウンロードします。X11 または XWayland のデスクトップで検証して展開し、`./FruitsAtelier/FruitsAtelier.Linux` を実行します。ダウンロード、依存パッケージ、ソースからのビルドについては [Linux ガイド（英語）](docs/LINUX.md)を参照してください。
 
 ## 使い方とコミュニティ
 

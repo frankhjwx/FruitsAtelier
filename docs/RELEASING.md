@@ -1,4 +1,4 @@
-# Windows packaging and releases
+# Desktop packaging and releases
 
 The Windows distribution is a self-contained **win-x64 ZIP**, including the .NET
 runtime, native dependencies, editor assets, default audio, and third-party notices.
@@ -8,10 +8,10 @@ the SDK, a separate .NET runtime, or administrator access. The executable requir
 Windows 10/11 x64 with DirectX 11 support; MP3 playback uses Windows Media Foundation.
 Windows N users need Microsoft's Media Feature Pack.
 
-The application is currently unsigned. This workflow does not produce an installer,
-Windows ARM64 build, macOS app or Linux archive. See the [macOS guide](MACOS.md)
-for local builds and the [Linux guide](LINUX.md) for the separate x64 artifact
-from Desktop regression.
+The Windows application is unsigned. Each release also includes a self-contained
+**Linux x64 tarball** and its SHA-256 checksum. See the [Linux guide](LINUX.md)
+for system dependencies and startup. Both platforms share the Mapset Verifier
+and FFmpeg source attachments. See the [macOS guide](MACOS.md) for local builds.
 
 ## Discord test packages
 
@@ -28,7 +28,7 @@ licenses and source download directions.
 The `recording-encoder-source-TASK` artifact contains the corresponding source
 and checksum for the included FFmpeg executable.
 
-## Local package
+## Local Windows package
 
 From the repository root, using PowerShell 7 and the SDK pinned in `global.json`:
 
@@ -156,7 +156,7 @@ the published artifacts.
    and add user-facing notes at `docs/releases/vMAJOR.MINOR.PATCH.md` (use the full
    tag for prereleases). Keep both release lock files committed. Run the relevant
    checks in [Building and Testing](TESTING.md), and wait for the **Desktop
-   regression** on `dev` to pass on Windows. Fix failures on `dev` and
+   regression** on `dev` to pass on Windows and Linux. Fix failures on `dev` and
    wait for the new commit's checks; an earlier passing run does not validate a
    later commit.
 2. Open a `dev` → `main` pull request. If `dev` is behind `main`, merge
@@ -215,19 +215,19 @@ the published artifacts.
    The workflow checks tag syntax and identity; it does not enforce `main`
    ancestry or PR approval. These checks are the release maintainer's responsibility.
 
-5. Wait for the tag-triggered **Windows release** workflow. It validates the tag,
-   reuses matching desktop regression evidence when available (otherwise running
-   Windows regression), packages that exact commit as a self-contained ZIP, runs the
-   extracted executable, checks its bundled runtime, and publishes a GitHub
-   Release. Suffixed tags become prereleases. The workflow uses the repository
+5. Wait for **Desktop release** (`windows-release.yml`). The Windows job validates
+   the tag, reuses matching regression evidence when available and checks the
+   extracted ZIP and bundled runtime. The Linux job runs regressions and tests
+   the extracted tarball. Publication requires both jobs to pass and both builds
+   to identify the tagged commit. Suffixed tags become prereleases. The workflow uses the repository
    `GITHUB_TOKEN`; no personal token is needed. Actions must be enabled and
    repository policy must allow the release job's `contents: write` permission.
 6. Verify the published Release is not a draft and contains the versioned ZIP and
    SHA256, fixed-name ZIP and SHA256, full `.nupkg`, and
    `releases.win-x64.json`, plus the Mapset Verifier and FFmpeg corresponding-source
-   ZIPs and their checksums.
-   Compare the ZIP checksum and confirm a public download
-   succeeds. Confirm the packaged `build-info.json` records `$releaseCommit` and
+   ZIPs and their checksums. Check for `FruitsAtelier-VERSION-linux-x64.tar.gz`
+   and its `.sha256` file. Download both platforms' archives anonymously and
+   compare their SHA-256 checksums. Confirm the packaged `build-info.json` records `$releaseCommit` and
    the intended version. Verify anonymous access to
    `https://api.github.com/repos/frankhjwx/FruitsAtelier/releases?per_page=10&page=1`:
    the published release's embedded `assets` list must include
@@ -283,17 +283,18 @@ checksums, publication and anonymous updater discovery remain part of each relea
 NuGet package caches reduce restore downloads; compiled outputs and release packages
 are not reused. Already-compressed release assets are uploaded without recompression.
 
-The Linux job runs independently on Ubuntu, tests the extracted application and
-uploads the `FruitsAtelier-linux-x64` artifact. Check its expiry on the workflow
-run before sharing a download link.
+Desktop regression and Desktop release call `linux-package.yml` on Ubuntu.
+The `FruitsAtelier-linux-x64` Actions artifact expires. Share the Linux tarball
+from GitHub Releases for a published version.
 
-Use **Run workflow** on Desktop regression to force a full check. The manual Windows
-release entry always builds and tests an existing tag and stores downloadable Actions
-artifacts without publishing a GitHub Release by default. To recover publication
-with an updated workflow, run it from `main` for the unchanged tag with `publish`
-enabled. This builds and verifies the tagged source before publishing its assets;
-existing public releases are never overwritten. Manual runs do not reuse validation.
-Checksum verification accepts both Windows CRLF and Unix LF checksum files.
+Use **Run workflow** on Desktop regression to force a full check. The manual
+Desktop release entry builds and tests both platforms for an existing tag.
+By default it only stores Actions artifacts. To recover publication with an
+updated workflow, run it from `main` for the unchanged tag with `publish` enabled.
+For an already public Windows release with all original assets, this can add
+the Linux archive and checksum only if both are absent. It preserves the release
+notes and existing files. Manual runs do not reuse validation. Checksum verification
+accepts both Windows CRLF and Unix LF checksum files.
 
 A failed test or package check prevents release publication. Re-running a failed
 tag workflow can complete an unfinished draft; published releases are never
@@ -327,7 +328,8 @@ Use the following order, matching the established announcements:
 4. `**Fixes & improvements**` with the most useful fixes. Omit an empty section.
 5. `**Download / Update**` with the release's fixed-name **Windows x64 ZIP**
    link, extraction and launch instructions, and a reminder to keep `Update.exe`
-   and `current/` together. Include **Settings → Application updates**, then
+   and `current/` together. Link the **Linux x64 tarball** and the [Linux setup guide](LINUX.md).
+   Include **Settings → Application updates** for Windows, then
    download, save, and restart only after verifying discovery by an older stable
    installation.
 6. `Feedback and bug reports are welcome!`
