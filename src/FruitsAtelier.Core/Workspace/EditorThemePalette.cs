@@ -1,6 +1,6 @@
 namespace FruitsAtelier.Core;
 
-public enum EditorThemeId { Graphite, Studio, Pearl, Midnight, Forest, Rose, Slate }
+public enum EditorThemeId { Graphite, Studio, Pearl, Midnight, Forest, Rose, Slate, Custom }
 
 public sealed record EditorThemePalette(uint Background, uint Panel, uint Surface, uint Foreground,
     uint Muted, uint Grid, uint Accent, uint Gold, uint Purple, uint Error)
@@ -22,5 +22,6 @@ public sealed record EditorThemePalette(uint Background, uint Panel, uint Surfac
         new(0x1B1F23, 0x272C31, 0x343B42, 0xE7EDF1, 0xA9B5BF, 0x49545E, 0x9DBFD2, 0xD9C391, 0xB8B1CF, 0xEC969E)
     ];
 
-    public static EditorThemePalette For(EditorThemeId id) => Palettes[(uint)id < Palettes.Length ? (int)id : 0];
+    public static EditorThemePalette For(EditorThemeId id, EditorThemePalette? custom = null) =>
+        id == EditorThemeId.Custom && custom is not null ? custom : Palettes[(uint)id < Palettes.Length ? (int)id : 0];
 }

@@ -44,14 +44,14 @@ an unfinished object and while the Banana placement tool is active. A selected b
 shower edits the spinner end sample; its Whistle, Finish and Clap controls are also editable.
 
 The menus close on selection, an outside click or Escape. The shared editor implements
-the same controls on Windows and macOS. The underlying fields follow the
+the same controls on Windows, macOS and Linux. The underlying fields follow the
 [osu! sample format](https://osu.ppy.sh/wiki/en/Client/File_formats/osu_(file_format)#custom-hit-samples).
 
 **Settings → Audio → Use skin's sound samples** is enabled by default. Disabling it
 skips both the selected and configured default skin's audio and uses packaged samples
 for skin fallback. Beatmap-provided samples and skin visuals remain unchanged. The
 preference is saved immediately; changing it clears scheduled hitsounds and preloads
-the project's samples again for preview, testplay and sample audition on both platforms.
+the project's samples again for preview, testplay and sample audition on all platforms.
 
 `HitsoundResolver` reads the object's preserved `.osu` line, including FSliders converted
 from imported sliders. Timing points provide the sample bank, custom index, and volume;
@@ -77,13 +77,15 @@ so playback does not repeatedly attempt decoding. Synthesized samples remain ava
 when no file is assigned. Imported `.osk` files include supported WAV, OGG and MP3 hitnormal, hitwhistle, hitfinish, hitclap and slidertick samples for all three banks. Skin switches invalidate resolved events and preload the new sample bank across difficulties. Older imported caches are re-extracted from their stored archives when selected. Within a skin, WAV takes precedence over OGG and MP3; a selected skin always takes precedence over the fallback skin regardless of file format.
 
 Opening a project preloads the samples referenced by every difficulty, including notes far
-beyond the current playhead. The editor supplies isolated document snapshots. macOS builds
-the PCM bank on a background loader and waits for it before starting playback; Windows
-preloads during project opening. Identical file paths share decoded memory. A project bank
+beyond the current playhead. The editor supplies isolated document snapshots to a
+background loader. Windows can display the project while the bank loads and decode
+a missing sample on demand. Each reload replaces the bank so an earlier loader cannot
+publish into it. macOS and Linux wait for preparation before starting playback.
+Identical file paths share decoded memory. A project bank
 has a 256 MiB limit and source/decoded samples have a 16 MiB limit. Samples beyond the bank
 limit are skipped and logged rather than evicting earlier samples and decoding them again
 during playback. Replacing a project releases its previous bank. Newly edited events are
-prepared ahead of playback; Mac playback misses never synchronously load a file.
+prepared ahead of playback. On macOS and Linux, playback misses never synchronously load a file.
 
 Windows retains a bounded 2,048-event window of timestamped samples and mixes them at
 the corresponding music frames before the final PCM conversion and output gain. Mono
@@ -110,7 +112,7 @@ if the queue is full. Pause/seek cancellation invalidates queued and active voic
 changing their generation. The engine is stopped before its sample memory is released.
 
 The Mac host queues the next
-100 ms of events with original beatmap timestamps. `MacAudio` maps its music device clock
+100 ms of events with original beatmap timestamps. `DesktopAudio` maps its music device clock
 to the monotonic host clock used by the source node's render timestamps. Music starts/resumes
 with a 150 ms scheduling lead. This lead delays startup, not hitsounds relative to music.
 Before starting or resuming, the music player stops its previous output session, restores

@@ -2,17 +2,17 @@
 
 ## Platforms and dependencies
 
-The application uses C# 12 / .NET 10. Windows and macOS share the editor, data model, and file formats, while providing separate windowing, drawing, and audio implementations.
+The .NET 10 editor, data model and file formats are shared across Windows, macOS and Linux. The two Avalonia applications compile the same C# desktop sources with platform-specific native bridges.
 
-| Layer | Windows | macOS |
-| --- | --- | --- |
-| Entry point | `FruitsAtelier.App`, `net10.0-windows` | `FruitsAtelier.Mac`, `net10.0` |
-| Window and input | Win32, DPI messages, native file dialogs | Avalonia desktop window and file picker |
-| Drawing | DX11 / DXGI, Direct2D / DirectWrite, Vortice 3.6.2 | Avalonia 11.3.7, `MacCanvas` implements `ICanvas` |
-| Embedded website | WebView2 on a dedicated STA loop, child HWND | WKWebView hosted by Avalonia NativeControlHost |
-| PNG | Windows Imaging Component | Avalonia bitmaps |
-| [Recording](RECORDING.md) | Offscreen Direct2D frames | Offscreen Avalonia frames |
-| Audio | NAudio shared-mode WASAPI; Media Foundation / NVorbis / WAV reader | AVAudioEngine music with SoundTouch-prepared PCM; separate PCM hitsound mixer; NVorbis for OGG |
+| Layer | Windows | macOS | Linux x64 |
+| --- | --- | --- | --- |
+| Entry point | `FruitsAtelier.App`, `net10.0-windows` | `FruitsAtelier.Mac`, `net10.0` | `FruitsAtelier.Linux`, `net10.0` |
+| Window and input | Win32, DPI messages, native file dialogs | Avalonia desktop window and file picker | Avalonia on X11 or XWayland |
+| Drawing | DX11 / DXGI, Direct2D / DirectWrite, Vortice 3.6.2 | Avalonia 11.3.7, `DesktopCanvas` | Avalonia 11.3.7, `DesktopCanvas` |
+| Embedded website | WebView2 on a dedicated STA loop, child HWND | WKWebView in NativeControlHost | WebKitGTK 4.1 in an X11 child |
+| PNG | Windows Imaging Component | Avalonia bitmaps | Avalonia bitmaps |
+| [Recording](RECORDING.md) | Offscreen Direct2D frames | Offscreen Avalonia frames | Offscreen Avalonia frames |
+| Audio | NAudio shared-mode WASAPI, Media Foundation, NVorbis and WAV reader | AVAudioEngine and NVorbis | SDL2, libsndfile, libsamplerate and NVorbis |
 
 See [Building and Testing](TESTING.md) for SDK selection and build commands, and [Third-party notices](../THIRD_PARTY_NOTICES.md) for package versions and licenses.
 
@@ -31,7 +31,10 @@ Browser shutdown disposes views and waits briefly for the browser process to fin
 writing profile data. macOS uses the persistent `WKWebsiteDataStore.defaultDataStore`
 owned by the FA application identity, separate from Safari. The AppKit/WebKit bridge
 is compiled alongside the native audio bridge in `libFruitsAtelierAudio.dylib`.
-Both hosts keep the embedded view alive while its tab is hidden. Public discussion
+Linux hosts WebKitGTK in a separate process. Its X11 window follows the bounds of
+the Avalonia child. Browser commands and navigation events use private process
+pipes. The profile lives in the editor's local application data directory.
+All three hosts keep the embedded view alive while its tab is hidden. Public discussion
 annotations continue using the anonymous snapshot service, independently of login.
 
 ## Source layout
@@ -51,11 +54,13 @@ their source image version changes.
 | `src/FruitsAtelier.App/Editor` | Shared layout, input, selection, clipboard, and conversion cache |
 | `App/Rendering`, `App/Platform`, `App/Audio` | Windows host and resource management |
 | `App/Skinning` | Shared skin mapping, sizing, and cropping |
-| `src/FruitsAtelier.Mac` | Mac window, canvas, audio, and native audio bridge |
+| `src/FruitsAtelier.Desktop` | Shared Avalonia window, canvas, input, transport, PCM mixer and resource lists |
+| `src/FruitsAtelier.Mac` | AppKit, WebKit, AVFoundation and Mac desktop services |
+| `src/FruitsAtelier.Linux` | X11 browser host, GIO desktop services, SDL2 audio and decoding |
 | `tests` | Console test projects |
 | `macOS/tests` | Cross-platform project entry points for shared App / Skinning / SkinArchive tests |
 
-`Core/` and `App/` abbreviate their respective source project directories. The Mac project links `EditorView`, `ICanvas`, skinning, and beatmap archive source files, and references the Core project. Core does not reference window or graphics-device types.
+`Core/` and `App/` abbreviate their respective source project directories. Each Avalonia project links `EditorView`, `ICanvas`, skinning, and beatmap archive source files, and references the Core project. Core does not reference window or graphics-device types.
 
 ## Video and storyboard playback
 
@@ -261,7 +266,7 @@ star order. That set’s ranking is retained across page changes and invalidated
 reference discovery or a new browser snapshot. Selection changes and retirement
 stop obsolete ranking work before its next difficulty; stale results are not published.
 
-Opening a library project runs on a background worker on both platforms. The library
+Opening a library project runs on a background worker on all platforms. The library
 shows a loading overlay and blocks further content operations until the result is
 published on the UI thread. Waiting for workspace maintenance's project lock does
 not block window painting or message handling. Failed opens retain the current
@@ -287,12 +292,12 @@ startup windows instead fit their own 820 × 740 or 880 × 620 logical layouts.
 Monitor DPI applies only to native window decorations and dialogs.
 `WM_GETDPISCALEDSIZE` preserves the pending client pixel size across monitor DPI
 changes by adjusting only the non-client frame. Initial window sizes and minimum
-bounds are proportional to monitor resolution and bounded by its work area. macOS retains
-Avalonia's native scaling.
+bounds are proportional to monitor resolution and bounded by its work area. macOS and Linux
+retain Avalonia's native scaling.
 
 The saved `LibrarySettings.UiScalePercent` multiplies the normal editor scale by
-its value / 150 on both hosts. It defaults to 150 and supports 50–200 in steps of
-25. Windows applies it to the client-derived drawing DPI; macOS transforms its
+its value / 150 on all platforms. It defaults to 150 and supports 50–200 in steps of
+25. Windows applies it to the client-derived drawing DPI. Avalonia transforms its
 drawing context and divides pointer coordinates and layout dimensions by the same
 factor. Startup dialogs retain their fitted scale. Settings applies this preference
 without changing document content or undo history.
@@ -301,7 +306,7 @@ The conversion cache compares document snapshots and Tiny compensation settings.
 
 The canvas and object timeline share an immutable timing lookup built alongside the conversion snapshot. It sorts timing groups once and uses binary search for local BPM, meter and SV. Playback reuses it; content changes, undo and document replacement rebuild it. Grid drawing must not rebuild timing groups for each visible tick.
 
-Drawing goes through `ICanvas`; the editor owns no device resources. During Windows playback, `WM_PAINT` requests the next frame and `Present(1)` presents it. Mac requests redraws with an approximately 16 ms timer. Each platform audio backend supplies playback position.
+Drawing goes through `ICanvas`; the editor owns no device resources. During Windows playback, `WM_PAINT` requests the next frame and `Present(1)` presents it. The Avalonia hosts request redraws with an approximately 16 ms timer. Each platform audio backend supplies playback position.
 
 Windows suppresses nested paint/timer work while a frame is active or a native
 modal dialog owns input. File, folder, skin and fatal-error dialogs share this
@@ -341,9 +346,9 @@ judgement. It resamples prepared voices at the output rate and aims to queue one
 period plus 2 ms. The audio worker owns its COM objects and stays independent of
 the UI and the music decoder.
 
-Mac processes key
-transitions on its UI thread and requests testplay redraws through Avalonia's
-display animation callback. Drawing frequency does not define input sampling.
+The macOS and Linux hosts process key transitions on the UI thread and
+request testplay redraws through Avalonia's display animation callback.
+Drawing frequency does not define input sampling.
 
 Windows dispatches editor and testplay shortcuts before IME message translation
 when no text field or key-binding capture is active. IME process-key messages
@@ -369,15 +374,20 @@ Skin archives are limited to 256 MiB, selected files to 16 MiB each and 64 MiB t
 ## Audio and lifecycle
 
 Window shutdown stops testplay and releases music, setup preview and hitsound
-outputs before waiting for browser shutdown or filesystem cleanup on both platforms.
+outputs before waiting for browser shutdown or filesystem cleanup on all platforms.
 
 Windows `AudioTransport` serializes load, play, pause, and seek operations on a worker; the UI reads immutable state snapshots. MP3 loading builds a bounded PCM cache, decoding eligible tracks in parallel with verified overlaps. Pause holds the published position captured when requested and rebuilds output at that source frame; later seeks take precedence. Seek and EOF replay also rebuild output. SoundTouch.Net 2.3.2 preserves pitch for ordinary tempo changes and changes playback rate for Varispeed or DT/HT; timestamped hitsounds are mixed afterward at their original sample speed. Device elapsed time is multiplied by tempo to recover map time. Changing speed rebuilds output at its consumed position. See the [Windows audio reference](../src/FruitsAtelier.App/Audio/REFERENCE.md).
+
+Linux mixes prepared stereo music and timestamped mono hitsounds in one SDL2
+device callback. A 44.1 kHz frame clock advances with submitted buffers. File reads,
+resampling and SoundTouch processing happen outside the callback. See the
+[Linux guide](LINUX.md) for runtime dependencies and tests.
 
 Mac schedules prepared PCM through an AVAudioPlayerNode in `Native/Audio.m`. SoundTouch.Net handles tempo changes with the Windows transport settings, bypassing processing at 100%. A bounded half-second queue is replenished off the render thread; music and scheduled hitsounds share a host-clock origin. Seek, pause/resume and speed changes retire buffered PCM and restart at the retained source position. NVorbis decodes OGG into capacity-limited PCM WAV. Hitsounds preload project PCM on a worker and submit timestamps to a persistent native mixer; see [Hitsounds](HITSOUNDS.md) and [Running on macOS](MACOS.md).
 
 Preview hitsound scheduling, sample resolution, and platform playback are documented in [Hitsounds](HITSOUNDS.md).
 
-On Windows resize, release the Direct2D target attached to the back buffer before resizing DXGI buffers, then recreate it. Skip presentation at zero size. Lost mouse capture or focus cancels active interactions. Mac maps its corresponding events to the same editor cancellation methods.
+On Windows resize, release the Direct2D target attached to the back buffer before resizing DXGI buffers, then recreate it. Skip presentation at zero size. Lost mouse capture or focus cancels active interactions. Avalonia maps its corresponding events to the same editor cancellation methods.
 
 ## Interactive editing performance
 
@@ -417,7 +427,7 @@ waits for an active content drag to finish. See [Catch difficulty](CATCH_DIFFICU
 ### Testplay background and menu resources
 
 The active beatmap background occupies one resident texture slot independent of
-scene-sprite LRU eviction on Windows and macOS. Replacing its path or file version
+scene-sprite LRU eviction on all three platforms. Replacing its path or file version
 replaces the slot; renderer disposal releases it. Decoded size is bounded to 64 MiB.
 This prevents large backgrounds from evicting skin sprites on every frame.
 Pause and button samples are prepared before play. Windows mixes the pause loop

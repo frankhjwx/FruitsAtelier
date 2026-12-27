@@ -5,7 +5,7 @@ namespace FruitsAtelier.Core;
 public sealed class OsuLinkPreferences
 {
     public string TargetId { get; set; } = "";
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FruitsAtelier", "osu-links.json");
+    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "FruitsAtelier", "osu-links.json");
 
     public static OsuLinkPreferences Load(string? path = null)
     {

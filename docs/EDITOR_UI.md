@@ -110,10 +110,26 @@ and **Enter** retries. Keep the original media alongside a recovered project.
 
 ## Editor themes
 
-**Settings → Appearance → Editor theme** offers seven dark themes: Graphite, Studio, Black Pearl,
-Midnight, Forest, Rose and Slate. Selecting a theme previews the editor colours
-immediately; **Apply** saves it for subsequent launches. Closing Settings without
-applying restores the saved theme. Graphite is the default for existing settings.
+**Settings → Appearance → Editor theme** offers seven dark presets and one
+**Custom** theme. Selecting Graphite (the default), Studio, Black Pearl, Midnight,
+Forest, Rose or Slate previews the preset immediately.
+
+Choose **Custom** to open a preview above Appearance. The first edit starts
+from the selected regular theme. Switch between **Library**, **Mapping Canvas**
+and **Testplay** to see each full screen with the same draft colours. The canvas
+and testplay show the current skin on a static map with one circle on the left
+and a later slider on the right. Switching views leaves playback and the open
+map untouched.
+
+Select a colour on the left, then drag in the colour picker or enter a six-digit
+HEX value. Only the preview changes while you work.
+**Reset colours** copies the Graphite palette into the preview.
+**Cancel** or Esc discards the preview. **Done** shows the colours across the
+editor. Use **Edit** beside the selected Custom theme to adjust it again.
+
+**Apply** saves the selection and custom colours for subsequent launches.
+Switching to a preset keeps the custom palette available. Closing Settings
+without applying restores the saved selection and colours.
 
 Themes colour the shared editor interface, including the library, panels, menus,
 dialogs and canvas surfaces. The osu! skin selector remains independent: themes
@@ -284,6 +300,51 @@ redraw the editor; completed loads and individual ready avatars trigger updates.
 Requests have a deadline covering headers and body reads, and changing mapsets or
 closing the editor cancels pending work. Editing remains available while loading
 or offline. Maps without online IDs show an empty-state explanation.
+
+## Pattern Searcher
+
+Open **Layout → Pattern Searcher** in Mapping. The dock searches only the active
+difficulty. Each row shows the pattern, start time, duration in milliseconds
+and movement strain. **DS / Speed** also shows the matching DS or speed.
+Scroll the table or drag the scrollbar. Double-click anywhere in a row to
+seek to its start and select the matching objects. Slider events select their
+parent slider. In a narrow dock use Shift + wheel to see more columns.
+Choose **Hardest first** or **Earliest first** from **Sort**, or click the
+Strain or Time column header.
+Edits, undo and redo refresh the results on commit.
+
+- **Difficulty** starts a window at each Fruit or Droplet and includes subsequent
+  notes up to one beat away, accounting for tempo changes. A window needs at
+  least two notes. The score sums the movement strain added by each transition
+  in the window, using the [Catch movement calculation](CATCH_DIFFICULTY.md)
+  on the playable NM sequence. Incoming movement affects the calculation.
+  Strain accumulated before the window is excluded.
+- **DS / Speed** compares consecutive notes. Under **Measure**, choose
+  [Distance Snap (DS)](#distance-spacing-and-object-flags) or **Speed (px/ms)**
+  and enter an inclusive minimum and maximum. Choose **Timing → Any** to filter
+  by DS or speed alone, including adjacent notes more than one beat apart.
+  To restrict the interval, use **Beat snap** with − and + (2 ms rounding tolerance), **Exact (ms)**
+  for one gap, or **Interval range (ms)** for an inclusive minimum and maximum
+  gap between notes. Press Enter or click outside a numeric field to apply it.
+  Switching units or timing modes preserves their values.
+- **Type** uses the full sequence to identify Dash and HDash. **Edge Dash**
+  finds a Dash within the specified margin of becoming a hyperdash (5 px
+  initially). **Hyper Chain** requires at least three consecutive hyperdashes
+  at the same 1/4 or 1/8 spacing. These are search filters for reviewing
+  [osu!catch patterns](https://osu.ppy.sh/wiki/en/Ranking_criteria/osu%21catch).
+- **Similar** uses **Copy selection** to capture consecutive whole objects,
+  including a single slider with multiple notes. Candidates must match the
+  note types, relative timing, horizontal offsets and sampled slider bodies.
+  Set the allowed error in pixels and milliseconds independently. Every search
+  includes horizontal reflections of the entire pattern. The source itself is excluded.
+  Changing the selection or editing the map leaves the reference intact.
+  Switching difficulties clears it.
+
+Results span at most one beat except when **Timing** is **Any** in **DS / Speed**
+or the reference in **Similar** is longer. **Similar** compares the entire reference
+duration within the time tolerance. Tiny droplets and bananas do not define movement steps. Filtering
+leaves the current selection intact. Searching and navigating results preserve
+the map, clipboard and gallery.
 
 ## Pattern Gallery
 
@@ -526,8 +587,8 @@ switching difficulties waits until validation completes.
 ## Remembered window and canvas preferences
 
 Closing the editor saves its normal window size and maximized state for the next
-launch. Restored sizes fit the current monitor's work area. Windows and macOS keep
-separate window sizes; fullscreen retains the preceding windowed size and state.
+launch. Restored sizes fit the current monitor's work area. Each platform saves its own
+window size. Fullscreen retains the preceding windowed size and state.
 Startup setup and acknowledgement windows do not replace these preferences.
 
 The Catch canvas **Slider Path** and **Selection Rect** switches are saved globally
@@ -791,7 +852,7 @@ Keyboard and mouse differences are listed in the
 
 ## Acknowledgements
 
-Normal Windows and macOS launches require confirmation of the current
+Normal launches on Windows, macOS and Linux require confirmation of the current
 acknowledgements before starting the library or opening a supplied beatmap.
 The English-only notice fills its own compact, borderless startup window,
 bounded to 820 × 740 logical pixels and 85% of the monitor work area after UI
@@ -820,7 +881,8 @@ directory under `artifacts/acknowledgements-debug`, allowing an earlier preview
 to remain open. The `--acknowledgements-preview`
 option uses a new isolated confirmation file under `artifacts/tests/acknowledgements-preview`
 each time and preserves the normal confirmation record. On macOS, use
-`./Run-Editor-Mac.command --acknowledgements-preview`.
+`./Run-Editor-Mac.command --acknowledgements-preview`. On Linux, use
+`bash Run-Editor-Linux.sh --acknowledgements-preview`.
 
 ## First-time setup
 
@@ -1333,16 +1395,16 @@ trying the other mode for audio delay or sound/picture mismatch. **Apply** saves
 the preference and switches presentation immediately, including paused editing
 and Library. No diagnostic launcher or restart is needed. Closing without applying discards the draft.
 Testplay uses its [own display and audio setting](#testplay). Diagnostic display launchers
-override this preference for their run. macOS does not expose this Windows setting.
+override this preference for their run. This display setting is specific to Windows.
 
 **General → Fullscreen**, below Display mode on Windows, toggles fullscreen on
-Windows and macOS. Apply saves and activates the choice; closing Settings discards
+Windows, macOS and Linux. Apply saves and activates the choice. Closing Settings discards
 an unapplied choice. **Alt+Enter** switches immediately and saves the preference,
 including in Library, Settings and testplay. Holding the keys switches only once.
 The shortcut updates the fullscreen choice in an open Settings draft while keeping
 other pending changes. Windows uses borderless fullscreen on the current monitor;
-leaving restores the previous window bounds and maximized state. macOS uses native
-fullscreen. New installations start windowed, and subsequent launches restore the
+leaving restores the previous window bounds and maximized state. On macOS and Linux, Avalonia requests
+fullscreen from the window system. New installations start windowed, and subsequent launches restore the
 saved fullscreen preference. Fullscreen does not change beatmap content or history.
 
 Settings Workspace, Audio and embedded Updates show their controls without the
@@ -1362,7 +1424,7 @@ Global defaults save immediately, including when the current difficulty is locke
 Cancel in Song Setup discards map drafts while retaining these global preferences.
 Changing them does not modify existing workspace difficulties or saved projects.
 
-Settings pages share a full-width content column, 24 DIP page headings, 16 DIP section headings, 13 DIP labels, values and actions, and 12 DIP hints. Standard controls are 32 DIP high, with 12 DIP horizontal text padding, 4 DIP corner radii, and matching surface fills and borders. Field labels sit above inputs; related controls align within their rows. General uses 16 DIP gaps between related options and wider spacing around section boundaries. General and Testplay content scroll when the window is too short, with the page title and Apply fixed. Combo count in Testplay uses a compact button; the Background dim row matches its width. Dim Background and Enable Video/Storyboard use checkboxes. Navigation retains its larger click targets. The same logical dimensions apply on both desktop platforms and follow their interface scaling. Field and group labels are bold; control values keep a regular weight in both active and inactive states. Secondary text uses the muted colour. In General, Romanised artist / title and Language use fixed labels on the left with aligned, separate value buttons on the right.
+Settings pages share a full-width content column, 24 DIP page headings, 16 DIP section headings, 13 DIP labels, values and actions, and 12 DIP hints. Standard controls are 32 DIP high, with 12 DIP horizontal text padding, 4 DIP corner radii, and matching surface fills and borders. Field labels sit above inputs; related controls align within their rows. General uses 16 DIP gaps between related options and wider spacing around section boundaries. General and Testplay content scroll when the window is too short, with the page title and Apply fixed. Combo count in Testplay uses a compact button; the Background dim row matches its width. Dim Background and Enable Video/Storyboard use checkboxes. Navigation retains its larger click targets. All three platforms use these logical dimensions at the selected interface scale. Field and group labels are bold; control values keep a regular weight in both active and inactive states. Secondary text uses the muted colour. In General, Romanised artist / title and Language use fixed labels on the left with aligned, separate value buttons on the right.
 
 The top-bar **Settings** button is available in both Library and Editor. Settings uses a left category sidebar and a right panel for Workspace, Appearance, Testplay, and Updates (when supported by the host). Switching categories retains pending path and key changes. **Apply** is enabled only while unapplied changes exist. Ordinary preferences can be applied during library scanning or searching; changes to library paths wait for those tasks to finish. It saves them, stays in the current settings category, and becomes disabled again; the top-right return button or Esc closes settings without applying those drafts. Esc first dismisses active text or key capture. Update preferences save immediately. Opening settings pauses playback and retains the editor document, undo history, selection, and viewport. **General → Romanised artist / title** defaults to On and controls Library cards, Library details, and the editor window title. Off prefers the Unicode metadata; either mode falls back to the other spelling when its preferred field is empty. Apply persists the preference without changing beatmap data, filenames, or search matching.
 

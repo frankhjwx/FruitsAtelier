@@ -1,5 +1,9 @@
 using System.Reflection;
+#if WINDOWS
 using FruitsAtelier.App.Audio;
+#else
+using WaveformDecoder = FruitsAtelier.Desktop.DesktopWaveformDecoder;
+#endif
 using FruitsAtelier.App.Editor;
 using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
@@ -9,7 +13,9 @@ internal static class StoryboardDropTests
     public static void Run()
     {
         FractionalTimes();
+#if WINDOWS
         NativeFileDrop();
+#endif
         string root = Path.GetFullPath("artifacts/tests/storyboard-drop/" + Guid.NewGuid().ToString("N"));
         string songs = Path.Combine(root, "Songs"), mapRoot = Path.Combine(songs, "map");
         Directory.CreateDirectory(mapRoot);
@@ -87,6 +93,7 @@ internal static class StoryboardDropTests
         string export = Path.Combine(root, "export"); Directory.CreateDirectory(export);
         FruitsAtelier.App.Platform.BeatmapResources.Copy(ui.View.Document, export, ui.View.Document);
         Check(File.ReadAllBytes(Path.Combine(export, Path.GetRelativePath(mapRoot, sample.Path))).SequenceEqual(data), "Export copies retained audio into its destination");
+#if WINDOWS
         using (var mixer = new HitsoundPlayer())
         {
             var pcm = new float[4096];
@@ -96,6 +103,16 @@ internal static class StoryboardDropTests
             mixer.PlayImmediate(new(CatchObjectKind.Fruit, "invalid-memory.wav", 1, "storyboard", Data: [1, 2, 3])); mixer.Read(pcm, 0, pcm.Length);
             Check(pcm.All(v => v == 0), "Invalid memory audio is silent");
         }
+#else
+        using (var mixer = new FruitsAtelier.Desktop.DesktopHitsoundPlayer(muted: true))
+        {
+            mixer.PrepareAndPlayAsync(new(CatchObjectKind.Fruit, "missing-memory.wav", 1, "storyboard", Data: data)).GetAwaiter().GetResult();
+            Check(mixer.SampleLoads == 1 && mixer.DecodedBytes > 0, "Memory sample decodes without a source file");
+            mixer.Stop();
+            mixer.PrepareAndPlayAsync(new(CatchObjectKind.Fruit, "invalid-memory.wav", 1, "storyboard", Data: [1, 2, 3])).GetAwaiter().GetResult();
+            Check(mixer.SampleLoads == 1 && mixer.ActiveVoices == 0, "Invalid memory audio is silent");
+        }
+#endif
         ui.View.DropLibraryFiles([Path.Combine(root, "missing.wav")], x + 30, y); Wait(2);
         Check(ui.View.Document.StoryboardAudio.Values.Any(a => a.Data is { Length: 0 }), "Failed capture retains a silent event");
         string library = Path.Combine(ui.View.LibrarySettings.Workspace, "HitsoundLibrary");
@@ -230,6 +247,7 @@ internal static class StoryboardDropTests
             ui.Paint();
         }
     }
+#if WINDOWS
     private static void NativeFileDrop()
     {
         Exception? failure = null;
@@ -261,5 +279,6 @@ internal static class StoryboardDropTests
         thread.SetApartmentState(ApartmentState.STA); thread.Start(); thread.Join();
         if (failure is not null) throw new InvalidOperationException("Native file-drop regression failed", failure);
     }
+#endif
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 }

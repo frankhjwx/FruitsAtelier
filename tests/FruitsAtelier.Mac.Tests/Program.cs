@@ -1,15 +1,18 @@
 using Avalonia.Input;
-using FruitsAtelier.Mac;
+using FruitsAtelier.Desktop;
 
+#if LINUX_HOST
+if (args is ["--linux-desktop-check", var profile]) { await LinuxDesktopTests.Run(profile); return; }
+#endif
 if (args.Length == 2 && args[0] == "--profile-map") { await HitsoundPerformance.ProfileMap(args[1]); return; }
 if (args.Contains("--profile-hitsounds")) { await HitsoundPerformance.Run(); return; }
 if (args.Contains("--pcm-alignment-check")) { await MusicPcmAlignmentTests.Run(); return; }
 
 void Check(bool ok, string message) { if (!ok) throw new Exception(message); Console.WriteLine("PASS " + message); }
-Check(MacInput.Control(KeyModifiers.Meta) && MacInput.Control(KeyModifiers.Control) && !MacInput.Control(KeyModifiers.Shift), "Command/Ctrl are mapped without treating Shift as Ctrl");
-Check(MacInput.VirtualKey(Key.Z) == 90 && MacInput.VirtualKey(Key.Delete) == 46 && MacInput.VirtualKey(Key.Back) == 8 && MacInput.VirtualKey(Key.Back, false) == 46, "Shortcut and numeric backspace key mapping");
-Check(MacInput.VirtualKey(Key.OemSemicolon) == 186 && MacInput.VirtualKey(Key.OemQuotes) == 222 &&
-    MacInput.VirtualKey(Key.OemOpenBrackets) == 219 && MacInput.VirtualKey(Key.OemCloseBrackets) == 221,
+Check(DesktopInput.Control(KeyModifiers.Meta) == !OperatingSystem.IsLinux() && DesktopInput.Control(KeyModifiers.Control) && !DesktopInput.Control(KeyModifiers.Shift), "Platform shortcuts respect Control, Meta and Shift");
+Check(DesktopInput.VirtualKey(Key.Z) == 90 && DesktopInput.VirtualKey(Key.Delete) == 46 && DesktopInput.VirtualKey(Key.Back) == 8 && DesktopInput.VirtualKey(Key.Back, false) == 46, "Shortcut and numeric backspace key mapping");
+Check(DesktopInput.VirtualKey(Key.OemSemicolon) == 186 && DesktopInput.VirtualKey(Key.OemQuotes) == 222 &&
+    DesktopInput.VirtualKey(Key.OemOpenBrackets) == 219 && DesktopInput.VirtualKey(Key.OemCloseBrackets) == 221,
     "Testplay punctuation keys map to shared virtual keys");
 foreach (var (key, expected) in new (Key, int)[] {
     (Key.OemPlus, 187), (Key.OemComma, 188), (Key.OemMinus, 189), (Key.OemPeriod, 190),
@@ -19,9 +22,9 @@ foreach (var (key, expected) in new (Key, int)[] {
     (Key.End, 35), (Key.Home, 36), (Key.Insert, 45), (Key.Delete, 46), (Key.Multiply, 106),
     (Key.Add, 107), (Key.Separator, 108), (Key.Subtract, 109), (Key.Decimal, 110), (Key.Divide, 111),
     (Key.NumLock, 144), (Key.Scroll, 145) })
-    Check(MacInput.VirtualKey(key) == expected, $"{key} maps to shared virtual key {expected}");
-for (int i = 0; i < 10; i++) Check(MacInput.VirtualKey(Key.NumPad0 + i) == 96 + i, $"NumPad{i} mapping");
-for (int i = 0; i < 24; i++) Check(MacInput.VirtualKey(Key.F1 + i) == 112 + i, $"F{i + 1} mapping");
+    Check(DesktopInput.VirtualKey(key) == expected, $"{key} maps to shared virtual key {expected}");
+for (int i = 0; i < 10; i++) Check(DesktopInput.VirtualKey(Key.NumPad0 + i) == 96 + i, $"NumPad{i} mapping");
+for (int i = 0; i < 24; i++) Check(DesktopInput.VirtualKey(Key.F1 + i) == 112 + i, $"F{i + 1} mapping");
 if (args.Contains("--offline-audio-check"))
 {
     HitsoundPerformance.OfflinePcm(FruitsAtelier.Core.HitsoundDefaults.Find(1, "hitnormal") ?? throw new Exception("Missing default sample"));
@@ -29,7 +32,7 @@ if (args.Contains("--offline-audio-check"))
 }
 if (args.Contains("--input-check") || args.Contains("--offline-audio-check")) return;
 string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
-string directory = Path.Combine(root, "artifacts", "macos-check"); Directory.CreateDirectory(directory);
+string directory = Path.Combine(root, "artifacts", DesktopPaths.CheckFolder); Directory.CreateDirectory(directory);
 string wav = Path.Combine(directory, "silence.wav");
 using (var writer = new BinaryWriter(File.Create(wav)))
 {
@@ -39,8 +42,8 @@ using (var writer = new BinaryWriter(File.Create(wav)))
     writer.Write("data"u8); writer.Write(count * 2); writer.Write(new byte[count * 2]);
 }
 if (args.Length == 2 && args[0] == "--check-resume-music") { await HitsoundLatencyTests.Run(wav, args[1]); return; }
-if (args.Contains("--audition-check")) { await MacAuditionTests.Run(wav); return; }
-using var audio = new MacAudio(muted: true);
+if (args.Contains("--audition-check")) { await DesktopAuditionTests.Run(wav); return; }
+using var audio = new DesktopAudio(muted: true);
 await audio.LoadAsync(wav);
 Check(audio.State.CanPlay && Math.Abs(audio.State.DurationMs - 3000) < 2, "Native WAV opens with actual duration");
 audio.Seek(1000); Check(Math.Abs(audio.State.PositionMs - 1000) < 5 && !audio.State.IsPlaying, "Paused seek uses the audio player and preserves pause");
@@ -79,7 +82,7 @@ foreach (double speed in new[] { .1, .25, .5, .75, 1, 1.5 })
     audio.Pause();
 }
 audio.SetPlaybackSpeed(1);
-using (var hitsounds = new MacHitsoundPlayer(muted: true))
+using (var hitsounds = new DesktopHitsoundPlayer(muted: true))
 {
     hitsounds.Prepare(new(FruitsAtelier.Core.CatchObjectKind.Fruit, wav, .5f));
     hitsounds.Prepare(new(FruitsAtelier.Core.CatchObjectKind.Banana, null, 1, "catch-banana"));
@@ -95,5 +98,5 @@ using (var hitsounds = new MacHitsoundPlayer(muted: true))
 await HitsoundLatencyTests.Run(wav);
 await HitsoundPerformance.Run();
 await MusicPcmAlignmentTests.Run();
-await MacAuditionTests.Run(wav);
-Console.WriteLine("Mac native checks passed.");
+await DesktopAuditionTests.Run(wav);
+Console.WriteLine("Avalonia desktop checks passed.");

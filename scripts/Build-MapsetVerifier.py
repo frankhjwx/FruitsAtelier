@@ -66,7 +66,7 @@ def main():
     if args.shared_runtime:
         editor = args.shared_runtime.resolve()
         configs = list(editor.glob("FruitsAtelier.*.runtimeconfig.json"))
-        configs = [p for p in configs if p.stem in ("FruitsAtelier.App.runtimeconfig", "FruitsAtelier.Mac.runtimeconfig")]
+        configs = [p for p in configs if p.stem in ("FruitsAtelier.App.runtimeconfig", "FruitsAtelier.Mac.runtimeconfig", "FruitsAtelier.Linux.runtimeconfig")]
         if len(configs) != 1:
             raise RuntimeError("Expected one published editor runtime configuration")
         frameworks = json.loads(configs[0].read_text(encoding="utf-8-sig"))["runtimeOptions"]["includedFrameworks"]

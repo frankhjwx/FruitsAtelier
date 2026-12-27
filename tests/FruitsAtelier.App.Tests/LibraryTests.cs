@@ -6,7 +6,10 @@ internal static class LibraryTests
 {
     public static void Run()
     {
-        string root = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "atelier-library-ui-" + Guid.NewGuid());
+        // GIO cannot recycle projects on a system tmpfs such as Debian's /tmp.
+        string parent = OperatingSystem.IsLinux() ? Path.GetFullPath("artifacts/tests")
+            : OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath();
+        string root = Path.Combine(parent, "atelier-library-ui-" + Guid.NewGuid());
         string songs = Path.Combine(root, "Songs"); Directory.CreateDirectory(songs);
         try
         {

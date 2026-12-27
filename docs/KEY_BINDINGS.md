@@ -360,6 +360,9 @@ Open **View → Recording Panel** to [preview and export a clip](RECORDING.md).
 | Library: Ctrl+F | Focus and select the search text. |
 | Library: F5 | Rescan the library. |
 | Library: Enter | Leave a text field; with no field focused, open the selected map. |
+| Pattern Searcher: double-click a result | Jump to the start of the match and select its objects. Slider events select the parent slider. |
+| Pattern Searcher: Shift+wheel | Scroll horizontally in a narrow dock. |
+| Custom theme preview: Esc | Discard the draft colours and return to Appearance. |
 | Settings: Esc | Cancel key capture or field focus first, then close without applying pending drafts. |
 | Export: Up / Down | Cycle export modes when no filename field is focused. |
 | Export: Tab | Toggle filename focus for modes that accept a name. |

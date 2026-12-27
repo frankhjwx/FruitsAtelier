@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using FruitsAtelier.Core;
 using FruitsAtelier.App.Editor;
 using FruitsAtelier.App.Rendering;
-using FruitsAtelier.Mac;
+using FruitsAtelier.Desktop;
 
 static class HitsoundPerformance
 {
@@ -11,7 +11,7 @@ static class HitsoundPerformance
     {
         var first = new MapDocument(); first.Fruits.Add(new() { TimeMs = 0 });
         var second = new MapDocument(); second.Fruits.Add(new() { TimeMs = 180000, OriginalLine = "0,192,180000,1,8,3:3:0:100:" });
-        using var player = new MacHitsoundPlayer(muted: true);
+        using var player = new DesktopHitsoundPlayer(muted: true);
         player.PreloadProject(new[] { first, second }); await player.Preparation;
         if (player.SampleLoads != 3) throw new Exception("Project preload missed an inactive difficulty or a distant sample");
         int loads = player.SampleLoads, engines = player.NativePlayerCreations;
@@ -38,7 +38,7 @@ static class HitsoundPerformance
     {
         // Read-only: do not create/recover a workspace session or save the user's document.
         var document = ProjectSerializer.ReadFile(path);
-        using var sounds = new MacHitsoundPlayer(muted: true);
+        using var sounds = new DesktopHitsoundPlayer(muted: true);
         var load = Stopwatch.StartNew(); sounds.PreloadProject(new[] { document.DeepClone() }); await sounds.Preparation;
         Console.WriteLine($"Map {document.Name}: preload={load.Elapsed.TotalMilliseconds:F1} ms; {sounds.SampleLoads} samples; PCM={sounds.DecodedBytes / 1048576.0:F2} MiB");
         var objects = CatchStreamConverter.Convert(document).Objects;

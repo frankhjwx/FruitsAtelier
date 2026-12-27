@@ -6,7 +6,7 @@ namespace FruitsAtelier.Localization;
 public static class LanguagePreference
 {
     private sealed record Preference(string Language);
-    private static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FruitsAtelier", "language.json");
+    private static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "FruitsAtelier", "language.json");
 
     public static string ReadLanguage(string? path = null)
     {

@@ -6,7 +6,7 @@ namespace FruitsAtelier.Core;
 // Call only on workers: source validation and cache access both touch the filesystem.
 public sealed class LibraryFileCache(string category, string version, string? directory = null)
 {
-    private readonly string root = directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FruitsAtelier", "Cache", category);
+    private readonly string root = directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "FruitsAtelier", "Cache", category);
     private string CachePath(string source)
     {
         string path = Path.GetFullPath(source);

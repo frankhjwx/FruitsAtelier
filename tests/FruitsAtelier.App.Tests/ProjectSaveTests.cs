@@ -238,6 +238,7 @@ internal static class ProjectSaveTests
         }
         public void Sync()
         {
+            SynchronizationUiTests.Wait(Ui);
             Ui.View.ShowSongDock(); Ui.Paint();
             var viewport = Ui.View.SongDockViewport;
             Ui.View.Wheel(viewport.X + 10, viewport.Y + 80, -12000, false, false); Ui.Paint();
@@ -247,7 +248,9 @@ internal static class ProjectSaveTests
             var label = L.Get("song.syncGeneral");
             var text = Ui.Canvas.Texts.First(t => t.Value.Length > 5 && label.StartsWith(t.Value, StringComparison.Ordinal));
             Ui.Click(text.X + 4, text.Y + 4);
-            Check(Ui.View.CaptureProject().Difficulties.All(d => SongSetup.Get(d.Document, "Metadata", "Tags") == "synchronized tags"), "Sync button updates all in-memory Tags");
+            var values = Ui.View.CaptureProject().Difficulties.Select(d => SongSetup.Get(d.Document, "Metadata", "Tags")).ToArray();
+            Check(values.All(value => value == "synchronized tags"),
+                $"Sync button updates all in-memory Tags ({L.Language}, tags={string.Join(", ", values)})");
         }
         public MapDocument Read(int index) => OsuBeatmapReader.ReadFile(Ui.View.WorkspaceSession!.Manifest.Difficulties[index].Source!);
         public string[] Tags() => Enumerable.Range(0, 3).Select(i => SongSetup.Get(Read(i), "Metadata", "Tags")).ToArray();

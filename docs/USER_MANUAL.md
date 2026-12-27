@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.6.4
+User Manual | Version 1.7.0
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.6.4. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.7.0. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -37,7 +37,11 @@ Fruits Atelier edits osu!catch beatmaps. Keep the application, your editable wor
 2. Extract the complete ZIP. Keep `FruitsAtelier.exe`, `Update.exe` and `current/` together.
 3. Run **FruitsAtelier.exe**. The package includes its .NET runtime.
 
-Windows 10/11 x64 and DirectX 11 are required. Windows N installations need the Media Feature Pack for MP3 playback. macOS source-build instructions are linked from the Download page.
+Windows 10/11 x64 and DirectX 11 are required. Windows N installations need the Media Feature Pack for MP3 playback.
+
+### Run on macOS or Linux
+
+Follow the [macOS guide](MACOS.md) to build from source. On Linux x64, install the [required desktop libraries](LINUX.md#run-a-packaged-build), extract the tarball and run `./FruitsAtelier/FruitsAtelier.Linux` in an X11 or XWayland session.
 
 ### Acknowledgements and community use
 
@@ -150,6 +154,8 @@ Changing the path opens a different workspace without moving existing projects. 
 
 ### Appearance and skins
 
+In **Appearance → Editor theme**, choose a preset or select **Custom**. Pick a colour or enter a six-digit HEX value. Switch between Library, Mapping Canvas and Testplay to preview the result with your skin. Choose **Done**, then **Apply** to save. Switching to a preset keeps your custom colours for later.
+
 Choose a skin in **Appearance → Skin** or the editor's top-bar Skin menu. **Import .osk…** copies a skin into the workspace and selects it. Dropping an `.osk` onto the Library also imports it.
 
 **Default skin .osk file (optional)** provides fallback images when the selected skin lacks them. Set its path and Apply. Check the result in Catch Preview or Testplay.
@@ -204,7 +210,7 @@ Scroll over an overflowing tab bar to reveal other tabs without changing the sel
 
 ### Editing panels
 
-Song Setup, Slider Inspector, Stream/Stack, Droplet Settings, AiMod, Collab Mapping, Pattern Gallery, Discussion and Mapset Verifier can occupy docks. Valid content fields generally apply immediately with undo; a drag commits on release. A Settings dialog still uses Apply where indicated.
+Song Setup, Slider Inspector, Stream/Stack, Droplet Settings, AiMod, Collab Mapping, Pattern Gallery, Pattern Searcher, Discussion and Mapset Verifier can occupy docks. Valid content fields generally apply immediately with undo; a drag commits on release. A Settings dialog still uses Apply where indicated.
 
 Use **Shift+F** or long-press an object to open selection-aware actions. In experimental lazer editing, right-clicking an object opens the same action list. **Ctrl+Shift+F** opens Stream/Stack in Catch; in osu! it converts the selection to individual notes along geometric paths. **Ctrl+Shift+M** opens merge controls in Inspector.
 
@@ -839,6 +845,17 @@ Keep a grouped pattern to adjust its parameters later. Separating the pattern cr
 ### Check the playable result
 
 Use Catch Preview and Testplay to inspect the shower boundaries and surrounding movement. The preview shows bananas generated from the shower interval. FSlider streams and stacks use their own conversion settings.
+
+## Find patterns in the current difficulty
+
+Open **Layout → Pattern Searcher** to see the hardest passages first. In
+**DS / Speed**, choose **Timing → Any** to search by DS or speed alone.
+You can also specify a beat snap, an exact gap or a range of gaps in
+milliseconds. Choose **Type** to review dashes and hyperdash chains,
+or **Similar → Copy selection** to find another occurrence of a
+selected passage, including horizontal reflections. Double-click a row
+to jump to its start and select the matching objects on the canvas.
+See [Pattern Searcher](EDITOR_UI.md#pattern-searcher) for window lengths and tolerances.
 
 ## Pattern Gallery
 
@@ -1673,6 +1690,9 @@ Open **View → Recording Panel** to [preview and export a clip](RECORDING.md).
 | Library: Ctrl+F | Focus and select the search text. |
 | Library: F5 | Rescan the library. |
 | Library: Enter | Leave a text field; with no field focused, open the selected map. |
+| Pattern Searcher: double-click a result | Jump to the start of the match and select its objects. Slider events select the parent slider. |
+| Pattern Searcher: Shift+wheel | Scroll horizontally in a narrow dock. |
+| Custom theme preview: Esc | Discard the draft colours and return to Appearance. |
 | Settings: Esc | Cancel key capture or field focus first, then close without applying pending drafts. |
 | Export: Up / Down | Cycle export modes when no filename field is focused. |
 | Export: Tab | Toggle filename focus for modes that accept a name. |

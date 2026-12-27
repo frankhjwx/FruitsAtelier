@@ -4,7 +4,7 @@ This reference compares FruitsAtelier factory defaults in the Default profile wi
 [official osu!stable default shortcut reference](https://osu.ppy.sh/wiki/en/Client/Keyboard_shortcuts).
 The Lazer profile and user-customized bindings are documented separately in the shortcut manual. Scope includes shared keyboard
 dispatch, mouse modifiers, text fields, modal dialogs, Library, testplay, and
-Windows/macOS input adapters.
+Win32 and Avalonia input adapters.
 
 The [shortcut manual](KEY_BINDINGS.md) documents implemented behavior. Proposals
 below are not implemented bindings.
@@ -117,7 +117,7 @@ client rendering/debug shortcuts are outside the editor compatibility scope.
   already use `PrepareFileOperation` downstream; do not assume saving drops edits.
 - Testplay capture prevents duplicate movement assignments and reserves Esc, Tab,
   F1–F3, but allows modifiers and P/B/R/arrows. Those can overlap pause, bookmarks, retry, speed
-  or volume chords. Windows has a separate raw-input worker; Mac feeds gameplay
+  or volume chords. Windows has a separate raw-input worker. The Avalonia hosts feed gameplay
   after shortcut dispatch. Test both routes before promising identical behavior
   for such configurations.
 - F1 from Timing and normal modal Esc handling are implemented. Do not list F3,

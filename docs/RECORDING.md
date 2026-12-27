@@ -48,6 +48,8 @@ matching Mac. This is also part of desktop packaging. Windows builds use
 MSYS2 UCRT64 at `C:\msys64` or `FA_MSYS2`, with `make diffutils perl` and
 `mingw-w64-ucrt-x86_64-` packages for gcc, nasm and pkgconf.
 macOS uses Xcode command line tools, pkg-config and NASM for Intel.
+On Linux x64, install GCC, Make, pkg-config and NASM and run
+`python3 scripts/Build-RecordingEncoder.py linux-x64`. See [Linux](LINUX.md) for package tests.
 
 The helper uses FFmpeg 8.1.4 with x264 as a separate executable.
 The script pins source revisions and SHA-256 digests and includes its build

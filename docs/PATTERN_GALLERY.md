@@ -235,7 +235,7 @@ visible thumbnails finish warming and the gallery stop requesting idle frames.
 One separate full-resolution preview is retained for the selected popup; it is
 released when closed or replaced. Each full preview's path data is limited to
 1,000,000 points. Sampling affects thumbnails only, never saved or placed geometry.
-Windows and macOS thumbnail raster caches retain at most 128 textures / 16 MiB,
+Each desktop thumbnail raster cache retains at most 128 textures / 16 MiB,
 keyed by preview identity, skin, size and render scale. Snapshot changes invalidate geometry; skin and scale changes
 invalidate the affected raster entries. Renderer resources retire with a difficulty.
 

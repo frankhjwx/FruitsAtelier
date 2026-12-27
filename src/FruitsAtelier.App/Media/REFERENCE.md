@@ -75,11 +75,12 @@ and `Video.cs` at osu!framework revision
 `e01524d1492885d8b00ac88b38e7963d76d7d454`. Its MIT notice is retained in
 `Licenses/osu-framework-native-MIT.txt`.
 
-Both hosts pin `FFmpeg.AutoGen` 4.3.0.1 and
+All three platforms pin `FFmpeg.AutoGen` 4.3.0.1 and
 `ppy.osu.Framework.NativeLibs` 2025.806.0-nativelibs. Only the four FFmpeg native
 libraries are copied from that package; its BASS and other runtime files are
 excluded. The Windows package contains x64 DLLs. The macOS dylibs contain both
 x86_64 and arm64 slices and are copied to both application architectures.
+Linux x64 ships the versioned shared libraries from `runtimes/linux-x64/native`.
 The binding is LGPL-3.0; its license and the accompanying GPL-3.0 are distributed
 in `Media/Licenses`. FFmpeg's LGPL-2.1 notice is distributed alongside them.
 Users may replace the external libraries with ABI-compatible modified builds;

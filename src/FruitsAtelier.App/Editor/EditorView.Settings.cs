@@ -48,6 +48,7 @@ public sealed partial class EditorView
     private EditorThemeId? CurrentEditorTheme => seasonalEvent is { } current && !current.Contains(LibrarySettings.SeasonalThemeDismissedOn)
         ? null : LibrarySettings.EditorTheme;
     private EditorThemeId? draftEditorTheme;
+    private EditorThemePalette? draftCustomTheme;
     public float UiScaleFactor => StartupDialogVisible ? 1 : LibrarySettings.UiScalePercent / (float)FruitsAtelier.Core.LibrarySettings.DefaultUiScalePercent;
     public bool SupportsFullscreen { get; set; }
     public Action<bool>? RequestFullscreen { get; set; }
@@ -173,6 +174,8 @@ public sealed partial class EditorView
         draftLowLatencyDisplay = LibrarySettings.LowLatencyDisplay;
         draftUiScalePercent = LibrarySettings.UiScalePercent;
         draftEditorTheme = CurrentEditorTheme;
+        draftCustomTheme = LibrarySettings.CustomTheme;
+        customThemePreview = null;
         draftFullscreen = LibrarySettings.Fullscreen;
         draftSettingsColours[0] = LibrarySettings.StandIndicatorColour;
         draftSettingsColours[1] = LibrarySettings.WalkIndicatorColour;
@@ -219,7 +222,7 @@ public sealed partial class EditorView
         draftTestplayLatency != LibrarySettings.TestplayLatency ||
         draftLowLatencyDisplay != LibrarySettings.LowLatencyDisplay ||
         draftUiScalePercent != LibrarySettings.UiScalePercent ||
-        draftEditorTheme != CurrentEditorTheme ||
+        draftEditorTheme != CurrentEditorTheme || draftCustomTheme != LibrarySettings.CustomTheme ||
         draftSettingsColours[6] != LibrarySettings.SelectionHighlightColour ||
         draftFullscreen != LibrarySettings.Fullscreen ||
         draftExperimentalSnapDivisions != LibrarySettings.ExperimentalSnapDivisions ||
@@ -249,6 +252,7 @@ public sealed partial class EditorView
         trialPoints.Clear();
         librarySettingsOpen = false;
         CancelShortcutCapture(); shortcutResetMode = false; shortcutPhysicalKeys.Clear();
+        customThemePreview = null;
         settingsColourIndex = -1;
         settingsColourDrag = 0;
         libraryField = bindingCapture = -1;
@@ -261,6 +265,17 @@ public sealed partial class EditorView
         if (!librarySettingsOpen) return;
         if (FirstRunSetupVisible) { DrawFirstRunSetup(c); return; }
         hits.Clear(); fields.Clear();
+        if (customThemePreview is not { } preview) { DrawSettingsPage(c); return; }
+        var pointer = (mouseX, mouseY);
+        mouseX = mouseY = -1;
+        try { DrawSettingsPage(c); }
+        finally { (mouseX, mouseY) = pointer; }
+        hits.Clear();
+        DrawCustomTheme(c, preview);
+    }
+
+    private void DrawSettingsPage(ICanvas c)
+    {
         var r = SettingsBounds;
         c.Fill(new(0, 0, width, height), Background, opacity: .8f);
         c.Fill(r, Panel, 8); c.Stroke(r, Grid, radius: 8);
@@ -420,7 +435,7 @@ public sealed partial class EditorView
         bool canApply = SettingsChanged && (!SettingsRootsChanged || scanTask is null && searchTask is null);
         SettingsButton(c, new(SettingsContentX, r.Bottom - 64, 200, SettingsControlHeight), L.Get("library.apply"), () => ApplySettings(),
             active: canApply, enabled: canApply);
-        if (settingsColourIndex >= 0) DrawSettingsColourPicker(c);
+        if (settingsColourIndex >= 0 && customThemePreview is null) DrawSettingsColourPicker(c);
         if (settingsCategory == SettingsCategory.Workspace) DrawStorageTooltip(c);
         if (settingsCategory == SettingsCategory.Audio && workspaceScrollBounds.Contains(mouseX, mouseY)
             && VarispeedSettingsBounds.Contains(mouseX, mouseY))
@@ -500,12 +515,19 @@ public sealed partial class EditorView
         var bounds = EditorThemeSelectorBounds;
         c.Text(L.Get("settings.editorTheme"), SettingsContentX, bounds.Y + 8, SettingsTextSize,
             Foreground, bounds.X - SettingsContentX - 12, true);
+        if (draftEditorTheme == EditorThemeId.Custom)
+        {
+            float editWidth = Math.Min(120, bounds.Width * .4f);
+            SettingsButton(c, new(bounds.Right - editWidth, bounds.Y, editWidth, bounds.Height), L.Get("ui.edit"), OpenCustomTheme);
+            bounds = bounds with { Width = bounds.Width - editWidth - 10 };
+        }
         SettingsButton(c, bounds, L.Get(EditorThemeKey(draftEditorTheme)) + " ▾", () =>
         {
             languageMenuOpen = false; menu = -1; contextItems.Clear();
             libraryField = bindingCapture = -1;
             void AddTheme(EditorThemeId? theme) => contextItems.Add(new(
-                (draftEditorTheme == theme ? "✓ " : "") + L.Get(EditorThemeKey(theme)), () => draftEditorTheme = theme));
+                (draftEditorTheme == theme ? "✓ " : "") + L.Get(EditorThemeKey(theme)),
+                theme == EditorThemeId.Custom ? OpenCustomTheme : () => draftEditorTheme = theme));
             foreach (var theme in Enum.GetValues<EditorThemeId>()) AddTheme(theme);
             if (seasonalEvent.HasValue) AddTheme(null);
             float menuHeight = 12 + contextItems.Count * 32;
@@ -572,6 +594,7 @@ public sealed partial class EditorView
             settings.LowLatencyDisplay = draftLowLatencyDisplay;
             settings.UiScalePercent = draftUiScalePercent;
             if (draftEditorTheme is { } theme) settings.EditorTheme = theme;
+            settings.CustomTheme = draftCustomTheme;
             if (seasonalEvent is { } current) settings.SeasonalThemeDismissedOn = draftEditorTheme.HasValue ? current.Today : null;
             settings.SelectionHighlightColour = draftSettingsColours[6];
             settings.Fullscreen = draftFullscreen;
@@ -730,31 +753,51 @@ public sealed partial class EditorView
         });
     }
 
+    private uint SettingsPickerColour
+    {
+        get => customThemePreview is { } preview ? ThemeColours[settingsColourIndex].Read(preview.Theme) : draftSettingsColours[settingsColourIndex];
+        set
+        {
+            if (customThemePreview is { } preview)
+                preview.LibrarySettings.CustomTheme = ThemeColours[settingsColourIndex].Write(preview.Theme, value);
+            else draftSettingsColours[settingsColourIndex] = value;
+        }
+    }
+
     private void OpenSettingsColourPicker(int index)
     {
         settingsColourIndex = index;
-        settingsColourOriginal = draftSettingsColours[index];
-        settingsColourHex = $"#{draftSettingsColours[index]:X6}";
+        settingsColourOriginal = SettingsPickerColour;
+        settingsColourHex = $"#{settingsColourOriginal:X6}";
         settingsColourError = "";
-        (settingsHue, settingsSaturation, settingsValue) = ColourToHsv(draftSettingsColours[index], settingsHue);
+        (settingsHue, settingsSaturation, settingsValue) = ColourToHsv(settingsColourOriginal, settingsHue);
         libraryField = -1;
     }
 
     private void CancelSettingsColourPicker()
     {
-        draftSettingsColours[settingsColourIndex] = settingsColourOriginal;
+        if (customThemePreview is null) draftSettingsColours[settingsColourIndex] = settingsColourOriginal;
+        CloseSettingsColourPicker();
+    }
+
+    private void CloseSettingsColourPicker()
+    {
+        hits.Clear();
+        customThemePreview = null;
         settingsColourIndex = -1;
         settingsColourDrag = 0;
         libraryField = -1;
     }
 
-    private void SetSettingsColour(uint colour)
+    private void EditSettingsColourHex(string value)
     {
-        draftSettingsColours[settingsColourIndex] = colour;
-        settingsColourHex = $"#{colour:X6}";
+        settingsColourHex = value;
         settingsColourError = "";
-        (settingsHue, settingsSaturation, settingsValue) = ColourToHsv(colour, settingsHue);
-        libraryField = -1;
+        if (customThemePreview is not null && TryReadSettingsColour(out uint colour))
+        {
+            SettingsPickerColour = colour;
+            (settingsHue, settingsSaturation, settingsValue) = ColourToHsv(colour, settingsHue);
+        }
     }
 
     private bool BeginSettingsColourDrag(float x, float y, int button)
@@ -778,18 +821,35 @@ public sealed partial class EditorView
             settingsHue = Math.Clamp((x - settingsHueTrack.X) / settingsHueTrack.Width, 0, .999999) * 360;
         else return;
         uint colour = SongHsv(settingsHue, settingsSaturation, settingsValue);
-        draftSettingsColours[settingsColourIndex] = colour;
+        SettingsPickerColour = colour;
         settingsColourHex = $"#{colour:X6}";
         settingsColourError = "";
     }
 
+    private bool TryReadSettingsColour(out uint colour)
+    {
+        var value = settingsColourHex.AsSpan().Trim();
+        if (value.StartsWith('#')) value = value[1..];
+        colour = 0;
+        return value.Length == 6 && uint.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out colour);
+    }
+
     private bool CommitSettingsColourHex()
     {
-        string value = settingsColourHex.Trim().TrimStart('#');
-        if (value.Length != 6 || !uint.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint colour))
+        if (!TryReadSettingsColour(out uint colour))
         { settingsColourError = L.Get("song.invalidHex"); return false; }
-        SetSettingsColour(colour);
+        SettingsPickerColour = colour;
+        settingsColourHex = $"#{colour:X6}";
+        libraryField = -1;
         return true;
+    }
+
+    private void DrawSettingsHexField(ICanvas c, Rect hexField)
+    {
+        c.Fill(hexField, Surface, 4); c.Stroke(hexField, libraryField == 5 ? Accent : Grid, radius: 4);
+        DrawInputText(c, new(hexField.X + 10, hexField.Y + (hexField.Height - 18) / 2, hexField.Width - 20, 18),
+            settingsColourHex, SettingsTextSize, libraryField == 5, "library:5");
+        hits.Add(new(hexField, () => { libraryField = 5; FocusInput("library:5", settingsColourHex, mouseX); }, true));
     }
 
     private void DrawSettingsColourPicker(ICanvas c)
@@ -802,32 +862,18 @@ public sealed partial class EditorView
         string[] names = ["movement.stand", "movement.walk", "movement.dash", "movement.hyperdash", "settings.canvasGridLine", "settings.canvasCentreLine", "settings.selectionHighlight"];
         c.Text(L.Get(names[settingsColourIndex]), dialog.X + 20, dialog.Y + 17, 18, Foreground, 300, true);
         settingsPalette = new(dialog.X + 20, dialog.Y + 58, dialog.Width - 40, 216);
-        for (int row = 0; row < 24; row++)
-        for (int col = 0; col < 40; col++)
-            c.Fill(new(settingsPalette.X + col * settingsPalette.Width / 40, settingsPalette.Y + row * 9,
-                settingsPalette.Width / 40 + .5f, 9.5f), SongHsv(settingsHue, col / 39d, 1 - row / 23d));
-        c.Circle(settingsPalette.X + (float)settingsSaturation * settingsPalette.Width,
-            settingsPalette.Y + (float)(1 - settingsValue) * settingsPalette.Height, 5, Foreground, false, 2);
+        DrawColourChart(c, settingsPalette, settingsHue, settingsSaturation, settingsValue);
         settingsHueTrack = new(settingsPalette.X, settingsPalette.Bottom + 14, settingsPalette.Width, 22);
-        for (int i = 0; i < 60; i++)
-            c.Fill(new(settingsHueTrack.X + i * settingsHueTrack.Width / 60, settingsHueTrack.Y,
-                settingsHueTrack.Width / 60 + .5f, 22), SongHsv(i * 6, 1, 1));
-        float hueX = settingsHueTrack.X + (float)(settingsHue / 360) * settingsHueTrack.Width;
-        c.Stroke(new(hueX - 3, settingsHueTrack.Y - 2, 6, 26), Foreground, 2);
+        DrawHueTrack(c, settingsHueTrack, settingsHue);
         c.Text(L.Get("settings.indicatorHex"), dialog.X + 68, dialog.Y + 330, 13, Foreground, 120);
         var preview = new Rect(dialog.X + 20, dialog.Y + 350, 38, 38);
         c.Fill(preview, draftSettingsColours[settingsColourIndex], 4); c.Stroke(preview, Grid, radius: 4);
-        var hexField = new Rect(dialog.X + 68, dialog.Y + 350, 170, 38);
-        c.Fill(hexField, Surface, 4); c.Stroke(hexField, libraryField == 5 ? Accent : Grid, radius: 4);
-        DrawInputText(c, new(hexField.X + 10, hexField.Y + 10, hexField.Width - 20, 18),
-            settingsColourHex, SettingsTextSize, libraryField == 5, "library:5");
-        hits.Add(new(hexField, () => { libraryField = 5; FocusInput("library:5", settingsColourHex, mouseX); }, true));
+        DrawSettingsHexField(c, new(dialog.X + 68, dialog.Y + 350, 170, 38));
         c.Text(settingsColourError, dialog.X + 20, dialog.Y + 397, 12, Error, 230);
         SettingsButton(c, new(dialog.Right - 276, dialog.Bottom - 55, 120, SettingsControlHeight), L.Get("settings.indicatorCancel"), CancelSettingsColourPicker);
         SettingsButton(c, new(dialog.Right - 144, dialog.Bottom - 55, 120, SettingsControlHeight), L.Get("settings.indicatorDone"), () =>
         {
-            if (!CommitSettingsColourHex()) return;
-            settingsColourIndex = -1; libraryField = -1;
+            if (CommitSettingsColourHex()) CloseSettingsColourPicker();
         });
     }
 }

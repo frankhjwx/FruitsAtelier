@@ -13,22 +13,27 @@ public static class CatchDifficultyCalculator
     private readonly record struct Movement(float Distance, float ExactDistance, double StrainTime);
 
     public static CatchDifficultyResult Calculate(IReadOnlyList<ConvertedCatchObject> objects, double circleSize)
-        => CalculateCore(objects, circleSize, null);
+        => CalculateCore(objects, circleSize, null, out _);
 
     public static CatchDifficultyCurveResult CalculateWithCurve(IReadOnlyList<ConvertedCatchObject> objects, double circleSize)
+        => CalculateWithCurve(objects, circleSize, out _);
+
+    internal static CatchDifficultyCurveResult CalculateWithCurve(IReadOnlyList<ConvertedCatchObject> objects, double circleSize,
+        out HyperDashState[] hyper)
     {
         var samples = new List<CatchStrainSample>();
-        var result = CalculateCore(objects, circleSize, samples);
+        var result = CalculateCore(objects, circleSize, samples, out hyper);
         return new(result, samples.ToArray());
     }
 
-    private static CatchDifficultyResult CalculateCore(IReadOnlyList<ConvertedCatchObject> objects, double circleSize, List<CatchStrainSample>? samples)
+    private static CatchDifficultyResult CalculateCore(IReadOnlyList<ConvertedCatchObject> objects, double circleSize,
+        List<CatchStrainSample>? samples, out HyperDashState[] hyper)
     {
         ArgumentNullException.ThrowIfNull(objects);
         float halfWidth = CatchSize.CatchWidth(circleSize) * 0.5f;
         halfWidth *= 1 - Math.Max(0, (float)circleSize - 5.5f) * 0.0625f;
         // Validate the entire stream and preserve stable ordering for simultaneous objects.
-        var hyper = HyperDashCalculator.Calculate(objects, circleSize);
+        hyper = HyperDashCalculator.Calculate(objects, circleSize);
         var indices = Enumerable.Range(0, objects.Count)
             .Where(i => objects[i].Kind is CatchObjectKind.Fruit or CatchObjectKind.Droplet)
             .OrderBy(i => objects[i].TimeMs).ToArray();

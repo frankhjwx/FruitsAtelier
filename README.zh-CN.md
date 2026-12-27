@@ -4,11 +4,11 @@
 
 [English](README.md) | **简体中文** | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-适用于 Windows 和 macOS 的独立 osu!catch 谱面编辑器。从选曲、编排到试玩，在同一个工作区里完成你的下一张 Catch 谱面。
+适用于 Windows、macOS 和 Linux 的独立 osu!catch 谱面编辑器。从选曲、编排到试玩，在同一个工作区里完成你的下一张 Catch 谱面。
 
 [官网](https://fruitsatelier.himiko.moe/) · [下载](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**当前版本：1.6.4**
+**当前版本：1.7.0**
 
 ![水果工坊的编辑画布、物件时间轴与 Catch 预览](assets/screenshots/twin-bloom.png)
 
@@ -22,6 +22,7 @@
 - **边听边看，随时试玩**：播放 MP3、OGG、WAV 及打击音，支持 10%、25%、50%、75%、100% 和 150% 速度。预览与试玩共享难度、可见性及速度 Mod，从当前位置开始试玩，支持自定义移动按键、冲刺、连击反馈与自动游玩。在音频设置中开启 Varispeed，音乐音高会随播放速度变化。
 - **录制视频**。打开[查看 → 录制面板](docs/RECORDING.md)，截取自动游玩或故事板片段，导出为 H.264 编码的 MP4。音乐、打击音和故事板音效可以分别开关。
 - **使用熟悉的皮肤与语言**：加载 osu!stable 皮肤或导入 `.osk`。界面支持英语、简体中文、繁体中文、日语、韩语、俄语、西班牙语、法语、德语、波兰语、荷兰语、菲律宾语、印尼语和泰语。
+- **自定义编辑器配色** 在「设置 → 外观」中选择预设或自定义主题，应用前可以预览曲库、Mapping Canvas 和试玩界面的效果。
 - **保存工程，导出谱面**：保存可继续编辑的滑条与难度数据，导出 `.osu` 难度或 `.osz` 谱面集，与 osu!stable 同步已关联的难度。检查外部修改冲突，并通过版本历史恢复难度快照。
 - **管理媒体与配色**：在 Media 面板分配背景和视频、调整视频偏移，并同步到工程内其他难度。默认浏览谱面根目录，可选择包含子文件夹；也可从背景生成 3–8 色连击配色，预览后再应用。可在背景图上取色微调，按住时显示放大镜，并在保留修改前确认亮度警告。
 - **使用 Hitsounding 工作区**：编辑音效轨道，在难度间复制红绿线选区，并在属性兼容的绿线之间按节拍生成音量渐变。 Kiai 支持红线及红绿线混合选择；音效框选可从锁定轨道开始，只选中未锁定轨道的音效。 移动选中的 Notes、附加音效和 SB 音效时显示半透明预览，并支持边缘滚动。放置音效时保留已有附加音色和 Auto 继承。 选中音符后，可用 Ctrl+左／右切换至相邻音符，并用 W/E/R 编辑单个滑条端点的附加音效。每个难度会记住自己的 Hitsounding 视图设置。
@@ -39,6 +40,7 @@
 - **DPB 与距离吸附**：用 Distance Per Beat（每拍距离）定义水平间距基准，同时配置最多八档距离吸附。节拍吸附控制时间，网格吸附控制水平位置。
 - **移动指示与分析**：查看前后物件间距，在画布上识别站立、走路、冲刺和超级冲刺连接。通过全曲 Movement strain 曲线定位运动负荷较高的段落；AiMod 可检查接水果物件吸附、计时、资源和谱面集元数据。AiMod 面板可见时会在编辑后自动刷新。
 - **可编辑的 Stream 与 Stack**：沿滑条曲线按指定节拍细分生成水果串，或用宽度包络生成交替排列的叠果。保留可编辑的父曲线，调整单个水果，或拆分成独立水果；两者均导出为 hit circle。
+- **[Pattern 检索器](docs/EDITOR_UI.md#pattern-searcher)** 打开「布局 → Pattern 检索器」，按移动压力查找高难度段落，按 DS 或速度筛选相邻物件，也可以搜索与选区相似的排列，包括左右镜像。双击结果即可跳转并选中对应物件。
 - **Pattern Gallery**：保存独立的 Pattern 快照，浏览皮肤预览，按目标 BPM 拖入其他谱面，并分享 `.fpt` 文件。[在主画布编辑 Pattern](docs/PATTERN_GALLERY.md) 时，原谱面的未保存内容会保留。
 
 支持读取 v7–v14 及兼容 stable 的 lazer v128 Catch `.osu`。v7 谱面导出保留 v7，以保留旧版滑条水滴规则；其余导出为 v14。视频与故事板在作图画布、Catch 预览及试玩中跟随歌曲播放，支持故事板音效与游戏触发器。预览中的 hitsound 触发器只随实际声音播放触发，单独拖动时间轴不会触发。
@@ -64,6 +66,10 @@ bash scripts/Install-Mac-SDK.sh
 ```
 
 打包前请安装[录制编码器构建工具（英文）](docs/RECORDING.md#building-the-encoder)。运行 `bash scripts/Publish-Mac.sh` 生成独立应用，详见 [macOS 指南（英文）](docs/MACOS.md)。
+
+### Linux
+
+在支持 X11 或 XWayland 的 x64 桌面上，解压 Linux 版 tar.gz，运行 `./FruitsAtelier/FruitsAtelier.Linux`。下载、依赖安装和源码构建步骤见 [Linux 指南（英文）](docs/LINUX.md)。
 
 ## 使用指南与交流
 

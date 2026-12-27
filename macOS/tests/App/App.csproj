@@ -4,8 +4,8 @@
     <None Include="../../../tests/FruitsAtelier.App.Tests/Fixtures/discussions.json" Link="Fixtures/discussions.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../tests/FruitsAtelier.App.Tests/Fixtures/video-with-audio.flv" Link="Fixtures/video-with-audio.flv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../tests/FruitsAtelier.Audio.Tests/Fixtures/quiet-tone.ogg" Link="Fixtures/quiet-tone.ogg" CopyToOutputDirectory="PreserveNewest" />
-    <ProjectReference Include="../../../src/FruitsAtelier.Mac/FruitsAtelier.Mac.csproj" />
     <Compile Include="../../../tests/FruitsAtelier.App.Tests/*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../../src/FruitsAtelier.App/Updates/UpdateService.cs" Link="UpdateService.cs" />
   </ItemGroup>
+  <Import Project="../../../tests/DesktopHost.props" />
 </Project>

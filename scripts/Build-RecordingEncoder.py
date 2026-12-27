@@ -27,7 +27,7 @@ if [[ "${MSYSTEM:-}" == UCRT64 ]]; then
     prefix=$(cygpath -m "$prefix")
     ldflags="-static -static-libgcc"
 else
-    export MACOSX_DEPLOYMENT_TARGET=12.0
+    if [[ "$(uname -s)" == Darwin ]]; then export MACOSX_DEPLOYMENT_TARGET=12.0; fi
     ldflags=""
 fi
 export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
@@ -55,7 +55,7 @@ def digest(path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("runtime", choices=["win-x64", "osx-x64", "osx-arm64"])
+    parser.add_argument("runtime", choices=["win-x64", "osx-x64", "osx-arm64", "linux-x64"])
     args = parser.parse_args()
     root = ROOT / "artifacts/recording"
     sources = root / "sources"
@@ -69,8 +69,9 @@ def main():
             if digest(path) != checksum:
                 raise ValueError(f"Invalid archive digest for {name}")
     windows = sys.platform == "win32"
-    host = "win-x64" if windows else "osx-arm64" if platform.machine() == "arm64" else "osx-x64"
-    if host != args.runtime or sys.platform not in ("win32", "darwin"):
+    system = {"win32": "win", "darwin": "osx", "linux": "linux"}.get(sys.platform)
+    arch = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower())
+    if f"{system}-{arch}" != args.runtime:
         raise ValueError("Build on the matching platform")
     target = root / args.runtime
     target.mkdir(exist_ok=True)

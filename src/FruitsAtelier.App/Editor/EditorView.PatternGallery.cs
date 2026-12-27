@@ -418,9 +418,14 @@ public sealed partial class EditorView
     {
         float fieldWidth = Math.Max(10, bounds.Width - 28);
         fieldWidth *= (float)(thumbnail ? GalleryPreviewFitZoom(data, bounds) : galleryPreviewZoom);
+        float bottom = bounds.Bottom - GalleryPreviewPadding(data, fieldWidth) + scroll;
+        DrawPatternGeometry(c, data, bounds, fieldWidth, bottom);
+    }
+
+    private void DrawPatternGeometry(ICanvas c, PatternPreviewData data, Rect bounds, float fieldWidth, float bottom)
+    {
         double scale = CatchScrollTiming.PixelsPerMs(data.ApproachRate, fieldWidth);
         float center = bounds.X + bounds.Width / 2;
-        float bottom = bounds.Bottom - GalleryPreviewPadding(data, fieldWidth) + scroll;
         double visibleStart = data.StartTimeMs + (bottom - bounds.Bottom - 30) / scale;
         double visibleEnd = data.StartTimeMs + (bottom - bounds.Y + 30) / scale;
         c.Clip(bounds);

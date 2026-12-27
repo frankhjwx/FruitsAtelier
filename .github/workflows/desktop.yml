@@ -86,3 +86,55 @@ jobs:
         run: |
           ../scripts/Publish-Windows.ps1 -Version 0.0.2-alpha.2 -OutputDirectory ../artifacts/update-feed
           ../scripts/Test-WindowsUpdate.ps1 -Archive ../artifacts/releases/FruitsAtelier-0.0.2-alpha.1-win-x64.zip -FeedDirectory ../artifacts/update-feed -ExpectedVersion 0.0.2-alpha.2
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Install desktop build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config nasm \
+            libsndfile1-dev libsamplerate0-dev libsdl2-dev libwebkit2gtk-4.1-dev libx11-dev \
+            xvfb xauth dbus-x11 xdotool desktop-file-utils fonts-liberation fonts-noto-cjk fonts-noto-core
+      - uses: actions/cache@v4
+        with:
+          path: artifacts/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages*.lock.json', '**/global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - uses: actions/cache@v4
+        with:
+          path: |
+            artifacts/recording/linux-x64
+            artifacts/recording/sources
+          key: encoder-linux-x64-${{ hashFiles('scripts/Build-RecordingEncoder.py') }}
+      - name: Prepare pinned Mapset Verifier engine
+        run: python3 scripts/Build-MapsetVerifier.py --runtime linux-x64
+      - name: Run Linux editor and audio regressions
+        id: regression
+        run: bash scripts/Test-Linux.sh
+      - name: Build standalone Linux x64 package
+        id: package
+        if: "!cancelled() && steps.regression.outcome != 'skipped'"
+        run: bash scripts/Publish-Linux.sh
+      - name: Test extracted editor, browser, recording and verifier
+        if: "!cancelled() && steps.package.outcome == 'success'"
+        run: dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash scripts/Test-Linux.sh --package artifacts/linux/*-linux-x64.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-validation
+          path: |
+            artifacts/linux-check/**/*.png
+            artifacts/logs/linux.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FruitsAtelier-linux-x64
+          path: artifacts/linux/
+          if-no-files-found: error
+          retention-days: 14

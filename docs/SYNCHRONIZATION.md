@@ -428,8 +428,8 @@ Readers bound decompressed authoring files to the 256 MiB project limit and veri
 the length and checksum. Export receipt containers allow 1024 MiB for their embedded
 project and synchronization baseline strings; the project reader still enforces its
 256 MiB limit. The payload preserves the original serialized bytes, including unknown
-source text and synchronization context. This uses .NET's built-in compression on
-both platforms. Backup writes favor lower compression cost over the smallest
+source text and synchronization context. All platforms use .NET's built-in compression.
+Backup writes favor lower compression cost over the smallest
 possible payload. Workspace saves, automatic synchronization and storage maintenance
 run on background workers. An ordinary save acknowledges only its captured document;
 newer edits remain dirty and undoable. Save-and-close and save-before-export wait for

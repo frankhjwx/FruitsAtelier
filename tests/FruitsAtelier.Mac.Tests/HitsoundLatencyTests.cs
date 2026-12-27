@@ -1,13 +1,13 @@
 using System.Diagnostics;
 using FruitsAtelier.Core;
-using FruitsAtelier.Mac;
+using FruitsAtelier.Desktop;
 
 static class HitsoundLatencyTests
 {
     public static async Task Run(string wav, string? musicPath = null)
     {
-        using var music = new MacAudio(muted: true);
-        using var sounds = new MacHitsoundPlayer(muted: true);
+        using var music = new DesktopAudio(muted: true);
+        using var sounds = new DesktopHitsoundPlayer(muted: true);
         var sound = new Hitsound(CatchObjectKind.Fruit, wav, .5f);
         await music.LoadAsync(musicPath ?? wav);
         sounds.Prepare(sound); await sounds.Preparation;

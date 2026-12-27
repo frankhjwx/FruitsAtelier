@@ -1,5 +1,8 @@
 # Building and Testing
 
+[Linux builds and regression tests](LINUX.md#build-and-test) cover the Avalonia host,
+SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
+
 ## Empty difficulty identity
 
 `Formats.Tests --reference-discovery-check` covers empty difficulties at known
@@ -275,17 +278,29 @@ round trips. It also checks that timing offsets carry bookmark appearance data.
 input and rendering checks in English and Chinese at two window sizes and three
 DPI scales, with captures under `artifacts/tests/bookmark-panel/native`.
 
+## Pattern Searcher
+
+Run `--pattern-search-check` in Core.Tests and App.Tests. Core checks movement
+strain, dash types, DS and speed with unrestricted or bounded intervals, and
+similar patterns including reflections. App checks the dock filters, scrolling
+and double-click navigation and selection. See [Pattern Searcher](EDITOR_UI.md#pattern-searcher)
+for the search rules.
+
 ## Editor theme checks
 
-`App.Tests --editor-theme-check` verifies all seven themes in English and Chinese,
-live preview and cancellation, settings persistence, compatibility with older or
-unknown theme IDs, per-editor isolation, text contrast and unchanged map content
-and osu! skin selection. It also runs the multilingual settings layout checks.
+`App.Tests --editor-theme-check` verifies the seven presets and the single custom
+palette in English and Chinese. It checks Library, canvas and testplay previews,
+skin textures, circle and slider separation, playback isolation, HEX input, cancellation,
+confirmation, re-editing and persistence across preset changes. It also covers
+older and unknown theme IDs, per-editor isolation, preset text contrast, unchanged
+map content and osu! skin selection, and multilingual settings layouts.
 
 On Windows, `FruitsAtelier.App --render-check --editor-theme-render-check` operates
-the Appearance selector through native pointer input, checks Windows title-bar
-colour application, and captures each theme's settings and full editor window
-under `artifacts/tests/editor-themes-native`.
+the Appearance selector and colour picker through native pointer input, checks
+that title-bar colours change only after confirming custom colours, and captures
+all three preview pages, settings and the full editor window under
+`artifacts/tests/editor-themes-native`. Add `--osu-configured-skin` to check
+the selected skin and its default fallback.
 
 ## Video and storyboard playback
 
@@ -723,6 +738,13 @@ Audio-project creation covers every pair of language, Library/editor entry point
 export mode and audio format using twelve cases. Section synchronization runs the
 multi-megabyte Events payload once in English and uses smaller multi-page payloads
 for the same navigation and merge assertions in every other supported language.
+
+`Core.Tests --pattern-search-check` covers DS and speed, exact and ranged intervals, tempo
+boundaries, movement context, one-beat limits, long references, mirror tolerances
+and curved or repeated sliders. `App.Tests --pattern-search-check` checks the
+dock, aligned rows, sort and unit menus, numeric input, scrolling, double-click
+navigation and selection, edit and undo refresh, and reference lifetime in English
+and Chinese.
 
 `Core.Tests --pattern-placement-check` checks beat-relative placement, optional
 horizontal speed preservation, bounds, stream/stack data, destination droplet
@@ -1193,6 +1215,7 @@ The repository contains synthetic format fixtures, older `.catchproj` compatibil
 
 `App.Tests --hitsound-check` checks sample resolution, preview scheduling and
 stacked banana sounds in manual Testplay, autoplay and replay without device audio.
+On Windows it also checks that a delayed loader cannot overwrite a newer project's samples.
 
 Automated device tests output silent PCM; sample comparisons happen before muting. Run Windows audio tests with:
 
@@ -1585,7 +1608,8 @@ without saving or exporting it. On Windows it also measures audio retirement aft
 silent playback and pause on an STA thread; it does not change system volume.
 The regular UI performance log includes `DifficultyAdd`, `HitsoundPreload`,
 `AudioReset`, `WorkspaceExportPlan`, `WorkspaceExportSave` and `WorkspaceExportReload` to distinguish these
-stages when a native creation interaction stalls. Background worker allocation is
+stages when a native creation interaction stalls. On Windows, `HitsoundPreload` measures
+snapshot creation and dispatch. The PCM loader runs independently. Background worker allocation is
 not included in the calling-thread allocation values.
 
 For a read-only CPU profile of an existing `.osu` or `.catchdiff` file, run the App test executable with `--map-performance <path> [startMs]`. It measures playback from the supplied time (default 89038 ms) at 32% Zoom and 1/16 Snap, reporting render median/p95, allocation per frame, rendering phases, and transport/hitsound scheduling with silent callbacks. The counting canvas excludes GPU and device submission.
