@@ -153,6 +153,9 @@ jobs:
           done)
           cp "release-assets/FruitsAtelier-${RELEASE_TAG#v}-win-x64.zip" release-assets/FruitsAtelier-win-x64.zip
           (cd release-assets && sha256sum FruitsAtelier-win-x64.zip > FruitsAtelier-win-x64.zip.sha256)
+          linux_alias=FruitsAtelier-linux-x64.tar.gz
+          cp "release-assets/$linux" "release-assets/$linux_alias"
+          (cd release-assets && sha256sum "$linux_alias" > "$linux_alias.sha256")
           notes="docs/releases/$RELEASE_TAG.md"
           test -f "$notes" || { echo "Missing release notes: $notes"; exit 1; }
           if state=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
@@ -161,13 +164,13 @@ jobs:
               assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
               for file in release-assets/*; do
                 name=${file##*/}
-                if [[ "$name" == "$linux" || "$name" == "$linux.sha256" ]]; then
+                if [[ "$name" == *-linux-x64.tar.gz || "$name" == *-linux-x64.tar.gz.sha256 ]]; then
                   if grep -Fxq "$name" <<< "$assets"; then echo "Already published: $name"; exit 1; fi
                 else
                   grep -Fxq "$name" <<< "$assets" || { echo "Missing original asset: $name"; exit 1; }
                 fi
               done
-              gh release upload "$RELEASE_TAG" "release-assets/$linux" "release-assets/$linux.sha256"
+              gh release upload "$RELEASE_TAG" release-assets/*-linux-x64.tar.gz{,.sha256}
               exit 0
             fi
           else

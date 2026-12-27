@@ -2,9 +2,9 @@
 
 Public URL: https://fruitsatelier.himiko.moe/
 
-`public/` is the complete static website. It contains English HTML, CSS,
-JavaScript, logos, and the approved project screenshots. No server-side runtime
-or build step is required. Downloads link to GitHub Releases.
+The production site is built in the separate `website-redesign` project. Its
+`dist/` folder contains the homepage, downloads, tutorials and manual.
+This repository's `public/` folder contains the earlier single-page site.
 
 ## Hosting
 
@@ -20,8 +20,8 @@ validation uses `/var/www/letsencrypt`. The existing Certbot timer renews it;
 
 ## Publishing updates
 
-1. Edit and preview `public/` locally.
-2. Package only `public/` contents, with a separate SHA-256 manifest.
+1. Build and preview the site as described in the `website-redesign` README.
+2. Package only the intended files from `dist/`, with a separate SHA-256 manifest.
 3. Upload using the existing SSH deployment identity and `deploy` account.
 4. Extract into a new release directory and verify every file against the manifest.
 5. Atomically replace `current` with a symlink to the verified release.
@@ -39,14 +39,13 @@ Do not upload source tooling, deployment configuration, capture projects, or log
 
 ## Release downloads
 
-The Windows download buttons use GitHub's `/releases/latest/download/FruitsAtelier-win-x64.zip`
-URL. The Desktop release workflow uploads this fixed-name copy and its SHA256
-alongside the versioned ZIP before publishing each release. The alias has exactly
-the same bytes as the versioned package. Future stable releases update the download
+The public site's download buttons use GitHub's `/releases/latest/download/` URLs
+with `FruitsAtelier-win-x64.zip` and `FruitsAtelier-linux-x64.tar.gz`.
+The Desktop release workflow uploads these fixed-name copies and their SHA-256
+files alongside the versioned archives. Each copy has exactly the same bytes
+as its versioned package. Future stable releases update the downloads
 automatically without deploying the website or giving CI access to the web server.
 Prereleases do not replace GitHub's latest stable release.
 
-`public/release.js` optionally fetches the latest public release metadata to show
-its version and ZIP size. Failed or rate-limited API requests leave neutral labels
-and the working static download links intact. Release notes also point at the
-latest release; the manual links to the maintained source document.
+The website fetches the latest stable release metadata for version and size
+labels. Both download links work without JavaScript or GitHub API access.
