@@ -115,7 +115,7 @@ and **Enter** retries. Keep the original media alongside a recovered project.
 Forest, Rose or Slate previews the preset immediately.
 
 Choose **Custom** to open a preview above Appearance. The first edit starts
-from the selected regular theme. Switch between **Library**, **Time–X canvas**
+from the selected regular theme. Switch between **Library**, **Mapping Canvas**
 and **Testplay** to see each full screen with the same draft colours. The canvas
 and testplay show the current skin on a static map with one circle on the left
 and a later slider on the right. Switching views leaves playback and the open

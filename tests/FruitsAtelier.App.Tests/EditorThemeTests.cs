@@ -144,7 +144,7 @@ internal static class EditorThemeTests
         Click("settings.theme.background"); Hex("#263852");
         Check(ui.Canvas.Fills.Any(f => f.Color == 0x263852 && Math.Abs(f.Bounds.Width - frame.Width) < .01f),
             "Testplay uses the draft background.");
-        Page("ui.canvas");
+        Page("settings.mappingCanvas");
         Check(InPreview(L.Get("ui.file")) && !view.IsTestplaying && !view.LibraryVisible && view.PlayheadMs == position
             && view.LibrarySettings.SelectedSkin == skin && view.TitleBarBackground == original.Panel,
             "Switching previews preserves the live editor, playhead, skin and theme.");

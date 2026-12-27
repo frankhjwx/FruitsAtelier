@@ -137,7 +137,7 @@ public sealed partial class EditorView
 
         var frame = ThemePreviewBounds;
         float tabWidth = (frame.Width - 16) / 3;
-        ReadOnlySpan<string> tabs = ["library.title", "ui.canvas", "settings.testplay"];
+        ReadOnlySpan<string> tabs = ["library.title", "settings.mappingCanvas", "settings.testplay"];
         for (int i = 0; i < tabs.Length; i++)
         {
             var page = (ThemePage)i;
