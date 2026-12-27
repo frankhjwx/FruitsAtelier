@@ -225,8 +225,10 @@ the published artifacts.
 6. Verify the published Release is not a draft and contains the versioned ZIP and
    SHA256, fixed-name ZIP and SHA256, full `.nupkg`, and
    `releases.win-x64.json`, plus the Mapset Verifier and FFmpeg corresponding-source
-   ZIPs and their checksums. Check for `FruitsAtelier-VERSION-linux-x64.tar.gz`
-   and its `.sha256` file. Download both platforms' archives anonymously and
+   ZIPs and their checksums. Check for `FruitsAtelier-VERSION-linux-x64.tar.gz`,
+   `FruitsAtelier-linux-x64.tar.gz` and both `.sha256` files. Verify that the
+   versioned and fixed-name archives are identical for each platform.
+   Download both platforms' archives anonymously and
    compare their SHA-256 checksums. Confirm the packaged `build-info.json` records `$releaseCommit` and
    the intended version. Verify anonymous access to
    `https://api.github.com/repos/frankhjwx/FruitsAtelier/releases?per_page=10&page=1`:
@@ -292,7 +294,7 @@ Desktop release entry builds and tests both platforms for an existing tag.
 By default it only stores Actions artifacts. To recover publication with an
 updated workflow, run it from `main` for the unchanged tag with `publish` enabled.
 For an already public Windows release with all original assets, this can add
-the Linux archive and checksum only if both are absent. It preserves the release
+the Linux archives and checksums only if all are absent. It preserves the release
 notes and existing files. Manual runs do not reuse validation. Checksum verification
 accepts both Windows CRLF and Unix LF checksum files.
 

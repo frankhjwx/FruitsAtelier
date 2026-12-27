@@ -4,15 +4,15 @@ FruitsAtelier targets x86-64 Linux desktops with glibc, X11 or XWayland, and an 
 
 ## Run a packaged build
 
-Download `FruitsAtelier-VERSION-linux-x64.tar.gz` and its matching `.sha256` file from [GitHub Releases](https://github.com/frankhjwx/FruitsAtelier/releases/latest) into an empty directory. Verify the checksum before extracting the tarball. Keep the extracted folder together.
+Download the [Linux x64 tarball](https://github.com/frankhjwx/FruitsAtelier/releases/latest/download/FruitsAtelier-linux-x64.tar.gz) and its [SHA-256 checksum](https://github.com/frankhjwx/FruitsAtelier/releases/latest/download/FruitsAtelier-linux-x64.tar.gz.sha256) into an empty directory. For a specific release, use the versioned archive and matching checksum from [GitHub Releases](https://github.com/frankhjwx/FruitsAtelier/releases). Verify the checksum before extracting the tarball. Keep the extracted folder together.
 
 On Debian 13 or Ubuntu 24.04, install the desktop libraries and fonts through your package manager.
 
 ```bash
 sudo apt install libsdl2-2.0-0 libsndfile1 libsamplerate0 libwebkit2gtk-4.1-0 \
     libx11-6 libice6 libsm6 libfontconfig1 fonts-liberation fonts-noto-cjk fonts-noto-core xdg-utils
-sha256sum -c FruitsAtelier-*-linux-x64.tar.gz.sha256
-tar -xzf FruitsAtelier-*-linux-x64.tar.gz
+sha256sum -c FruitsAtelier*-linux-x64.tar.gz.sha256
+tar -xzf FruitsAtelier*-linux-x64.tar.gz
 ./FruitsAtelier/FruitsAtelier.Linux
 ```
 
