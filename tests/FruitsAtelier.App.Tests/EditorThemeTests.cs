@@ -7,7 +7,8 @@ internal static class EditorThemeTests
     public static void Run()
     {
         string language = L.Language;
-        string root = Path.GetFullPath(Path.Combine("artifacts/tests/editor-themes", Guid.NewGuid().ToString("N")));
+        string root = Path.GetFullPath(Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : "artifacts/tests/editor-themes",
+            "theme-" + Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(root);
         string path = Path.Combine(root, "settings.json");
         File.WriteAllText(path, "{}");
@@ -55,7 +56,11 @@ internal static class EditorThemeTests
                     "Themes retain readable body and secondary text.");
             }
         }
-        finally { L.SetLanguage(language); }
+        finally
+        {
+            L.SetLanguage(language);
+            if (OperatingSystem.IsMacOS()) Directory.Delete(root, true);
+        }
     }
 
     private static void Select(Ui ui, EditorThemeId theme)
@@ -71,11 +76,19 @@ internal static class EditorThemeTests
     {
         string path = Path.Combine(root, "custom.json");
         var ui = new Ui(false);
+        ui.View.LoadDocument(new MapDocument());
+        ui.PaintUntilReady();
         ui.Resize(760, 580);
         var view = ui.View;
         view.LibrarySettings.Workspace = root;
         view.LibrarySettings.OsuRoot = "";
         view.LibrarySettings.EditorTheme = EditorThemeId.Forest;
+        string skin = Path.Combine(root, "PreviewSkin");
+        Directory.CreateDirectory(skin);
+        foreach (string texture in new[] { "fruit-pear", "fruit-grapes", "fruit-catcher-idle" })
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "assets", "icons", "osu", "RulesetCatch.png"), Path.Combine(skin, texture + ".png"), true);
+        view.LibrarySettings.SelectedSkin = skin;
+        view.InitializeSkin();
         var original = EditorThemePalette.For(EditorThemeId.Forest);
         var document = view.Document;
         bool dirty = view.IsDirty;
@@ -87,7 +100,7 @@ internal static class EditorThemeTests
         }
         void Hex(string text)
         {
-            var field = ui.Canvas.Texts.Last(t => t.Value.StartsWith('#'));
+            var field = ui.Canvas.Texts.Last(t => t.Value.StartsWith('#') && t.Y > view.ThemePreviewBounds.Bottom);
             ui.Click(field.X + 4, field.Y + 4);
             ui.Key('A', ctrl: true); ui.Type(text); ui.Paint();
         }
@@ -101,6 +114,40 @@ internal static class EditorThemeTests
         Check(ui.Canvas.Fills.Any(f => f.Color == 0x112233 && f.Bounds.Width > 200) &&
             view.TitleBarBackground == original.Panel && view.LibrarySettings.CustomTheme is null,
             "Valid HEX changes only the miniature preview.");
+        var frame = view.ThemePreviewBounds;
+        double position = view.PlayheadMs;
+        bool InPreview(string text) => ui.Canvas.Texts.Any(t => t.Value == text && frame.Contains(t.X, t.Y));
+        void Page(string key)
+        {
+            var label = ui.Canvas.Texts.Single(t => t.Value == L.Get(key) && t.X >= frame.X && t.Y < frame.Y && t.Y > frame.Y - 42);
+            ui.Click(label.X + 3, label.Y + 3);
+        }
+        void CheckObjects(bool testplay)
+        {
+            var objects = ui.Canvas.Images.Where(i => frame.Contains(i.Bounds.X + i.Bounds.Width / 2, i.Bounds.Y + i.Bounds.Height / 2)
+                && Path.GetDirectoryName(i.Path) == skin).ToArray();
+            var circle = objects.Single(i => Path.GetFileName(i.Path) == "fruit-pear.png").Bounds;
+            var slider = objects.Where(i => Path.GetFileName(i.Path) == "fruit-grapes.png").ToArray();
+            Check(slider.Length == 2 && slider.All(i => i.Bounds.X > circle.Right && i.Bounds.Bottom < circle.Y),
+                "The circle precedes the slider and occupies a separate horizontal position.");
+            Check(objects.Any(i => Path.GetFileName(i.Path) == "fruit-catcher-idle.png") == testplay,
+                "The testplay preview uses the selected catcher.");
+        }
+        Check(InPreview(L.Get("ui.file")), "Opening from the editor shows the canvas and menu bar.");
+        CheckObjects(false);
+        Page("library.title");
+        Check(InPreview(L.Get("library.search")) && InPreview(L.Get("skin.selector", "PreviewSkin")),
+            "The Library preview renders its search and current skin.");
+        Page("settings.testplay");
+        Check(InPreview(L.Get("testplay.hintAutoplay")), "The testplay preview includes the gameplay HUD.");
+        CheckObjects(true);
+        Click("settings.theme.background"); Hex("#263852");
+        Check(ui.Canvas.Fills.Any(f => f.Color == 0x263852 && Math.Abs(f.Bounds.Width - frame.Width) < .01f),
+            "Testplay uses the draft background.");
+        Page("ui.canvas");
+        Check(InPreview(L.Get("ui.file")) && !view.IsTestplaying && !view.LibraryVisible && view.PlayheadMs == position
+            && view.LibrarySettings.SelectedSkin == skin && view.TitleBarBackground == original.Panel,
+            "Switching previews preserves the live editor, playhead, skin and theme.");
         ui.Click(view.SettingsBounds.Right - 32, view.SettingsBounds.Y + 24);
         Check(Open(), "The preview blocks the underlying Settings close button.");
         ui.Key(27);
@@ -333,6 +380,8 @@ internal static class EditorThemeTests
         ui.View.StopTestplay();
         ui = Start();
         OpenChoices(); ui.ClickText(L.Get("settings.theme.custom"));
+        Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("library.search") && ui.View.ThemePreviewBounds.Contains(t.X, t.Y)),
+            "Opening from the Library previews its full page first.");
         Check(NewYear() && ui.View.LibraryMusicTrack == LibraryMusic.ChineseNewYear, "The preview preserves the current Library theme.");
         ui.ClickText(L.Get("settings.indicatorDone")); ui.View.ApplySettings(path); ui.Key(27);
         ui = Start();

@@ -57,7 +57,7 @@ public sealed partial class EditorView
     {
         if (!TimingSetupVisible || TimingModal) { DrawTimingSetupContents(canvas); return; }
         var r = TimingSetupBounds;
-        var scaled = new TimingScaledCanvas(canvas, r.X, r.Y, timingWindowScale);
+        var scaled = new ScaledCanvas(canvas, r, timingWindowScale, r.X, r.Y);
         var pointer = (mouseX, mouseY);
         mouseX = r.X + (mouseX - r.X) / timingWindowScale;
         mouseY = r.Y + (mouseY - r.Y) / timingWindowScale;
@@ -83,25 +83,5 @@ public sealed partial class EditorView
             canvas.Line(x, y, x + (left ? 7 : -7), y, Muted);
             canvas.Line(x, y, x, y + (top ? 7 : -7), Muted);
         }
-    }
-
-    private sealed class TimingScaledCanvas(ICanvas canvas, float originX, float originY, float scale) : ICanvas
-    {
-        internal float X(float x) => originX + (x - originX) * scale;
-        private float Y(float y) => originY + (y - originY) * scale;
-        internal Rect Map(Rect r) => new(X(r.X), Y(r.Y), r.Width * scale, r.Height * scale);
-        public void Fill(Rect r, uint color, float radius = 0, float opacity = 1) => canvas.Fill(Map(r), color, radius * scale, opacity);
-        public void Stroke(Rect r, uint color, float width = 1, float radius = 0) => canvas.Stroke(Map(r), color, width * scale, radius * scale);
-        public void Line(float x1, float y1, float x2, float y2, uint color, float width = 1, float opacity = 1)
-            => canvas.Line(X(x1), Y(y1), X(x2), Y(y2), color, width * scale, opacity);
-        public void Circle(float x, float y, float radius, uint color, bool filled = true, float width = 1, float opacity = 1)
-            => canvas.Circle(X(x), Y(y), radius * scale, color, filled, width * scale, opacity);
-        public float MeasureText(string text, float size, bool bold = false) => canvas.MeasureText(text, size * scale, bold) / scale;
-        public void Text(string text, float x, float y, float size, uint color, float maxWidth = 10000, bool bold = false)
-            => canvas.Text(text, X(x), Y(y), size * scale, color, maxWidth * scale, bold);
-        public bool Image(string path, Rect destination, uint tint = 0xFFFFFF, Rect? source = null, float opacity = 1)
-            => canvas.Image(path, Map(destination), tint, source, opacity);
-        public void Clip(Rect r) => canvas.Clip(Map(r));
-        public void Unclip() => canvas.Unclip();
     }
 }

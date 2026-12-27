@@ -278,7 +278,8 @@ DPI scales, with captures under `artifacts/tests/bookmark-panel/native`.
 ## Editor theme checks
 
 `App.Tests --editor-theme-check` verifies the seven presets and the single custom
-palette in English and Chinese. It checks preview isolation, HEX input, cancellation,
+palette in English and Chinese. It checks Library, canvas and testplay previews,
+skin textures, circle and slider separation, playback isolation, HEX input, cancellation,
 confirmation, re-editing and persistence across preset changes. It also covers
 older and unknown theme IDs, per-editor isolation, preset text contrast, unchanged
 map content and osu! skin selection, and multilingual settings layouts.
@@ -286,8 +287,9 @@ map content and osu! skin selection, and multilingual settings layouts.
 On Windows, `FruitsAtelier.App --render-check --editor-theme-render-check` operates
 the Appearance selector and colour picker through native pointer input, checks
 that title-bar colours change only after confirming custom colours, and captures
-the preview, settings and full editor window
-under `artifacts/tests/editor-themes-native`.
+all three preview pages, settings and the full editor window under
+`artifacts/tests/editor-themes-native`. Add `--osu-configured-skin` to check
+the selected skin and its default fallback.
 
 ## Video and storyboard playback
 

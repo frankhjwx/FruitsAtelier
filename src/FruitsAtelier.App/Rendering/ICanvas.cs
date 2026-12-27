@@ -90,6 +90,35 @@ public interface ICanvas
     void Unclip();
 }
 
+internal sealed class ScaledCanvas(ICanvas canvas, Rect destination, float scale, float originX = 0, float originY = 0) : ICanvas
+{
+    internal float X(float x) => destination.X + (x - originX) * scale;
+    private float Y(float y) => destination.Y + (y - originY) * scale;
+    internal Rect Map(Rect r) => new(X(r.X), Y(r.Y), r.Width * scale, r.Height * scale);
+    public void Fill(Rect r, uint color, float radius = 0, float opacity = 1) => canvas.Fill(Map(r), color, radius * scale, opacity);
+    public void Stroke(Rect r, uint color, float width = 1, float radius = 0) => canvas.Stroke(Map(r), color, width * scale, radius * scale);
+    public void StrokeOpacity(Rect r, uint color, float width, float radius, float opacity)
+        => canvas.StrokeOpacity(Map(r), color, width * scale, radius * scale, opacity);
+    public void Line(float x1, float y1, float x2, float y2, uint color, float width = 1, float opacity = 1)
+        => canvas.Line(X(x1), Y(y1), X(x2), Y(y2), color, width * scale, opacity);
+    public void Circle(float x, float y, float radius, uint color, bool filled = true, float width = 1, float opacity = 1)
+        => canvas.Circle(X(x), Y(y), radius * scale, color, filled, width * scale, opacity);
+    public float MeasureText(string text, float size, bool bold = false) => canvas.MeasureText(text, size * scale, bold) / scale;
+    public void Text(string text, float x, float y, float size, uint color, float maxWidth = 10000, bool bold = false)
+        => canvas.Text(text, X(x), Y(y), size * scale, color, maxWidth * scale, bold);
+    public void TextOpacity(string text, float x, float y, float size, uint color, float maxWidth, bool bold, float opacity)
+        => canvas.TextOpacity(text, X(x), Y(y), size * scale, color, maxWidth * scale, bold, opacity);
+    public bool Image(string path, Rect destination, uint tint = 0xFFFFFF, Rect? source = null, float opacity = 1)
+        => canvas.Image(path, Map(destination), tint, source, opacity);
+    public bool Thumbnail(string path, Rect bounds) => canvas.Thumbnail(path, Map(bounds));
+    public bool SpriteImage(string path, Rect bounds, uint tint, Rect source, float opacity, float rotation, bool additive)
+        => canvas.SpriteImage(path, Map(bounds), tint, source, opacity, rotation, additive);
+    public bool CatcherImage(string path, Rect bounds, uint tint, float opacity, bool additive, bool flipHorizontal)
+        => canvas.CatcherImage(path, Map(bounds), tint, opacity, additive, flipHorizontal);
+    public void Clip(Rect r) => canvas.Clip(Map(r));
+    public void Unclip() => canvas.Unclip();
+}
+
 internal static class SliderTrackGradient
 {
     internal const int Steps = 24;

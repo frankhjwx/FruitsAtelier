@@ -114,10 +114,16 @@ and **Enter** retries. Keep the original media alongside a recovered project.
 **Custom** theme. Selecting Graphite (the default), Studio, Black Pearl, Midnight,
 Forest, Rose or Slate previews the preset immediately.
 
-Choose **Custom** to open a small preview above Appearance. The first edit starts
-from the selected regular theme. Select a colour on the left, then drag in the
-colour picker or enter a six-digit HEX value. Only the miniature editor changes
-while you work. **Reset colours** copies the Graphite palette into the preview.
+Choose **Custom** to open a preview above Appearance. The first edit starts
+from the selected regular theme. Switch between **Library**, **Time–X canvas**
+and **Testplay** to see each full screen with the same draft colours. The canvas
+and testplay show the current skin on a static map with one circle on the left
+and a later slider on the right. Switching views leaves playback and the open
+map untouched.
+
+Select a colour on the left, then drag in the colour picker or enter a six-digit
+HEX value. Only the preview changes while you work.
+**Reset colours** copies the Graphite palette into the preview.
 **Cancel** or Esc discards the preview. **Done** shows the colours across the
 editor. Use **Edit** beside the selected Custom theme to adjust it again.
 

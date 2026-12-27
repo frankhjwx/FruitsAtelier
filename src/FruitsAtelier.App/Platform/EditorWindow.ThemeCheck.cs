@@ -20,6 +20,13 @@ internal sealed partial class EditorWindow
         try
         {
             view.LoadDocument(DemoMap.Create()); view.CloseLibrary();
+            if (Environment.GetCommandLineArgs().Contains("--osu-configured-skin"))
+            {
+                var configured = LibrarySettings.Load();
+                view.LibrarySettings.SelectedSkin = configured.SelectedSkin;
+                view.LibrarySettings.DefaultSkin = configured.DefaultSkin;
+                view.InitializeSkin();
+            }
             Native.SetWindowPos(hwnd, 0, 0, 0, 1920, 1080, 0x0004 | 0x0010);
             Native.ShowWindow(hwnd, 4);
             foreach (string locale in new[] { "en", "zh-CN" })
@@ -39,11 +46,18 @@ internal sealed partial class EditorWindow
                 {
                     var dialog = view.CustomThemeBounds;
                     uint previous = view.TitleBarBackground;
-                    Click(dialog.X + 40, dialog.Y + 112); Paint();
-                    Click(dialog.X + 390, dialog.Y + 289); Paint();
-                    Click(dialog.X + (locale == "en" ? 524 : 586), dialog.Y + 335); Paint();
-                    if (view.TitleBarBackground != previous) throw new InvalidOperationException("Preview changed the title bar.");
-                    Capture($"Custom-{locale}-preview");
+                    Click(dialog.X + 40, dialog.Y + 100); Paint();
+                    Click(dialog.X + 105, dialog.Y + 432); Paint();
+                    Click(dialog.X + (locale == "en" ? 194 : 239), dialog.Y + 473); Paint();
+                    var frame = view.ThemePreviewBounds;
+                    string[] pages = ["library", "canvas", "testplay"];
+                    for (int i = 0; i < pages.Length; i++)
+                    {
+                        Click(frame.X + (i + .5f) * frame.Width / 3, frame.Y - 25); Paint();
+                        if (view.TitleBarBackground != previous || view.IsTestplaying || view.LibraryVisible)
+                            throw new InvalidOperationException("Preview changed the host window.");
+                        Capture($"Custom-{locale}-{pages[i]}");
+                    }
                     Click(dialog.Right - 72, dialog.Bottom - 36); Paint();
                     if (view.TitleBarBackground == previous) throw new InvalidOperationException("Custom palette did not update the title bar.");
                 }

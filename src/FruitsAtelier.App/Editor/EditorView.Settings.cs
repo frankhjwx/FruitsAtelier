@@ -755,10 +755,11 @@ public sealed partial class EditorView
 
     private uint SettingsPickerColour
     {
-        get => customThemePreview is { } theme ? ThemeColours[settingsColourIndex].Read(theme) : draftSettingsColours[settingsColourIndex];
+        get => customThemePreview is { } preview ? ThemeColours[settingsColourIndex].Read(preview.Theme) : draftSettingsColours[settingsColourIndex];
         set
         {
-            if (customThemePreview is { } theme) customThemePreview = ThemeColours[settingsColourIndex].Write(theme, value);
+            if (customThemePreview is { } preview)
+                preview.LibrarySettings.CustomTheme = ThemeColours[settingsColourIndex].Write(preview.Theme, value);
             else draftSettingsColours[settingsColourIndex] = value;
         }
     }
