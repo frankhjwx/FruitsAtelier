@@ -182,7 +182,7 @@ rule for beatmap colours.
 Hyperdash draws only the base texture as a 1.2× additive underlay at 70% opacity,
 tinted with `HyperDashFruit` (falling back to `HyperDash` / red), followed by the
 normal base and white overlay. Caught and missed objects retain the hyperdash glow.
-Windows and Mac apply the same source crop, rotation and layer order.
+Windows, macOS and Linux apply the same source crop, rotation and layer order.
 
 Only right-side preview and F5 testplay apply `CatchObjectVisual` animation.
 Fruits have a deterministic angle within ±20 degrees. Droplets rotate 720 degrees

@@ -278,6 +278,14 @@ round trips. It also checks that timing offsets carry bookmark appearance data.
 input and rendering checks in English and Chinese at two window sizes and three
 DPI scales, with captures under `artifacts/tests/bookmark-panel/native`.
 
+## Pattern Searcher
+
+Run `--pattern-search-check` in Core.Tests and App.Tests. Core checks movement
+strain, dash types, DS and speed with unrestricted or bounded intervals, and
+similar patterns including reflections. App checks the dock filters, scrolling
+and double-click navigation and selection. See [Pattern Searcher](EDITOR_UI.md#pattern-searcher)
+for the search rules.
+
 ## Editor theme checks
 
 `App.Tests --editor-theme-check` verifies the seven presets and the single custom

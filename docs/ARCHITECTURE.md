@@ -292,12 +292,12 @@ startup windows instead fit their own 820 × 740 or 880 × 620 logical layouts.
 Monitor DPI applies only to native window decorations and dialogs.
 `WM_GETDPISCALEDSIZE` preserves the pending client pixel size across monitor DPI
 changes by adjusting only the non-client frame. Initial window sizes and minimum
-bounds are proportional to monitor resolution and bounded by its work area. macOS retains
-Avalonia's native scaling.
+bounds are proportional to monitor resolution and bounded by its work area. macOS and Linux
+retain Avalonia's native scaling.
 
 The saved `LibrarySettings.UiScalePercent` multiplies the normal editor scale by
-its value / 150 on both hosts. It defaults to 150 and supports 50–200 in steps of
-25. Windows applies it to the client-derived drawing DPI; macOS transforms its
+its value / 150 on all platforms. It defaults to 150 and supports 50–200 in steps of
+25. Windows applies it to the client-derived drawing DPI. Avalonia transforms its
 drawing context and divides pointer coordinates and layout dimensions by the same
 factor. Startup dialogs retain their fitted scale. Settings applies this preference
 without changing document content or undo history.
@@ -306,7 +306,7 @@ The conversion cache compares document snapshots and Tiny compensation settings.
 
 The canvas and object timeline share an immutable timing lookup built alongside the conversion snapshot. It sorts timing groups once and uses binary search for local BPM, meter and SV. Playback reuses it; content changes, undo and document replacement rebuild it. Grid drawing must not rebuild timing groups for each visible tick.
 
-Drawing goes through `ICanvas`; the editor owns no device resources. During Windows playback, `WM_PAINT` requests the next frame and `Present(1)` presents it. Mac requests redraws with an approximately 16 ms timer. Each platform audio backend supplies playback position.
+Drawing goes through `ICanvas`; the editor owns no device resources. During Windows playback, `WM_PAINT` requests the next frame and `Present(1)` presents it. The Avalonia hosts request redraws with an approximately 16 ms timer. Each platform audio backend supplies playback position.
 
 Windows suppresses nested paint/timer work while a frame is active or a native
 modal dialog owns input. File, folder, skin and fatal-error dialogs share this
@@ -346,9 +346,9 @@ judgement. It resamples prepared voices at the output rate and aims to queue one
 period plus 2 ms. The audio worker owns its COM objects and stays independent of
 the UI and the music decoder.
 
-Mac processes key
-transitions on its UI thread and requests testplay redraws through Avalonia's
-display animation callback. Drawing frequency does not define input sampling.
+The macOS and Linux hosts process key transitions on the UI thread and
+request testplay redraws through Avalonia's display animation callback.
+Drawing frequency does not define input sampling.
 
 Windows dispatches editor and testplay shortcuts before IME message translation
 when no text field or key-binding capture is active. IME process-key messages

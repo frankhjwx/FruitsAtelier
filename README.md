@@ -8,7 +8,7 @@ An independent osu!catch beatmap editor for Windows, macOS and Linux. Find a tra
 
 [Website](https://fruitsatelier.himiko.moe/) · [Download](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**Current version: 1.6.4**
+**Current version: 1.7.0**
 
 ![FruitsAtelier's editing canvas, object timeline, and Catch preview](assets/screenshots/twin-bloom.png)
 
@@ -22,6 +22,7 @@ An independent osu!catch beatmap editor for Windows, macOS and Linux. Find a tra
 - **Listen, preview, and testplay.** Play MP3, OGG, and WAV with hitsounds at 10%, 25%, 50%, 75%, 100%, or 150% speed. Share difficulty, visibility and speed mods between Preview and Testplay; testplay from the current position with configurable movement keys, dash, combo feedback, and optional autoplay. Enable Varispeed in Audio settings to make music pitch follow playback speed.
 - **Record a video.** Open [View → Recording Panel](docs/RECORDING.md) to trim an autoplay or storyboard clip and export an H.264 MP4. Choose music, hitsounds and storyboard samples independently.
 - **Use your own skin and language.** Load osu!stable skins or import `.osk` files. The interface supports English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Russian, Spanish, French, German, Polish, Dutch, Filipino, Indonesian, and Thai.
+- **Customize the editor.** Choose a preset or create a custom theme under **Settings → Appearance**. Preview your colours in the Library, Mapping Canvas and Testplay before applying them.
 - **Keep editing, then export.** Save projects to retain editable sliders and difficulty data. Export `.osu` difficulties or `.osz` sets, and synchronize linked difficulties with osu!stable. Review conflicting external changes and restore saved difficulty snapshots from Version history.
 - **Manage media and colours.** Use the Media dock to assign backgrounds and videos, set video offsets, and synchronize media across difficulties. Browse the mapset root or opt into subfolders, and generate a previewable 3–8-colour combo palette from the background. Fine-tune it by picking colours from the image with a magnifier, and review luminance warnings before keeping your changes.
 - **Work in Hitsounding.** Edit sound tracks, copy red/green timing selections between difficulties, and generate beat-spaced volume ramps between compatible green points. Kiai supports red and mixed red/green timing selections. Sound selection can start in a locked track and includes only unlocked tracks. Move selected Notes, additions and SB sounds with translucent previews and edge scrolling. Placement defaults preserve existing addition banks and Auto inheritance. Step between selected notes with Ctrl+Left/Right, and use W/E/R to edit additions on individual slider edges. Each difficulty remembers its Hitsounding view settings.
@@ -39,6 +40,7 @@ An independent osu!catch beatmap editor for Windows, macOS and Linux. Find a tra
 - **DPB and Distance Snap.** Set Distance Per Beat as the horizontal spacing reference, with up to eight simultaneous distance presets for different patterns. Beat Snap controls time, while Grid Snap controls horizontal alignment.
 - **Movement indicators and analysis.** Read incoming and outgoing spacing and see Stand, Walk, Dash, and Hyperdash connections on the canvas. Use the whole-song Movement strain graph to find and jump to demanding sections. AiMod checks Catch object snapping, timing, resources and mapset metadata. The visible AiMod panel refreshes automatically after edits.
 - **Editable streams and stacks.** Turn a slider curve into a fruit stream at a chosen beat subdivision, or an alternating stack with a variable width envelope. Keep the parent curve editable, adjust individual fruits, or separate the pattern into independent fruits. Both export as hit circles.
+- **[Pattern Searcher](docs/EDITOR_UI.md#pattern-searcher).** Open **Layout → Pattern Searcher** to find demanding passages, filter consecutive notes by DS or speed, or find repeats and mirrors of a selection. Double-click a result to jump to it and select the objects.
 - **Pattern Gallery.** Save independent pattern snapshots, browse skinned previews, drag them into another map at its BPM, and share `.fpt` packages. [Edit patterns](docs/PATTERN_GALLERY.md) in the main canvas while retaining your current map's unsaved work.
 
 Catch `.osu` import supports versions 7–14 and stable-compatible lazer v128. Version 7 maps retain v7 on export to preserve their slider ticks; other maps export as v14. Video and storyboard playback follows the song transport in the mapping canvas, Catch preview and testplay, including storyboard samples and gameplay triggers. Preview hitsound triggers follow actual sound playback; seeking alone does not activate them.

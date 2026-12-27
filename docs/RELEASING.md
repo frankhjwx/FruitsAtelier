@@ -9,8 +9,9 @@ Windows 10/11 x64 with DirectX 11 support; MP3 playback uses Windows Media Found
 Windows N users need Microsoft's Media Feature Pack.
 
 The application is currently unsigned. This workflow does not produce an installer,
-Windows ARM64 build, or macOS release. macOS development and packaging remain in
-[the Mac guide](MACOS.md).
+Windows ARM64 build, macOS app or Linux archive. See the [macOS guide](MACOS.md)
+for local builds and the [Linux guide](LINUX.md) for the separate x64 artifact
+from Desktop regression.
 
 ## Discord test packages
 
@@ -33,7 +34,7 @@ From the repository root, using PowerShell 7 and the SDK pinned in `global.json`
 
 ```powershell
 ./scripts/Publish-Windows.ps1
-./scripts/Test-WindowsPackage.ps1 -Archive artifacts/releases/FruitsAtelier-1.6.4-win-x64.zip
+./scripts/Test-WindowsPackage.ps1 -Archive artifacts/releases/FruitsAtelier-1.7.0-win-x64.zip
 ```
 
 Prepare the [recording encoder build tools](RECORDING.md#building-the-encoder)
@@ -50,7 +51,7 @@ source, adapter, launcher, build script and dependency locks.
 The outputs are `artifacts/releases/FruitsAtelier-VERSION-win-x64.zip` and its
 `.zip.sha256` checksum, plus a Velopack full `.nupkg` and
 `releases.win-x64.json` update feed. The default version comes from `Directory.Build.props`
-(currently 1.6.4); `-Version` overrides it for a tagged release. `build-info.json` records the version, source commit, SDK, RID, and whether
+(currently 1.7.0); `-Version` overrides it for a tagged release. `build-info.json` records the version, source commit, SDK, RID, and whether
 the local checkout had uncommitted changes. Executable version metadata uses the
 same version and commit. Release builds run from the clean tagged commit.
 The window title displays this version beside the application name, omitting the
@@ -264,7 +265,7 @@ review the affected documentation again before merging and tagging.
 Pushes to `main` and tags do not start another desktop run. Its required `windows` job keeps its existing name; `main` requires this check and
 an up-to-date PR base. New commits cancel obsolete runs for the same branch or PR.
 
-Each job compares the checked-out Git tree (the merge-result tree for a PR) with
+The Windows job compares the checked-out Git tree (the merge-result tree for a PR) with
 up to 30 recent successful `dev` push runs of `desktop.yml` in this repository.
 Reuse requires identical tracked content, including workflows, scripts and lock
 files, and successful Windows regression steps that actually executed.
@@ -281,6 +282,9 @@ runs the extracted-executable check. Version/commit metadata, bundled-runtime ch
 checksums, publication and anonymous updater discovery remain part of each release.
 NuGet package caches reduce restore downloads; compiled outputs and release packages
 are not reused. Already-compressed release assets are uploaded without recompression.
+
+The Linux job runs independently on Ubuntu, tests the extracted application and
+retains the `FruitsAtelier-linux-x64` artifact for 14 days.
 
 Use **Run workflow** on Desktop regression to force a full check. The manual Windows
 release entry always builds and tests an existing tag and stores downloadable Actions

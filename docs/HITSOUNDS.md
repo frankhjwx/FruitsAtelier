@@ -80,12 +80,12 @@ Opening a project preloads the samples referenced by every difficulty, including
 beyond the current playhead. The editor supplies isolated document snapshots to a
 background loader. Windows can display the project while the bank loads and decode
 a missing sample on demand. Each reload replaces the bank so an earlier loader cannot
-publish into it. macOS waits for preparation before starting playback.
+publish into it. macOS and Linux wait for preparation before starting playback.
 Identical file paths share decoded memory. A project bank
 has a 256 MiB limit and source/decoded samples have a 16 MiB limit. Samples beyond the bank
 limit are skipped and logged rather than evicting earlier samples and decoding them again
 during playback. Replacing a project releases its previous bank. Newly edited events are
-prepared ahead of playback; Mac playback misses never synchronously load a file.
+prepared ahead of playback. On macOS and Linux, playback misses never synchronously load a file.
 
 Windows retains a bounded 2,048-event window of timestamped samples and mixes them at
 the corresponding music frames before the final PCM conversion and output gain. Mono
