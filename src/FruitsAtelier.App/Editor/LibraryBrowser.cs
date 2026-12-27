@@ -361,6 +361,8 @@ internal sealed class LibraryBrowser
                 .Skip(start).Take(count).Select(d => map with
                 {
                     Path = Path.Combine(project, d.File), Directory = project, Difficulty = d.Name,
+                    // The card's representative ID may belong to a different difficulty.
+                    BeatmapId = 0, BeatmapSetId = 0,
                     LinkedOsuPath = d.FaOnly ? null : WorkspaceSynchronization.Target(d)
                 }).ToArray();
         }

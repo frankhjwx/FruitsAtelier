@@ -631,6 +631,7 @@ Windows distribution uses the self-contained ZIP and extracted-executable check 
 
 `App.Tests --library-updates-check` uses a simulated public website and real
 linked difficulties to check visible cards and two preloaded rows, request spacing,
+cancellation of stalled requests on scroll, local-only and mixed sets,
 queued and matched states, checks before catalog startup completes, cache reuse
 across tabs and local refreshes, detail action styling, per-set checks, F5,
 confirmation, stale files, selected downloads, backup and conflict review on open.

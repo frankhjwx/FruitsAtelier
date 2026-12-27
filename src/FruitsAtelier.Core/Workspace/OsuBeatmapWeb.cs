@@ -16,7 +16,7 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
 
     public async Task<Dictionary<long, string>> Checksums(long setId, CancellationToken token)
     {
-        byte[] page = await Get($"beatmapsets/{setId}", "text/html", 8 * 1024 * 1024, token, cacheable: true);
+        byte[] page = await Get($"beatmapsets/{setId}", "text/html", 8 * 1024 * 1024, TimeSpan.FromMilliseconds(250), token);
         string html = Encoding.UTF8.GetString(page);
         var tag = Regex.Match(html, """<script\b[^>]*\bid\s*=\s*["']json-beatmapset["'][^>]*>""",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -39,9 +39,9 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
     }
 
     public Task<byte[]> Download(long id, CancellationToken token)
-        => Get($"osu/{id}", "text/plain", OsuBeatmapReader.MaximumFileBytes, token);
+        => Get($"osu/{id}", "text/plain", OsuBeatmapReader.MaximumFileBytes, TimeSpan.FromSeconds(1), token);
 
-    private async Task<byte[]> Get(string path, string accept, int limit, CancellationToken token, bool cacheable = false)
+    private async Task<byte[]> Get(string path, string accept, int limit, TimeSpan interval, CancellationToken token)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -49,14 +49,14 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
             var delay = nextRequest - DateTimeOffset.UtcNow;
             if (delay > TimeSpan.FromSeconds(2)) throw new HttpRequestException();
             if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
-            // Once sent, finish a public page so scrolling back can reuse it. Waiting requests remain cancellable.
-            using var budget = cacheable ? new CancellationTokenSource() : CancellationTokenSource.CreateLinkedTokenSource(token);
+            // An offscreen page must release the request slot even while waiting for response headers.
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
             budget.CancelAfter(TimeSpan.FromSeconds(15));
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://osu.ppy.sh/" + path);
             request.Headers.UserAgent.ParseAdd("FruitsAtelier (+https://github.com/frankhjwx/FruitsAtelier)");
             request.Headers.Accept.ParseAdd(accept);
             token.ThrowIfCancellationRequested();
-            nextRequest = DateTimeOffset.UtcNow.AddSeconds(1);
+            nextRequest = DateTimeOffset.UtcNow.Add(interval);
             using var response = await (client ?? anonymous).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden or HttpStatusCode.ServiceUnavailable)
             {

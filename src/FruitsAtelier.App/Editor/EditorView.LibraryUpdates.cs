@@ -7,6 +7,8 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     internal LibraryBeatmapUpdates? BeatmapUpdates { get; set; }
+    private const int VersionCheckDelayMs = 200;
+    private static bool HasOnlineDifficulties(LibrarySetRow row) => row.HasOnlineDifficulties ?? row.Map.CanCheckOnline;
     private readonly List<LibrarySetRow> visibleUpdateRows = [];
     private readonly record struct VersionKey(string Workspace, string Directory, long SetId, int Count, int Missing, string Query, string? Collection);
     // A linked project has a Songs folder key in All songs and a project key in Favourites.
@@ -28,7 +30,7 @@ public sealed partial class EditorView
     private CancellationTokenSource? versionCancellation;
     private Task<VersionCheck>? versionTask;
     private VersionKey? checkingRow, requestedCheck;
-    private bool manualCheck;
+    private bool manualCheck, preloadingCheck;
     private LibraryBeatmapVersion[]? updateChoices;
     private readonly HashSet<LibraryBeatmapVersion> checkedUpdates = [];
     private int updatePage;
@@ -41,7 +43,7 @@ public sealed partial class EditorView
     {
         requestedCheck = null;
         versionCancellation?.Cancel();
-        versionCheckAfter = DateTime.UtcNow.AddMilliseconds(500);
+        versionCheckAfter = DateTime.UtcNow.AddMilliseconds(VersionCheckDelayMs);
     }
 
     private bool CanCheckVersions => libraryBrowser is { CanReadDifficulties: true } browser
@@ -57,24 +59,26 @@ public sealed partial class EditorView
         {
             if (libraryBrowser is null || libraryBrowserQuery != libraryQuery || !libraryResultsReady)
                 PauseVersionChecks();
-            versionCheckAfter = DateTime.UtcNow.AddMilliseconds(500);
+            versionCheckAfter = DateTime.UtcNow.AddMilliseconds(VersionCheckDelayMs);
             return;
         }
         var now = DateTime.UtcNow;
         if (versionCheckScroll != libraryScroll)
         {
             versionCheckScroll = libraryScroll;
-            versionCheckAfter = now.AddMilliseconds(500);
+            versionCheckAfter = now.AddMilliseconds(VersionCheckDelayMs);
         }
         if (versionTask is { } task)
         {
             var cancellation = versionCancellation!;
             bool relevant = manualCheck && browser.Selected is { } selected && KeyFor(selected) == checkingRow
                 || visibleUpdateRows.Any(r => KeyFor(r) == checkingRow);
-            for (int i = lastRow + 1; !relevant && i <= preloadEnd; i++)
-                relevant = browser.Get(i) is { } row && KeyFor(row) == checkingRow;
+            if (!relevant && !visibleUpdateRows.Any(r => VersionsFor(r) is null))
+                for (int i = lastRow + 1; !relevant && i <= preloadEnd; i++)
+                    relevant = browser.Get(i) is { Header: null } row && KeyFor(row) == checkingRow;
             if (!relevant) cancellation.Cancel();
             if (!task.IsCompleted) return;
+            if (preloadingCheck) preloadCheckAfter = now.AddSeconds(3);
             if (!task.IsCanceled && !cancellation.IsCancellationRequested)
             {
                 var completedKey = checkingRow!.Value;
@@ -91,6 +95,7 @@ public sealed partial class EditorView
         LibrarySetRow? next = requestedCheck is { } key && browser.Selected is { } target && KeyFor(target) == key ? target : null;
         requestedCheck = null;
         manualCheck = next is not null;
+        preloadingCheck = false;
         if (!manualCheck && now < versionCheckAfter) return;
         // Never walk an entire cached page. A selection can outlive its visible card.
         if (!manualCheck)
@@ -106,10 +111,9 @@ public sealed partial class EditorView
         {
             for (int i = lastRow + 1; i <= preloadEnd; i++)
             {
-                if (browser.Get(i) is not { Header: null, Map.BeatmapId: > 0, Map.BeatmapSetId: > 0 } row
-                    || VersionsFor(row) is not null) continue;
+                if (browser.Get(i) is not { Header: null } row || !HasOnlineDifficulties(row) || VersionsFor(row) is not null) continue;
                 next = row;
-                preloadCheckAfter = now.AddSeconds(3);
+                preloadingCheck = true;
                 break;
             }
         }
@@ -144,7 +148,7 @@ public sealed partial class EditorView
     }
 
     private VersionCheck? VersionsFor(LibrarySetRow row)
-        => libraryVersions.TryGetValue(KeyFor(row), out var check) && check.Expires > DateTime.UtcNow
+        => HasOnlineDifficulties(row) && libraryVersions.TryGetValue(KeyFor(row), out var check) && check.Expires > DateTime.UtcNow
             && (!check.PreviewOnly || libraryBrowser is { IsPreview: true })
             ? check : null;
 
@@ -163,9 +167,7 @@ public sealed partial class EditorView
     {
         var rect = new Rect(x, 272, 126, 38);
         bool checking = CheckingVersion(group);
-        bool enabled = !checking && CanCheckVersions && (group.Map is { BeatmapId: > 0, BeatmapSetId: > 0 }
-            || group.DifficultyPreview?.Any(m => m.LinkedOsuPath is not null || m is { BeatmapId: > 0, BeatmapSetId: > 0 }) == true
-            || SelectedVersions is { Files.Length: > 0 });
+        bool enabled = !checking && CanCheckVersions && HasOnlineDifficulties(group);
         string text = L.Get(checking ? "library.beatmap.checking" : "library.beatmap.check");
         LibraryActionButton(c, rect, text, () =>
         {
@@ -198,16 +200,16 @@ public sealed partial class EditorView
                 c.Text(different, x + offset + updateWidth + 10, y, 11, Gold, available - offset - updateWidth - 10);
             available = offset;
         }
-        else if (BeatmapUpdates is not null)
+        else if (BeatmapUpdates is not null && HasOnlineDifficulties(row) && check is not { Files.Length: 0 })
         {
-            bool pending = checking || check is null && CanCheckVersions && row.Map is { BeatmapId: > 0, BeatmapSetId: > 0 };
+            bool pending = checking || check is null && CanCheckVersions;
             var (label, colour) = check switch
             {
                 null when checking => (L.Get("library.beatmap.checking"), UpdateColour),
-                null or { Files.Length: 0 } => (L.Get("library.beatmap.unchecked"), Muted),
+                null => (L.Get("library.beatmap.unchecked"), Muted),
                 { Local: true } => (L.Get("library.beatmap.local"), Gold),
-                { Current: > 0 } => (check.Current == row.Count ? L.Get("library.beatmap.current")
-                    : L.Get("library.beatmap.currentCount", check.Current, row.Count), MatchedColour),
+                { Current: > 0 } => (check.Current == check.Files.Length ? L.Get("library.beatmap.current")
+                    : L.Get("library.beatmap.currentCount", check.Current, check.Files.Length), MatchedColour),
                 _ => (L.Get("library.beatmap.unavailable"), Muted)
             };
             float icon = pending || check is { Current: > 0, Local: false } ? 17 : 0;

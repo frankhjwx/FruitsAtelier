@@ -623,7 +623,7 @@ public sealed partial class EditorView
                 continue;
             }
             var map = group.Map;
-            if (rect.Bottom > libraryListBounds.Y && rect.Y < libraryListBounds.Bottom) visibleUpdateRows.Add(group);
+            if (rect.Bottom > libraryListBounds.Y && rect.Y < libraryListBounds.Bottom && HasOnlineDifficulties(group)) visibleUpdateRows.Add(group);
             libraryCards.Add((new(rect.X, Math.Max(rect.Y, libraryListBounds.Y), rect.Width,
                 Math.Max(0, Math.Min(rect.Bottom, libraryListBounds.Bottom) - Math.Max(rect.Y, libraryListBounds.Y))), map));
             bool outsideSongs = group.InSongs == false;
@@ -730,10 +730,9 @@ public sealed partial class EditorView
                 }, 254 - indent);
             }
             else if (diff.Mode != 2) c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, y + 20, 10, Muted, 200);
-            else if (BeatmapUpdates is not null)
+            else if (BeatmapUpdates is not null && HasOnlineDifficulties(group) && diff.CanCheckOnline && (CheckingVersion(group) || SelectedVersions is null))
             {
-                bool checking = CheckingVersion(group) && (diff.LinkedOsuPath is not null
-                    || diff.Path.EndsWith(".osu", StringComparison.OrdinalIgnoreCase) && diff.BeatmapId > 0 && diff.BeatmapSetId > 0);
+                bool checking = CheckingVersion(group);
                 c.Text(L.Get(checking ? "library.beatmap.checking" : "library.beatmap.unchecked"), x + 32, y + 20, 10, checking ? UpdateColour : Muted, 254);
             }
             c.Text(stars is null ? "—" : stars.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "★", x + 238, y + 3, 12, Foreground, 60);

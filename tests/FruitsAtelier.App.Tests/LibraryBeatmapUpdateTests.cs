@@ -71,6 +71,7 @@ internal static class LibraryBeatmapUpdateTests
                 startupField.SetValue(view, new TaskCompletionSource<(LibraryDatabase, string, string)>().Task);
                 Wait(() => Has("library.beatmap.review", 3) && Has("library.beatmap.local"));
                 Check(view.LibraryLoading && site.Requests.Count == 1, "All songs checks linked preview files before the catalog is ready");
+                Check(!Has("library.beatmap.unchecked"), "an unpublished sibling has no version label");
                 var buttons = new[] { L.Get("library.continue"), L.Get("library.beatmap.check"), L.Get("library.beatmap.review", 3) }
                     .Select(label => canvas.Texts.Single(t => t.Value == label))
                     .Select(text => canvas.Outlines.Last(o => o.Bounds.Contains(text.X, text.Y))).ToArray();
@@ -194,7 +195,15 @@ internal static class LibraryBeatmapUpdateTests
         {
             string folder = Path.Combine(settings.Songs, i.ToString());
             Directory.CreateDirectory(folder);
-            File.WriteAllBytes(Path.Combine(folder, "Rain.osu"), Map(i, 1, "Rain", 100));
+            string path = Path.Combine(folder, "Rain.osu");
+            File.WriteAllBytes(path, Map(i, i == 101 ? 0 : i == 102 ? -1 : 1, "Rain", 100));
+            if (i == 101)
+            {
+                var session = WorkspaceProject.Create(settings.Workspace, BeatmapProject.FromDocuments([OsuBeatmapReader.ReadFile(path)]), settings.Songs);
+                session.Project.Difficulties.Add(new() { Name = "HS", FaOnly = true, Document = new MapDocument() });
+                WorkspaceProject.Save(session, session.Project);
+            }
+            if (i == 116) File.WriteAllBytes(Path.Combine(folder, "A.osu"), Map(i, 0, "Unpublished", 100));
         }
         var site = new Website([Map(100, 1, "Rain", 100)]);
         using var http = new HttpClient(site);
@@ -207,7 +216,19 @@ internal static class LibraryBeatmapUpdateTests
             while ((view.LibrarySetTotal != 21 || view.LibraryLoading) && DateTime.UtcNow - start < TimeSpan.FromSeconds(45))
             { Paint(); Thread.Sleep(10); }
             Check(view.LibrarySetTotal == 21 && !view.LibraryLoading, "prefetched page contains offscreen sets");
+            site.BlockFirstRequest = true;
             view.BeatmapUpdates = new(http);
+            Paint();
+            var local = canvas.Texts.Single(t => t.X == 314 && t.Value == "Set 101");
+            view.PointerDown(local.X + 2, local.Y + 2, 0, false, false);
+            view.PointerUp(local.X + 2, local.Y + 2, 0);
+            start = DateTime.UtcNow;
+            while ((site.Requests.IsEmpty || view.LibraryLoading) && DateTime.UtcNow - start < TimeSpan.FromSeconds(5)) { Paint(); Thread.Sleep(10); }
+            Check(site.Requests.TryPeek(out var stalled) && stalled.Path == "/beatmapsets/100", "local selection does not request a website page");
+            Check(canvas.Texts.Any(t => t.X > 660 && t.Value == "HS")
+                && !canvas.Texts.Any(t => (t.X > 660 || t.X > 314 && (t.Y == local.Y + 43 || t.Y == local.Y + 129))
+                    && (t.Value == L.Get("library.beatmap.unchecked") || t.Value == L.Get("library.beatmap.checking"))),
+                "FA-only and invalid-ID cards and difficulties have no pending labels");
             view.Wheel(320, 250, -240, false); Paint();
             view.Wheel(320, 250, -240, false); Paint();
             var visible = canvas.Texts.Where(t => t.X == 314 && t.Y < 578 && t.Value.StartsWith("Set "))
@@ -215,11 +236,16 @@ internal static class LibraryBeatmapUpdateTests
             Check(canvas.Texts.Any(t => t.Value == L.Get("library.beatmap.unchecked"))
                 && canvas.Circles.Count(c => c.Radius == 1.25f) >= 8 * visible.Length, "queued visible cards animate before the first response");
             start = DateTime.UtcNow;
-            while (site.Requests.Count < visible.Length + 2 && DateTime.UtcNow - start < TimeSpan.FromSeconds(18)) { Paint(); Thread.Sleep(10); }
-            var calls = site.Requests.ToArray();
-            Check(calls.Select(c => c.Path).SequenceEqual(visible.Concat(["/beatmapsets/117", "/beatmapsets/118"]))
-                && calls.Zip(calls.Skip(1)).All(pair => pair.Second.Time - pair.First.Time >= TimeSpan.FromMilliseconds(950)),
-                "visible cards precede the two adjacent preloaded rows, with spaced requests");
+            while (site.Requests.Count < 2 && DateTime.UtcNow - start < TimeSpan.FromSeconds(2)) { Paint(); Thread.Sleep(10); }
+            Check(site.Requests.Count >= 2 && site.Requests.ElementAt(1).Path == visible[0],
+                "scrolling cancels an in-flight offscreen page before its timeout");
+            while (site.Requests.Count < visible.Length + 3 && DateTime.UtcNow - start < TimeSpan.FromSeconds(12)) { Paint(); Thread.Sleep(10); }
+            var calls = site.Requests.Skip(1).ToArray();
+            Check(calls.Select(c => c.Path).SequenceEqual(visible.Concat(["/beatmapsets/117", "/beatmapsets/118"])),
+                "visible cards precede the two adjacent preloaded rows, including a mixed set with an unpublished first difficulty");
+            Check(site.Requests.Zip(calls).All(pair => pair.Second.Time - pair.First.Time >= TimeSpan.FromMilliseconds(230)),
+                "page checks keep their rate limit across scroll cancellation");
+            Check(calls[^1].Time - calls[^2].Time >= TimeSpan.FromMilliseconds(2950), "adjacent preloads remain spaced by three seconds");
             Paint();
             Check(canvas.Texts.Count(t => t.X > 314 && t.X < 636 && t.Value == L.Get("library.beatmap.current")) == visible.Length
                 && !canvas.Circles.Any(c => c.Radius == 1.25f), "matching cards replace the spinner with a positive result");
@@ -232,11 +258,11 @@ internal static class LibraryBeatmapUpdateTests
                     "a local index refresh retains all visible version labels");
                 Thread.Sleep(10);
             } while (view.LibraryLoading && DateTime.UtcNow - start < TimeSpan.FromSeconds(45));
-            Check(!view.LibraryLoading && site.Requests.Count == calls.Length, "unchanged pages do not requery the website");
+            Check(!view.LibraryLoading && site.Requests.Count == calls.Length + 1, "unchanged pages do not requery the website");
             view.Wheel(320, 250, 480, false); Paint();
             view.KeyDown(27, false, false); Paint();
             Thread.Sleep(1150); Paint();
-            Check(site.Requests.Count == calls.Length, "a hidden list has no queued requests");
+            Check(site.Requests.Count == calls.Length + 1, "a hidden list has no queued requests");
         }
         finally { view.StopFileMonitoring(); view.CompleteLibraryCacheWrites(); }
 
@@ -249,7 +275,7 @@ internal static class LibraryBeatmapUpdateTests
     private sealed class Website(byte[][] files) : HttpMessageHandler
     {
         public readonly ConcurrentQueue<(string Path, DateTime Time)> Requests = new();
-        public bool BadDownload;
+        public bool BadDownload, BlockFirstRequest;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             var uri = request.RequestUri!;
@@ -257,6 +283,8 @@ internal static class LibraryBeatmapUpdateTests
             Check(request.Method == HttpMethod.Get && uri.Host == "osu.ppy.sh" && uri.Query == "" && request.Headers.Authorization is null
                 && (path.StartsWith("/beatmapsets/") || path.StartsWith("/osu/")), "anonymous public website GET");
             Requests.Enqueue((path, DateTime.UtcNow));
+            if (BlockFirstRequest && Requests.Count == 1)
+                return new TaskCompletionSource<HttpResponseMessage>().Task.WaitAsync(token);
             int id = int.Parse(uri.Segments.Last());
             byte[][] online = files.Length == 1 ? [Map(id, 1, "Rain", 100)] : files;
             var page = JsonSerializer.Serialize(new { id, beatmaps = online.Select((file, i) => new

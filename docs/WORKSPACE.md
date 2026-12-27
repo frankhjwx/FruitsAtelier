@@ -235,28 +235,31 @@ does not enumerate the entire library.
 
 ### Online difficulty updates
 
-After scrolling stops for 500 ms, Library checks the visible cards, prioritizing
+After scrolling stops for 200 ms, Library checks the visible cards, prioritizing
 the selected card. An unfiltered All songs preview can start checking local
 files and project links while the catalog loads. Tabs share results for the
 same local project or Songs folder. Difficulty filters and separate local
 copies of the same online set keep their own comparisons.
-Library can then check the next two preloaded rows with known IDs,
-starting at most one preloaded card every three seconds. Local pagination reads
-ahead independently. Scrolling cancels obsolete queued requests. A page already
-requested can finish and populate the cache for the next visit.
+Library can then check the next two preloaded rows with online difficulties,
+waiting three seconds after each preload. Local pagination reads ahead independently.
+Scrolling cancels obsolete requests, including those waiting for server responses.
+Newly visible cards take priority over offscreen preloads.
 The checks read public osu! beatmapset pages anonymously. Requests send online IDs
 without cookies, API credentials, filenames or local file contents. Checks and
-confirmed downloads share one request slot with a one-second minimum interval and
-back off on server throttling. Page results are cached for 15 minutes, failures for
+confirmed downloads share one request slot and back off on server throttling.
+The minimum wait between request starts is 250 ms after a page check and one
+second after a download. Page results are cached for 15 minutes, failures for
 two minutes. Refreshing the local index keeps valid results for unchanged cards.
 **Check updates** requests fresh results for the selected set without downloading
 any difficulties. **F5** clears online results across all categories and rescans
 the Library. It preserves the rate limit and the last known matching file checksums.
 
-Queued cards show a spinner beside **Not checked**. The active card shows
-**Checking…**. A green check indicates a match and shows the matched count
-when only some difficulties could be verified. The details pane shows the
-result for each difficulty. **Review updates** lists
+FA-only difficulties and files without positive beatmap and beatmapset IDs
+have no online status and do not count toward the online total. Queued cards
+show a spinner beside **Not checked**. The active card shows **Checking…**.
+A green check and **Up to date** indicate a match. A partial match shows
+the number verified out of the online total. The details pane shows the
+result for each eligible difficulty. **Review updates** lists
 individual files. An unchanged local file whose online checksum has changed
 since a confirmed match is preselected. A mismatch with no known direction
 starts unchecked. Local edits against an unchanged online version are labelled

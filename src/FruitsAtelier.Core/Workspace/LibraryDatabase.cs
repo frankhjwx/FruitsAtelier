@@ -319,6 +319,9 @@ public sealed record LibraryMap(string Path, string Directory, string Title, str
     string Creator, string Difficulty, string Tags, string Source, string Audio, string Background, string? ProjectPath = null, bool ExternalMissing = false, int Mode = 2, bool ReferenceSearching = false, long BeatmapId = 0, long BeatmapSetId = 0, long DateAddedUtcTicks = 0)
 {
     [System.Text.Json.Serialization.JsonIgnore] public string? LinkedOsuPath { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CanCheckOnline => BeatmapId > 0 && BeatmapSetId > 0 && !ExternalMissing && !ReferenceSearching
+        && (LinkedOsuPath ?? Path).EndsWith(".osu", StringComparison.OrdinalIgnoreCase);
 }
 public sealed record LibraryScan(int Count, IReadOnlyList<string> Errors);
 public sealed record LibraryScanProgress(int Files, int Indexed, int Errors);
