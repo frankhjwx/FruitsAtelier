@@ -78,6 +78,7 @@ internal sealed partial class EditorWindow : IDisposable
         Native.SyntheticInput = renderCheck;
         string? acknowledgementsPreviewPath = Environment.GetCommandLineArgs().Contains("--acknowledgements-preview")
             ? Path.Combine(Artifacts, "tests", "acknowledgements-preview", Guid.NewGuid().ToString("N") + ".json") : null;
+        if (!renderCheck && profileMap is null) view.BeatmapUpdates = new();
         view.InitializeLibrary(!renderCheck && profileMap is null, renderCheck || profileMap is not null
             ? new FruitsAtelier.Core.LibrarySettings { Workspace = Path.Combine(Artifacts, "render-library") } : null,
             forceFirstRunSetup: firstRunSetup, requireAcknowledgements: !renderCheck && profileMap is null,

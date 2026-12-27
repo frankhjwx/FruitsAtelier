@@ -629,6 +629,10 @@ existing settings isolation and cleanup.
 
 Windows distribution uses the self-contained ZIP and extracted-executable check described in [Windows releases](RELEASING.md). Desktop CI checks packaging before a version is tagged; the tag workflow reuses successful desktop regression for identical source content when available and always builds and checks its own package. See [CI validation and reuse](RELEASING.md#ci-validation-and-reuse) for fallback and forced-validation behavior.
 
+`App.Tests --library-updates-check` uses a simulated public website and real
+linked difficulties to check visible cards and two preloaded rows, request spacing,
+F5, confirmation, stale files, selected downloads, backup and conflict review on open.
+
 `App.Tests --library-search-check` compares indexed substring searches with the
 independent catalog scan, including Unicode normalization, multiword and literal
 punctuation queries, exact collection membership, metadata updates/deletions, and

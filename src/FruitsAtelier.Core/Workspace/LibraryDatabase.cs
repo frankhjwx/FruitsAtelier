@@ -316,7 +316,10 @@ public sealed class MapEditingPreferences
 }
 
 public sealed record LibraryMap(string Path, string Directory, string Title, string TitleUnicode, string Artist, string ArtistUnicode,
-    string Creator, string Difficulty, string Tags, string Source, string Audio, string Background, string? ProjectPath = null, bool ExternalMissing = false, int Mode = 2, bool ReferenceSearching = false, long BeatmapId = 0, long BeatmapSetId = 0, long DateAddedUtcTicks = 0);
+    string Creator, string Difficulty, string Tags, string Source, string Audio, string Background, string? ProjectPath = null, bool ExternalMissing = false, int Mode = 2, bool ReferenceSearching = false, long BeatmapId = 0, long BeatmapSetId = 0, long DateAddedUtcTicks = 0)
+{
+    [System.Text.Json.Serialization.JsonIgnore] public string? LinkedOsuPath { get; init; }
+}
 public sealed record LibraryScan(int Count, IReadOnlyList<string> Errors);
 public sealed record LibraryScanProgress(int Files, int Indexed, int Errors);
 

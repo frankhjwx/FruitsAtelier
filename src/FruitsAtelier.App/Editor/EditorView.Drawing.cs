@@ -42,6 +42,7 @@ public sealed partial class EditorView
         // Full-screen pages can return before laying out docks; never reuse their previous native viewport.
         browserRenderedViewport = browserToolbar = default;
         discussionMarkerHits.Clear(); discussionQuoteBounds.Clear(); discussionQuoteActions.Clear(); discussionQuoteViews.Clear();
+        if (versionCancellation is not null && (!LibraryVisible || updatesPage || resourcePage || ErrorVisible)) PauseVersionChecks();
         if (ErrorVisible)
         {
             this.width = width; this.height = height;

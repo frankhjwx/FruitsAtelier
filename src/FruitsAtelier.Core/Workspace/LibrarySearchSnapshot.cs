@@ -354,6 +354,7 @@ public sealed class LibrarySearchSnapshot : IDisposable
             }
             entries.Add(metadata with { Path = Path.Combine(project, difficulty.File), Directory = project,
                 Difficulty = difficulty.Name, ProjectPath = project, ExternalMissing = missing.Contains(difficulty.Id),
+                LinkedOsuPath = difficulty.FaOnly ? null : WorkspaceSynchronization.Target(difficulty),
                 ReferenceSearching = searching && WorkspaceSynchronization.NeedsReferenceSearch(difficulty) });
         }
         entries.AddRange(live.Values.OrderBy(m => m.Path, WorkspaceSynchronization.Paths).Select(m => m with { ProjectPath = project }));

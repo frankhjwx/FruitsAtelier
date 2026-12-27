@@ -276,6 +276,20 @@ internal sealed class LibraryBrowser
             return;
         }
     }
+    internal List<LibraryMap> ReadDifficulties(LibrarySetRow set, CancellationToken token)
+    {
+        var maps = new List<LibraryMap>();
+        lock (gate)
+        {
+            if (snapshot is null || retired || retiringForReorder) return maps;
+            for (int offset = 0; offset < set.Count; offset += 128)
+            {
+                token.ThrowIfCancellationRequested();
+                maps.AddRange(snapshot.Difficulties(set, offset, 128));
+            }
+        }
+        return maps;
+    }
     public LibraryMap? Detail(int index)
         => Selected?.Key == detailKey && index >= detailStart && index < detailStart + details.Count ? details[index - detailStart] : null;
     public bool TryGetDetailRating(string path, out double? stars)
@@ -312,10 +326,7 @@ internal sealed class LibraryBrowser
         ratingKey = set.Key; ratingCompleted = 0; ratingTotal = set.Count;
         rankingTask = Task.Run(() =>
         {
-            var maps = new List<LibraryMap>();
-            lock (gate)
-                for (int offset = 0; offset < set.Count; offset += 128)
-                    maps.AddRange(snapshot.Difficulties(set, offset, 128));
+            var maps = ReadDifficulties(set, CancellationToken.None);
             Volatile.Write(ref ratingTotal, maps.Count);
             var ratings = new Dictionary<string, double?>(WorkspaceSynchronization.Paths);
             // Rating work must not hold the snapshot gate: metadata pages remain usable while stars are cold.

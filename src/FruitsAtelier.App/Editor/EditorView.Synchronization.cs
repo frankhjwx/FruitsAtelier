@@ -17,6 +17,7 @@ public sealed partial class EditorView
     private bool syncCommitAllowsEditing;
     private bool syncCommitCompletesSave;
     private bool syncCommitPreservesActiveDifficulty;
+    private bool reviewAfterAutomaticSync;
     private HashSet<Guid> syncCommitObjectChanges = [];
     private bool SearchingReference(int index) => syncTask is not null && index >= 0 && index < difficulties.Count && syncSearching.Contains(difficulties[index].Id);
     private Task<WorkspaceSession>? syncCommitTask;
@@ -138,6 +139,8 @@ public sealed partial class EditorView
             bool localCommit = syncCommitAllowsEditing;
             bool completesSave = syncCommitCompletesSave;
             bool preserveActiveDifficulty = syncCommitPreservesActiveDifficulty;
+            bool reviewActive = reviewAfterAutomaticSync;
+            reviewAfterAutomaticSync = false;
             var objectChanges = syncCommitObjectChanges;
             syncCommitObjectChanges = [];
             syncCommitAllowsEditing = false;
@@ -234,7 +237,7 @@ public sealed partial class EditorView
                     (AudioReady, AudioPlaying, AudioLoading, AudioDurationMs, AudioNotice, initializeTransport) = previousTransport;
                     playhead = previousPlayhead; viewStart = previousViewStart; pinPlayhead = previousPin;
                 }
-                RefreshSynchronization(continuation, quiet: continuation is null);
+                RefreshSynchronization(continuation, quiet: continuation is null && !reviewActive);
             }
             catch (SyncSourceChangedException)
             {
@@ -287,6 +290,9 @@ public sealed partial class EditorView
                 bool backgroundOnly = result.Quiet && afterSynchronization is null && !reviewResolved;
                 if ((!backgroundOnly || !IsDirty) && (automatic.Length > 0 || canAdd && result.Scan.Additions.Count > 0))
                 {
+                    // An automatic change in a sibling must not silence the active difficulty's opening review.
+                    reviewAfterAutomaticSync = !backgroundOnly && result.Merges.TryGetValue(difficulties[activeDifficulty].Id, out var activeMerge)
+                        && activeMerge.RequiresResolution;
                     syncCommitPreservesActiveDifficulty = true;
                     syncCommitAllowsEditing = automatic.Length > 0 && automatic.All(s => result.LocalExports.ContainsKey(s.DifficultyId))
                         && !(canAdd && result.Scan.Additions.Count > 0);
@@ -357,6 +363,7 @@ public sealed partial class EditorView
             catch (Exception e) { syncPreserveHistory = false; syncPage = "failed"; syncFailure = e.Message; syncTextScroll = 0; }
         }
         if (WorkspaceSession is not null && !SynchronizationBusy && !SynchronizationVisible && !SyncInteractionActive
+            && !(LibraryVisible && deferUpdatedProjectSync)
             && (fileSyncPending || !LibraryVisible && DateTime.UtcNow >= nextSyncCheck))
         {
             bool searchMissing = fileSearchMissing;

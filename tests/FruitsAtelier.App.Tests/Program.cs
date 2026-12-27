@@ -174,6 +174,7 @@ if (Array.IndexOf(args, "--osu-collections-read") is var osuRead && osuRead >= 0
 if (args.Contains("--osu-collections-check")) { OsuCollectionTests.Run(); return 0; }
 if (args.Contains("--library-organization-check")) { OsuCollectionTests.Run(); LibraryOrganizationTests.Run(); LibraryFavouriteTests.Run(); LibraryTests.Run(); LibraryScaleTests.Pagination(); Console.WriteLine("PASS Library sorting, grouping, collections, visits and persistence"); return 0; }
 
+if (args.Contains("--library-updates-check")) { LibraryBeatmapUpdateTests.Run(); return 0; }
 if (args.Contains("--library-category-cache-check")) { LibraryCategoryCacheTests.Run(); return 0; }
 
 if (args.Contains("--library-startup-profile")) { LibraryPersistentCacheTests.ProfileExisting(); return 0; }
@@ -448,6 +449,7 @@ var tests = new (string Name, Action Run)[]
     ("Slider drafts defer full-map conversion and publish only matching validated snapshots", DraftConversionTests.Run),
     ("Freehand and guided FSlider placement", SliderDrawingTests.Run),
     ("Synchronization category tabs explain object changes and preserve choices", SyncTabsTests.Run),
+    ("Library checks visible map versions and confirms selected external files", LibraryBeatmapUpdateTests.Run),
     ("Simplified synchronization resolves ancillary changes and cancellation restores Library input", SimplifiedSynchronizationTests.Run),
     ("AiMod panel checks objects, scopes focused input, navigates errors and preserves undo", AimodTests.Run),
     ("AiMod table resizes, reorders, copies and docks without content edits", AimodTests.TableAndDock),

@@ -79,6 +79,27 @@ internal static class LibraryOrganizationRenderCheck
                     Invoke("SwitchLibraryCategory", false, false, false, imported.Id); Wait(1);
                     typeof(EditorView).GetField("collectionsScroll", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(view, 128f);
                     Paint(); Capture("osu-collection");
+                    if (dpi == 96)
+                    {
+                        using var http = new HttpClient(new VersionPage());
+                        view.BeatmapUpdates = new(http);
+                        for (int i = 0; i < 250 && !view.DiscardConfirmationVisible; i++)
+                        {
+                            Paint();
+                            if ((bool)typeof(EditorView).GetProperty("ShowUpdateButton", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view)!)
+                            {
+                                Capture("beatmap-updates");
+                                view.PointerDown(size.Item1 - 220, 325, 0, false, false);
+                                view.PointerUp(size.Item1 - 220, 325, 0);
+                            }
+                            Thread.Sleep(10);
+                        }
+                        if (!view.DiscardConfirmationVisible) throw new InvalidOperationException("Missing difficulty update confirmation.");
+                        Capture("confirm-updates");
+                        view.KeyDown(27, false, false);
+                        view.BeatmapUpdates = null;
+                        Paint();
+                    }
                     view.PointerDown(40, 244, 0, false, false); view.PointerUp(40, 244, 0); Wait(2); Capture("recent");
                     Invoke("SwitchLibraryCategory", true, false, false, null!); Wait(2); Capture("my-maps");
                     view.PointerDown(320, size.Item1 < 1188 ? 222 : 190, 2, false, false);
@@ -168,6 +189,15 @@ internal static class LibraryOrganizationRenderCheck
         }
         finally { L.SetLanguage(language); }
     }
+    private sealed class VersionPage : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""<script id="json-beatmapset">{"id":456,"beatmaps":[{"id":123,"checksum":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}</script>""")
+            });
+    }
+
     private static void WriteOsuCollectionFixture(string root, string directory)
     {
         string path = Path.Combine(directory, "map.osu");

@@ -20,6 +20,7 @@ public sealed partial class EditorView
 
     public void StopFileMonitoring()
     {
+        PauseVersionChecks();
         RetireStoryboard();
         acceptedFileCheck = null;
         fileMonitor?.Dispose(); fileMonitor = null;

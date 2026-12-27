@@ -294,5 +294,5 @@ public sealed partial class EditorView
         }
         libraryPointerActive = false; libraryPressedMap = null; RememberLibraryPosition(); SaveLibraryMemory();
     }
-    private int LibraryVisibleDifficulties => Math.Max(1, (int)(height - 390) / 40);
+    private int LibraryVisibleDifficulties => Math.Max(1, (int)(height - (ShowUpdateButton ? 424 : 390)) / 40);
 }

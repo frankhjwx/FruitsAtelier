@@ -217,8 +217,7 @@ are not currently exposed.
 
 Cards with a positive Beatmap ID show **Visit in osu web** in their upper-right
 corner. Clicking opens the public beatmap URL in the default browser without
-selecting or editing the map. The URL is constructed from local IDs; browsing,
-searching, sorting and drawing cards do not probe osu! servers. A stale ID may lead
+selecting or editing the map. The URL is constructed from local IDs. A stale ID may lead
 to an unavailable page. URL construction follows the behavior of the official
 [`BeatmapInfoExtensions.GetOnlineURL()`](https://github.com/ppy/osu/blob/44819244af116e8ae08fe2cbd29c6e489b5c9d4e/osu.Game/Beatmaps/BeatmapInfoExtensions.cs).
 
@@ -233,6 +232,34 @@ header positions and derives card offsets without materialising all row heights.
 Organization does not modify beatmap content or create undo entries. Queries,
 group headings and collapsed membership remain disk-backed and paged; rendering
 does not enumerate the entire library.
+
+### Online difficulty updates
+
+After scrolling stops for 500 ms, Library checks the visible cards, prioritizing
+the selected card. It can then check the next two preloaded rows with known IDs,
+starting at most one preloaded card every three seconds. A change of view cancels
+obsolete checks. The local index scan never queues network work for the whole library.
+The checks read public osu! beatmapset pages anonymously. Requests send online IDs
+without cookies, API credentials, filenames or local file contents. Checks and
+confirmed downloads share one request slot with a one-second minimum interval and
+back off on server throttling. Page results are cached for 15 minutes, failures for
+two minutes. **F5** clears online results across all categories and rescans the
+Library. It preserves the rate limit and the last known matching file checksums.
+
+The card counts updated and differing difficulties. **Review updates** lists
+individual files. An unchanged local file whose online checksum has changed
+since a confirmed match is preselected. A mismatch with no known direction
+starts unchecked. Local edits against an unchanged online version are labelled
+separately and excluded. Checks use the exact linked `.osu` bytes, including
+line endings. An unlinked FA difficulty has no external file to update.
+
+**Confirm update** downloads only checked difficulties from the public
+`/osu/{BeatmapID}` file URLs. Enter and Escape cancel the confirmation.
+FA verifies checksums, map identities and the original local bytes, backs up
+the originals under `.sync-history/beatmap-updates` in the workspace and
+replaces the selected files in place. Audio, backgrounds, other assets and FA
+authoring files are unchanged. Opening the project performs normal
+[synchronization and conflict review](SYNCHRONIZATION.md#baselines-and-conflicts).
 
 ## Difficulty synchronization
 
