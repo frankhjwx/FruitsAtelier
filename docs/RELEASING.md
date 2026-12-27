@@ -284,7 +284,8 @@ NuGet package caches reduce restore downloads; compiled outputs and release pack
 are not reused. Already-compressed release assets are uploaded without recompression.
 
 The Linux job runs independently on Ubuntu, tests the extracted application and
-retains the `FruitsAtelier-linux-x64` artifact for 14 days.
+uploads the `FruitsAtelier-linux-x64` artifact. Check its expiry on the workflow
+run before sharing a download link.
 
 Use **Run workflow** on Desktop regression to force a full check. The manual Windows
 release entry always builds and tests an existing tag and stores downloadable Actions
