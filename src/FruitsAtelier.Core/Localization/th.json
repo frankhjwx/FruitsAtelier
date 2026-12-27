@@ -1903,6 +1903,7 @@
   "patternSearch.minimum": "ค่าต่ำสุด",
   "patternSearch.maximum": "ค่าสูงสุด",
   "patternSearch.timing": "หน่วยเวลา",
+  "patternSearch.any": "ไม่จำกัด",
   "patternSearch.beat": "จังหวะ",
   "patternSearch.exact": "ค่าที่แน่นอน (ms)",
   "patternSearch.intervalRange": "ช่วงเวลา (ms)",

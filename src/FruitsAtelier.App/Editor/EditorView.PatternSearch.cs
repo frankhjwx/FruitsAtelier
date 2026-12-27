@@ -139,25 +139,25 @@ public sealed partial class EditorView
                 Numeric(start, half, query.Minimum, suffix, value => patternQuery = patternQuery with { Minimum = value });
                 Numeric(start + half + 6, half, query.Maximum, suffix, value => patternQuery = patternQuery with { Maximum = value });
                 y += 32;
+                string any = L.Get("patternSearch.any");
                 string beat = L.Get("patternSearch.beat");
                 string exact = L.Get("patternSearch.exact");
                 string range = L.Get("patternSearch.intervalRange");
-                bool useRange = query.IntervalRangeMs.HasValue;
-                if (!narrow) Caption(x, choiceWidth, "patternSearch.timing");
-                if (!useRange)
+                bool useRange = !query.AnyInterval && query.IntervalRangeMs.HasValue;
+                bool useExact = !query.AnyInterval && query.IntervalMs.HasValue;
+                bool useSnap = !query.AnyInterval && !useRange && !useExact;
+                if (!narrow || query.AnyInterval) Caption(x, choiceWidth, "patternSearch.timing");
+                if (useSnap || useExact) Caption(start, span, "patternSearch.interval");
+                if (!useRange) y += 17;
+                Choice(new(x, !narrow && useRange ? y + 17 : y, query.AnyInterval ? w : choiceWidth, 26),
+                    query.AnyInterval ? any : useRange ? range : useExact ? exact : beat, () =>
                 {
-                    Caption(start, span, "patternSearch.interval");
-                    y += 17;
-                }
-                Choice(new(x, !narrow && useRange ? y + 17 : y, choiceWidth, 26),
-                    useRange ? range : query.IntervalMs.HasValue ? exact : beat, () =>
-                {
-                    Option(beat, !useRange && !query.IntervalMs.HasValue,
-                        () => patternQuery = patternQuery with { IntervalMs = null, IntervalRangeMs = null });
-                    Option(exact, query.IntervalMs.HasValue,
-                        () => patternQuery = patternQuery with { IntervalMs = patternMs, IntervalRangeMs = null });
-                    Option(range, useRange, () => patternQuery = patternQuery with { IntervalMs = null, IntervalRangeMs = patternIntervalRange });
+                    Option(any, query.AnyInterval, () => patternQuery = patternQuery with { AnyInterval = true });
+                    Option(beat, useSnap, () => patternQuery = patternQuery with { AnyInterval = false, IntervalMs = null, IntervalRangeMs = null });
+                    Option(exact, useExact, () => patternQuery = patternQuery with { AnyInterval = false, IntervalMs = patternMs, IntervalRangeMs = null });
+                    Option(range, useRange, () => patternQuery = patternQuery with { AnyInterval = false, IntervalMs = null, IntervalRangeMs = patternIntervalRange });
                 });
+                if (query.AnyInterval) { y += 34; break; }
                 if (narrow) y += 30;
                 if (query.IntervalRangeMs is { } interval)
                 {

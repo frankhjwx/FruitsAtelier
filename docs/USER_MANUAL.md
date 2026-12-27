@@ -843,8 +843,9 @@ Use Catch Preview and Testplay to inspect the shower boundaries and surrounding 
 ## Find patterns in the current difficulty
 
 Open **Layout → Pattern Searcher** to see the hardest passages first. In
-**DS / Speed**, filter consecutive notes by beat snap, an exact gap or a
-range of gaps in milliseconds. Choose **Type** to review dashes and hyper
+**DS / Speed**, choose **Timing → Any** to search by DS or speed alone.
+You can also specify a beat snap, an exact gap or a range of gaps in
+milliseconds. Choose **Type** to review dashes and hyper
 chains, or **Similar → Copy selection** to find another occurrence of a
 selected passage. Double-click a row to jump to its start and select the
 matching objects on the canvas.

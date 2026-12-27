@@ -321,8 +321,9 @@ Edits, undo and redo refresh the results on commit.
   Strain accumulated before the window is excluded.
 - **DS / Speed** compares consecutive notes. Under **Measure**, choose
   [Distance Snap (DS)](#distance-spacing-and-object-flags) or **Speed (px/ms)**
-  and enter an inclusive minimum and maximum. Under **Timing**, use **Beat snap**
-  with − and + to adjust the interval (2 ms rounding tolerance), **Exact (ms)**
+  and enter an inclusive minimum and maximum. Choose **Timing → Any** to filter
+  by DS or speed alone, including adjacent notes more than one beat apart.
+  To restrict the interval, use **Beat snap** with − and + (2 ms rounding tolerance), **Exact (ms)**
   for one gap, or **Interval range (ms)** for an inclusive minimum and maximum
   gap between notes. Press Enter or click outside a numeric field to apply it.
   Switching units or timing modes preserves their values.
@@ -339,9 +340,9 @@ Edits, undo and redo refresh the results on commit.
   Changing the selection or editing the map leaves the reference intact.
   Switching difficulties clears it.
 
-All modes limit results to one beat unless the copied reference is longer.
-In that case Similar compares the entire reference duration within the time
-tolerance. Tiny droplets and bananas do not define movement steps. Filtering
+Results span at most one beat except when **Timing** is **Any** in **DS / Speed**
+or the reference in **Similar** is longer. **Similar** compares the entire reference
+duration within the time tolerance. Tiny droplets and bananas do not define movement steps. Filtering
 leaves the current selection intact. Searching and navigating results preserve
 the map, clipboard and gallery.
 

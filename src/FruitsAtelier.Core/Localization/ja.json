@@ -1903,6 +1903,7 @@
   "patternSearch.minimum": "最小値",
   "patternSearch.maximum": "最大値",
   "patternSearch.timing": "時間単位",
+  "patternSearch.any": "指定なし",
   "patternSearch.beat": "ビートスナップ",
   "patternSearch.exact": "指定値 (ms)",
   "patternSearch.intervalRange": "間隔の範囲 (ms)",

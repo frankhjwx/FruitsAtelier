@@ -1903,6 +1903,7 @@
   "patternSearch.minimum": "Minimum",
   "patternSearch.maximum": "Maksimum",
   "patternSearch.timing": "Waktu",
+  "patternSearch.any": "Bebas",
   "patternSearch.beat": "Ketukan",
   "patternSearch.exact": "Tepat (ms)",
   "patternSearch.intervalRange": "Rentang jeda (ms)",

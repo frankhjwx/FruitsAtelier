@@ -11,11 +11,12 @@ public sealed record PatternQuery
     public bool PixelsPerMs { get; init; }
     public double Minimum { get; init; } = 1.6;
     public double Maximum { get; init; } = 1.8;
+    public bool AnyInterval { get; init; }
     public int SnapDivisor { get; init; } = 4;
     public double? IntervalMs { get; init; }
     public (double Minimum, double Maximum)? IntervalRangeMs { get; init; }
     public bool HasInvalidRange => Mode == PatternSearchMode.Spacing
-        && (Minimum > Maximum || IntervalRangeMs is { } range && range.Minimum > range.Maximum);
+        && (Minimum > Maximum || !AnyInterval && IntervalRangeMs is { } range && range.Minimum > range.Maximum);
     public double EdgePixels { get; init; } = 5;
     public PatternReference? Reference { get; init; }
     public double ToleranceX { get; init; } = 5;
@@ -130,6 +131,7 @@ public sealed class PatternSearch
     public IReadOnlyList<PatternMatch> Find(PatternQuery query, CancellationToken cancellation = default)
     {
         if (query.HasInvalidRange) return [];
+        bool anyInterval = query.Mode == PatternSearchMode.Spacing && query.AnyInterval;
         var results = new List<PatternMatch>();
         int windowEnd = 0, chainEnd = -1;
         for (int i = 0; i + 1 < points.Length; i++)
@@ -153,7 +155,7 @@ public sealed class PatternSearch
             }
             else
             {
-                if (!WithinBeat(i, end)) continue;
+                if (!anyInterval && !WithinBeat(i, end)) continue;
                 switch (query.Mode)
                 {
                     case PatternSearchMode.Difficulty:
@@ -163,6 +165,7 @@ public sealed class PatternSearch
                         break;
                     case PatternSearchMode.Spacing:
                         if (gap <= 0 || spacing < query.Minimum - 1e-9 || spacing > query.Maximum + 1e-9) continue;
+                        if (anyInterval) break;
                         if (query.IntervalRangeMs is { } range)
                         {
                             if (gap < range.Minimum - 1e-7 || gap > range.Maximum + 1e-7) continue;

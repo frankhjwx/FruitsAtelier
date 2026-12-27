@@ -1903,6 +1903,7 @@
   "patternSearch.minimum": "Mínimo",
   "patternSearch.maximum": "Máximo",
   "patternSearch.timing": "Tiempo",
+  "patternSearch.any": "Cualquiera",
   "patternSearch.beat": "Por pulso",
   "patternSearch.exact": "Exacto (ms)",
   "patternSearch.intervalRange": "Rango de tiempo (ms)",

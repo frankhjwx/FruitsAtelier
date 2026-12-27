@@ -1902,6 +1902,7 @@
   "patternSearch.minimum": "Minimum",
   "patternSearch.maximum": "Maximum",
   "patternSearch.timing": "Zeiteinheit",
+  "patternSearch.any": "Beliebig",
   "patternSearch.beat": "Taktteilung",
   "patternSearch.exact": "Exakt (ms)",
   "patternSearch.intervalRange": "Zeitbereich (ms)",

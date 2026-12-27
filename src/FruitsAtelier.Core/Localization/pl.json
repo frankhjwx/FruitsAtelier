@@ -1903,6 +1903,7 @@
   "patternSearch.minimum": "Minimum",
   "patternSearch.maximum": "Maksimum",
   "patternSearch.timing": "Czas",
+  "patternSearch.any": "Dowolny",
   "patternSearch.beat": "Podział rytmu",
   "patternSearch.exact": "Dokładnie (ms)",
   "patternSearch.intervalRange": "Zakres odstępu (ms)",

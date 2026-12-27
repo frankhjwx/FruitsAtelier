@@ -1903,6 +1903,7 @@
   "patternSearch.minimum": "최솟값",
   "patternSearch.maximum": "최댓값",
   "patternSearch.timing": "시간 단위",
+  "patternSearch.any": "제한 없음",
   "patternSearch.beat": "비트 스냅",
   "patternSearch.exact": "정확한 간격 (ms)",
   "patternSearch.intervalRange": "간격 범위 (ms)",

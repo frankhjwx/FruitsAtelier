@@ -28,6 +28,16 @@ internal static class PatternSearchTests
         Check(index.Find(range with { IntervalRangeMs = (600, 640), Minimum = 0, Maximum = 100 }).Count == 0,
             "Interval ranges respect the one-beat limit");
 
+        var uneven = Index(Map((1000, 0), (1625, 425), (1758, 335), (2000, 330), (2000, 350)));
+        var any = spacing with { AnyInterval = true };
+        Check(uneven.Find(any).Select(m => m.StartMs).SequenceEqual([1000d, 1625]),
+            "Any timing matches DS across long and off-snap gaps");
+        Check(uneven.Find(any with { PixelsPerMs = true, Minimum = .68, Maximum = .68 }).Single().EndMs == 1625,
+            "Any timing still enforces speed bounds");
+        Check(uneven.Find(any with { Minimum = 0, Maximum = 100 }).Count == 3, "Speed requires a positive interval");
+        Check(uneven.Find(any with { Mode = PatternSearchMode.Difficulty }).All(m => m.EndMs - m.StartMs <= 500),
+            "Unrestricted timing applies only to spacing");
+
         var timing = Map((1000, 0), (1250, 10), (1350, 400), (1351, 300));
         timing.TimingPoints.AddRange([new() { TimeMs = 0, BeatLengthMs = 500 }, new() { TimeMs = 1250, BeatLengthMs = 200 }]);
         var windows = Index(timing).Find(new() { HardestFirst = false });

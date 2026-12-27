@@ -75,6 +75,12 @@ internal static class PatternSearchUiTests
         Change("120", "125"); Wait(63);
         Change("130", "124"); Wait(0);
         Check(ui.Canvas.Texts.Any(t => t.Value == L.Get("patternSearch.range")), "Reversed time bounds show the range error");
+        Choose(L.Get("patternSearch.intervalRange"), "patternSearch.any"); Wait(63);
+        Check(!ui.Canvas.Texts.Any(t => t.X >= view.PatternGrid.X && t.Y < view.PatternGrid.Y && t.Value is "125" or "124"),
+            "Any timing hides the interval inputs");
+        Change("1.8", "1.65"); Wait(0);
+        Change("1.65", "1.8"); Wait(63);
+        Choose(L.Get("patternSearch.any"), "patternSearch.intervalRange"); Wait(0);
         Change("124", "126"); Wait(63);
         Change("125", "125.5"); Wait(0);
         Choose(L.Get("patternSearch.intervalRange"), "patternSearch.beat"); Wait(63);
