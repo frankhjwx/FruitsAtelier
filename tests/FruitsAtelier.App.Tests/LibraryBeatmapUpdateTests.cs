@@ -31,7 +31,9 @@ internal static class LibraryBeatmapUpdateTests
             online[0] = Map(100, 1, names[0], 222);
             online[1] = Map(100, 2, names[1], 223);
             online[3] = Map(100, 4, names[3], 224);
-            var project = BeatmapProject.FromDocuments(paths.Select(p => OsuBeatmapReader.ReadFile(p)).ToArray());
+            string localOnly = Path.Combine(folder, "Unpublished.osu");
+            File.WriteAllBytes(localOnly, Map(100, 0, "Unpublished", 100));
+            var project = BeatmapProject.FromDocuments(paths.Append(localOnly).Select(p => OsuBeatmapReader.ReadFile(p)).ToArray());
             var session = WorkspaceProject.Create(settings.Workspace, project, settings.Songs);
             var before = Directory.GetFiles(session.Directory).ToDictionary(p => p, WorkspaceProject.Hash);
             Check(before.Keys.Any(p => p.EndsWith(".catchsync")), "fixture has real synchronization baselines");
@@ -49,12 +51,47 @@ internal static class LibraryBeatmapUpdateTests
             Check(File.ReadAllBytes(paths[0]).Length > original[0].Length && site.Requests.Count == 1, "a stale selection cannot start a download");
             File.WriteAllBytes(paths[0], original[0]);
 
-            var view = new EditorView(false) { BeatmapUpdates = client };
+            File.WriteAllText(Path.Combine(settings.Workspace, "library-view.json"),
+                JsonSerializer.Serialize(new { FavouriteKeys = new[] { session.Directory } }));
+            var view = new EditorView(false);
             var canvas = new RecordingCanvas();
             try
             {
                 view.InitializeLibrary(true, settings);
                 Wait(() => view.LibrarySetTotal == 1 && !view.LibraryLoading);
+                view.SaveLibraryMemory(); view.CompleteLibraryCacheWrites(); view.StopFileMonitoring();
+
+                site.Requests.Clear();
+                client.Refresh();
+                view = new EditorView(false) { BeatmapUpdates = client };
+                view.InitializeLibrary(true, settings);
+                var startupField = typeof(EditorView).GetField("libraryStartupTask",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                var startup = startupField.GetValue(view);
+                startupField.SetValue(view, new TaskCompletionSource<(LibraryDatabase, string, string)>().Task);
+                Wait(() => Has("library.beatmap.review", 3) && Has("library.beatmap.local"));
+                Check(view.LibraryLoading && site.Requests.Count == 1, "All songs checks linked preview files before the catalog is ready");
+                var buttons = new[] { L.Get("library.continue"), L.Get("library.beatmap.check"), L.Get("library.beatmap.review", 3) }
+                    .Select(label => canvas.Texts.Single(t => t.Value == label))
+                    .Select(text => canvas.Outlines.Last(o => o.Bounds.Contains(text.X, text.Y))).ToArray();
+                Check(buttons.All(b => b.Bounds.Height == buttons[0].Bounds.Height && b.Color == buttons[0].Color),
+                    "Library editing and update actions have matching borders and heights");
+                startupField.SetValue(view, startup);
+                Wait(() =>
+                {
+                    Check(Has("library.beatmap.review", 3), "unpublished difficulties do not reset a completed preview check");
+                    return !view.LibraryLoading;
+                });
+                Check(Has("library.beatmap.review", 3) && site.Requests.Count == 1, "the live listing retains the startup result");
+                Click(L.Get("library.favourites"));
+                Wait(() => !view.LibraryLoading && view.LibrarySetTotal == 1);
+                Check(Has("library.beatmap.review", 3) && Has("library.beatmap.local"), "Favourites shares the All songs comparison");
+                site.Requests.Clear();
+                view.KeyDown(116, false, false);
+                Wait(() => !view.LibraryLoading && Has("library.beatmap.review", 3));
+                Click(L.Get("library.all"));
+                Check(Has("library.beatmap.review", 3) && Has("library.beatmap.local") && site.Requests.Count == 1,
+                    "All songs immediately shows a linked project's Favourites result after F5");
                 Click(L.Get("library.myMaps"));
                 Wait(() => Has("library.beatmap.review", 3) && Has("library.beatmap.availableCount", 2));
                 Check(Has("library.beatmap.availableCount", 2) && Has("library.beatmap.differentCount", 1) && Has("library.beatmap.local"),

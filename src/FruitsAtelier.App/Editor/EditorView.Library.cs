@@ -684,7 +684,8 @@ public sealed partial class EditorView
         c.Text(DisplayMetadata(map.Artist, map.ArtistUnicode) + " · " + map.Creator, x, 201, 12, Muted, 288);
         c.Text(map.Tags, x, 228, 12, Muted, 288);
         c.Text(map.Directory, x, 250, 11, Muted, 288);
-        Button(c, new(x, 272, BeatmapUpdates is null ? 288 : 154, 38), L.Get(map.ProjectPath is null ? "library.start" : "library.continue"), () => OpenSelectedLibraryMap(map));
+        LibraryActionButton(c, new(x, 272, BeatmapUpdates is null ? 288 : 154, 38),
+            L.Get(map.ProjectPath is null ? "library.start" : "library.continue"), () => OpenSelectedLibraryMap(map));
         if (BeatmapUpdates is not null) DrawCheckButton(c, x + 162, group);
         DrawUpdateButton(c, x, group);
         float firstY = ShowUpdateButton ? 368 : 334;

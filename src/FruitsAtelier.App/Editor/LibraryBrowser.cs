@@ -60,6 +60,7 @@ internal sealed class LibraryBrowser
         LibrarySetRow? Selected, string? DetailKey, int DetailStart, LibraryMap[] Details);
     public long ContentRevision { get; private set; }
     public bool IsPreview => snapshot is null;
+    public bool CanReadDifficulties => !retired && !retiringForReorder;
     private LibraryBrowser(SavedView saved)
     {
         Count = saved.Count; SetCount = saved.SetCount; headers = saved.Headers;
@@ -280,12 +281,13 @@ internal sealed class LibraryBrowser
             return;
         }
     }
-    internal List<LibraryMap> ReadDifficulties(LibrarySetRow set, CancellationToken token)
+    internal IReadOnlyList<LibraryMap> ReadDifficulties(LibrarySetRow set, CancellationToken token, bool includeStandard = true)
     {
+        if (snapshot is null) return ReadPreviewDetails(set, 0, includeStandard, set.Count);
         var maps = new List<LibraryMap>();
         lock (gate)
         {
-            if (snapshot is null || retired || retiringForReorder) throw new OperationCanceledException();
+            if (!CanReadDifficulties) throw new OperationCanceledException();
             for (int offset = 0; offset < set.Count; offset += 128)
             {
                 token.ThrowIfCancellationRequested();
@@ -349,18 +351,22 @@ internal sealed class LibraryBrowser
         });
     }
 
-    private static IReadOnlyList<LibraryMap> ReadPreviewDetails(LibrarySetRow set, int start, bool includeStandard)
+    private static IReadOnlyList<LibraryMap> ReadPreviewDetails(LibrarySetRow set, int start, bool includeStandard, int count = 128)
     {
         var map = set.Map;
         if (map.ProjectPath is { } project)
         {
             var manifest = WorkspaceProject.ReadManifest(project, includeSync: false);
             return manifest.Difficulties.Where(d => Path.GetFileName(d.File) == d.File && d.File.EndsWith(".catchdiff", StringComparison.OrdinalIgnoreCase))
-                .Skip(start).Take(128).Select(d => map with { Path = Path.Combine(project, d.File), Directory = project, Difficulty = d.Name }).ToArray();
+                .Skip(start).Take(count).Select(d => map with
+                {
+                    Path = Path.Combine(project, d.File), Directory = project, Difficulty = d.Name,
+                    LinkedOsuPath = d.FaOnly ? null : WorkspaceSynchronization.Target(d)
+                }).ToArray();
         }
         return Directory.EnumerateFiles(map.Directory, "*.osu").Order(WorkspaceSynchronization.Paths)
             .Select(LibraryDatabase.ReadMetadata).OfType<LibraryMap>().Where(d => includeStandard || d.Mode == 2)
-            .Skip(start).Take(128).ToArray();
+            .Skip(start).Take(count).ToArray();
     }
 
     public void Retire()

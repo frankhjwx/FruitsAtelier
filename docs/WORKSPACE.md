@@ -236,7 +236,11 @@ does not enumerate the entire library.
 ### Online difficulty updates
 
 After scrolling stops for 500 ms, Library checks the visible cards, prioritizing
-the selected card. It can then check the next two preloaded rows with known IDs,
+the selected card. An unfiltered All songs preview can start checking local
+files and project links while the catalog loads. Tabs share results for the
+same local project or Songs folder. Difficulty filters and separate local
+copies of the same online set keep their own comparisons.
+Library can then check the next two preloaded rows with known IDs,
 starting at most one preloaded card every three seconds. Local pagination reads
 ahead independently. Scrolling cancels obsolete queued requests. A page already
 requested can finish and populate the cache for the next visit.
