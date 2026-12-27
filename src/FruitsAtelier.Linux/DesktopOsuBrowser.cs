@@ -110,6 +110,7 @@ internal sealed class DesktopOsuBrowser : NativeControlHost
 
     internal static void FocusEditor() => active?.Send("focus");
     internal static void Close() => active?.Stop();
+    internal static Task WhenClosed => stopped;
     private void Stop()
     {
         if (active == this) active = null;

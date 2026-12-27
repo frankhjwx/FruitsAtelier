@@ -256,9 +256,10 @@ internal sealed partial class DesktopWindow : Window
                     {
                         await Task.Delay(700);
                         await SmokeCheck();
+                        Program.SmokePassed = true;
                         DesktopPaths.Log("SMOKE PASS"); Console.WriteLine("SMOKE PASS");
                     }
-                    catch (Exception ex) { DesktopPaths.Log("SMOKE FAIL " + ex); Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
+                    catch (Exception ex) { DesktopPaths.Log("SMOKE FAIL " + ex); Console.Error.WriteLine(ex); }
                     allowClose = true; Close();
                 }
             }
@@ -611,9 +612,12 @@ internal sealed partial class DesktopWindow : Window
         int original = View.Document.Fruits.Count;
         View.KeyDown(70, false, false);
         var bounds = View.PlayfieldBounds;
-        View.PointerDown(bounds.Right - 10, bounds.Y + bounds.Height / 2, 0, false, false);
-        View.PointerUp(bounds.Right - 10, bounds.Y + bounds.Height / 2, 0);
-        if (View.Document.Fruits.Count != original + 1) throw new InvalidOperationException("Fruit placement failed");
+        // The demo already has a fruit on every 250 ms beat. Use the free subdivision.
+        float placementY = View.CanvasPlotBounds.Bottom - (float)((125 - View.ViewStartMs) * View.PixelsPerMs);
+        View.PointerDown(bounds.Right - 10, placementY, 0, false, false);
+        View.PointerUp(bounds.Right - 10, placementY, 0);
+        if (View.Document.Fruits.Count != original + 1 || !View.Document.Fruits.Any(f => Math.Abs(f.TimeMs - 125) < 1))
+            throw new InvalidOperationException("Fruit placement failed");
         View.KeyDown(90, true, false);
         if (View.Document.Fruits.Count != original) throw new InvalidOperationException("Undo failed");
         ProjectSerializer.WriteFile(View.Document, Path.Combine(folder, "smoke.catchproj"));

@@ -1,6 +1,9 @@
 using Avalonia.Input;
 using FruitsAtelier.Desktop;
 
+#if LINUX_HOST
+if (args is ["--linux-desktop-check", var profile]) { await LinuxDesktopTests.Run(profile); return; }
+#endif
 if (args.Length == 2 && args[0] == "--profile-map") { await HitsoundPerformance.ProfileMap(args[1]); return; }
 if (args.Contains("--profile-hitsounds")) { await HitsoundPerformance.Run(); return; }
 if (args.Contains("--pcm-alignment-check")) { await MusicPcmAlignmentTests.Run(); return; }

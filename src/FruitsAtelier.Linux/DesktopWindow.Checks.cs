@@ -89,6 +89,8 @@ internal sealed partial class DesktopWindow
         await Task.Delay(500);
         if (osuBrowser.State.Failed || osuBrowser.State.Url != page.AbsoluteUri)
             throw new InvalidOperationException("The browser lost its page while hidden");
+        DesktopOsuBrowser.Close();
+        await DesktopOsuBrowser.WhenClosed;
         Console.WriteLine("PASS WebKitGTK navigation, resize and retained page");
     }
 

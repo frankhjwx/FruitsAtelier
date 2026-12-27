@@ -26,6 +26,12 @@ if [[ $# == 0 ]]; then
     run macOS/tests/App --storyboard-drop-check
     run macOS/tests/App --mapset-verifier-check
     run macOS/tests/App --mapset-verifier-engine-check
+    mkdir -p artifacts/linux-check
+    profile=$(mktemp -d "$PWD/artifacts/linux-check/desktop.XXXXXXXX")
+    trap 'rm -rf -- "$profile"' EXIT
+    mkdir -p "$profile/"{home,config,data,cache}
+    HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" XDG_CACHE_HOME="$profile/cache" \
+        tests/FruitsAtelier.Mac.Tests/bin/Release/net10.0/FruitsAtelier.Mac.Tests --linux-desktop-check "$profile" || failed=1
     run tests/FruitsAtelier.Mac.Tests --offline-audio-check
     run tests/FruitsAtelier.Mac.Tests
     exit "$failed"
@@ -37,7 +43,15 @@ if [[ $# != 2 || $1 != --package ]]; then
 fi
 mkdir -p artifacts/linux-check
 testroot=$(mktemp -d "$PWD/artifacts/linux-check/clean.XXXXXXXX")
-trap 'rm -rf -- "$testroot"' EXIT
+cleanup() {
+    # Desktop services can finish writing profile caches after the X11 client exits.
+    for attempt in 1 2 3; do
+        if rm -rf -- "$testroot" 2>/dev/null; then return; fi
+        sleep 0.3
+    done
+    rm -rf -- "$testroot"
+}
+trap cleanup EXIT
 tar -xzf "$2" -C "$testroot"
 app="$testroot/FruitsAtelier"
 for file in FruitsAtelier.Linux FruitsAtelier.Browser FruitsAtelier.MapsetVerifier.Launcher ffmpeg; do
@@ -56,6 +70,7 @@ mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 cd "$testroot"
 for mode in '' --host-check --library-exit-check --linux-package-check --linux-browser-check; do
     echo "Testing packaged editor --smoke-check $mode"
-    timeout 180 "$app/FruitsAtelier.Linux" --smoke-check ${mode:+"$mode"}
+    timeout 180 "$app/FruitsAtelier.Linux" --smoke-check ${mode:+"$mode"} || failed=1
 done
+if ((failed)); then exit 1; fi
 echo 'PASS Linux package'

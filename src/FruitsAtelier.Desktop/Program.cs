@@ -10,6 +10,7 @@ internal static class Program
     internal static readonly System.Collections.Concurrent.ConcurrentQueue<string> OpenFiles = new();
     internal static readonly System.Collections.Concurrent.ConcurrentQueue<string> OpenLinks = new();
     internal static string[] Arguments = [];
+    internal static bool SmokePassed;
     [STAThread]
     public static int Main(string[] args)
     {
@@ -22,6 +23,7 @@ internal static class Program
         try
         {
             int status = AppBuilder.Configure<DesktopApplication>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+            if (args.Contains("--smoke-check") && !SmokePassed) return 1;
             return status == 0 ? Environment.ExitCode : status;
         }
         catch (Exception error) { DesktopPaths.Log(error.ToString()); Console.Error.WriteLine(error); return 1; }

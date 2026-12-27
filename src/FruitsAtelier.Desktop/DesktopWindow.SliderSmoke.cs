@@ -27,13 +27,17 @@ internal sealed partial class DesktopWindow
         foreach (string language in new[] { "en", "zh-CN" })
         {
             L.SetLanguage(language); editor.Refresh(); await Task.Delay(80);
-            Capture("anchor-snap-" + language + ".png");
-            float optionX = (float)editor.Bounds.Width - (editor.Bounds.Width < 1100 ? 224 : 270) + 24;
-            View.PointerDown(optionX, 225, 0, false, false); View.PointerUp(optionX, 225, 0); editor.Refresh();
-            if (!View.AnchorSnapEnabled) throw new InvalidOperationException("Anchor snap checkbox did not enable snapping.");
-            Capture("anchor-snap-checked-" + language + ".png");
-            View.PointerDown(optionX, 225, 0, false, false); View.PointerUp(optionX, 225, 0); editor.Refresh();
-            if (View.AnchorSnapEnabled) throw new InvalidOperationException("Anchor snap checkbox did not disable snapping.");
+            ToggleAnchorSnap("anchor-snap-" + language + ".png");
+            if (!View.AnchorSnapEnabled) throw new InvalidOperationException("View menu did not enable anchor snapping.");
+            ToggleAnchorSnap("anchor-snap-checked-" + language + ".png");
+            if (View.AnchorSnapEnabled) throw new InvalidOperationException("View menu did not disable anchor snapping.");
+        }
+        void ToggleAnchorSnap(string name)
+        {
+            View.PointerDown(235, 18, 0, false, false); View.PointerUp(235, 18, 0);
+            editor.Refresh(); Capture(name);
+            View.PointerDown(250, 125, 0, false, false); View.PointerUp(250, 125, 0);
+            editor.Refresh();
         }
         void Capture(string name)
         {

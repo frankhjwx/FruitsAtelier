@@ -26,7 +26,7 @@ Install the pinned .NET SDK from `global.json`, Python 3 and the build dependenc
 
 ```bash
 sudo apt install build-essential pkg-config nasm libsndfile1-dev libsamplerate0-dev \
-    libsdl2-dev libwebkit2gtk-4.1-dev libx11-dev xvfb xauth dbus-x11
+    libsdl2-dev libwebkit2gtk-4.1-dev libx11-dev xvfb xauth dbus-x11 desktop-file-utils
 python3 scripts/Build-MapsetVerifier.py --runtime linux-x64
 bash Run-Editor-Linux.sh
 ```
@@ -40,7 +40,7 @@ dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' \
     bash scripts/Test-Linux.sh --package artifacts/linux/*-linux-x64.tar.gz
 ```
 
-The suite checks the shared project model, editor, skinning, map formats and verifier. It uses SDL's dummy device by default. Set `SDL_AUDIODRIVER=pulseaudio` to exercise a PulseAudio or PipeWire-Pulse session with muted PCM. Tests inspect sample onset and frequency before muting. Check acoustic latency and display timing separately on physical hardware.
+The suite checks the shared project model, editor, skinning, map formats and verifier. It checks trash, scheme registration and forwarding inside a temporary desktop profile. It uses SDL's dummy device by default. Set `SDL_AUDIODRIVER=pulseaudio` to exercise a PulseAudio or PipeWire-Pulse session with muted PCM. Tests inspect sample onset and frequency before muting. Check acoustic latency and display timing separately on physical hardware.
 
 Package tests launch the extracted application with isolated settings. They exercise editing, workspace recovery, real audio callbacks, recording and decoding a short clip, the bundled verifier, and an embedded browser loading a local page. Inspect screenshots under `artifacts/linux-check/`.
 
