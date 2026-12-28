@@ -28,7 +28,7 @@ public sealed partial class EditorView
     private DateTime versionCheckAfter;
     private DateTime preloadCheckAfter;
     private CancellationTokenSource? versionCancellation;
-    private Task<VersionCheck>? versionTask;
+    private Task<VersionCheck?>? versionTask;
     private VersionKey? checkingRow, requestedCheck;
     private bool manualCheck, preloadingCheck;
     private LibraryBeatmapVersion[]? updateChoices;
@@ -46,7 +46,7 @@ public sealed partial class EditorView
         versionCheckAfter = DateTime.UtcNow.AddMilliseconds(VersionCheckDelayMs);
     }
 
-    private bool CanCheckVersions => libraryBrowser is { CanReadDifficulties: true } browser
+    private bool CanCheckVersions => libraryBrowser is { } browser
         && (!browser.IsPreview || !libraryMyMapsOnly && !IsOsuCollection && string.IsNullOrWhiteSpace(libraryQuery))
         && !librarySettingsOpen && !DiscardConfirmationVisible
         && !collectionDialogOpen && !SongSetupVisible && !libraryPointerActive && !LibraryOpening
@@ -79,19 +79,21 @@ public sealed partial class EditorView
             if (!relevant) cancellation.Cancel();
             if (!task.IsCompleted) return;
             if (preloadingCheck) preloadCheckAfter = now.AddSeconds(3);
-            if (!task.IsCanceled && !cancellation.IsCancellationRequested)
+            var result = task.IsCompletedSuccessfully ? task.Result : new VersionCheck([], now.AddMinutes(2), browser.IsPreview);
+            if (!task.IsCanceled && !cancellation.IsCancellationRequested && result is not null)
             {
                 var completedKey = checkingRow!.Value;
                 if (manualCheck && completedKey.SetId > 0)
                     foreach (var cachedKey in libraryVersions.Keys.Where(k => k.SetId == completedKey.SetId).ToArray())
                         libraryVersions.Remove(cachedKey);
                 if (libraryVersions.Count >= 256) libraryVersions.Remove(libraryVersions.Keys.First());
-                libraryVersions[completedKey] = task.IsCompletedSuccessfully ? task.Result : new([], now.AddMinutes(2), browser.IsPreview);
+                libraryVersions[completedKey] = result;
             }
             _ = task.Exception;
             cancellation.Dispose();
             versionCancellation = null; versionTask = null; checkingRow = null;
         }
+        if (client.Pause is not null) return;
         LibrarySetRow? next = requestedCheck is { } key && browser.Selected is { } target && KeyFor(target) == key ? target : null;
         requestedCheck = null;
         manualCheck = next is not null;
@@ -126,8 +128,9 @@ public sealed partial class EditorView
         bool includeStandard = LibrarySettings.ScanStandardMaps;
         versionTask = Task.Run(async () =>
         {
-            var rows = browser.ReadDifficulties(next, token, includeStandard);
+            var rows = browser.VersionSources(next, includeStandard);
             var files = await client.CheckAsync(workspace, rows, token, refresh);
+            if (files is null) return null;
             bool failed = files.Any(v => v.State == BeatmapVersionState.Unavailable);
             // The manifest may omit extra Songs files. FA-only difficulties still count as listed rows.
             return new VersionCheck(files, DateTime.UtcNow.AddMinutes(failed ? 2 : 15), browser.IsPreview && rows.Count != next.Count);
@@ -167,7 +170,7 @@ public sealed partial class EditorView
     {
         var rect = new Rect(x, 272, 126, 38);
         bool checking = CheckingVersion(group);
-        bool enabled = !checking && CanCheckVersions && HasOnlineDifficulties(group);
+        bool enabled = !checking && CanCheckVersions && HasOnlineDifficulties(group) && BeatmapUpdates?.Pause is null;
         string text = L.Get(checking ? "library.beatmap.checking" : "library.beatmap.check");
         LibraryActionButton(c, rect, text, () =>
         {
@@ -202,7 +205,7 @@ public sealed partial class EditorView
         }
         else if (BeatmapUpdates is not null && HasOnlineDifficulties(row) && check is not { Files.Length: 0 })
         {
-            bool pending = checking || check is null && CanCheckVersions;
+            bool pending = checking || check is null && CanCheckVersions && BeatmapUpdates.Pause is null;
             var (label, colour) = check switch
             {
                 null when checking => (L.Get("library.beatmap.checking"), UpdateColour),
@@ -255,7 +258,7 @@ public sealed partial class EditorView
                     await BeatmapUpdates!.ApplyAsync(workspace, selected, CancellationToken.None);
                 });
             });
-        }, enabled: !SynchronizationBusy && !CheckingVersion(row));
+        }, enabled: !SynchronizationBusy && !CheckingVersion(row) && BeatmapUpdates?.Pause is null);
     }
 
     private void PumpBeatmapUpdates()

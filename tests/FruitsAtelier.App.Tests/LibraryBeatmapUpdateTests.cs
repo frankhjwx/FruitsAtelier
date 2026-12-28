@@ -1,14 +1,18 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FruitsAtelier.App.Editor;
 using FruitsAtelier.Core;
+using Microsoft.Data.Sqlite;
 using L = FruitsAtelier.Localization.Strings;
 
 internal static class LibraryBeatmapUpdateTests
 {
+    private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
     public static void Run()
     {
         string parent = OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetFullPath("artifacts/tests");
@@ -24,7 +28,7 @@ internal static class LibraryBeatmapUpdateTests
             for (int i = 0; i < paths.Length; i++) File.WriteAllBytes(paths[i], original[i]);
             var rows = paths.Select(p => LibraryDatabase.ReadMetadata(p)!).ToArray();
             using var seed = new HttpClient(new Website(original));
-            var initial = new LibraryBeatmapUpdates(seed).CheckAsync(settings.Workspace, rows[..3], default).GetAwaiter().GetResult();
+            var initial = new LibraryBeatmapUpdates(seed).CheckAsync(settings.Workspace, rows[..3], default).GetAwaiter().GetResult()!;
             Check(initial.Length == 3 && initial.All(v => v.State == BeatmapVersionState.Current), "byte-for-byte matches establish the baseline");
 
             var online = original.ToArray();
@@ -41,8 +45,10 @@ internal static class LibraryBeatmapUpdateTests
             string local = WorkspaceProject.Hash(paths[2]);
             var site = new Website(online);
             using var http = new HttpClient(site);
-            var client = new LibraryBeatmapUpdates(http);
-            var versions = client.CheckAsync(settings.Workspace, rows, default).GetAwaiter().GetResult();
+            var clock = new Clock();
+            var diagnostics = new ConcurrentQueue<string>();
+            var client = new LibraryBeatmapUpdates(http, clock, diagnostics.Enqueue);
+            var versions = client.CheckAsync(settings.Workspace, rows, default).GetAwaiter().GetResult()!;
             Check(versions.Select(v => v.State).SequenceEqual(new[] { BeatmapVersionState.Available, BeatmapVersionState.Available,
                 BeatmapVersionState.Local, BeatmapVersionState.Different }), "local edits and unknown direction stay distinct");
             Reject([versions[2]]);
@@ -65,8 +71,7 @@ internal static class LibraryBeatmapUpdateTests
                 client.Refresh();
                 view = new EditorView(false) { BeatmapUpdates = client };
                 view.InitializeLibrary(true, settings);
-                var startupField = typeof(EditorView).GetField("libraryStartupTask",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                var startupField = typeof(EditorView).GetField("libraryStartupTask", PrivateInstance)!;
                 var startup = startupField.GetValue(view);
                 startupField.SetValue(view, new TaskCompletionSource<(LibraryDatabase, string, string)>().Task);
                 Wait(() => Has("library.beatmap.review", 3) && Has("library.beatmap.local"));
@@ -77,7 +82,13 @@ internal static class LibraryBeatmapUpdateTests
                     .Select(text => canvas.Outlines.Last(o => o.Bounds.Contains(text.X, text.Y))).ToArray();
                 Check(buttons.All(b => b.Bounds.Height == buttons[0].Bounds.Height && b.Color == buttons[0].Color),
                     "Library editing and update actions have matching borders and heights");
+                var firstQuery = typeof(EditorView).GetField("searchTask", PrivateInstance)!;
+                firstQuery.SetValue(view, new TaskCompletionSource<LibraryBrowser>().Task);
                 startupField.SetValue(view, startup);
+                Wait(() => typeof(EditorView).GetField("libraryScanProgress", PrivateInstance)!.GetValue(view) is LibraryScanProgress { Files: >= 5 }
+                    && typeof(EditorView).GetField("scanTask", PrivateInstance)!.GetValue(view) is null);
+                Check(Has("library.beatmap.review", 3), "startup indexing finishes while the initial query is pending");
+                firstQuery.SetValue(view, null);
                 Wait(() =>
                 {
                     Check(Has("library.beatmap.review", 3), "unpublished difficulties do not reset a completed preview check");
@@ -135,6 +146,22 @@ internal static class LibraryBeatmapUpdateTests
                 Wait(() => Has("library.beatmap.check") && Has("library.beatmap.current") && !Has("library.beatmap.review", 1));
                 Check(site.Requests.Count == 4 && site.Requests.Last().Path == "/beatmapsets/100"
                     && WorkspaceProject.Hash(paths[2]) == local, "manual refresh bypasses just this page and performs no downloads");
+                site.NextResponse = new(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new(TimeSpan.FromSeconds(45)) } };
+                Click(L.Get("library.beatmap.check"));
+                Wait(() => client.Pause is { Status: 429, Seconds: 45 } && Has("library.beatmap.current") && Has("library.beatmap.check"));
+                Check(L.Get("library.beatmap.paused", 429, 45).Split('\n').All(line => canvas.Texts.Any(t => t.Value == line))
+                    && !Has("library.beatmap.unavailable"), "site backoff shows the status and countdown without replacing valid results");
+                view.KeyDown(116, false, false);
+                Wait(() => !view.LibraryLoading && Has("library.beatmap.unchecked"));
+                clock.Advance(44);
+                Thread.Sleep(300); Paint();
+                Check(client.Pause is { Seconds: 1 } && site.Requests.Count == 5 && !Has("library.beatmap.unavailable")
+                    && !canvas.Circles.Any(c => c.Radius == 1.25f), "F5 respects Retry-After without marking queued cards unavailable");
+                Check(diagnostics.Single().Contains("beatmapsets/100 HTTP 429, Retry-After=45, pause=45s"),
+                    "the log identifies the triggering response once, including the server delay");
+                clock.Advance(1);
+                Wait(() => Has("library.beatmap.current") && Has("library.beatmap.local"));
+                Check(site.Requests.Count == 6 && client.Pause is null, "visible checks resume automatically after the pause");
                 view.RequestLibraryOpen = (map, select) => view.BeginLibraryOpen(map, selectDifficulty: select);
                 var title = canvas.Texts.First(t => t.Value == "Set 100" && t.X == 314);
                 view.PointerDoubleClick(title.X + 2, title.Y + 2, false, false);
@@ -150,6 +177,30 @@ internal static class LibraryBeatmapUpdateTests
             site.BadDownload = true;
             Reject([versions[1]]);
             Check(File.ReadAllBytes(paths[1]).SequenceEqual(original[1]) && Directory.GetFiles(folder, "*.tmp").Length == 0, "wrong download hash leaves no changes");
+            foreach (var (status, wait) in new[] { (HttpStatusCode.Forbidden, 120), (HttpStatusCode.ServiceUnavailable, 30) })
+            {
+                site.NextResponse = new(status);
+                if (status == HttpStatusCode.ServiceUnavailable) site.NextResponse.Headers.RetryAfter = new(clock.GetUtcNow().AddSeconds(4));
+                int sent = site.Requests.Count;
+                Check(client.CheckAsync(settings.Workspace, rows, default, refresh: true).GetAwaiter().GetResult() is null
+                    && client.Pause == ((int)status, wait), "the fallback and minimum wait apply to the correct site response");
+                Check(client.CheckAsync(settings.Workspace, rows, default).GetAwaiter().GetResult() is null
+                    && site.Requests.Count == sent + 1, "no HTTP calls are issued during a site pause");
+                clock.Advance(wait);
+            }
+            site.NextResponse = new(HttpStatusCode.NotFound);
+            Check(client.CheckAsync(settings.Workspace, rows, default, refresh: true).GetAwaiter().GetResult()!
+                .All(f => f.State == BeatmapVersionState.Unavailable) && client.Pause is null && diagnostics.Last().Contains("HTTP 404"),
+                "a missing page affects only its own set");
+            site.NextResponse = new(HttpStatusCode.OK) { Content = new StringContent("<html></html>") };
+            Check(client.CheckAsync(settings.Workspace, rows, default, refresh: true).GetAwaiter().GetResult()!
+                .All(f => f.State == BeatmapVersionState.Unavailable) && client.Pause is null && diagnostics.Last().Contains("InvalidDataException"),
+                "malformed page data is distinguishable from a site pause");
+            string copy = Path.Combine(root, "Other Rain.osu");
+            File.WriteAllBytes(copy, Map(100, 1, "Rain", 235));
+            var copies = client.CheckAsync(settings.Workspace, [rows[0], LibraryDatabase.ReadMetadata(copy)!], default, refresh: true).GetAwaiter().GetResult()!;
+            Check(copies[0].State == BeatmapVersionState.Current && copies[1].State == BeatmapVersionState.Different,
+                "two local paths sharing an online ID compare independently");
             VisibleOnly(settings);
             Console.WriteLine("PASS visible beatmap checks, confirmation, selected downloads, backups and deferred synchronization");
 
@@ -216,14 +267,36 @@ internal static class LibraryBeatmapUpdateTests
             while ((view.LibrarySetTotal != 21 || view.LibraryLoading) && DateTime.UtcNow - start < TimeSpan.FromSeconds(45))
             { Paint(); Thread.Sleep(10); }
             Check(view.LibrarySetTotal == 21 && !view.LibraryLoading, "prefetched page contains offscreen sets");
-            site.BlockFirstRequest = true;
-            view.BeatmapUpdates = new(http);
+            view.StopFileMonitoring();
             Paint();
             var local = canvas.Texts.Single(t => t.X == 314 && t.Value == "Set 101");
             view.PointerDown(local.X + 2, local.Y + 2, 0, false, false);
             view.PointerUp(local.X + 2, local.Y + 2, 0);
             start = DateTime.UtcNow;
-            while ((site.Requests.IsEmpty || view.LibraryLoading) && DateTime.UtcNow - start < TimeSpan.FromSeconds(5)) { Paint(); Thread.Sleep(10); }
+            do { Paint(); Thread.Sleep(10); } while (view.LibraryLoading && DateTime.UtcNow - start < TimeSpan.FromSeconds(5));
+            string added = Path.Combine(settings.Songs, "121");
+            Directory.CreateDirectory(added);
+            File.WriteAllBytes(Path.Combine(added, "Rain.osu"), Map(121, 1, "Rain", 100));
+            site.BlockFirstRequest = true;
+            var browser = (LibraryBrowser)typeof(EditorView).GetField("libraryBrowser", PrivateInstance)!.GetValue(view)!;
+            using (var writer = new SqliteConnection($"Data Source={Path.Combine(settings.Workspace, "library.db")};Pooling=False"))
+            {
+                writer.Open();
+                using var transaction = writer.BeginTransaction();
+                view.RefreshLibrary();
+                lock (typeof(LibraryBrowser).GetField("gate", PrivateInstance)!.GetValue(browser)!)
+                {
+                    view.BeatmapUpdates = new(http);
+                    start = DateTime.UtcNow;
+                    while (site.Requests.IsEmpty && DateTime.UtcNow - start < TimeSpan.FromSeconds(5)) { Paint(); Thread.Sleep(10); }
+                    Check(!site.Requests.IsEmpty && view.LibraryLoading, "visible checks start with the scan writer and paging gate blocked");
+                }
+                transaction.Rollback();
+            }
+            start = DateTime.UtcNow;
+            do { Paint(); Thread.Sleep(10); } while ((view.LibraryLoading || view.LibrarySetTotal != 22) && DateTime.UtcNow - start < TimeSpan.FromSeconds(8));
+            Check(view.LibrarySetTotal == 22 && !view.LibraryLoading && site.Requests.Count == 1,
+                "the local scan publishes a new set while the first website response is stalled");
             Check(site.Requests.TryPeek(out var stalled) && stalled.Path == "/beatmapsets/100", "local selection does not request a website page");
             Check(canvas.Texts.Any(t => t.X > 660 && t.Value == "HS")
                 && !canvas.Texts.Any(t => (t.X > 660 || t.X > 314 && (t.Y == local.Y + 43 || t.Y == local.Y + 129))
@@ -272,10 +345,18 @@ internal static class LibraryBeatmapUpdateTests
     private static byte[] Map(int set, int id, string name, int x) => Encoding.UTF8.GetBytes(
         $"osu file format v14\r\n[General]\r\nMode:2\r\n[Metadata]\r\nTitle:Set {set}\r\nArtist:Artist\r\nCreator:Mapper\r\nVersion:{name}\r\nBeatmapID:{id}\r\nBeatmapSetID:{set}\r\n[TimingPoints]\r\n0,500,4,1,0,100,1,0\r\n[HitObjects]\r\n{x},192,1000,1,0,0:0:0:0:\r\n");
 
+    private sealed class Clock : TimeProvider
+    {
+        private long seconds;
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddSeconds(Interlocked.Read(ref seconds));
+        public void Advance(int amount) => Interlocked.Add(ref seconds, amount);
+    }
+
     private sealed class Website(byte[][] files) : HttpMessageHandler
     {
         public readonly ConcurrentQueue<(string Path, DateTime Time)> Requests = new();
         public bool BadDownload, BlockFirstRequest;
+        public HttpResponseMessage? NextResponse;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             var uri = request.RequestUri!;
@@ -283,6 +364,7 @@ internal static class LibraryBeatmapUpdateTests
             Check(request.Method == HttpMethod.Get && uri.Host == "osu.ppy.sh" && uri.Query == "" && request.Headers.Authorization is null
                 && (path.StartsWith("/beatmapsets/") || path.StartsWith("/osu/")), "anonymous public website GET");
             Requests.Enqueue((path, DateTime.UtcNow));
+            if (Interlocked.Exchange(ref NextResponse, null) is { } response) return Task.FromResult(response);
             if (BlockFirstRequest && Requests.Count == 1)
                 return new TaskCompletionSource<HttpResponseMessage>().Task.WaitAsync(token);
             int id = int.Parse(uri.Segments.Last());

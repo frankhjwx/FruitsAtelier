@@ -632,10 +632,12 @@ Windows distribution uses the self-contained ZIP and extracted-executable check 
 `App.Tests --library-updates-check` uses a simulated public website and real
 linked difficulties to check visible cards and two preloaded rows, request spacing,
 cancellation of stalled requests on scroll, local-only and mixed sets,
+independent progress with a blocked catalog writer, page reader or website,
+HTTP backoff, countdown and recovery across F5,
 queued and matched states, checks before catalog startup completes, cache reuse
 across tabs and local refreshes, detail action styling, per-set checks, F5,
 confirmation, stale files, selected downloads, backup and conflict review on open.
-The Library organization check also covers refresh across a 64-row page boundary.
+The Library organization check also covers local read-ahead and refresh across a 64-row page boundary.
 
 `App.Tests --library-search-check` compares indexed substring searches with the
 independent catalog scan, including Unicode normalization, multiword and literal

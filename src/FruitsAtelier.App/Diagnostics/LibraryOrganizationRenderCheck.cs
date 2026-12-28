@@ -108,6 +108,13 @@ internal static class LibraryOrganizationRenderCheck
                         if (!view.DiscardConfirmationVisible) throw new InvalidOperationException("Missing difficulty update confirmation.");
                         Capture("confirm-updates");
                         view.KeyDown(27, false, false);
+                        page.Throttle = true;
+                        Paint();
+                        view.PointerDown(size.Item1 - 80, 286, 0, false, false);
+                        view.PointerUp(size.Item1 - 80, 286, 0);
+                        for (int i = 0; i < 250 && view.BeatmapUpdates.Pause is null; i++) { Paint(); Thread.Sleep(10); }
+                        if (view.BeatmapUpdates.Pause is not { Status: 429 }) throw new InvalidOperationException("Missing Library request pause.");
+                        Paint(); Capture("version-paused");
                         view.BeatmapUpdates = null;
                         Paint();
                     }
@@ -202,10 +209,11 @@ internal static class LibraryOrganizationRenderCheck
     }
     private sealed class VersionPage : HttpMessageHandler
     {
-        public volatile bool Requested;
+        public volatile bool Requested, Throttle;
         public TaskCompletionSource<string> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (Throttle) return new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests);
             string hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
             if (!Requested) { Requested = true; hash = await Reply.Task.WaitAsync(cancellationToken); }
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK)

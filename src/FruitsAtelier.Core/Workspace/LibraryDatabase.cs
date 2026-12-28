@@ -663,6 +663,7 @@ public sealed class LibraryDatabase
             cleanup.ExecuteNonQuery();
         }
         transaction.Commit();
+        Interlocked.Increment(ref revision);
         projectIndexFiles = projectsReadable ? manifests : null;
     }
 

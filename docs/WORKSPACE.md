@@ -235,21 +235,38 @@ does not enumerate the entire library.
 
 ### Online difficulty updates
 
+Once the catalog opens, a dedicated background thread scans local files while
+the first search runs. The online worker uses the source files associated with
+each loaded card, so it can check versions without waiting for pagination or
+holding the catalog lock during a website request. An unfiltered All songs
+preview can start checking files and project links while the catalog opens.
+
 After scrolling stops for 200 ms, Library checks the visible cards, prioritizing
-the selected card. An unfiltered All songs preview can start checking local
-files and project links while the catalog loads. Tabs share results for the
+the selected card. Tabs share results for the
 same local project or Songs folder. Difficulty filters and separate local
 copies of the same online set keep their own comparisons.
 Library can then check the next two preloaded rows with online difficulties,
-waiting three seconds after each preload. Local pagination reads ahead independently.
+waiting three seconds after each preload. Local pagination independently reads one
+extra 64-row page in the scroll direction, prioritizing missing visible rows.
+When a background search for missing files finishes, only cards waiting for
+references are reloaded.
 Scrolling cancels obsolete requests, including those waiting for server responses.
 Newly visible cards take priority over offscreen preloads.
 The checks read public osu! beatmapset pages anonymously. Requests send online IDs
 without cookies, API credentials, filenames or local file contents. Checks and
 confirmed downloads share one request slot and back off on server throttling.
 The minimum wait between request starts is 250 ms after a page check and one
-second after a download. Page results are cached for 15 minutes, failures for
-two minutes. Refreshing the local index keeps valid results for unchanged cards.
+second after a download. Page results are cached for 15 minutes, individual
+failures for two minutes. Refreshing the local index keeps valid results for unchanged cards.
+
+HTTP 429, 403 and 503 pause website requests for the whole Library. The sidebar
+shows the status code and remaining wait. Library follows `Retry-After` with a
+30-second minimum and falls back to two minutes when the header is absent.
+Existing comparisons remain visible and queued cards stay unchecked. When the
+pause ends, checks resume from the current viewport. The application log records
+failed HTTP status codes, the requested and applied wait for a pause, and
+transport or page-reading failures using the public set ID.
+
 **Check updates** requests fresh results for the selected set without downloading
 any difficulties. **F5** clears online results across all categories and rescans
 the Library. It preserves the rate limit and the last known matching file checksums.

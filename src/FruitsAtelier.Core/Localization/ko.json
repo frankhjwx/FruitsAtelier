@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "업데이트 확인",
   "library.beatmap.unchecked": "미확인",
   "library.beatmap.checking": "확인 중…",
+  "library.beatmap.paused": "osu! · HTTP {0}\n{1}초 후 재시도",
   "library.beatmap.current": "온라인 버전과 일치",
   "library.beatmap.currentCount": "{0}/{1}개 일치",
   "library.beatmap.availableCount": "업데이트 {0}개",

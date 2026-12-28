@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "Cek pembaruan",
   "library.beatmap.unchecked": "Belum diperiksa",
   "library.beatmap.checking": "Memeriksa…",
+  "library.beatmap.paused": "osu! · HTTP {0}\nCoba lagi dalam {1} dtk",
   "library.beatmap.current": "Sama dengan versi daring",
   "library.beatmap.currentCount": "{0}/{1} cocok",
   "library.beatmap.availableCount": "Pembaruan: {0}",

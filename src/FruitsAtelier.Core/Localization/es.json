@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "Buscar cambios",
   "library.beatmap.unchecked": "Sin comprobar",
   "library.beatmap.checking": "Comprobando…",
+  "library.beatmap.paused": "osu! · HTTP {0}\nReintento en {1} s",
   "library.beatmap.current": "Igual a la versión en línea",
   "library.beatmap.currentCount": "Coinciden {0}/{1}",
   "library.beatmap.availableCount": "Actualizaciones: {0}",

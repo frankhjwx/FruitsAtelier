@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "Проверить обновления",
   "library.beatmap.unchecked": "Не проверено",
   "library.beatmap.checking": "Проверка…",
+  "library.beatmap.paused": "osu! · HTTP {0}\nПовтор через {1} с",
   "library.beatmap.current": "Совпадает с сайтом",
   "library.beatmap.currentCount": "Совпадает {0}/{1}",
   "library.beatmap.availableCount": "Обновлений: {0}",

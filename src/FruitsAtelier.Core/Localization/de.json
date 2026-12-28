@@ -1868,6 +1868,7 @@
   "library.beatmap.check": "Updates prüfen",
   "library.beatmap.unchecked": "Ungeprüft",
   "library.beatmap.checking": "Prüfung läuft…",
+  "library.beatmap.paused": "osu! · HTTP {0}\nNeuer Versuch in {1} s",
   "library.beatmap.current": "Online identisch",
   "library.beatmap.currentCount": "{0}/{1} identisch",
   "library.beatmap.availableCount": "Updates: {0}",

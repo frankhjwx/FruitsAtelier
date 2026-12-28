@@ -13,18 +13,21 @@ public sealed record LibraryBeatmapVersion(LibraryMap Row, LibraryMap Source, Be
     public bool CanUpdate => State is BeatmapVersionState.Available or BeatmapVersionState.Different;
 }
 
-public sealed class LibraryBeatmapUpdates(HttpClient? client = null)
+public sealed class LibraryBeatmapUpdates(HttpClient? client = null, TimeProvider? clock = null, Action<string>? log = null)
 {
-    private readonly OsuBeatmapWeb web = new(client);
+    private readonly OsuBeatmapWeb web = new(client, clock ?? TimeProvider.System, log);
+    public (int Status, int Seconds)? Pause => web.Pause;
     private sealed record Page(DateTimeOffset Expires, Dictionary<long, string> Checksums);
     private Dictionary<long, Page> pages = [];
 
     // An in-flight response can only populate the cache it started with.
     public void Refresh() => Interlocked.Exchange(ref pages, []);
 
-    public async Task<LibraryBeatmapVersion[]> CheckAsync(string workspace, IReadOnlyList<LibraryMap> rows, CancellationToken token,
+    // A site-wide pause defers the comparison. It must not create a negative cache entry for any set.
+    public async Task<LibraryBeatmapVersion[]?> CheckAsync(string workspace, IReadOnlyList<LibraryMap> rows, CancellationToken token,
         bool refresh = false)
     {
+        if (Pause is not null) return null;
         var cache = Volatile.Read(ref pages);
         var files = new List<(LibraryMap Row, LibraryMap Source)>();
         foreach (var row in rows)
@@ -50,12 +53,25 @@ public sealed class LibraryBeatmapUpdates(HttpClient? client = null)
                 try
                 {
                     var hashes = await web.Checksums(set.Key, token).ConfigureAwait(false);
+                    if (!set.Any(f => hashes.ContainsKey(f.Source.BeatmapId)))
+                        log?.Invoke($"Library beatmapsets/{set.Key} no matching IDs among {hashes.Count} online checksums");
                     page = new(DateTimeOffset.UtcNow.AddMinutes(15), hashes);
                 }
                 catch (Exception e) when (e is HttpRequestException or IOException or JsonException or InvalidDataException
                     or InvalidOperationException or KeyNotFoundException or FormatException or OperationCanceledException or System.Text.RegularExpressions.RegexMatchTimeoutException)
                 {
                     token.ThrowIfCancellationRequested();
+                    if (Pause is not null) return null;
+                    if (e is not HttpRequestException { StatusCode: not null })
+                    {
+                        string reason = e switch
+                        {
+                            HttpRequestException http => http.HttpRequestError.ToString(),
+                            OperationCanceledException => "timeout",
+                            _ => e.GetType().Name
+                        };
+                        log?.Invoke($"Library beatmapsets/{set.Key} check failed ({reason})");
+                    }
                     page = new(DateTimeOffset.UtcNow.AddMinutes(2), []);
                 }
                 if (cache.Count >= 512) cache.Remove(cache.Keys.First());

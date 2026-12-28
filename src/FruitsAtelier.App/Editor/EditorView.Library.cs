@@ -21,7 +21,6 @@ public sealed partial class EditorView
     private LibraryDatabase? libraryDatabase;
     private Task<(LibraryDatabase Database, LibraryScan Scan)>? scanTask;
     private Task<(LibraryDatabase Database, string Workspace, string Songs)>? libraryStartupTask;
-    private bool libraryStartupScan;
     private readonly HashSet<string> libraryRatingsToRefresh = [];
     // Bump when conversion or difficulty calculation changes the rating semantics.
     private static readonly LibraryFileCache ratingCache = new("stars", "catch-stars-2");
@@ -91,7 +90,6 @@ public sealed partial class EditorView
         LoadLibraryPreview();
         string workspace = LibrarySettings.Workspace, songs = LibrarySettings.Songs;
         libraryStartupTask = Task.Run(() => (new LibraryDatabase(workspace, songs), workspace, songs));
-        libraryStartupScan = true;
         EnableFileMonitoring();
         historyCompressionEnabled = true;
         StartHistoryCompression(Path.GetFullPath(LibrarySettings.Workspace));
@@ -373,7 +371,7 @@ public sealed partial class EditorView
     private long searchedLibraryRevision = -1;
     private void PumpPendingLibraryScan()
     {
-        if (!LibraryVisible || scanTask is not null || libraryStartupTask is not null || libraryStartupScan) return;
+        if (!LibraryVisible || scanTask is not null || libraryStartupTask is not null) return;
         if (libraryRescanRequested) StartLibraryScan();
         else if (libraryPendingDirectories.Count > 0) StartLibraryScan(libraryPendingDirectories.ToArray());
     }
@@ -397,14 +395,14 @@ public sealed partial class EditorView
             Volatile.Write(ref scanningDatabase, null);
             searchedLibraryRevision = -1;
             Volatile.Write(ref libraryScanProgress, new(0, 0, 0));
-            // Schema initialization can wait on another scan's SQLite write lock as well.
-            scanTask = Task.Run(() =>
+            // Synchronous directory and SQLite work should leave pool workers free for the visible cards.
+            scanTask = Task.Factory.StartNew(() =>
             {
                 Platform.FazArchive.Recover(new LibrarySettings { Workspace = workspace, Songs = songs });
                 var db = existing ?? new LibraryDatabase(workspace, songs);
                 Volatile.Write(ref scanningDatabase, db);
                 return (db, db.ScanDirectories(directories, progress: p => Volatile.Write(ref libraryScanProgress, p), scanStandardMaps: scanStandardMaps, priorityDirectory: priorityDirectory));
-            });
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             indexedWorkspace = workspace; indexedSongs = songs;
             libraryNotice = L.Get("library.scanning");
             libraryError = "";
@@ -425,13 +423,13 @@ public sealed partial class EditorView
             {
                 var initial = startup.GetAwaiter().GetResult();
                 if (initial.Workspace != LibrarySettings.Workspace || initial.Songs != LibrarySettings.Songs)
-                { libraryStartupScan = false; StartLibraryScan(); return; }
+                { StartLibraryScan(); return; }
                 libraryDatabase = initial.Database;
                 indexedWorkspace = initial.Workspace; indexedSongs = initial.Songs;
                 QueueLibrarySearch();
-                if (!LibraryVisible) { libraryStartupScan = false; StartLibraryScan(); }
+                StartLibraryScan();
             }
-            catch (Exception e) { libraryError = e.Message; libraryStartupScan = false; }
+            catch (Exception e) { libraryError = e.Message; }
         }
         PumpStorage();
         PumpOsuCollections();
@@ -479,7 +477,6 @@ public sealed partial class EditorView
             }
             catch (Exception e) { libraryError = e.Message; }
             searchTask = null;
-            if (libraryStartupScan) { libraryStartupScan = false; StartLibraryScan(); }
         }
         if (searchTask is null && libraryDatabase is not null && DateTime.UtcNow >= searchAfter && searchTaskQuery != LibrarySearchKey)
         {
@@ -556,7 +553,7 @@ public sealed partial class EditorView
         Button(c, new(16, 134, 158, 36), L.Get("library.myMaps"), () => SwitchLibraryCategory(true), libraryMyMapsOnly && !libraryFavouritesOnly);
         Button(c, new(16, 180, 158, 36), L.Get("library.favourites"), () => SwitchLibraryCategory(false, true), libraryFavouritesOnly);
         string notice = libraryNotice;
-        if (scanTask is not null || libraryStartupTask is not null || libraryStartupScan)
+        if (scanTask is not null || libraryStartupTask is not null)
         {
             notice = L.Get("library.scanning");
             if (scanTask is not null && Volatile.Read(ref libraryScanProgress) is { } progress)
@@ -569,6 +566,8 @@ public sealed partial class EditorView
             notice += (notice.Length > 0 ? "\n" : "") + L.Get("library.ratingProgress", stars.Completed, stars.Total);
         if (DateTime.UtcNow < updateNoticeUntil)
             notice = L.Get("library.beatmap.done", updatedFileCount) + "\n" + notice;
+        if (BeatmapUpdates?.Pause is { } pause)
+            notice = L.Get("library.beatmap.paused", pause.Status, pause.Seconds) + "\n" + notice;
         var noticeLines = notice.Split('\n');
         float noticeY = height - Math.Max(96, noticeLines.Length * 19 + 48);
         DrawLibraryCollections(c, Math.Min(height - 155, noticeY - 40));
@@ -598,7 +597,7 @@ public sealed partial class EditorView
         int firstRow = libraryBrowser?.IndexAtOffset(libraryScroll) ?? 0;
         int lastRow = libraryBrowser?.IndexAtOffset(libraryScroll + LibraryVisibleRows) ?? 0;
         int preloadEnd = Math.Min(LibrarySetCount - 1, lastRow + 2);
-        libraryBrowser?.RequestVisible(firstRow, preloadEnd);
+        libraryBrowser?.RequestVisible(firstRow, lastRow);
         c.Clip(libraryListBounds);
         for (int i = firstRow; i < Math.Min(LibrarySetCount, lastRow + 1); i++)
         {
@@ -796,7 +795,7 @@ public sealed partial class EditorView
         }
     }
     public bool LibraryLoading => libraryDeleteCheck is { IsCompleted: false } || libraryRecycleTask is not null
-        || libraryStartupTask is not null || libraryStartupScan || osuCollectionsTask is not null || LibraryVisible && libraryDatabase is not null && searchTaskQuery != LibrarySearchKey || scanTask is not null || searchTask is not null || ratingTask is not null || libraryBrowser is { Loading: true };
+        || libraryStartupTask is not null || osuCollectionsTask is not null || LibraryVisible && libraryDatabase is not null && searchTaskQuery != LibrarySearchKey || scanTask is not null || searchTask is not null || ratingTask is not null || libraryBrowser is { Loading: true };
     public bool LibraryTextFocused => (LibraryVisible || librarySettingsOpen || ExportVisible) && libraryField >= 0 && !ErrorVisible && !DiscardConfirmationVisible;
     public int LibraryInputField => LibraryTextFocused ? libraryField : -1;
     public Action? RequestPasteLibrary { get; set; }

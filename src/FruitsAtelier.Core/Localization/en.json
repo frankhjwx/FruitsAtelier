@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "Check updates",
   "library.beatmap.unchecked": "Not checked",
   "library.beatmap.checking": "Checking…",
+  "library.beatmap.paused": "osu! · HTTP {0}\nRetry in {1}s",
   "library.beatmap.current": "Up to date",
   "library.beatmap.currentCount": "Up to date {0}/{1}",
   "library.beatmap.availableCount": "Updates: {0}",

@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "Updates zoeken",
   "library.beatmap.unchecked": "Niet gecontroleerd",
   "library.beatmap.checking": "Controleren…",
+  "library.beatmap.paused": "osu! · HTTP {0}\nOpnieuw over {1} s",
   "library.beatmap.current": "Gelijk aan online versie",
   "library.beatmap.currentCount": "{0}/{1} gelijk",
   "library.beatmap.availableCount": "Updates: {0}",

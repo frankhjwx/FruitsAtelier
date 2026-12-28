@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "檢查更新",
   "library.beatmap.unchecked": "未檢查",
   "library.beatmap.checking": "檢查中…",
+  "library.beatmap.paused": "osu! · HTTP {0}\n{1} 秒後重試",
   "library.beatmap.current": "與線上版本一致",
   "library.beatmap.currentCount": "{0}/{1} 個與線上版本一致",
   "library.beatmap.availableCount": "{0} 個可更新",

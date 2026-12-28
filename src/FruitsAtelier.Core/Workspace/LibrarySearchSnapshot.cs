@@ -5,7 +5,11 @@ namespace FruitsAtelier.Core;
 
 public sealed record LibrarySetRow(int Index, string Key, LibraryMap Map, int Count, bool? InSongs = null, int MissingCount = 0, string? Header = null,
     [property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<LibraryMap>? DifficultyPreview = null,
-    bool? HasOnlineDifficulties = null);
+    bool? HasOnlineDifficulties = null)
+{
+    // Keep the exact filtered membership with the live card so checks never borrow the paging connection.
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<LibraryMap>? VersionSources { get; init; }
+}
 
 // A disk-backed result index keeps random scrolling independent of library size.
 // Callers serialize access on a worker; no query or disposal belongs on the UI thread.
@@ -246,20 +250,23 @@ public sealed class LibrarySearchSnapshot : IDisposable
                     ? WorkspaceProject.HasExistingSongsFile(manifest, songs)
                     : ExistsInSongs(map.Path);
             string key = reader.GetString(1);
-            bool online = details?.Maps.Any(d => d.CanCheckOnline) ?? (map.CanCheckOnline || difficultyCount > 1 && HasOnlineSibling(key));
+            var sources = details?.Maps ?? (difficultyCount > 1 ? OnlineSources(key, project) : null);
+            bool online = sources?.Any(d => d.CanCheckOnline) ?? map.CanCheckOnline;
             rows.Add(new(reader.GetInt32(0), key, map, difficultyCount, details?.InSongs ?? inSongs, details?.Maps.Count(d => d.ExternalMissing) ?? 0,
-                DifficultyPreview: details?.Maps.Take(128).ToArray(), HasOnlineDifficulties: online));
+                DifficultyPreview: details?.Maps.Take(128).ToArray(), HasOnlineDifficulties: online) { VersionSources = sources });
         }
         return rows;
     }
-    // The first file in a folder can be an unpublished difficulty of an online set.
-    private bool HasOnlineSibling(string key)
+    private IReadOnlyList<LibraryMap> OnlineSources(string key, string? project)
     {
         using var command = db.CreateCommand();
-        command.CommandText = "SELECT 1 FROM matches s JOIN maps m ON m.path=s.path WHERE s.groupKey=$key "
-            + "AND json_extract(m.data,'$.BeatmapId')>0 AND json_extract(m.data,'$.BeatmapSetId')>0 LIMIT 1";
+        command.CommandText = "SELECT m.data FROM matches s JOIN maps m ON m.path=s.path WHERE s.groupKey=$key "
+            + "AND json_extract(m.data,'$.BeatmapId')>0 AND json_extract(m.data,'$.BeatmapSetId')>0 ORDER BY s.path";
         command.Parameters.AddWithValue("$key", key);
-        return command.ExecuteScalar() is not null;
+        var rows = new List<LibraryMap>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) rows.Add(JsonSerializer.Deserialize<LibraryMap>(reader.GetString(0))! with { ProjectPath = project });
+        return rows;
     }
     private bool ExistsInSongs(string? path)
         => path is not null && WorkspaceProject.Within(songs, path) && File.Exists(path);

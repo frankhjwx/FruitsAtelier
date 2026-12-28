@@ -1869,6 +1869,7 @@
   "library.beatmap.check": "Tingnan ang update",
   "library.beatmap.unchecked": "Hindi pa nasuri",
   "library.beatmap.checking": "Sinusuri…",
+  "library.beatmap.paused": "osu! · HTTP {0}\nSusubok muli sa {1} s",
   "library.beatmap.current": "Tugma sa online",
   "library.beatmap.currentCount": "Tugma ang {0}/{1}",
   "library.beatmap.availableCount": "Mga update: {0}",

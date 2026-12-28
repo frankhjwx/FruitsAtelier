@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace FruitsAtelier.Core;
 
-internal sealed class OsuBeatmapWeb(HttpClient? client)
+internal sealed class OsuBeatmapWeb(HttpClient? client, TimeProvider clock, Action<string>? log)
 {
     private static readonly HttpClient anonymous = new(new HttpClientHandler
     {
@@ -13,6 +13,17 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
     });
     private readonly SemaphoreSlim gate = new(1);
     private DateTimeOffset nextRequest;
+    private sealed record Backoff(HttpStatusCode Status, DateTimeOffset Until);
+    private volatile Backoff? backoff;
+    public (int Status, int Seconds)? Pause
+    {
+        get
+        {
+            if (backoff is not { } pause) return null;
+            double seconds = (pause.Until - clock.GetUtcNow()).TotalSeconds;
+            return seconds > 0 ? ((int)pause.Status, (int)Math.Ceiling(Math.Min(seconds, int.MaxValue))) : null;
+        }
+    }
 
     public async Task<Dictionary<long, string>> Checksums(long setId, CancellationToken token)
     {
@@ -46,8 +57,8 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            var delay = nextRequest - DateTimeOffset.UtcNow;
-            if (delay > TimeSpan.FromSeconds(2)) throw new HttpRequestException();
+            if (Pause is { } pause) throw new HttpRequestException(null, null, (HttpStatusCode)pause.Status);
+            var delay = nextRequest - clock.GetUtcNow();
             if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
             // An offscreen page must release the request slot even while waiting for response headers.
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -56,15 +67,18 @@ internal sealed class OsuBeatmapWeb(HttpClient? client)
             request.Headers.UserAgent.ParseAdd("FruitsAtelier (+https://github.com/frankhjwx/FruitsAtelier)");
             request.Headers.Accept.ParseAdd(accept);
             token.ThrowIfCancellationRequested();
-            nextRequest = DateTimeOffset.UtcNow.Add(interval);
+            nextRequest = clock.GetUtcNow().Add(interval);
             using var response = await (client ?? anonymous).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden or HttpStatusCode.ServiceUnavailable)
             {
                 var retry = response.Headers.RetryAfter;
-                var now = DateTimeOffset.UtcNow;
-                nextRequest = retry?.Date ?? now.Add(retry?.Delta ?? TimeSpan.FromMinutes(2));
-                if (nextRequest < now.AddSeconds(30)) nextRequest = now.AddSeconds(30);
+                var now = clock.GetUtcNow();
+                var until = retry?.Date ?? now.Add(retry?.Delta ?? TimeSpan.FromMinutes(2));
+                backoff = new(response.StatusCode, until < now.AddSeconds(30) ? now.AddSeconds(30) : until);
+                log?.Invoke($"Library {path} HTTP {(int)response.StatusCode}, Retry-After={retry?.ToString() ?? "absent"}, pause={Pause?.Seconds}s");
             }
+            else if (!response.IsSuccessStatusCode)
+                log?.Invoke($"Library {path} HTTP {(int)response.StatusCode}");
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException();
             await using var stream = await response.Content.ReadAsStreamAsync(budget.Token).ConfigureAwait(false);
