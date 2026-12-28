@@ -233,7 +233,16 @@ Organization does not modify beatmap content or create undo entries. Queries,
 group headings and collapsed membership remain disk-backed and paged; rendering
 does not enumerate the entire library.
 
+When a tab has no saved preview, the previous cards and difficulty list remain
+visible and read-only until the destination is ready. Selecting a card uses its
+indexed difficulties immediately while the star order is calculated.
+
 ### Online difficulty updates
+
+**Settings → General → Check for beatmap updates online in Library** is enabled
+by default. Turn it off and select **Apply** to stop version checks and hide
+their labels, buttons and retry countdown. Local scanning, **F5** and the
+**Visit in osu web** link remain available.
 
 Once the catalog opens, a dedicated background thread scans local files while
 the first search runs. The online worker uses the source files associated with

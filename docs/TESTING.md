@@ -633,11 +633,11 @@ Windows distribution uses the self-contained ZIP and extracted-executable check 
 linked difficulties to check visible cards and two preloaded rows, request spacing,
 cancellation of stalled requests on scroll, local-only and mixed sets,
 independent progress with a blocked catalog writer, page reader or website,
-HTTP backoff, countdown and recovery across F5,
+HTTP backoff, countdown and recovery across F5, cancellation and hidden
+controls when checks are disabled, resumption after re-enabling checks,
 queued and matched states, checks before catalog startup completes, cache reuse
 across tabs and local refreshes, detail action styling, per-set checks, F5,
 confirmation, stale files, selected downloads, backup and conflict review on open.
-The Library organization check also covers local read-ahead and refresh across a 64-row page boundary.
 
 `App.Tests --library-search-check` compares indexed substring searches with the
 independent catalog scan, including Unicode normalization, multiword and literal
@@ -651,7 +651,9 @@ paging, historical source-file dates, collection creation/rename/removal, member
 restart restoration, content isolation web-link click isolation, compact default-collapsed groups, cached reordering and successful-open visit recording in English
 and Chinese at compact and wide sizes. It also checks favourites and source set
 deletion, including filtered difficulty counts, cancellation, changed files,
-new project associations, recycling failures and scoped index refresh.
+new project associations, recycling failures and scoped index refresh. It checks
+immediate difficulty rows on selection, local read-ahead and refresh across a
+64-row page boundary.
 `FruitsAtelier.App.exe --render-check --library-organization-render-check` opens
 native windows and captures grouping, sorting, collection membership, recent
 visits and the source deletion prompt at 980×620 and 1440×900 with 96/144/192 DPI in both languages under
@@ -675,7 +677,9 @@ all three DPI values.
 
 `App.Tests --library-category-cache-check` verifies independent membership, search,
 sort and disk caches for all four tabs, two FA Collections and two osu! Collections
-with matching names. With the database startup worker held after restart, it
+with matching names. It holds an uncached destination query to check that the
+previous cards and details remain visible and read-only until the new page
+is ready. With the database startup worker held after restart, it
 switches through every cached view, reorders osu! Collections, and verifies that
 neither memory nor disk caches are reused for another identity. The incremental
 Library suite includes this check. Native Library checks also capture switching

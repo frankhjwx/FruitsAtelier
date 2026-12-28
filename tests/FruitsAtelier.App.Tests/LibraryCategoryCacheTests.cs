@@ -55,8 +55,26 @@ internal static class LibraryCategoryCacheTests
         foreach (var category in categories)
         {
             Switch(category);
+            if (category.Mine)
+            {
+                Set(view, "searchAfter", DateTime.MaxValue);
+                canvas.Clear(); view.Render(canvas, 1440, 900);
+                Check(canvas.Texts.Any(t => t.X == 314 && t.Value == "Four") && canvas.Texts.Any(t => t.Value == "Difficulty Four"),
+                    "first visit to a tab retains the previous cards and details until the new page arrives");
+                bool openedPrevious = false;
+                view.RequestLibraryOpen = (_, _) => openedPrevious = true;
+                view.PointerDoubleClick(320, 190, false, false);
+                view.Wheel(1300, 400, -120, false);
+                view.KeyDown(13, false, false);
+                Check(!openedPrevious && (int)Field(view, "libraryDiffScroll")! == 0,
+                    "transition frames cannot open an old card or scroll the next tab");
+                view.RequestLibraryOpen = null;
+                Set(view, "searchAfter", DateTime.MinValue);
+            }
             Wait(() => !view.LibraryLoading && view.LibrarySetTotal == category.Titles.Length);
             CheckContents(category);
+            if (category.Mine)
+                Check(!canvas.Texts.Any(t => t.Value is "Four" or "Difficulty Four"), "the destination replaces both panes together");
             Invoke(view, "SaveLibraryPreviewOnLeave");
             ((Task)Field(view, "libraryPreviewSave")!).GetAwaiter().GetResult();
             string path = (string)Property(view, "LibraryPreviewPath")!;

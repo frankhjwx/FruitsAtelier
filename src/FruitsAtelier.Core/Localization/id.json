@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "Nama pengguna mapper",
   "settings.mapperUsernamesHint": "Pisahkan nama sekarang dan sebelumnya dengan titik koma (;). Seluruh kolom Mapper harus cocok persis, termasuk huruf besar dan kecil.",
   "settings.scanStandardMaps": "Pindai map osu!standard",
+  "settings.checkBeatmapUpdates": "Periksa pembaruan beatmap online di Pustaka",
   "legacySv.label": "SV Legacy (×)",
   "legacySv.range": "SV slider Legacy harus antara 0.1 dan 10.",
   "inspector.title": "Inspektur Slider",

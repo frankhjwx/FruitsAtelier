@@ -108,6 +108,13 @@ internal static class LibraryBeatmapUpdateTests
                 Wait(() => Has("library.beatmap.review", 3) && Has("library.beatmap.availableCount", 2));
                 Check(Has("library.beatmap.availableCount", 2) && Has("library.beatmap.differentCount", 1) && Has("library.beatmap.local"),
                     "project rows use the linked .osu and distinguish version states");
+                ToggleChecks();
+                Check(!view.LibrarySettings.CheckBeatmapUpdates && Has("library.continue") && Has("library.visitWeb")
+                    && !Has("library.beatmap.check") && !Has("library.beatmap.review", 3) && !Has("library.beatmap.availableCount", 2)
+                    && !Has("library.beatmap.differentCount", 1) && !Has("library.beatmap.local") && !Has("library.beatmap.unchecked"),
+                    "disabled checks hide cached comparisons and controls, retaining editing and the manual web link");
+                ToggleChecks();
+                Check(Has("library.beatmap.review", 3) && site.Requests.Count == 1, "re-enabling checks reuses a fresh comparison");
                 Click(L.Get("library.beatmap.review", 3));
                 Check(Has("library.beatmap.confirm", 2) && site.Requests.Count == 1, "only verified updates are preselected, no downloads on review");
                 view.KeyDown(13, false, false); Paint();
@@ -151,6 +158,10 @@ internal static class LibraryBeatmapUpdateTests
                 Wait(() => client.Pause is { Status: 429, Seconds: 45 } && Has("library.beatmap.current") && Has("library.beatmap.check"));
                 Check(L.Get("library.beatmap.paused", 429, 45).Split('\n').All(line => canvas.Texts.Any(t => t.Value == line))
                     && !Has("library.beatmap.unavailable"), "site backoff shows the status and countdown without replacing valid results");
+                ToggleChecks();
+                Check(!Has("library.beatmap.current") && L.Get("library.beatmap.paused", 429, 45).Split('\n')
+                    .All(line => !canvas.Texts.Any(t => t.Value == line)), "disabled checks hide matches and the site countdown");
+                ToggleChecks();
                 view.KeyDown(116, false, false);
                 Wait(() => !view.LibraryLoading && Has("library.beatmap.unchecked"));
                 clock.Advance(44);
@@ -162,6 +173,25 @@ internal static class LibraryBeatmapUpdateTests
                 clock.Advance(1);
                 Wait(() => Has("library.beatmap.current") && Has("library.beatmap.local"));
                 Check(site.Requests.Count == 6 && client.Pause is null, "visible checks resume automatically after the pause");
+                ToggleChecks();
+                view.KeyDown(116, false, false);
+                Wait(() => !view.LibraryLoading);
+                Click(L.Get("library.all"));
+                Wait(() => !view.LibraryLoading);
+                Thread.Sleep(1100); Paint();
+                Check(site.Requests.Count == 6 && !Has("library.beatmap.checking") && !Has("library.beatmap.unchecked")
+                    && !canvas.Circles.Any(c => c.Radius == 1.25f), "disabled checks stay off across F5 and tab changes");
+                site.Requests.Clear();
+                site.BlockFirstRequest = true;
+                ToggleChecks();
+                Wait(() => site.Requests.Count == 1 && Has("library.beatmap.checking"));
+                var pending = (Task)typeof(EditorView).GetField("versionTask", PrivateInstance)!.GetValue(view)!;
+                ToggleChecks();
+                Wait(() => pending.IsCompleted);
+                Check(pending.IsCanceled && site.Requests.Count == 1 && !Has("library.beatmap.checking"),
+                    "disabling checks cancels an outstanding response");
+                ToggleChecks();
+                Wait(() => site.Requests.Count == 2 && Has("library.beatmap.current"));
                 view.RequestLibraryOpen = (map, select) => view.BeginLibraryOpen(map, selectDifficulty: select);
                 var title = canvas.Texts.First(t => t.Value == "Set 100" && t.X == 314);
                 view.PointerDoubleClick(title.X + 2, title.Y + 2, false, false);
@@ -213,6 +243,15 @@ internal static class LibraryBeatmapUpdateTests
                 throw new Exception("Unexpected beatmap update.");
             }
             bool Has(string key, params object[] args) => canvas.Texts.Any(t => t.Value == L.Get(key, args));
+            void ToggleChecks()
+            {
+                view.OpenSettings(); Paint();
+                var bounds = view.SettingsBounds;
+                view.Wheel(bounds.Right - 60, bounds.Y + 200, -12000, false); Paint();
+                Click(L.Get("settings.checkBeatmapUpdates"));
+                view.ApplySettings(Path.Combine(root, "settings.json"));
+                view.KeyDown(27, false, false); Paint();
+            }
             void Paint() { canvas.Clear(); view.Render(canvas, 980, 660); }
             void Wait(Func<bool> done)
             {

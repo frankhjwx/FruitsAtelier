@@ -60,6 +60,7 @@ public sealed class LibrarySettings
     public bool RomanisedMetadata { get; set; } = true;
     public List<string> MapperUsernames { get; set; } = [];
     public bool ScanStandardMaps { get; set; } = true;
+    public bool CheckBeatmapUpdates { get; set; } = true;
     private ImportSliderConversionMode importSliderConversion;
     public ImportSliderConversionMode ImportSliderConversion
     {

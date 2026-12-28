@@ -180,6 +180,7 @@ public sealed partial class EditorView
     }
     public void CloseLibrary()
     {
+        libraryTransition = null;
         PauseVersionChecks();
         deferUpdatedProjectSync = false;
         saveProjectAfterExport = false;
@@ -429,7 +430,7 @@ public sealed partial class EditorView
                 QueueLibrarySearch();
                 StartLibraryScan();
             }
-            catch (Exception e) { libraryError = e.Message; }
+            catch (Exception e) { libraryTransition = null; libraryError = e.Message; }
         }
         PumpStorage();
         PumpOsuCollections();
@@ -468,6 +469,7 @@ public sealed partial class EditorView
                 float fraction = libraryScroll - (int)libraryScroll;
                 result.RetainDetails(libraryBrowser);
                 libraryBrowser?.Retire(); libraryBrowser = result;
+                libraryTransition = null;
                 libraryBrowserQuery = runningSearchQuery;
                 // A scroll during a refresh changes the viewport, not the query. Keep the new position and page it in.
                 if (result.TopIndex >= 0 && runningSearchScroll == libraryScroll) libraryScroll = result.OffsetOf(result.TopIndex) + fraction;
@@ -475,7 +477,7 @@ public sealed partial class EditorView
                 libraryResultsReady = true;
                 if (libraryResultsReady) RememberLibraryPosition();
             }
-            catch (Exception e) { libraryError = e.Message; }
+            catch (Exception e) { libraryTransition = null; libraryError = e.Message; }
             searchTask = null;
         }
         if (searchTask is null && libraryDatabase is not null && DateTime.UtcNow >= searchAfter && searchTaskQuery != LibrarySearchKey)
@@ -564,9 +566,9 @@ public sealed partial class EditorView
             ratingProgress = (Volatile.Read(ref libraryRatingCompleted), libraryRatingTotal);
         if (ratingProgress is { } stars)
             notice += (notice.Length > 0 ? "\n" : "") + L.Get("library.ratingProgress", stars.Completed, stars.Total);
-        if (DateTime.UtcNow < updateNoticeUntil)
+        if (ActiveBeatmapUpdates is not null && DateTime.UtcNow < updateNoticeUntil)
             notice = L.Get("library.beatmap.done", updatedFileCount) + "\n" + notice;
-        if (BeatmapUpdates?.Pause is { } pause)
+        if (ActiveBeatmapUpdates?.Pause is { } pause)
             notice = L.Get("library.beatmap.paused", pause.Status, pause.Seconds) + "\n" + notice;
         var noticeLines = notice.Split('\n');
         float noticeY = height - Math.Max(96, noticeLines.Length * 19 + 48);
@@ -594,16 +596,21 @@ public sealed partial class EditorView
             }
         }
         if (libraryResultsReady) libraryScroll = Math.Clamp(libraryScroll, 0, LibraryMaxScroll);
-        int firstRow = libraryBrowser?.IndexAtOffset(libraryScroll) ?? 0;
-        int lastRow = libraryBrowser?.IndexAtOffset(libraryScroll + LibraryVisibleRows) ?? 0;
-        int preloadEnd = Math.Min(LibrarySetCount - 1, lastRow + 2);
+        // Keep the last populated viewport read-only until an uncached tab publishes its first page.
+        var display = DisplayedLibrary;
+        var previous = libraryTransition?.Position;
+        float scroll = previous?.Scroll ?? libraryScroll;
+        int firstRow = display?.IndexAtOffset(scroll) ?? 0;
+        int lastRow = display?.IndexAtOffset(scroll + LibraryVisibleRows) ?? 0;
+        int displayedCount = display?.Count ?? 0;
+        int preloadEnd = Math.Min(displayedCount - 1, lastRow + 2);
         libraryBrowser?.RequestVisible(firstRow, lastRow);
         c.Clip(libraryListBounds);
-        for (int i = firstRow; i < Math.Min(LibrarySetCount, lastRow + 1); i++)
+        for (int i = firstRow; i < Math.Min(displayedCount, lastRow + 1); i++)
         {
-            float y = libraryListBounds.Y + (libraryBrowser!.OffsetOf(i) - libraryScroll) * 86;
+            float y = libraryListBounds.Y + (display!.OffsetOf(i) - scroll) * 86;
             var rect = new Rect(214, y, listWidth, 78);
-            var group = libraryBrowser?.Get(i);
+            var group = display.Get(i);
             if (group is null)
             {
                 c.Fill(rect, Surface, 6);
@@ -615,18 +622,19 @@ public sealed partial class EditorView
             {
                 rect = new(214, y, listWidth, 26);
                 c.Fill(rect, Panel, 4);
-                c.Text(libraryExpanded.Contains(header) ? "▾" : "▸", 226, y + 5, 13, Accent, 24);
+                c.Text((previous?.Expanded ?? libraryExpanded).Contains(header) ? "▾" : "▸", 226, y + 5, 13, Accent, 24);
                 c.Text(L.Get("library.groupCount", LibraryGroupLabel(header), group.Count), 256, y + 5, 13, Foreground, listWidth - 58, true);
                 libraryHeaders.Add((new(rect.X, Math.Max(rect.Y, libraryListBounds.Y), rect.Width,
                     Math.Max(0, Math.Min(rect.Bottom, libraryListBounds.Bottom) - Math.Max(rect.Y, libraryListBounds.Y))), header));
                 continue;
             }
             var map = group.Map;
-            if (rect.Bottom > libraryListBounds.Y && rect.Y < libraryListBounds.Bottom && HasOnlineDifficulties(group)) visibleUpdateRows.Add(group);
+            if (previous is null && ActiveBeatmapUpdates is not null && rect.Bottom > libraryListBounds.Y
+                && rect.Y < libraryListBounds.Bottom && HasOnlineDifficulties(group)) visibleUpdateRows.Add(group);
             libraryCards.Add((new(rect.X, Math.Max(rect.Y, libraryListBounds.Y), rect.Width,
                 Math.Max(0, Math.Min(rect.Bottom, libraryListBounds.Bottom) - Math.Max(rect.Y, libraryListBounds.Y))), map));
             bool outsideSongs = group.InSongs == false;
-            bool selected = selectedLibraryGroup == group.Key;
+            bool selected = (previous is null ? selectedLibraryGroup : previous.Selected) == group.Key;
             uint cardColour = outsideSongs ? Chrome(0x303449, MixThemeColour(Surface, Purple, .10f)) : selected ? Chrome(0x304445, SelectedSurface) : Surface;
             c.Fill(rect, cardColour, 6);
             if (outsideSongs && selected) c.Stroke(rect, Accent, 2, 6);
@@ -651,7 +659,7 @@ public sealed partial class EditorView
                 c.Text(presence, badge.X + 8, y + 53, 11, Foreground, badgeWidth - 16);
                 countWidth = Math.Max(0, badge.X - 324);
             }
-            bool workspaceListing = (libraryMyMapsOnly || libraryFavouritesOnly) && map.ProjectPath is not null;
+            bool workspaceListing = (libraryTransition?.ProjectLabels ?? (libraryMyMapsOnly || libraryFavouritesOnly)) && map.ProjectPath is not null;
             string countLabel = workspaceListing && group.MissingCount > 0
                 ? L.Get("library.projectMissingCount", group.Count - group.MissingCount, group.MissingCount)
                 : L.Get(workspaceListing ? "library.projectCount" : "library.diffCount", group.Count);
@@ -659,10 +667,17 @@ public sealed partial class EditorView
             c.Unclip();
         }
         c.Unclip();
-        DrawLibraryScrollbar(c, new(libraryListBounds.Right + 6, libraryListBounds.Y, 10, libraryListBounds.Height), libraryScroll, libraryBrowser?.Extent ?? 0, LibraryVisibleRows, false);
-        CheckVisibleVersions(lastRow, preloadEnd);
-        DrawLibraryDetails(c, width - 320);
-        if (libraryMyMapsOnly && !(LibrarySettings.MapperUsernames?.Any(name => !string.IsNullOrWhiteSpace(name)) ?? false))
+        DrawLibraryScrollbar(c, new(libraryListBounds.Right + 6, libraryListBounds.Y, 10, libraryListBounds.Height), scroll, display?.Extent ?? 0, LibraryVisibleRows, false);
+        if (libraryTransition is null) CheckVisibleVersions(lastRow, preloadEnd);
+        int detailHits = hits.Count;
+        if (display is not null) DrawLibraryDetails(c, width - 320, display);
+        if (libraryTransition is not null)
+        {
+            hits.RemoveRange(detailHits, hits.Count - detailHits);
+            libraryCards.Clear(); libraryHeaders.Clear(); libraryWebButtons.Clear();
+            libraryScrollTrack = libraryDiffTrack = default;
+        }
+        else if (libraryMyMapsOnly && !(LibrarySettings.MapperUsernames?.Any(name => !string.IsNullOrWhiteSpace(name)) ?? false))
         {
             c.Text(L.Get("library.myMapsSetup"), 226, 204, 15, Muted, listWidth - 24);
             libraryMapperSetupBounds = new(226, 242, Math.Min(240, listWidth - 24), 32);
@@ -674,38 +689,39 @@ public sealed partial class EditorView
         if (libraryError.Length > 0) c.Text(libraryError.Replace('\n', ' '), 214, height - 34, 12, Error, width - 238);
         else c.Text(L.Get("library.dropHint"), 214, height - 34, 12, Muted, width - 238);
     }
-    private void DrawLibraryDetails(ICanvas c, float x)
+    private void DrawLibraryDetails(ICanvas c, float x, LibraryBrowser display)
     {
-        var group = libraryBrowser?.Selected;
+        var group = display.Selected;
         if (group is null || group.Header is not null) return;
         var map = group.Map;
         c.Text(DisplayMetadata(map.Title, map.TitleUnicode), x, 170, 15, Foreground, 288, true);
         c.Text(DisplayMetadata(map.Artist, map.ArtistUnicode) + " · " + map.Creator, x, 201, 12, Muted, 288);
         c.Text(map.Tags, x, 228, 12, Muted, 288);
         c.Text(map.Directory, x, 250, 11, Muted, 288);
-        LibraryActionButton(c, new(x, 272, BeatmapUpdates is null ? 288 : 154, 38),
+        LibraryActionButton(c, new(x, 272, ActiveBeatmapUpdates is null ? 288 : 154, 38),
             L.Get(map.ProjectPath is null ? "library.start" : "library.continue"), () => OpenSelectedLibraryMap(map));
-        if (BeatmapUpdates is not null) DrawCheckButton(c, x + 162, group);
+        if (ActiveBeatmapUpdates is not null) DrawCheckButton(c, x + 162, group);
         DrawUpdateButton(c, x, group);
         float firstY = ShowUpdateButton ? 368 : 334;
         int count = LibraryVisibleDifficulties;
-        libraryDiffScroll = Math.Clamp(libraryDiffScroll, 0, Math.Max(0, group.Count - count));
-        libraryBrowser!.RequestDetails(libraryDiffScroll, CalculateLibraryRating, LibrarySettings.ScanStandardMaps,
+        int start = Math.Clamp(libraryTransition?.Position.DifficultyScroll ?? libraryDiffScroll, 0, Math.Max(0, group.Count - count));
+        if (libraryTransition is null) libraryDiffScroll = start;
+        libraryBrowser?.RequestDetails(start, CalculateLibraryRating, LibrarySettings.ScanStandardMaps,
             !LibraryUsesProjects && libraryCollection is null && string.IsNullOrWhiteSpace(libraryQuery));
         var pending = new List<LibraryMap>();
-        for (int i = libraryDiffScroll; i < Math.Min(group.Count, libraryDiffScroll + count); i++)
+        for (int i = start; i < Math.Min(group.Count, start + count); i++)
         {
-            var diff = libraryBrowser.Detail(i);
+            var diff = display.Detail(i);
             if (diff is null) continue;
-            if (libraryBrowser.TryGetDetailRating(diff.Path, out var rankedStars))
+            if (display.TryGetDetailRating(diff.Path, out var rankedStars))
             {
                 if (!libraryRatings.ContainsKey(diff.Path) && libraryRatings.Count >= 512)
                 { string oldest = libraryRatings.Keys.First(); libraryRatings.Remove(oldest); libraryRatingsToRefresh.Remove(oldest); }
                 libraryRatings[diff.Path] = rankedStars; libraryRatingsToRefresh.Remove(diff.Path);
             }
-            if (libraryBrowser.IsPreview && diff.Mode == 2 && (!libraryRatings.ContainsKey(diff.Path) || libraryRatingsToRefresh.Contains(diff.Path)) && (diff.Path.EndsWith(".osu", StringComparison.OrdinalIgnoreCase)
+            if (libraryBrowser is { IsPreview: true } && diff.Mode == 2 && (!libraryRatings.ContainsKey(diff.Path) || libraryRatingsToRefresh.Contains(diff.Path)) && (diff.Path.EndsWith(".osu", StringComparison.OrdinalIgnoreCase)
                 || diff.Path.EndsWith(".catchdiff", StringComparison.OrdinalIgnoreCase))) pending.Add(diff);
-            float y = firstY + (i - libraryDiffScroll) * 40;
+            float y = firstY + (i - start) * 40;
             var row = new Rect(x - 4, y - 5, 296, 38);
             if (row.Contains(mouseX, mouseY)) c.Fill(row, Chrome(0x2B3542, HoverSurface), 4);
             hits.Add(new(row, () => OpenSelectedLibraryMap(diff, selectDifficulty: true), true));
@@ -729,14 +745,14 @@ public sealed partial class EditorView
                 }, 254 - indent);
             }
             else if (diff.Mode != 2) c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, y + 20, 10, Muted, 200);
-            else if (BeatmapUpdates is not null && HasOnlineDifficulties(group) && diff.CanCheckOnline && (CheckingVersion(group) || SelectedVersions is null))
+            else if (ActiveBeatmapUpdates is not null && HasOnlineDifficulties(group) && diff.CanCheckOnline && (CheckingVersion(group) || SelectedVersions is null))
             {
                 bool checking = CheckingVersion(group);
                 c.Text(L.Get(checking ? "library.beatmap.checking" : "library.beatmap.unchecked"), x + 32, y + 20, 10, checking ? UpdateColour : Muted, 254);
             }
             c.Text(stars is null ? "—" : stars.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "★", x + 238, y + 3, 12, Foreground, 60);
         }
-        DrawLibraryScrollbar(c, new(width - 16, firstY, 8, count * 40), libraryDiffScroll, group.Count, count, true);
+        DrawLibraryScrollbar(c, new(width - 16, firstY, 8, count * 40), start, group.Count, count, true);
         if (ratingTask is null && !libraryPointerActive)
         {
             if (pending.Count > 0)

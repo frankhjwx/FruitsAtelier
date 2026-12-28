@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "作图用户名",
   "settings.mapperUsernamesHint": "使用分号（;）分隔当前和曾用用户名。“我的谱面”仅显示 Mapper 字段完全匹配的难度，区分大小写。",
   "settings.scanStandardMaps": "扫描 osu!standard 谱面",
+  "settings.checkBeatmapUpdates": "在曲库中检查谱面在线更新",
   "legacySv.label": "Legacy SV（×）",
   "legacySv.range": "Legacy 滑条 SV 必须在 0.1 到 10 之间。",
   "inspector.title": "Slider Inspector",

@@ -60,7 +60,7 @@ public sealed partial class EditorView
         DifficultyPaths: IsOsuCollection ? osuCollections?.Collections.FirstOrDefault(c => c.Id == libraryCollection)?.Paths ?? [] : null,
         Creators: libraryMyMapsOnly ? LibrarySettings.MapperUsernames ?? [] : null);
 
-    private string LibraryGroupLabel(string key) => libraryGrouping switch
+    private string LibraryGroupLabel(string key) => (libraryTransition?.Position.Group ?? libraryGrouping) switch
     {
         LibraryGrouping.DateAdded or LibraryGrouping.RecentVisited => L.Get("library.period." + key),
         LibraryGrouping.Mode => L.Get("library.mode." + key),

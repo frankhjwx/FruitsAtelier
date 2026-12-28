@@ -69,6 +69,7 @@
   "settings.mapperUsernames": "Mapper-Namen",
   "settings.mapperUsernamesHint": "Trenne aktuelle und frühere Namen durch Semikolons (;). „Meine Beatmaps“ vergleicht das gesamte Mapper-Feld und beachtet die Groß- und Kleinschreibung.",
   "settings.scanStandardMaps": "osu!standard-Beatmaps suchen",
+  "settings.checkBeatmapUpdates": "In der Bibliothek online nach Beatmap-Updates suchen",
   "legacySv.label": "Legacy-SV (×)",
   "legacySv.range": "Die SV eines Legacy-Sliders muss zwischen 0,1 und 10 liegen.",
   "inspector.title": "Slider-Inspektor",

@@ -26,6 +26,9 @@ internal static class LibraryScaleTests
             var streaming = LibraryBrowser.Create(database, "", false, null, null, 0);
             try
             {
+                streaming.Select(streaming.Get(1)!);
+                Check(streaming.Detail(0)?.Difficulty == "Diff 0" && streaming.Detail(1)?.Difficulty == "Diff 1",
+                    "selecting a local Songs card shows its difficulties before background ranking starts");
                 streaming.RequestVisible(0, 8);
                 Check(SpinWait.SpinUntil(() => { streaming.Pump(); return !streaming.Loading; }, 5000)
                     && streaming.Get(64) is not null && streaming.Get(128) is null, "only the adjacent page is read ahead");

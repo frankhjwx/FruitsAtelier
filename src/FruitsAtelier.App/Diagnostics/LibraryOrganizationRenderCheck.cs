@@ -115,6 +115,9 @@ internal static class LibraryOrganizationRenderCheck
                         for (int i = 0; i < 250 && view.BeatmapUpdates.Pause is null; i++) { Paint(); Thread.Sleep(10); }
                         if (view.BeatmapUpdates.Pause is not { Status: 429 }) throw new InvalidOperationException("Missing Library request pause.");
                         Paint(); Capture("version-paused");
+                        settings.CheckBeatmapUpdates = false;
+                        Paint(); Capture("version-disabled");
+                        settings.CheckBeatmapUpdates = true;
                         view.BeatmapUpdates = null;
                         Paint();
                     }

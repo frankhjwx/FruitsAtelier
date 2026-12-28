@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "Mapper usernames",
   "settings.mapperUsernamesHint": "Separate current and former usernames with semicolons (;). My Maps matches the complete Mapper field, including letter case.",
   "settings.scanStandardMaps": "Scan osu!standard maps",
+  "settings.checkBeatmapUpdates": "Check for beatmap updates online in Library",
   "legacySv.label": "Legacy SV (×)",
   "legacySv.range": "Legacy slider SV must be between 0.1 and 10.",
   "inspector.title": "Slider Inspector",

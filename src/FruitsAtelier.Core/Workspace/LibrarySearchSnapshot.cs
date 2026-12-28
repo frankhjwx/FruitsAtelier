@@ -250,18 +250,18 @@ public sealed class LibrarySearchSnapshot : IDisposable
                     ? WorkspaceProject.HasExistingSongsFile(manifest, songs)
                     : ExistsInSongs(map.Path);
             string key = reader.GetString(1);
-            var sources = details?.Maps ?? (difficultyCount > 1 ? OnlineSources(key, project) : null);
-            bool online = sources?.Any(d => d.CanCheckOnline) ?? map.CanCheckOnline;
+            // Seed the detail pane from the same filtered membership as the card, including local-only rows.
+            IReadOnlyList<LibraryMap> sources = details?.Maps ?? (difficultyCount > 1 ? CardDifficulties(key, project) : [map]);
+            bool online = sources.Any(d => d.CanCheckOnline);
             rows.Add(new(reader.GetInt32(0), key, map, difficultyCount, details?.InSongs ?? inSongs, details?.Maps.Count(d => d.ExternalMissing) ?? 0,
-                DifficultyPreview: details?.Maps.Take(128).ToArray(), HasOnlineDifficulties: online) { VersionSources = sources });
+                DifficultyPreview: sources.Count <= 128 ? sources : sources.Take(128).ToArray(), HasOnlineDifficulties: online) { VersionSources = sources });
         }
         return rows;
     }
-    private IReadOnlyList<LibraryMap> OnlineSources(string key, string? project)
+    private IReadOnlyList<LibraryMap> CardDifficulties(string key, string? project)
     {
         using var command = db.CreateCommand();
-        command.CommandText = "SELECT m.data FROM matches s JOIN maps m ON m.path=s.path WHERE s.groupKey=$key "
-            + "AND json_extract(m.data,'$.BeatmapId')>0 AND json_extract(m.data,'$.BeatmapSetId')>0 ORDER BY s.path";
+        command.CommandText = "SELECT m.data FROM matches s JOIN maps m ON m.path=s.path WHERE s.groupKey=$key ORDER BY s.path";
         command.Parameters.AddWithValue("$key", key);
         var rows = new List<LibraryMap>();
         using var reader = command.ExecuteReader();

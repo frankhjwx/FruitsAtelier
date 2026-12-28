@@ -34,6 +34,10 @@ public sealed partial class EditorView
     }
     private LibraryMemory libraryMemory = new();
     private readonly Dictionary<string, (LibraryBrowser? Browser, string Query)> libraryCategoryBrowsers = [];
+    private sealed record LibraryTransition(LibraryBrowser Browser, LibraryPosition Position,
+        bool ProjectLabels, string Query, string? OsuCollection);
+    private LibraryTransition? libraryTransition;
+    private LibraryBrowser? DisplayedLibrary => libraryBrowser ?? libraryTransition?.Browser;
     private string libraryBrowserQuery = "";
     private bool libraryFavouritesOnly, libraryRecentOnly;
     private string? libraryCollection;
@@ -76,7 +80,7 @@ public sealed partial class EditorView
         libraryCollection = (libraryMemory.Collection?.StartsWith("osu:", StringComparison.Ordinal) == true || libraryMemory.Collections.Any(c => c.Id == libraryMemory.Collection)) ? libraryMemory.Collection : null;
         RestoreLibraryPosition();
     }
-    private void RememberLibraryPosition()
+    private LibraryPosition RememberLibraryPosition()
     {
         var position = new LibraryPosition { Group = libraryGrouping, Sort = librarySort, Descending = libraryDescending, Expanded = new(libraryExpanded), Query = libraryQuery, Selected = selectedLibraryGroup, Scroll = libraryScroll, DifficultyScroll = libraryDiffScroll };
         if (libraryRecentOnly || libraryCollection is not null) libraryMemory.Positions[libraryCollection ?? "recent"] = position;
@@ -86,6 +90,7 @@ public sealed partial class EditorView
         libraryMemory.Projects = libraryMyMapsOnly;
         libraryMemory.Favourites = libraryFavouritesOnly;
         libraryMemoryDirty = true; libraryMemorySaveAfter = DateTime.UtcNow.AddMilliseconds(350);
+        return position;
     }
     public void SaveLibraryMemory()
     {
@@ -116,8 +121,11 @@ public sealed partial class EditorView
         if (libraryMyMapsOnly == projects && libraryFavouritesOnly == favourites && libraryRecentOnly == recent && libraryCollection == collection) return;
         SaveLibraryPreviewOnLeave();
         libraryClickedCard = null;
-        RememberLibraryPosition();
+        var position = RememberLibraryPosition();
         libraryBrowser?.SuspendRatings();
+        if (libraryBrowser is { Count: > 0 } previous && LibraryVisible)
+            libraryTransition = new(previous, position, libraryMyMapsOnly || libraryFavouritesOnly,
+                libraryBrowserQuery, IsOsuCollection ? libraryCollection : null);
         libraryCategoryBrowsers[LibraryPreviewCategory] = (libraryBrowser, libraryBrowserQuery);
         libraryMyMapsOnly = projects; libraryFavouritesOnly = favourites; libraryRecentOnly = recent; libraryCollection = collection; RestoreLibraryPosition();
         var cached = libraryCategoryBrowsers.GetValueOrDefault(LibraryPreviewCategory);
@@ -125,9 +133,12 @@ public sealed partial class EditorView
         libraryBrowser = cached.Browser; libraryBrowserQuery = cached.Query ?? "";
         if (libraryBrowserQuery != libraryQuery) { libraryBrowser?.Retire(); libraryBrowser = null; }
         if (libraryBrowser is null) LoadLibraryPreview();
-        libraryCards.Clear(); libraryResultsReady = libraryBrowser is not null;
+        if (libraryBrowser is not null) libraryTransition = null;
+        else PauseVersionChecks();
+        libraryCards.Clear(); libraryHeaders.Clear(); libraryWebButtons.Clear();
+        libraryResultsReady = libraryBrowser is not null;
         libraryField = -1; contextItems.Clear();
-        QueueLibrarySearch(); RememberLibraryPosition();
+        QueueLibrarySearch(); searchAfter = DateTime.UtcNow; RememberLibraryPosition();
     }
     private bool IsLibraryFavourite(LibraryMap map)
         => libraryMemory.FavouriteKeys.Contains(map.Directory)
@@ -179,6 +190,7 @@ public sealed partial class EditorView
         }
         if (collectionDialogOpen) return CollectionPointerDown(x, y, button);
         if (librarySettingsOpen || resourcePage) return false;
+        if (libraryTransition is not null && x >= 214 && y >= libraryListBounds.Y) return true;
         if (PapayaHit(x, y))
         {
             libraryClickedCard = null;

@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "Mga mapper username",
   "settings.mapperUsernamesHint": "Paghiwalayin ang kasalukuyan at dating pangalan gamit ang semicolon (;). Dapat eksaktong tugma ang buong Mapper field, pati laki ng titik.",
   "settings.scanStandardMaps": "I-scan ang osu!standard maps",
+  "settings.checkBeatmapUpdates": "Tingnan ang mga update ng beatmap online sa Library",
   "legacySv.label": "Legacy SV (×)",
   "legacySv.range": "Ang SV ng Legacy slider ay dapat nasa pagitan ng 0.1 at 10.",
   "inspector.title": "Slider Inspector",

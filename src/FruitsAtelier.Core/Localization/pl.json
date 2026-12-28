@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "Nazwy mappera",
   "settings.mapperUsernamesHint": "Oddziel obecną i poprzednie nazwy średnikami (;). Całe pole Mapper musi pasować, z uwzględnieniem wielkości liter.",
   "settings.scanStandardMaps": "Skanuj mapy osu!standard",
+  "settings.checkBeatmapUpdates": "Sprawdzaj aktualizacje beatmap online w bibliotece",
   "legacySv.label": "SV Legacy (×)",
   "legacySv.range": "SV slidera Legacy musi wynosić od 0.1 do 10.",
   "inspector.title": "Inspektor sliderów",

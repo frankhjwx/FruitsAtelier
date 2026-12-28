@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "Noms de mapper",
   "settings.mapperUsernamesHint": "Séparez les noms actuels et anciens par des points-virgules (;). Le champ Mapper doit correspondre entièrement, majuscules comprises.",
   "settings.scanStandardMaps": "Analyser les maps osu!standard",
+  "settings.checkBeatmapUpdates": "Vérifier les mises à jour des beatmaps en ligne dans la bibliothèque",
   "legacySv.label": "SV Legacy (×)",
   "legacySv.range": "Le SV du slider Legacy doit être compris entre 0.1 et 10.",
   "inspector.title": "Inspecteur de sliders",

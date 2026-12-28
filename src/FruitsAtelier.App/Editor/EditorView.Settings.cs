@@ -25,6 +25,7 @@ public sealed partial class EditorView
     private bool draftRomanisedMetadata;
     private string draftMapperUsernames = "";
     private bool draftScanStandardMaps;
+    private bool draftCheckBeatmapUpdates;
     private ImportSliderConversionMode draftImportSliderConversion;
     private bool draftConfirmCompensatedImports;
     private bool draftWarnOnTimingOffsets;
@@ -156,6 +157,7 @@ public sealed partial class EditorView
         draftRomanisedMetadata = LibrarySettings.RomanisedMetadata;
         draftMapperUsernames = string.Join("; ", LibrarySettings.MapperUsernames ?? []);
         draftScanStandardMaps = LibrarySettings.ScanStandardMaps;
+        draftCheckBeatmapUpdates = LibrarySettings.CheckBeatmapUpdates;
         draftImportSliderConversion = LibrarySettings.ImportSliderConversion;
         draftConfirmCompensatedImports = LibrarySettings.ConfirmCompensatedImports;
         draftWarnOnTimingOffsets = LibrarySettings.WarnOnTimingOffsets;
@@ -201,7 +203,8 @@ public sealed partial class EditorView
     private bool SettingsRootsChanged => draftWorkspace != LibrarySettings.Workspace || draftOsuRoot != LibrarySettings.OsuRoot;
 
     private bool SettingsChanged => ShortcutsChanged || draftEnableVideoStoryboard != LibrarySettings.EnableVideoStoryboard || draftMapperUsernames != string.Join("; ", LibrarySettings.MapperUsernames ?? []) ||
-        draftScanStandardMaps != LibrarySettings.ScanStandardMaps || draftMappingCanvasBackgroundDim != LibrarySettings.MappingCanvasBackgroundDim ||
+        draftScanStandardMaps != LibrarySettings.ScanStandardMaps || draftCheckBeatmapUpdates != LibrarySettings.CheckBeatmapUpdates ||
+        draftMappingCanvasBackgroundDim != LibrarySettings.MappingCanvasBackgroundDim ||
         draftSettingsColours[4] != LibrarySettings.CanvasGridColour ||
         draftSettingsColours[5] != LibrarySettings.CanvasCentreLineColour ||
         draftCanvasGridOpacity != LibrarySettings.CanvasGridOpacity ||
@@ -366,7 +369,9 @@ public sealed partial class EditorView
                 c.Text(L.Get("settings.importSettings"), SettingsContentX, scanTop + 12, SettingsSectionSize, Foreground, SettingsContentWidth, true);
                 TimingCheck(c, new(SettingsContentX, scanTop + 44, SettingsContentWidth, SettingsControlHeight),
                     "settings.scanStandardMaps", draftScanStandardMaps, () => draftScanStandardMaps = !draftScanStandardMaps);
-                generalContentHeight = scanTop + 76 - generalTop - 116 + 12;
+                TimingCheck(c, new(SettingsContentX, scanTop + 82, SettingsContentWidth, SettingsControlHeight),
+                    "settings.checkBeatmapUpdates", draftCheckBeatmapUpdates, () => draftCheckBeatmapUpdates = !draftCheckBeatmapUpdates);
+                generalContentHeight = scanTop + 82 + SettingsControlHeight - generalTop - 116 + 12;
                 c.Unclip();
                 ClipSettingsHits(generalFirstHit);
                 DrawSettingsScrollbar(c, GeneralContentHeight);
@@ -581,6 +586,7 @@ public sealed partial class EditorView
             settings.RomanisedMetadata = draftRomanisedMetadata;
             settings.MapperUsernames = draftMapperUsernames.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToList();
             settings.ScanStandardMaps = draftScanStandardMaps;
+            settings.CheckBeatmapUpdates = draftCheckBeatmapUpdates;
             settings.ImportSliderConversion = draftImportSliderConversion;
             settings.ConfirmCompensatedImports = draftConfirmCompensatedImports;
             settings.WarnOnTimingOffsets = draftWarnOnTimingOffsets;
@@ -658,6 +664,11 @@ public sealed partial class EditorView
             if (lazerEditingChanged) CancelInteraction();
             bool mediaChanged = settings.EnableVideoStoryboard != LibrarySettings.EnableVideoStoryboard;
             SaveLibraryMemory(); LibrarySettings = settings;
+            if (!settings.CheckBeatmapUpdates)
+            {
+                PauseVersionChecks();
+                updateNoticeUntil = default;
+            }
             SetPlaybackSpeed(PlaybackSpeed);
             if (mediaChanged) ApplyMediaPreference();
             if (workspaceChanged) ConfigurePatternGallery(Path.Combine(settings.Workspace, "Patterns"));
@@ -697,6 +708,7 @@ public sealed partial class EditorView
                 return;
             }
             EnableFileMonitoring();
+            libraryTransition = null;
             InvalidateLibraryRatings(); libraryBrowser?.Retire(); libraryBrowser = null; libraryDatabase = null; libraryResultsReady = false;
             foreach (var cached in libraryCategoryBrowsers.Values) cached.Browser?.Retire();
             libraryCategoryBrowsers.Clear();

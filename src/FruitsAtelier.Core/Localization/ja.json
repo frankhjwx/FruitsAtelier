@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "作成者のユーザー名",
   "settings.mapperUsernamesHint": "現在と過去の名前をセミコロン (;) で区切ります。Mapper フィールド全体が大文字・小文字も含めて一致する難易度を表示します。",
   "settings.scanStandardMaps": "osu!standard 譜面をスキャン",
+  "settings.checkBeatmapUpdates": "ライブラリで譜面の更新をオンラインで確認する",
   "legacySv.label": "Legacy SV (×)",
   "legacySv.range": "Legacy スライダーの SV は 0.1～10 で指定してください。",
   "inspector.title": "スライダー情報",

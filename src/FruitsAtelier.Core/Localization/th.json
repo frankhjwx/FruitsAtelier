@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "ชื่อผู้สร้าง",
   "settings.mapperUsernamesHint": "คั่นชื่อปัจจุบันและชื่อเดิมด้วยอัฒภาค (;) ช่อง Mapper ต้องตรงกันทั้งหมด รวมตัวพิมพ์เล็กและใหญ่",
   "settings.scanStandardMaps": "สแกนบีตแมป osu!standard",
+  "settings.checkBeatmapUpdates": "ตรวจสอบการอัปเดตบีตแมปออนไลน์ในคลังเพลง",
   "legacySv.label": "Legacy SV (×)",
   "legacySv.range": "SV ของสไลเดอร์ Legacy ต้องอยู่ระหว่าง 0.1 ถึง 10",
   "inspector.title": "ข้อมูลสไลเดอร์",

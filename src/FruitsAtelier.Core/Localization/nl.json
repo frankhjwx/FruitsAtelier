@@ -70,6 +70,7 @@
   "settings.mapperUsernames": "Mappernamen",
   "settings.mapperUsernamesHint": "Scheid huidige en vroegere namen met puntkomma’s (;). Het volledige Mapper-veld moet overeenkomen, inclusief hoofdletters.",
   "settings.scanStandardMaps": "osu!standard-maps scannen",
+  "settings.checkBeatmapUpdates": "Online controleren op beatmapupdates in de bibliotheek",
   "legacySv.label": "Legacy SV (×)",
   "legacySv.range": "De SV van een Legacy-slider moet tussen 0.1 en 10 liggen.",
   "inspector.title": "Slider-inspecteur",
