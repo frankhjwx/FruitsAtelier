@@ -12,7 +12,8 @@ internal sealed class OsuBeatmapWeb(HttpClient? client, TimeProvider clock, Acti
         UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All
     });
     private readonly SemaphoreSlim gate = new(1);
-    private DateTimeOffset nextRequest;
+    private readonly Queue<long> recentStarts = new();
+    private long? lastStart;
     private sealed record Backoff(HttpStatusCode Status, DateTimeOffset Until);
     private volatile Backoff? backoff;
     public (int Status, int Seconds)? Pause
@@ -27,7 +28,7 @@ internal sealed class OsuBeatmapWeb(HttpClient? client, TimeProvider clock, Acti
 
     public async Task<Dictionary<long, string>> Checksums(long setId, CancellationToken token)
     {
-        byte[] page = await Get($"beatmapsets/{setId}", "text/html", 8 * 1024 * 1024, TimeSpan.FromMilliseconds(250), token);
+        byte[] page = await Get($"beatmapsets/{setId}", "text/html", 8 * 1024 * 1024, token);
         string html = Encoding.UTF8.GetString(page);
         var tag = Regex.Match(html, """<script\b[^>]*\bid\s*=\s*["']json-beatmapset["'][^>]*>""",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -50,16 +51,19 @@ internal sealed class OsuBeatmapWeb(HttpClient? client, TimeProvider clock, Acti
     }
 
     public Task<byte[]> Download(long id, CancellationToken token)
-        => Get($"osu/{id}", "text/plain", OsuBeatmapReader.MaximumFileBytes, TimeSpan.FromSeconds(1), token);
+        => Get($"osu/{id}", "text/plain", OsuBeatmapReader.MaximumFileBytes, token);
 
-    private async Task<byte[]> Get(string path, string accept, int limit, TimeSpan interval, CancellationToken token)
+    private async Task<byte[]> Get(string path, string accept, int limit, CancellationToken token)
     {
         await gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
             if (Pause is { } pause) throw new HttpRequestException(null, null, (HttpStatusCode)pause.Status);
-            var delay = nextRequest - clock.GetUtcNow();
-            if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false);
+            if (lastStart is { } previous)
+            {
+                double remaining = 1000 - clock.GetElapsedTime(previous).TotalMilliseconds;
+                if (remaining > 0) await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(remaining)), clock, token).ConfigureAwait(false);
+            }
             // An offscreen page must release the request slot even while waiting for response headers.
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
             budget.CancelAfter(TimeSpan.FromSeconds(15));
@@ -67,7 +71,12 @@ internal sealed class OsuBeatmapWeb(HttpClient? client, TimeProvider clock, Acti
             request.Headers.UserAgent.ParseAdd("FruitsAtelier (+https://github.com/frankhjwx/FruitsAtelier)");
             request.Headers.Accept.ParseAdd(accept);
             token.ThrowIfCancellationRequested();
-            nextRequest = clock.GetUtcNow().Add(interval);
+            // Count requests already dispatched even if scrolling later cancels the response.
+            long started = clock.GetTimestamp();
+            lastStart = started;
+            while (recentStarts.TryPeek(out long oldest) && clock.GetElapsedTime(oldest, started) >= TimeSpan.FromMinutes(1))
+                recentStarts.Dequeue();
+            recentStarts.Enqueue(started);
             using var response = await (client ?? anonymous).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden or HttpStatusCode.ServiceUnavailable)
             {
@@ -75,7 +84,7 @@ internal sealed class OsuBeatmapWeb(HttpClient? client, TimeProvider clock, Acti
                 var now = clock.GetUtcNow();
                 var until = retry?.Date ?? now.Add(retry?.Delta ?? TimeSpan.FromMinutes(2));
                 backoff = new(response.StatusCode, until < now.AddSeconds(30) ? now.AddSeconds(30) : until);
-                log?.Invoke($"Library {path} HTTP {(int)response.StatusCode}, Retry-After={retry?.ToString() ?? "absent"}, pause={Pause?.Seconds}s");
+                log?.Invoke($"Library {path} HTTP {(int)response.StatusCode}, Retry-After={retry?.ToString() ?? "absent"}, pause={Pause?.Seconds}s, requestsLast60s={recentStarts.Count}");
             }
             else if (!response.IsSuccessStatusCode)
                 log?.Invoke($"Library {path} HTTP {(int)response.StatusCode}");

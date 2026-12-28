@@ -186,6 +186,8 @@ internal static class LibraryBeatmapUpdateTests
                     && client.Pause == ((int)status, wait), "the fallback and minimum wait apply to the correct site response");
                 Check(client.CheckAsync(settings.Workspace, rows, default).GetAwaiter().GetResult() is null
                     && site.Requests.Count == sent + 1, "no HTTP calls are issued during a site pause");
+                if (status == HttpStatusCode.ServiceUnavailable)
+                    Check(diagnostics.Last().EndsWith("requestsLast60s=1"), "requests before a two-minute pause expire from the diagnostic count");
                 clock.Advance(wait);
             }
             site.NextResponse = new(HttpStatusCode.NotFound);
@@ -316,7 +318,7 @@ internal static class LibraryBeatmapUpdateTests
             var calls = site.Requests.Skip(1).ToArray();
             Check(calls.Select(c => c.Path).SequenceEqual(visible.Concat(["/beatmapsets/117", "/beatmapsets/118"])),
                 "visible cards precede the two adjacent preloaded rows, including a mixed set with an unpublished first difficulty");
-            Check(site.Requests.Zip(calls).All(pair => pair.Second.Time - pair.First.Time >= TimeSpan.FromMilliseconds(230)),
+            Check(site.Requests.Zip(calls).All(pair => pair.Second.Time - pair.First.Time >= TimeSpan.FromMilliseconds(980)),
                 "page checks keep their rate limit across scroll cancellation");
             Check(calls[^1].Time - calls[^2].Time >= TimeSpan.FromMilliseconds(2950), "adjacent preloads remain spaced by three seconds");
             Paint();
@@ -349,6 +351,7 @@ internal static class LibraryBeatmapUpdateTests
     {
         private long seconds;
         public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddSeconds(Interlocked.Read(ref seconds));
+        public override long GetTimestamp() => base.GetTimestamp() + Interlocked.Read(ref seconds) * TimestampFrequency;
         public void Advance(int amount) => Interlocked.Add(ref seconds, amount);
     }
 

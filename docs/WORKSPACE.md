@@ -255,17 +255,19 @@ Newly visible cards take priority over offscreen preloads.
 The checks read public osu! beatmapset pages anonymously. Requests send online IDs
 without cookies, API credentials, filenames or local file contents. Checks and
 confirmed downloads share one request slot and back off on server throttling.
-The minimum wait between request starts is 250 ms after a page check and one
-second after a download. Page results are cached for 15 minutes, individual
-failures for two minutes. Refreshing the local index keeps valid results for unchanged cards.
+Library spaces request starts at least one second apart across page checks and
+downloads, including when scrolling cancels a request. Page results are cached
+for 15 minutes, individual failures for two minutes. Refreshing the local index
+keeps valid results for unchanged cards.
 
 HTTP 429, 403 and 503 pause website requests for the whole Library. The sidebar
 shows the status code and remaining wait. Library follows `Retry-After` with a
 30-second minimum and falls back to two minutes when the header is absent.
 Existing comparisons remain visible and queued cards stay unchecked. When the
 pause ends, checks resume from the current viewport. The application log records
-failed HTTP status codes, the requested and applied wait for a pause, and
-transport or page-reading failures using the public set ID.
+failed HTTP status codes and transport or page-reading failures using the public
+set ID. Pause entries include the requested and applied wait and the number of
+requests started by this Library client in the 60 seconds up to the triggering request.
 
 **Check updates** requests fresh results for the selected set without downloading
 any difficulties. **F5** clears online results across all categories and rescans
