@@ -284,7 +284,8 @@ the Library. It preserves the rate limit and the last known matching file checks
 
 FA-only difficulties and files without positive beatmap and beatmapset IDs
 have no online status and do not count toward the online total. Queued cards
-show a spinner beside **Not checked**. The active card shows **Checking…**.
+show a spinner beside **Not checked**. The spinner stays visible during card
+selection and while a new tab loads. The active card shows **Checking…**.
 A green check and **Up to date** indicate a match. A partial match shows
 the number verified out of the online total. The details pane shows the
 result for each eligible difficulty. **Review updates** lists

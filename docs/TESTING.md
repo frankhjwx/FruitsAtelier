@@ -635,7 +635,8 @@ cancellation of stalled requests on scroll, local-only and mixed sets,
 independent progress with a blocked catalog writer, page reader or website,
 HTTP backoff, countdown and recovery across F5, cancellation and hidden
 controls when checks are disabled, resumption after re-enabling checks,
-queued and matched states, checks before catalog startup completes, cache reuse
+spinner continuity across pointer presses and tab switches, matched states,
+checks before catalog startup completes, cache reuse
 across tabs and local refreshes, detail action styling, per-set checks, F5,
 confirmation, stale files, selected downloads, backup and conflict review on open.
 

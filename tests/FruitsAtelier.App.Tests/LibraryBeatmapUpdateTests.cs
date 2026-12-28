@@ -343,6 +343,13 @@ internal static class LibraryBeatmapUpdateTests
                 && !canvas.Texts.Any(t => (t.X > 660 || t.X > 314 && (t.Y == local.Y + 43 || t.Y == local.Y + 129))
                     && (t.Value == L.Get("library.beatmap.unchecked") || t.Value == L.Get("library.beatmap.checking"))),
                 "FA-only and invalid-ID cards and difficulties have no pending labels");
+            var queued = canvas.Texts.Single(t => t.X == 314 && t.Value == "Set 103");
+            bool QueuedSpinner() => canvas.Circles.Count(c => c.Radius == 1.25f && Math.Abs(c.Y - (queued.Y + 50)) < 6) == 8;
+            Check(QueuedSpinner(), "an unchecked card has a spinner while another request is outstanding");
+            view.PointerDown(queued.X + 2, queued.Y + 2, 0, false, false); Paint();
+            Check(QueuedSpinner(), "pressing the card keeps its queued spinner visible");
+            view.PointerUp(queued.X + 2, queued.Y + 2, 0); Paint();
+            Check(QueuedSpinner() && site.Requests.Count == 1, "selecting a card keeps its spinner without starting another request");
             view.Wheel(320, 250, -240, false); Paint();
             view.Wheel(320, 250, -240, false); Paint();
             var visible = canvas.Texts.Where(t => t.X == 314 && t.Y < 578 && t.Value.StartsWith("Set "))
@@ -374,6 +381,9 @@ internal static class LibraryBeatmapUpdateTests
             } while (view.LibraryLoading && DateTime.UtcNow - start < TimeSpan.FromSeconds(45));
             Check(!view.LibraryLoading && site.Requests.Count == calls.Length + 1, "unchanged pages do not requery the website");
             view.Wheel(320, 250, 480, false); Paint();
+            Check(QueuedSpinner(), "scrolling back shows the pending card");
+            view.PointerDown(40, 196, 0, false, false); view.PointerUp(40, 196, 0); Paint();
+            Check(QueuedSpinner(), "the pending card keeps its spinner while the next tab loads");
             view.KeyDown(27, false, false); Paint();
             Thread.Sleep(1150); Paint();
             Check(site.Requests.Count == calls.Length + 1, "a hidden list has no queued requests");

@@ -51,11 +51,13 @@ public sealed partial class EditorView
         versionCheckAfter = DateTime.UtcNow.AddMilliseconds(VersionCheckDelayMs);
     }
 
-    private bool CanCheckVersions => libraryBrowser is { } browser
-        && (!browser.IsPreview || !libraryMyMapsOnly && !IsOsuCollection && string.IsNullOrWhiteSpace(libraryQuery))
-        && !librarySettingsOpen && !DiscardConfirmationVisible
-        && !collectionDialogOpen && !SongSetupVisible && !libraryPointerActive && !LibraryOpening
-        && libraryBrowserQuery == libraryQuery && libraryResultsReady;
+    // A pointer press or a tab handoff delays dispatch without removing the visible queue.
+    private bool ShowQueuedVersionChecks => !librarySettingsOpen && !DiscardConfirmationVisible
+        && !collectionDialogOpen && !SongSetupVisible && !LibraryOpening
+        && (libraryTransition is not null || libraryResultsReady && libraryBrowserQuery == libraryQuery);
+
+    private bool CanCheckVersions => ShowQueuedVersionChecks && !libraryPointerActive && libraryBrowser is { } browser
+        && (!browser.IsPreview || !libraryMyMapsOnly && !IsOsuCollection && string.IsNullOrWhiteSpace(libraryQuery));
 
     private void CheckVisibleVersions(int lastRow, int preloadEnd)
     {
@@ -208,7 +210,7 @@ public sealed partial class EditorView
         }
         else if (ActiveBeatmapUpdates is { } client && HasOnlineDifficulties(row) && check is not { Files.Length: 0 })
         {
-            bool pending = checking || check is null && CanCheckVersions && client.Pause is null;
+            bool pending = checking || check is null && ShowQueuedVersionChecks && client.Pause is null;
             var (label, colour) = check switch
             {
                 null when checking => (L.Get("library.beatmap.checking"), UpdateColour),
