@@ -2193,6 +2193,9 @@ checks also verify internal sound copies supersede previously copied timing text
 `App.Tests --timing-feedback-check` covers selected-row and empty-list context
 menus, valid/invalid clipboard contents, copy feedback expiry, draft paste undo,
 and stale asynchronous clipboard responses at normal and half window scale.
+In Mapping and Hitsounding, it checks paste and undo when the seventh of eight
+copied objects starts a new combo. It also verifies that malformed timing rows
+cannot trigger a paste of previously copied objects.
 `FruitsAtelier.App.exe --render-check --timing-clipboard-render-check` checks the
 one-second popup and its fade, plus copy/paste menus in English and Chinese at
 96/144/192 DPI. Captures go to `artifacts/tests/timing-clipboard-native`.

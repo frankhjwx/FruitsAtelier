@@ -12,6 +12,7 @@ internal static class TimingClipboardTests
 
     public static void Run()
     {
+        PasteObjectReference();
         CrossWorkspacePaste();
         string previous = L.Language;
         try
@@ -79,6 +80,42 @@ internal static class TimingClipboardTests
         finally { L.SetLanguage(previous); }
     }
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+
+    private static void PasteObjectReference()
+    {
+        var map = new MapDocument { DurationMs = 10000 };
+        map.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 500 });
+        for (int i = 0; i < 8; i++)
+        {
+            int time = 1000 + 125 * i;
+            map.Fruits.Add(new() { X = 128, TimeMs = time, OriginalLine = $"128,192,{time},{(i == 6 ? 5 : 1)},0" });
+        }
+        foreach (bool hitsounding in new[] { false, true })
+        {
+            var ui = new Ui(false); ui.LoadDocument(map);
+            string clipboard = "";
+            ui.View.RequestCopyText = text => clipboard = text;
+            ui.View.RequestPasteObjects = () => ui.View.PasteClipboardText(clipboard);
+            if (hitsounding)
+            {
+                ui.View.ShowHitsoundingPage(); ui.Paint();
+                var toggle = ui.View.HitsoundingLockBounds(0); ui.Click(toggle.X + 12, toggle.Y + 12);
+                var lane = ui.View.HitsoundingNotesLaneBounds; ui.Click(lane.X + lane.Width / 2, lane.Y + lane.Height / 2);
+            }
+            ui.Key('A', ctrl: true); ui.Key('C', ctrl: true);
+            Check(clipboard == "00:01:000 (1,2,3,4,5,6,1,2) - ", "The seventh copied object starts a new combo.");
+            ui.View.UpdateTransport(3000, 10000, true, false, false, null, null); ui.Paint();
+            ui.Key('V', ctrl: true);
+            Check(ui.View.Document.Fruits.Count == 16 && ui.View.Document.Fruits.Count(f => f.TimeMs >= 3000) == 8
+                && ui.View.Document.TimingPoints.Count == 1, "An eight-object reference pastes objects at the playhead.");
+            ui.Key('Z', ctrl: true);
+            Check(ui.View.Document.ContentEquals(map), "Object paste undoes in one step.");
+            clipboard = "3000,invalid,4,1,0,100,1,0";
+            ui.Key('V', ctrl: true);
+            Check(ui.View.StatusMessage == L.Get("timing.invalidClipboard") && ui.View.Document.ContentEquals(map),
+                "Malformed timing text cannot paste the previous object selection.");
+        }
+    }
 
     private static void CrossWorkspacePaste()
     {

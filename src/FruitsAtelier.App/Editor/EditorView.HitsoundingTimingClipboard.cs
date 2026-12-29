@@ -32,6 +32,8 @@ public sealed partial class EditorView
         var lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (lines.Length is 0 or > 10000 || lines.Any(line => line.Split(',') is not { Length: 8 } fields
             || fields[6] is not ("0" or "1"))) return false;
+        // An eight-object reference also has seven commas and can start a new combo at object seven.
+        if (lines is [var reference] && reference.Contains('(') && EditorTimestamp.TryParse(reference, out _)) return false;
         TimingPoint[] points;
         try { points = TimingEditing.Parse(text); }
         catch (ArgumentException error) { StatusMessage = error.Message; return true; }
