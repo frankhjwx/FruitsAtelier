@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "캐치 발광: 모드 따르기",
   "skin.hitLightingOn": "캐치 발광: 켜기",
   "skin.hitLightingOff": "캐치 발광: 끄기",
+  "skin.fixedBeamColour": "캐치 광선 색상 고정",
   "ui.lazerScrollSpeed": "스크롤 속도",
   "assist.lazerGridHint": "속도 프리셋에서는 격자 스냅을 사용하지 않습니다. DS 프리셋의 격자 설정은 유지됩니다.",
   "assist.lazerDistanceHint": "거리 스냅. Alt를 누르면 일시적으로 반전됩니다. 고정 0.5 및 1.0 osu! px/ms와 사용자 지정 속도를 포함한 전역 속도 프리셋을 사용합니다.",

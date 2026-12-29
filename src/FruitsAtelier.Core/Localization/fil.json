@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "Kislap sa pagsalo: sundin ang mode",
   "skin.hitLightingOn": "Kislap sa pagsalo: naka-on",
   "skin.hitLightingOff": "Kislap sa pagsalo: naka-off",
+  "skin.fixedBeamColour": "Iisang kulay ng sinag",
   "ui.lazerScrollSpeed": "Bilis ng pag-scroll",
   "assist.lazerGridHint": "Hindi ginagamit ang Grid Snap sa mga speed preset. Pinapanatili ang grid preference ng mga DS preset.",
   "assist.lazerDistanceHint": "Distance Snap; pindutin ang Alt upang baligtarin. Gumagamit ng mga global na bilis: nakatakdang gabay na 0.5 at 1.0 osu! px/ms at mga custom na bilis.",

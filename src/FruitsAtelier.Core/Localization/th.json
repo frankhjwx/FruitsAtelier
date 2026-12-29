@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "แสงเมื่อรับผลไม้: ตามโหมด",
   "skin.hitLightingOn": "แสงเมื่อรับผลไม้: เปิด",
   "skin.hitLightingOff": "แสงเมื่อรับผลไม้: ปิด",
+  "skin.fixedBeamColour": "ใช้สีลำแสงคงที่",
   "ui.lazerScrollSpeed": "ความเร็วการเลื่อน",
   "assist.lazerGridHint": "การดูดเข้าตารางไม่ใช้กับค่าความเร็ว โดยเก็บการตั้งค่าตาราง DS ไว้",
   "assist.lazerDistanceHint": "การดูดระยะห่าง กด Alt ค้างเพื่อสลับชั่วคราว ใช้ความเร็วส่วนกลาง ทั้งเส้นคงที่ 0.5 และ 1.0 osu! px/ms และความเร็วที่กำหนดเอง",

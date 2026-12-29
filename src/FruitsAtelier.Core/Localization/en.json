@@ -1674,6 +1674,7 @@
   "skin.hitLightingFollowMode": "Hit lighting: Follow mode",
   "skin.hitLightingOn": "Hit lighting: On",
   "skin.hitLightingOff": "Hit lighting: Off",
+  "skin.fixedBeamColour": "Fixed beam colour",
   "ui.lazerScrollSpeed": "Scroll speed",
   "assist.lazerGridHint": "Grid Snap is unused with Speed presets. The DS preset grid preference is retained.",
   "assist.lazerDistanceHint": "Distance Snap; hold Alt to invert. Uses global speed presets, including fixed 0.5 and 1.0 osu! px/ms guides and custom speeds.",

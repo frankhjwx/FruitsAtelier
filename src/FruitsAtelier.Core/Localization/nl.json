@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "Vangflits: modus volgen",
   "skin.hitLightingOn": "Vangflits: aan",
   "skin.hitLightingOff": "Vangflits: uit",
+  "skin.fixedBeamColour": "Vaste lichtstraalkleur",
   "ui.lazerScrollSpeed": "Scrollsnelheid",
   "assist.lazerGridHint": "Rastermagneet wordt niet gebruikt bij snelheidspresets. De rastervoorkeur voor DS-presets blijft bewaard.",
   "assist.lazerDistanceHint": "Afstandsmagneet; houd Alt ingedrukt om om te keren. Gebruikt globale snelheidspresets met vaste hulplijnen van 0.5 en 1.0 osu! px/ms en aangepaste snelheden.",

@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "Kilatan tangkapan: ikuti mode",
   "skin.hitLightingOn": "Kilatan tangkapan: aktif",
   "skin.hitLightingOff": "Kilatan tangkapan: nonaktif",
+  "skin.fixedBeamColour": "Warna sinar tetap",
   "ui.lazerScrollSpeed": "Kecepatan gulir",
   "assist.lazerGridHint": "Snap kisi tidak digunakan dengan preset kecepatan. Preferensi kisi preset DS tetap disimpan.",
   "assist.lazerDistanceHint": "Snap jarak; tahan Alt untuk membalik. Menggunakan kecepatan global: panduan tetap 0.5 dan 1.0 osu! px/ms serta kecepatan khusus.",

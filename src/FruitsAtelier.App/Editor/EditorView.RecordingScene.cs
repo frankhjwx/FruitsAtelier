@@ -13,6 +13,7 @@ public sealed partial class EditorView
         var objects = playableObjects.ToArray();
         var ends = PreviewComboEnds(objects);
         var colours = objects.ToDictionary(o => (o.SourceId, o.EventIndex), ObjectColour);
+        var fixedLightingColour = FixedHitLightingColour;
         var indices = skinIndices;
         var selectedSkin = skin;
         var folders = HitsoundSkinFolders;
@@ -55,7 +56,7 @@ public sealed partial class EditorView
                 sounds.Add(new(sample.TimeMs, new(CatchObjectKind.Fruit, sample.Path, sample.Volume / 100f, "storyboard", Data: audio?.Data), true));
             }
             var auto = new CatchAutoPreview(objects, document.CircleSize);
-            return new RecordingScene(objects, auto, new(objects, auto, document.CircleSize, ends), colours, indices,
+            return new RecordingScene(objects, auto, new(objects, auto, document.CircleSize, ends), colours, fixedLightingColour, indices,
                 selectedSkin, document.CircleSize, document.ApproachRate, background ?? scene?.BackgroundPath, scene, playback, breaks,
                 sounds.OrderBy(s => s.TimeMs).ToArray(), document.AudioPath);
         }, token);
@@ -63,7 +64,7 @@ public sealed partial class EditorView
 
     // Preview and export share immutable map data. Each renderer owns its own seek and media buffers.
     private sealed class RecordingScene(ConvertedCatchObject[] objects, CatchAutoPreview auto, CatchPlatePreview plate,
-        Dictionary<(Guid, int), uint> colours, Dictionary<Guid, int> indices, CatchSkin? skin, double cs, double ar,
+        Dictionary<(Guid, int), uint> colours, uint? fixedLightingColour, Dictionary<Guid, int> indices, CatchSkin? skin, double cs, double ar,
         string? background, StoryboardScene? storyboard, CatchStoryboardPlayback? playback, IReadOnlyList<BreakPeriod> breaks, RecordingSound[] sounds, string? song)
     {
         private readonly (double Time, float From, float To)[] dimChanges = BuildDimChanges(objects, breaks);
@@ -238,7 +239,7 @@ public sealed partial class EditorView
                 float tint = (float)auto.HyperTintAt(time);
                 if (tint > .001f) DrawBody(c, skin, x, line, field, skin?.HyperDashColour ?? 0xFF0000, tint, false, facing, cs);
             }
-            if (settings.Lighting) DrawLighting(c, lighting, time, x, field, line, cs, Colour);
+            if (settings.Lighting) DrawLighting(c, lighting, time, x, field, line, cs, Colour, fixedLightingColour);
             int count = FirstAfter(combo, time);
             if (settings.Combo && count > 0)
             {

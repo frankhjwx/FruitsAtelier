@@ -1853,6 +1853,9 @@ layout, base velocity edits and undo, preset persistence, and interactive previe
 `App.Tests --lazer-editing-check` covers the experimental mode and shared hit
 lighting settings, including missing-field defaults, draft cancellation,
 persistence, mode switching, retained Mapping preferences and content isolation.
+It checks both lighting layers across object colours with the fixed beam enabled
+and disabled. `--selection-gap-check` covers the tint in preview and testplay,
+and `--recording-check` covers the independent recording visibility switch.
 The focused input, canvas and presentation regressions exercise the supported
 lazer bindings, seek/scroll transitions, catcher drawing, caught-object removal,
 movement guides and lighting boundaries. Lazer DS regressions cover global speed

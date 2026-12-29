@@ -842,8 +842,16 @@ visible time range over 200 ms. It starts at 6000 ms and ranges from 500 to
 
 **Settings → Appearance → Hit lighting** applies to the canvas, Catch Preview
 and testplay. **Follow mode** enables it in lazer editing and disables it in
-Mapping; **On** and **Off** override that choice. Apply saves the preference;
-closing Settings discards unapplied changes.
+Mapping. **On** and **Off** override that choice. Click **Apply** to save
+changes before closing Settings.
+
+The beam above the catcher normally follows each caught object's colour. To use
+one colour for every catch, tick **Fixed beam colour** below **Hit lighting**.
+Click the swatch to choose a colour or enter a hex value such as `#FFFFFF`
+(white), then click **Done** and **Apply**. Untick the option to follow object
+colours again. The editor remembers the last fixed colour. This setting leaves
+fruit colours and the beatmap unchanged.
+
 **Testplay fruit stack**, beside Hit lighting, controls caught fruit sprites on the
 testplay catcher. It defaults to on and does not affect judgments or Catch Preview.
 Apply saves the preference; closing Settings discards unapplied changes.

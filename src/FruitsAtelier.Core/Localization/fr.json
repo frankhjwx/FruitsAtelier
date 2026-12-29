@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "Éclat de capture : selon le mode",
   "skin.hitLightingOn": "Éclat de capture : activé",
   "skin.hitLightingOff": "Éclat de capture : désactivé",
+  "skin.fixedBeamColour": "Couleur fixe du faisceau",
   "ui.lazerScrollSpeed": "Vitesse de défilement",
   "assist.lazerGridHint": "L’aimantation à la grille est inutilisée avec les préréglages de vitesse. Le réglage de grille DS est conservé.",
   "assist.lazerDistanceHint": "Aimantation de distance ; maintenez Alt pour inverser. Utilise les vitesses globales : repères fixes de 0.5 et 1.0 osu! px/ms et vitesses personnalisées.",

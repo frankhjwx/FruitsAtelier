@@ -106,6 +106,13 @@ public sealed class LibrarySettings
         get => catchHitLighting;
         set => catchHitLighting = Enum.IsDefined(value) ? value : CatchHitLightingMode.FollowMode;
     }
+    public bool UseFixedHitLightingColour { get; set; }
+    private uint hitLightingColour = 0xFFFFFF;
+    public uint HitLightingColour
+    {
+        get => hitLightingColour;
+        set => hitLightingColour = value & 0xFFFFFF;
+    }
     public bool ReverseCanvasScroll { get; set; }
     private SliderDrawingOptions sliderDrawing = new();
     public SliderDrawingOptions SliderDrawing

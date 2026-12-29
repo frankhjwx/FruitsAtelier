@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "キャッチ時の発光：モードに従う",
   "skin.hitLightingOn": "キャッチ時の発光：オン",
   "skin.hitLightingOff": "キャッチ時の発光：オフ",
+  "skin.fixedBeamColour": "キャッチ時の光の色を固定",
   "ui.lazerScrollSpeed": "スクロール速度",
   "assist.lazerGridHint": "速度プリセットではグリッドスナップを使用しません。DS プリセットのグリッド設定は保持されます。",
   "assist.lazerDistanceHint": "距離スナップ。Alt を押して一時的に反転。固定の 0.5 と 1.0 osu! px/ms およびカスタム速度を含むグローバル速度プリセットを使用します。",

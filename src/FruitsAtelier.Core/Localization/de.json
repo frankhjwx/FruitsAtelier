@@ -1673,6 +1673,7 @@
   "skin.hitLightingFollowMode": "Trefferlicht: Modus folgen",
   "skin.hitLightingOn": "Trefferlicht: An",
   "skin.hitLightingOff": "Trefferlicht: Aus",
+  "skin.fixedBeamColour": "Feste Lichtstrahlfarbe",
   "ui.lazerScrollSpeed": "Scrolltempo",
   "assist.lazerGridHint": "Bei Tempovorgaben ist die Gitter-Ausrichtung inaktiv. Die Gittereinstellung der DS-Vorgaben bleibt erhalten.",
   "assist.lazerDistanceHint": "Abstandsausrichtung mit Alt vorübergehend umkehren. Nutzt globale Tempovorgaben mit festen Hilfslinien für 0,5 und 1,0 osu! px/ms sowie eigene Werte.",

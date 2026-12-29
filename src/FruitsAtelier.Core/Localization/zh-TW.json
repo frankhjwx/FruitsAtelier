@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "接盤閃光：跟隨模式",
   "skin.hitLightingOn": "接盤閃光：開啟",
   "skin.hitLightingOff": "接盤閃光：關閉",
+  "skin.fixedBeamColour": "固定接盤光束顏色",
   "ui.lazerScrollSpeed": "捲動速度",
   "assist.lazerGridHint": "速度預設不使用網格吸附。保留 DS 預設的網格設定。",
   "assist.lazerDistanceHint": "間距吸附；按住 Alt 暫時反轉。使用全域速度預設，包含固定的 0.5 和 1.0 osu! 像素/毫秒輔助線與自訂速度。",

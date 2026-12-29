@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "Błysk przy łapaniu: według trybu",
   "skin.hitLightingOn": "Błysk przy łapaniu: włączony",
   "skin.hitLightingOff": "Błysk przy łapaniu: wyłączony",
+  "skin.fixedBeamColour": "Stały kolor wiązki",
   "ui.lazerScrollSpeed": "Prędkość przewijania",
   "assist.lazerGridHint": "Przyciąganie do siatki nie działa z presetami prędkości. Ustawienie siatki DS zostaje zachowane.",
   "assist.lazerDistanceHint": "Przyciąganie odległości; przytrzymaj Alt, aby odwrócić. Używa globalnych prędkości: stałych linii 0.5 i 1.0 osu! px/ms oraz własnych prędkości.",

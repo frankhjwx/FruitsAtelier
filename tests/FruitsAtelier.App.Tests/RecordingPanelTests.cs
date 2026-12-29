@@ -14,6 +14,9 @@ internal static class RecordingPanelTests
                 L.SetLanguage(locale);
                 var ui = new Ui(false);
                 var view = ui.View;
+                view.LibrarySettings.CatchHitLighting = CatchHitLightingMode.Off;
+                view.LibrarySettings.UseFixedHitLightingColour = true;
+                view.LibrarySettings.HitLightingColour = 0x16C2EF;
                 var snapshot = view.Document.DeepClone();
                 double before = view.PlayheadMs;
                 ui.ClickText(L.Get("ui.view"));
@@ -25,8 +28,13 @@ internal static class RecordingPanelTests
                     Music: true, Hitsounds: true, Samples: true, TwoPass: true, BreakIndicators: false }, "Defaults");
                 Check(!view.CanDropAudio && !view.PrepareFileOperation(), "Modal ownership");
                 ui.Key(46); ui.Key('Z', ctrl: true);
+                var timeline = view.RecordingTimeline;
+                ui.Click(timeline.X + timeline.Width * 320 / (float)defaults.EndMs, timeline.Y + 8);
+                Check(ui.Canvas.Sprites.Count(s => s.Additive && s.Tint == 0x16C2EF) == 2,
+                    "Recording uses the fixed beam tint and its own visibility preference.");
                 ui.ClickText(L.Get("recording.breaks"));
                 ui.ClickText(L.Get("recording.lighting"));
+                Check(!ui.Canvas.Sprites.Any(s => s.Tint == 0x16C2EF), "Recording can hide the fixed beam.");
                 ui.ClickText(L.Get("testplay.showCombo"));
                 Check(view.RecordingSettings is { BreakIndicators: true, Lighting: false, Combo: false }, "Skin switches");
                 ui.ClickText(L.Get("recording.sbOnly"));

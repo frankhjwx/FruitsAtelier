@@ -1645,6 +1645,7 @@
   "skin.hitLightingFollowMode": "Destello al atrapar: según el modo",
   "skin.hitLightingOn": "Destello al atrapar: activado",
   "skin.hitLightingOff": "Destello al atrapar: desactivado",
+  "skin.fixedBeamColour": "Color fijo del haz de luz",
   "ui.lazerScrollSpeed": "Velocidad de desplazamiento",
   "assist.lazerGridHint": "El ajuste a la cuadrícula no se usa con preajustes de velocidad. Se conserva la preferencia de cuadrícula de DS.",
   "assist.lazerDistanceHint": "Ajuste de distancia; mantén Alt para invertir. Usa velocidades globales: guías fijas de 0.5 y 1.0 osu! px/ms y velocidades personalizadas.",

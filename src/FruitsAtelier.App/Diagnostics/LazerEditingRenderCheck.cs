@@ -21,6 +21,7 @@ internal static class LazerEditingRenderCheck
             {
                 L.SetLanguage(locale);
                 var map = new MapDocument { DurationMs = 10000, BeatLengthMs = 480 };
+                map.OriginalSections.Add(new OsuSection { Name = "Colours", Lines = { "Combo1: 96,192,240", "Combo2: 248,160,48" } });
                 map.Fruits.AddRange([
                     new Fruit { TimeMs = 1200, X = 160 },
                     new Fruit { TimeMs = 1440, X = 280 },
@@ -40,6 +41,19 @@ internal static class LazerEditingRenderCheck
                 Click(lightingBounds.X + 10, lightingBounds.Y + lightingBounds.Height / 2);
                 Paint("appearance-lighting-menu");
                 editor.KeyDown(27, false, false); Paint();
+                var beam = editor.FixedBeamColourBounds;
+                Click(beam.X + 12, beam.Y + 16);
+                Paint("appearance-fixed-beam");
+                var picker = editor.BeamColourPickerBounds;
+                Click(picker.X + 15, picker.Y + 16);
+                Paint("beam-colour-picker");
+                Click(size.Item1 / 2 - 150, size.Item2 / 2 + 150);
+                editor.KeyDown('A', true, false);
+                foreach (char digit in "#FF3388") editor.TextInput(digit);
+                editor.KeyDown(13, false, false); Paint("beam-colour-chosen");
+                editor.ApplySettings(persist: false);
+                if (!editor.LibrarySettings.UseFixedHitLightingColour || editor.LibrarySettings.HitLightingColour != 0xFF3388)
+                    throw new InvalidOperationException("Fixed beam colour did not apply.");
                 editor.KeyDown(27, false, false); Paint();
                 editor.OpenSettings(); Paint();
                 Click(settings.X + 40, settings.Y + 96 + 8 * 48);
