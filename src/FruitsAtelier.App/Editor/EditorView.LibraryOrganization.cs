@@ -50,17 +50,27 @@ public sealed partial class EditorView
         InvalidateLibraryOrganization();
     }
 
-    private IReadOnlyCollection<string>? LibraryFilterKeys => !IsOsuCollection && libraryCollection is { } id
-        ? libraryMemory.Collections.FirstOrDefault(c => c.Id == id)?.Keys.ToArray() ?? []
-        : libraryRecentOnly ? libraryMemory.Visits.Keys.ToArray()
-        : libraryFavouritesOnly ? libraryMemory.FavouriteKeys.ToArray() : null;
+    private IReadOnlyCollection<string>? LibraryFilterKeys => LibraryCategoryKeys(libraryCollection, libraryRecentOnly, libraryFavouritesOnly);
 
-    private LibraryOrganization CurrentLibraryOrganization => new(libraryGrouping, librarySort, libraryDescending,
-        new Dictionary<string, long>(libraryMemory.Visits, WorkspaceSynchronization.Paths), null, DateTime.Today, libraryExpanded.ToArray(), CollapseByDefault: true,
-        DifficultyPaths: IsOsuCollection ? osuCollections?.Collections.FirstOrDefault(c => c.Id == libraryCollection)?.Paths ?? [] : null,
-        Creators: libraryMyMapsOnly ? LibrarySettings.MapperUsernames ?? [] : null);
+    private IReadOnlyCollection<string>? LibraryCategoryKeys(string? collection, bool recent, bool favourites)
+        => collection is not null && !collection.StartsWith("osu:", StringComparison.Ordinal)
+            ? libraryMemory.Collections.FirstOrDefault(c => c.Id == collection)?.Keys.ToArray() ?? []
+            : recent ? libraryMemory.Visits.Keys.ToArray()
+            : favourites ? libraryMemory.FavouriteKeys.ToArray() : null;
 
-    private string LibraryGroupLabel(string key) => libraryGrouping switch
+    private LibraryOrganization CurrentLibraryOrganization => MakeLibraryOrganization(libraryGrouping, librarySort,
+        libraryDescending, libraryExpanded, libraryCollection, libraryMyMapsOnly);
+
+    private LibraryOrganization MakeLibraryOrganization(LibraryGrouping group, LibraryOrder sort, bool descending,
+        HashSet<string> expanded, string? collection, bool myMaps) => new(group, sort, descending,
+        new Dictionary<string, long>(libraryMemory.Visits, WorkspaceSynchronization.Paths), null, DateTime.Today, expanded.ToArray(), CollapseByDefault: true,
+        DifficultyPaths: collection?.StartsWith("osu:", StringComparison.Ordinal) == true
+            ? osuCollections?.Collections.FirstOrDefault(c => c.Id == collection)?.Paths ?? [] : null,
+        Creators: myMaps ? LibrarySettings.MapperUsernames ?? [] : null);
+
+    private string LibraryGroupLabel(string key) => LibraryGroupLabel(libraryTransition?.Position.Group ?? libraryGrouping, key);
+
+    private static string LibraryGroupLabel(LibraryGrouping group, string key) => group switch
     {
         LibraryGrouping.DateAdded or LibraryGrouping.RecentVisited => L.Get("library.period." + key),
         LibraryGrouping.Mode => L.Get("library.mode." + key),
@@ -111,24 +121,31 @@ public sealed partial class EditorView
         return true;
     }
 
-    private void LibraryChoice(ICanvas c, Rect bounds, string label, Action action)
+    private void LibraryChoice(ICanvas c, Rect bounds, string label, Action action, bool compact = false)
     {
         c.Fill(bounds, Surface, 4); c.Stroke(bounds, Grid, radius: 4);
-        Button(c, bounds, label, action, textRightPadding: 24);
-        c.Text("▾", bounds.Right - 18, bounds.Y + 7, 12, Muted, 14);
+        Button(c, bounds, label, action, fontSize: compact ? 10 : 12, textPadding: compact ? 3 : 9, textRightPadding: compact ? 12 : 24);
+        c.Text("▾", bounds.Right - (compact ? 11 : 18), bounds.Y + 7, compact ? 10 : 12, Muted, compact ? 10 : 14);
     }
 
     private void ShowLibraryOrderMenu(Rect bounds, bool group)
     {
-        libraryField = -1; contextItems.Clear();
+        libraryField = -1;
+        ShowLibraryOrderMenu(bounds, group, libraryGrouping, librarySort,
+            value => { libraryGrouping = value; libraryExpanded.Clear(); InvalidateLibraryOrganization(true); },
+            value => { librarySort = value; InvalidateLibraryOrganization(true); });
+    }
+
+    private void ShowLibraryOrderMenu(Rect bounds, bool group, LibraryGrouping grouping, LibraryOrder order,
+        Action<LibraryGrouping> setGroup, Action<LibraryOrder> setOrder)
+    {
+        contextItems.Clear();
         if (group)
             foreach (var value in Enum.GetValues<LibraryGrouping>())
-                contextItems.Add(new(L.Get("library.group." + value), () =>
-                { libraryGrouping = value; libraryExpanded.Clear(); InvalidateLibraryOrganization(true); }, Active: value == libraryGrouping));
+                contextItems.Add(new(L.Get("library.group." + value), () => setGroup(value), Active: value == grouping));
         else
             foreach (var value in Enum.GetValues<LibraryOrder>())
-                contextItems.Add(new(L.Get("library.order." + value), () =>
-                { librarySort = value; InvalidateLibraryOrganization(true); }, Active: value == librarySort));
+                contextItems.Add(new(L.Get("library.order." + value), () => setOrder(value), Active: value == order));
         contextBounds = new(Math.Min(bounds.X, width - 240), Math.Min(bounds.Bottom, height - ContextMenuHeight), 240, ContextMenuHeight);
     }
 

@@ -43,6 +43,8 @@ public sealed partial class EditorView
     public void LoadProject(BeatmapProject project, Guid? initialDifficultyId = null)
     {
         if (PatternEditingActive) throw new InvalidOperationException(L.Get("gallery.finishEditing"));
+        ExitMultiview();
+        if (MultiviewVisible) return;
         StopRecording();
         project.Validate();
         pendingExports.Clear();
@@ -166,10 +168,12 @@ public sealed partial class EditorView
         EnsureMapsetVerifierReport();
     }
 
-    public BeatmapProject CaptureProject() => new()
+    public BeatmapProject CaptureProject() => CaptureProject(null);
+
+    private BeatmapProject CaptureProject(DifficultySession? only) => new()
     {
         Name = ProjectName, Notes = projectNotes,
-        Difficulties = difficulties.Select(d => new ProjectDifficulty { Id = d.Id, Name = d.Name, FaOnly = d.FaOnly, Document = d.History.Document.DeepClone() }).ToList()
+        Difficulties = difficulties.Select(d => d.Capture(saved: only is not null && d != only)).ToList()
     };
 
     public void ResetDifficultyAudioState()
@@ -218,7 +222,7 @@ public sealed partial class EditorView
 
     private bool SwitchDifficultyCore(int index, bool reloadAudio)
     {
-        if (difficultyPauseTask is not null) return false;
+        if (MultiviewVisible || difficultyPauseTask is not null) return false;
         if (workspaceSaveTask is not null || syncCommitTask is not null) { NotifySynchronizationBlocked(); return false; }
         if (index < 0 || index >= difficulties.Count) return false;
         if (!syncBypass && WorkspaceSession?.Manifest.Difficulties.FirstOrDefault(d => d.Id == difficulties[index].Id) is { } linked
@@ -405,8 +409,13 @@ public sealed partial class EditorView
 
     public void ChangeAudioPath(string path) => Edit(L.Get("editor.command.changeAudio"), () => Document.AudioPath = path);
 
-    public bool PrepareFileOperation(bool allowDifficultySave = false)
+    public bool PrepareFileOperation(bool allowDifficultySave = false, bool preserveMultiview = false)
     {
+        if (MultiviewVisible && !preserveMultiview)
+        {
+            ExitMultiview();
+            if (MultiviewVisible) return false;
+        }
         if (RecordingVisible || MaskEditorVisible || MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
         if (ErrorVisible) return false;
         if (MapTemplatesVisible || addDifficultyConfirmation || nativeDifficultyConflict is not null) return false;
@@ -486,7 +495,7 @@ public sealed partial class EditorView
         if (ready && drag is not (DragKind.Timeline or DragKind.DifficultySeek) && !IsTestplaying)
             playhead = Math.Clamp(positionMs, 0, TimelineDurationMs);
         double previousViewStart = viewStart;
-        if (playing || ready && !wasReady) FollowPlayhead();
+        if (playing || ready && !wasReady && (multiview is not { Cross: true } || pinPlayhead)) FollowPlayhead();
         if (playing && !IsLazerEditing) ContinueDragAfterNavigation(previousViewStart, previousPlayhead, shiftHeld, placementCtrl, requireStarted: true);
         if (testplay is not null && testplayWithAudio)
         {

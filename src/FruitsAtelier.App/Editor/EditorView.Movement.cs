@@ -57,7 +57,16 @@ public sealed partial class EditorView
     }
 
     private bool movementIncludeTinyDroplets;
-    private bool movementAnalysis { get => EditingPreferences.MovementAnalysis; set { EditingPreferences.MovementAnalysis = value; SaveMapEditingPreferences(); } }
+    private bool movementAnalysis
+    {
+        get => multiview?.Movement ?? EditingPreferences.MovementAnalysis;
+        set
+        {
+            if (multiview is { } state) state.Movement = value;
+            EditingPreferences.MovementAnalysis = value;
+            SaveMapEditingPreferences();
+        }
+    }
     public bool MovementIncludesTinyDroplets => movementIncludeTinyDroplets;
     public bool MovementAnalysisEnabled => movementAnalysis;
     private (float X, float Y)? movementPanelPosition
@@ -126,6 +135,12 @@ public sealed partial class EditorView
             Math.Clamp(movementPanelStartY + y - movementPanelPointerY, plot.Y, plot.Bottom - panel.Height));
     }
 
+    private static MovementSnapshot BuildMovementSnapshot(IReadOnlyList<ConvertedCatchObject> objects, double cs, bool includeTiny)
+        => new(objects, cs, includeTiny, HyperDashCalculator.Calculate(objects, cs, includeTiny),
+            Enumerable.Range(0, objects.Count).Where(i => objects[i].Kind is CatchObjectKind.Fruit or CatchObjectKind.Droplet
+                || includeTiny && objects[i].Kind == CatchObjectKind.TinyDroplet)
+                .OrderBy(i => objects[i].TimeMs).ToArray());
+
     private MovementSnapshot EnsureMovementStates(IReadOnlyList<ConvertedCatchObject> objects, bool includeTiny = false)
     {
         var snapshot = movementSnapshots.FirstOrDefault(s => ReferenceEquals(s.Source, objects)
@@ -136,11 +151,7 @@ public sealed partial class EditorView
             movementSnapshots.RemoveAll(s => s.CircleSize != Document.CircleSize
                 || !ReferenceEquals(s.Source, playableObjects) && !ReferenceEquals(s.Source, conversion?.Objects)
                     && !ReferenceEquals(s.Source, placementMovementObjects));
-            snapshot = new(objects, Document.CircleSize, includeTiny,
-                HyperDashCalculator.Calculate(objects, Document.CircleSize, includeTiny),
-                Enumerable.Range(0, objects.Count).Where(i => objects[i].Kind is CatchObjectKind.Fruit or CatchObjectKind.Droplet
-                    || includeTiny && objects[i].Kind == CatchObjectKind.TinyDroplet)
-                    .OrderBy(i => objects[i].TimeMs).ToArray());
+            snapshot = BuildMovementSnapshot(objects, Document.CircleSize, includeTiny);
             movementSnapshots.Add(snapshot);
         }
         movementStates = snapshot.States;
@@ -156,13 +167,13 @@ public sealed partial class EditorView
         _ => LibrarySettings.HyperDashIndicatorColour
     };
 
-    private int FirstVisibleMovement(IReadOnlyList<ConvertedCatchObject> objects)
+    private static int FirstVisibleMovement(IReadOnlyList<ConvertedCatchObject> objects, int[] movementIndices, double start)
     {
         int low = 1, high = movementIndices.Length;
         while (low < high)
         {
             int middle = low + (high - low) / 2;
-            if (objects[movementIndices[middle]].TimeMs < PresentationViewStart) low = middle + 1;
+            if (objects[movementIndices[middle]].TimeMs < start) low = middle + 1;
             else high = middle;
         }
         return low;
@@ -174,31 +185,32 @@ public sealed partial class EditorView
     {
         if (!movementAnalysis) return;
         var objects = placementMovementObjects ?? playableObjects;
-        var movementBreaks = MovementBreakPeriods();
-        EnsureMovementStates(objects, movementIncludeTinyDroplets);
-        double endTime = PresentationViewStart + plot.Height / pixelsPerMs;
-        for (int i = FirstVisibleMovement(objects); i < movementIndices.Length; i++)
+        var movement = EnsureMovementStates(objects, movementIncludeTinyDroplets);
+        DrawMovementLines(c, Document, movement, MovementBreakPeriods(), Transform, EditingPlot.Y);
+    }
+
+    private void DrawMovementLines(ICanvas c, MapDocument map, MovementSnapshot snapshot,
+        IReadOnlyList<BreakPeriod> movementBreaks, TimelineTransform transform, float top)
+    {
+        var objects = snapshot.Source;
+        var movementIndices = snapshot.Indices;
+        double endTime = transform.ViewStartMs + (transform.Bottom - top) / transform.PixelsPerMs;
+        for (int i = FirstVisibleMovement(objects, movementIndices, transform.ViewStartMs); i < movementIndices.Length; i++)
         {
             int departure = movementIndices[i - 1];
             var from = objects[departure];
             var to = objects[movementIndices[i]];
             if (from.TimeMs > endTime) break;
-            if (movementStates[departure].Movement is not { } movement) continue;
-            if (Document.BananaShowers.Any(shower => shower.TimeMs <= to.TimeMs && shower.EndTimeMs >= from.TimeMs)
+            if (snapshot.States[departure].Movement is not { } movement) continue;
+            if (map.BananaShowers.Any(shower => shower.TimeMs <= to.TimeMs && shower.EndTimeMs >= from.TimeMs)
                 || movementBreaks.Any(period => period.StartMs <= to.TimeMs && period.EndMs >= from.TimeMs)) continue;
             // Clip in map time so long connections keep their slope without oversized screen coordinates.
-            double start = Math.Max(PresentationViewStart, from.TimeMs), end = Math.Min(endTime, to.TimeMs);
+            double start = Math.Max(transform.ViewStartMs, from.TimeMs), end = Math.Min(endTime, to.TimeMs);
             if (end <= start) continue;
             double XAt(double time) => from.X + (to.X - from.X) * ((time - from.TimeMs) / (to.TimeMs - from.TimeMs));
-            Segment(start, end);
-
-            void Segment(double first, double last)
-            {
-                if (last <= first) return;
-                var a = Screen(new(first, XAt(first)));
-                var b = Screen(new(last, XAt(last)));
-                c.Line(a.X, a.Y, b.X, b.Y, MovementColour(movement.Mode), 4, .65f);
-            }
+            var a = transform.ToScreen(new(start, XAt(start)));
+            var b = transform.ToScreen(new(end, XAt(end)));
+            c.Line((float)a.X, (float)a.Y, (float)b.X, (float)b.Y, MovementColour(movement.Mode), 4, .65f);
         }
     }
 
@@ -241,7 +253,7 @@ public sealed partial class EditorView
         {
             var ids = FlagTargets();
             if (ids.Length == 0 || draftTrack != Guid.Empty || draftBanana != Guid.Empty) return;
-            if (tool is Tool.Fruit or Tool.Slider && !plot.Contains(mouseX, mouseY) && !DistanceEditing) return;
+            if (tool is Tool.Fruit or Tool.Slider && !EditingPlot.Contains(mouseX, mouseY) && !DistanceEditing) return;
             sources = ids.ToHashSet();
         }
         var selectedObject = placement ? placementGhost : DistanceReadoutObject();

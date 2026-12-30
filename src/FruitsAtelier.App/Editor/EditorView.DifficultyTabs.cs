@@ -259,9 +259,9 @@ public sealed partial class EditorView
     private bool RatingEditInProgress => EditingTimingSamples || RotationVisible || SliderConversionBusy || deferredConversion || draftTrack != Guid.Empty || draftBanana != Guid.Empty
         || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.DraftHandle or DragKind.BananaStart or DragKind.BananaEnd;
     private static readonly SemaphoreSlim ratingWorkers = new(1);
-    public double? CurrentStarRating => DifficultyRating(activeDifficulty);
-    public bool CurrentStarRatingFailed => difficulties[activeDifficulty].RatingFailed;
-    public bool CurrentStarRatingRefreshing => RatingRefreshing(activeDifficulty);
+    public double? CurrentStarRating => DifficultyRating(CurrentSession);
+    public bool CurrentStarRatingFailed => CurrentSession.RatingFailed;
+    public bool CurrentStarRatingRefreshing => CurrentSession.RatingTask is not null || RatingEditInProgress;
     public bool StarRatingsRefreshing
     {
         get
@@ -269,6 +269,8 @@ public sealed partial class EditorView
             // Hidden tabs must also retire completed tasks, otherwise the host redraws forever.
             for (int i = 0; i < difficulties.Count; i++)
                 if (difficulties[i].RatingTask is { IsCompleted: true }) _ = DifficultyRating(i);
+            if (multiview is { } state)
+                return difficulties.Any(d => d.RatingTask is not null) || state.Cross && state.External?.Session.RatingTask is not null;
             return difficultySortPending && HasEditorProject && !LibraryVisible
                 || difficulties.Any(d => d.RatingTask is not null) || RatingEditInProgress;
         }
@@ -277,9 +279,10 @@ public sealed partial class EditorView
     private bool RatingRefreshing(int index) => difficulties[index].RatingTask is not null
         || index == activeDifficulty && RatingEditInProgress;
 
-    private double? DifficultyRating(int index)
+    private double? DifficultyRating(int index) => DifficultyRating(difficulties[index]);
+
+    private double? DifficultyRating(DifficultySession session)
     {
-        var session = difficulties[index];
         var document = session.History.Document;
         bool matches = session.RatingSnapshot is not null && session.RatingCompensation == compensateTinyDroplets
             && session.RatingSnapshot.ContentEquals(document);
@@ -303,14 +306,14 @@ public sealed partial class EditorView
             }
         }
         // Keep the previous complete result while a curve or banana shower is unfinished.
-        if (index == activeDifficulty && RatingEditInProgress) return session.Stars ?? 0;
+        if (session == CurrentSession && RatingEditInProgress) return session.Stars ?? 0;
         if (session.RatingTask is null && !matches)
         {
             difficultySortPending = true;
             var snapshot = document.DeepClone();
             bool compensation = compensateTinyDroplets;
             // Reuse the active editor's exported snapshot for background difficulty preprocessing.
-            var ratingReadBack = index == activeDifficulty && conversion is { Success: true }
+            var ratingReadBack = session == CurrentSession && conversion is { Success: true }
                 && !contentDragPreview && convertedWithCompensation == compensation
                 && convertedSnapshot?.ContentEquals(snapshot) == true ? playableExport?.ReadBack : null;
             session.RatingSnapshot = snapshot; session.RatingCompensation = compensation; session.RatingFailed = false;
@@ -564,10 +567,10 @@ public sealed partial class EditorView
         {
             if (difficultyTabsExpanded) ToggleDifficultyRows();
             menu = menu == 3 ? -1 : 3;
-        }, menu == 3);
+        }, menu == 3, !MultiviewVisible);
         if (DifficultyRowsButton.Width > 0)
         {
-            Button(c, DifficultyRowsButton, "", ToggleDifficultyRows, difficultyTabsExpanded);
+            Button(c, DifficultyRowsButton, "", ToggleDifficultyRows, difficultyTabsExpanded, !MultiviewVisible);
             float cx = DifficultyRowsButton.X + 15, direction = difficultyTabsExpanded ? -1 : 1;
             uint colour = difficultyTabsExpanded ? Accent : Foreground;
             for (int y = 59; y <= 65; y += 6)
@@ -588,12 +591,13 @@ public sealed partial class EditorView
 
     private void DrawDifficultyTab(ICanvas c, int target, Rect rect, Rect hitRect, bool separator)
     {
+        var session = difficulties[target];
         difficultyTabTargets.Add((hitRect, target));
-        bool active = target == activeDifficulty;
+        bool active = session == CurrentSession;
         float x = rect.X, y = rect.Y, pin = IsDifficultyPinned(target) ? 20 : 0;
-        string name = FitTabName(c, difficulties[target].Name, rect.Width - 102 - pin);
-        if (name != difficulties[target].Name) truncatedTabs.Add(target);
-        double? stars = DifficultyRating(target);
+        string name = FitTabName(c, session.Name, rect.Width - 102 - pin);
+        if (name != session.Name) truncatedTabs.Add(target);
+        double? stars = DifficultyRating(session);
         uint colour = DifficultyColour(stars);
         bool searching = SearchingReference(target);
         bool missing = searching || DifficultySyncState(target) == WorkspaceSyncState.Missing;
@@ -610,15 +614,15 @@ public sealed partial class EditorView
         c.Image(catchIconPath, new(iconX, y + 6, 20, 20), colour);
         c.Text(name, x + 36 + pin, y + 8, 12, missing ? Chrome(0x718092, Muted) : active ? Foreground : Muted,
             rect.Width - 101 - pin, active);
-        if (difficulties[target].FaOnly) c.Text(L.Get("song.faOnly"),
+        if (session.FaOnly) c.Text(L.Get("song.faOnly"),
             x + 36 + pin, y + 23, 9, Muted, rect.Width - 45 - pin);
         else if (missing) c.Text(L.Get(searching ? "sync.searchingReference" : "sync.missingBadge"),
             x + 36 + pin, y + 23, 9, Chrome(0x718092, Muted), rect.Width - 45 - pin);
         c.Text(stars is null ? L.Get("project.starsUnavailable") : L.Get("project.stars", stars.Value),
             rect.Right - 59, y + 9, 10, active ? Foreground : Muted, 47);
-        if (RatingRefreshing(target)) DrawRatingSpinner(c, rect.Right - 9, y + 29);
-        if (DifficultyIsDirty(difficulties[target])) c.Circle(rect.Right - 9, y + 16, 2.5f, Gold);
-        else if (difficulties[target].RatingFailed) c.Text("!", rect.Right - 12, y + 8, 12, Error, 10, true);
-        if (!difficultyTabsExpanded) hits.Add(new(hitRect, () => SwitchDifficulty(target), true));
+        if (session.RatingTask is not null || active && RatingEditInProgress) DrawRatingSpinner(c, rect.Right - 9, y + 29);
+        if (DifficultyIsDirty(session)) c.Circle(rect.Right - 9, y + 16, 2.5f, Gold);
+        else if (session.RatingFailed) c.Text("!", rect.Right - 12, y + 8, 12, Error, 10, true);
+        if (!MultiviewVisible && !difficultyTabsExpanded) hits.Add(new(hitRect, () => SwitchDifficulty(target), true));
     }
 }

@@ -50,7 +50,7 @@ public sealed partial class EditorView
     private long storyboardTriggerVersion = -1;
     private bool mediaPlayPending, mediaTestplayPending;
     private string? mediaReportedError;
-    public bool MediaNeedsRedraw => recording is { Playing: true } or { Prepare: not null } or { Export: not null } or { PendingFrame: true }
+    public bool MediaNeedsRedraw => multiview?.Busy == true || recording is { Playing: true } or { Prepare: not null } or { Export: not null } or { PendingFrame: true }
         || aspireImageTask is { IsCompleted: true } || mediaFilesTask is { IsCompleted: true } || mediaEditTask is { IsCompleted: true } || mediaPaletteTask is { IsCompleted: true } || difficultyPauseTask is not null || storyboardResourcesReleasePending || mediaOpening || mediaPlayPending || mediaTestplayPending
         || storyboardLoad is { IsCompleted: true } || storyboardGameplayLoad is { IsCompleted: true };
 

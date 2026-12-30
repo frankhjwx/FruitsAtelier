@@ -6,7 +6,7 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
-    public bool CurrentDifficultyFaOnly => difficulties[activeDifficulty].FaOnly;
+    public bool CurrentDifficultyFaOnly => CurrentSession.FaOnly;
     private string faOnlyPromptPath = "";
 
     private void ShowAddDifficulty()
@@ -35,6 +35,7 @@ public sealed partial class EditorView
         bool faOnly = live ? CurrentDifficultyFaOnly : songFaOnly;
         ToggleSwitch(c, new(bounds.X, bounds.Y, bounds.Width, 38), L.Get("song.syncToOsu"), !faOnly, () =>
         {
+            if (EditingExternal) return;
             if (live) RequestDifficultyFaOnly(!CurrentDifficultyFaOnly);
             else songFaOnly = !songFaOnly;
         });
@@ -58,7 +59,7 @@ public sealed partial class EditorView
     private void RequestDifficultyFaOnly(bool faOnly)
     {
         if (RejectPatternProjectOperation()) return;
-        if (faOnly == CurrentDifficultyFaOnly || NotifySynchronizationBlocked()) return;
+        if (EditingExternal || faOnly == CurrentDifficultyFaOnly || NotifySynchronizationBlocked()) return;
         Guid id = difficulties[activeDifficulty].Id;
         var entry = WorkspaceSession?.Manifest.Difficulties.FirstOrDefault(d => d.Id == id);
         string? source = entry is null ? null : WorkspaceSynchronization.Target(entry);

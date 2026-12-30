@@ -13,6 +13,8 @@ internal static class LazerSettingsTests
         var legacy = LibrarySettings.Load(path);
         Check(!legacy.LazerEditing && legacy.CatchHitLighting == CatchHitLightingMode.FollowMode,
             "Existing settings must keep mapping mode and follow-mode lighting.");
+        Check(!legacy.UseFixedHitLightingColour && legacy.HitLightingColour == 0xFFFFFF,
+            "Older preferences follow object colours and offer white as the initial fixed colour.");
         File.WriteAllText(path, "{\"CatchHitLighting\":123}");
         Check(LibrarySettings.Load(path).CatchHitLighting == CatchHitLightingMode.FollowMode,
             "Unknown lighting preferences must fall back to following the editing mode.");
@@ -80,6 +82,25 @@ internal static class LazerSettingsTests
                     Experimental(); Toggle(false);
                     ui.View.ApplySettings(path); ui.Paint(); ui.Key(27);
                 }
+                Appearance();
+                ui.ClickText(L.Get("skin.fixedBeamColour"));
+                var picker = ui.View.BeamColourPickerBounds;
+                ui.Click(picker.X + 10, picker.Y + 10);
+                var hex = ui.Canvas.Texts.Last(t => t.Value == "#FFFFFF");
+                ui.Click(hex.X + 4, hex.Y + 5); ui.Key('A', ctrl: true); ui.Type("#16C2EF");
+                ui.ClickText(L.Get("settings.indicatorDone"));
+                Check(!ui.View.LibrarySettings.UseFixedHitLightingColour && ui.View.LibrarySettings.HitLightingColour == 0xFFFFFF,
+                    "The beam colour remains a draft until Apply.");
+                ui.View.ApplySettings(path); ui.Key(27);
+                Check(LibrarySettings.Load(path) is { UseFixedHitLightingColour: true, HitLightingColour: 0x16C2EF,
+                    CatchHitLighting: CatchHitLightingMode.FollowMode }, "Apply persists the beam independently of visibility.");
+                Appearance(); ui.ClickText(L.Get("skin.fixedBeamColour")); ui.Key(27);
+                Appearance();
+                Check(ui.Canvas.Texts.Any(t => t.Value == "#16C2EF"), "Cancel must restore the fixed colour and swatch.");
+                ui.ClickText(L.Get("skin.fixedBeamColour"));
+                ui.View.ApplySettings(path); ui.Key(27);
+                Check(LibrarySettings.Load(path) is { UseFixedHitLightingColour: false, HitLightingColour: 0x16C2EF },
+                    "Returning to combo colours remembers the last custom colour.");
                 Check(before.ContentEquals(ui.View.Document) && dirty == ui.View.IsDirty,
                     "Mode and lighting settings must preserve beatmap content and dirty state.");
 

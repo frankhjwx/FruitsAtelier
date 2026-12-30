@@ -19,7 +19,8 @@ internal sealed class LibraryBrowser
     private Task<LibraryBrowser>? reorderTask;
     private readonly object gate = new();
     private readonly Dictionary<int, IReadOnlyList<LibrarySetRow>> pages = [];
-    private readonly Queue<int> pageOrder = [];
+    private int firstVisible, direction = 1;
+    private volatile int requestedPage;
     private Task<(int Start, IReadOnlyList<LibrarySetRow> Rows)>? pageTask;
     private sealed record RankedDetails(string Key, LibraryMap[] Maps, Dictionary<string, double?> Ratings);
     private RankedDetails? rankedDetails;
@@ -42,7 +43,7 @@ internal sealed class LibraryBrowser
         if (previous is null || Selected?.Key != previous.detailKey || previous.details.Count == 0) return;
         detailKey = previous.detailKey; detailStart = previous.detailStart; details = previous.details;
     }
-    private Task<(long Revision, List<(int Start, IReadOnlyList<LibrarySetRow> Rows)> Pages)>? discoveryTask;
+    private Task<(long Revision, List<LibrarySetRow> Rows)>? discoveryTask;
     private long discoveryRevision;
     private string? detailKey;
     private int detailStart;
@@ -86,7 +87,7 @@ internal sealed class LibraryBrowser
         IReadOnlyCollection<string>? filter, LibraryOrganization? organization)
     {
         this.snapshot = snapshot; this.database = database; this.query = query; this.projects = projects;
-        catalogRevision = database.Revision; Count = snapshot.Count; SetCount = snapshot.SetCount;
+        Count = snapshot.Count; SetCount = snapshot.SetCount;
         headers = snapshot.HeaderIndices.ToArray();
         this.filter = filter is null ? null : new(filter, WorkspaceSynchronization.Paths);
         difficultyPaths = organization?.DifficultyPaths is { } paths ? new(paths, WorkspaceSynchronization.Paths) : null;
@@ -96,8 +97,15 @@ internal sealed class LibraryBrowser
     public static LibraryBrowser Create(LibraryDatabase db, string query, bool projects, string? selected, string? top, float offset,
         IReadOnlyCollection<string>? favourites = null, LibraryOrganization? organization = null)
     {
+        // A scan can commit while the snapshot is being built. Only its starting revision is safe to reuse.
+        long revision = db.Revision;
         var snapshot = db.SearchSnapshot(query, projects, favourites, organization);
-        try { return Prepare(snapshot, db, query, projects, selected, top, offset, favourites, organization); }
+        try
+        {
+            var browser = Prepare(snapshot, db, query, projects, selected, top, offset, favourites, organization);
+            browser.catalogRevision = revision;
+            return browser;
+        }
         catch { snapshot.Dispose(); throw; }
     }
     private static LibraryBrowser Prepare(LibrarySearchSnapshot snapshot, LibraryDatabase db, string query, bool projects,
@@ -107,6 +115,10 @@ internal sealed class LibraryBrowser
         var result = new LibraryBrowser(snapshot, db, query, projects, filter, organization) { TopIndex = topIndex };
         int first = topIndex >= 0 ? topIndex : result.IndexAtOffset(offset);
         result.AddPage(first / PageSize * PageSize, snapshot.Page(first / PageSize * PageSize));
+        // Publish both sides of a page boundary together, including after an index refresh.
+        int nextPage = (first / PageSize + 1) * PageSize;
+        if (nextPage < result.Count && result.OffsetOf(nextPage) - result.OffsetOf(first) <= 16)
+            result.AddPage(nextPage, snapshot.Page(nextPage));
         if (selectedIndex < 0) selectedIndex = snapshot.FirstMapIndex;
         if (selectedIndex >= 0 && result.Get(selectedIndex) is null)
             result.AddPage(selectedIndex / PageSize * PageSize, snapshot.Page(selectedIndex / PageSize * PageSize));
@@ -165,8 +177,8 @@ internal sealed class LibraryBrowser
     private void AddPage(int start, IReadOnlyList<LibrarySetRow> rows)
     {
         if (pages.ContainsKey(start)) return;
-        while (pages.Count >= PageLimit && pageOrder.TryDequeue(out int old)) pages.Remove(old);
-        pages[start] = rows; pageOrder.Enqueue(start); ContentRevision++;
+        if (pages.Count >= PageLimit) pages.Remove(pages.Keys.MaxBy(page => Math.Abs(page - firstVisible)));
+        pages[start] = rows; ContentRevision++;
     }
     public void Select(LibrarySetRow row)
     {
@@ -245,10 +257,21 @@ internal sealed class LibraryBrowser
             try
             {
                 var update = discoveryTask.GetAwaiter().GetResult(); discoveryRevision = update.Revision;
-                foreach (var page in update.Pages) pages[page.Start] = page.Rows;
-                if (Selected is { } selected) Selected = Get(selected.Index) ?? selected;
-                rankedDetails = null; metadataRefresh = true; SuspendRatings(); ContentRevision++;
-                if (Selected?.DifficultyPreview is { } preview) { detailKey = Selected.Key; detailStart = 0; details = preview; }
+                foreach (var row in update.Rows)
+                {
+                    if (row.Index >= 0 && Get(row.Index) is { } current && Searching(current))
+                    {
+                        int start = row.Index / PageSize * PageSize;
+                        var page = pages[start].ToArray();
+                        page[row.Index - start] = row;
+                        pages[start] = page;
+                        ContentRevision++;
+                    }
+                    if (Selected?.Key != row.Key) continue;
+                    Selected = row;
+                    rankedDetails = null; metadataRefresh = true; SuspendRatings(); ContentRevision++;
+                    if (row.DifficultyPreview is { } preview) { detailKey = row.Key; detailStart = 0; details = preview; }
+                }
             }
             catch (Exception e) { Error = e.Message; discoveryRevision = snapshot.DiscoveryRevision; }
             discoveryTask = null;
@@ -256,25 +279,63 @@ internal sealed class LibraryBrowser
         if (discoveryTask is null && pageTask is null && detailTask is null && snapshot.DiscoveryRevision != discoveryRevision)
         {
             long revision = snapshot.DiscoveryRevision;
-            int[] starts = pages.Keys.ToArray();
+            // An individual reference search must not block scrolling by rereading every cached page.
+            var pending = pages.Values.SelectMany(page => page).Where(Searching).ToList();
+            if (Selected is { } selected && Searching(selected) && !pending.Any(row => row.Key == selected.Key))
+                pending.Add(selected);
             discoveryTask = Task.Run(() =>
             {
-                lock (gate) return (revision, starts.Select(start => (start, snapshot.Page(start))).ToList());
+                var rows = new List<LibrarySetRow>();
+                foreach (var row in pending)
+                {
+                    lock (gate)
+                    {
+                        var refreshed = row.Index < 0 ? snapshot.FindSelection(row.Key) : snapshot.Page(row.Index, 1).FirstOrDefault();
+                        if (refreshed is not null && !Searching(refreshed)) rows.Add(refreshed);
+                    }
+                }
+                return (revision, rows);
             });
         }
+
+        static bool Searching(LibrarySetRow row) => row.VersionSources?.Any(map => map.ReferenceSearching) == true;
     }
     public void RequestVisible(int first, int last)
     {
-        if (snapshot is null || retired || retiringForReorder || pageTask is not null || Count == 0) return;
-        int start = Math.Clamp(first, 0, Count - 1) / PageSize * PageSize;
-        int end = Math.Min(Count - 1, last) / PageSize * PageSize;
-        for (int page = start; page <= end; page += PageSize)
+        if (snapshot is null || retired || retiringForReorder || Count == 0) return;
+        if (first != firstVisible) direction = first > firstVisible ? 1 : -1;
+        firstVisible = Math.Clamp(first, 0, Count - 1);
+        int start = firstVisible / PageSize * PageSize;
+        int end = Math.Clamp(last, firstVisible, Count - 1) / PageSize * PageSize;
+        int page = start;
+        while (page <= end && pages.ContainsKey(page)) page += PageSize;
+        // Only local metadata reads ahead. Website checks use the visible rows and their own preload limit.
+        if (page > end) page = direction > 0 ? end + PageSize : start - PageSize;
+        if (page < 0 || page >= Count || pages.ContainsKey(page)) return;
+        requestedPage = page;
+        pageTask ??= Task.Run(() =>
         {
-            if (pages.ContainsKey(page)) continue;
-            int requested = page;
-            pageTask = Task.Run(() => { lock (gate) return (requested, snapshot.Page(requested)); });
-            return;
+            lock (gate)
+            {
+                // The viewport may have moved while another reader held this snapshot.
+                int requested = requestedPage;
+                return (requested, snapshot.Page(requested));
+            }
+        });
+    }
+    public IReadOnlyList<LibraryMap> VersionSources(LibrarySetRow set, bool includeStandard)
+        => IsPreview ? ReadPreviewDetails(set, 0, includeStandard, set.Count) : set.VersionSources ?? [set.Map];
+
+    internal IReadOnlyList<LibraryMap> ReadDifficulties(LibrarySetRow set)
+    {
+        var maps = new List<LibraryMap>();
+        lock (gate)
+        {
+            if (snapshot is null || retired || retiringForReorder) throw new OperationCanceledException();
+            for (int offset = 0; offset < set.Count; offset += 128)
+                maps.AddRange(snapshot.Difficulties(set, offset, 128));
         }
+        return maps;
     }
     public LibraryMap? Detail(int index)
         => Selected?.Key == detailKey && index >= detailStart && index < detailStart + details.Count ? details[index - detailStart] : null;
@@ -312,10 +373,7 @@ internal sealed class LibraryBrowser
         ratingKey = set.Key; ratingCompleted = 0; ratingTotal = set.Count;
         rankingTask = Task.Run(() =>
         {
-            var maps = new List<LibraryMap>();
-            lock (gate)
-                for (int offset = 0; offset < set.Count; offset += 128)
-                    maps.AddRange(snapshot.Difficulties(set, offset, 128));
+            var maps = ReadDifficulties(set);
             Volatile.Write(ref ratingTotal, maps.Count);
             var ratings = new Dictionary<string, double?>(WorkspaceSynchronization.Paths);
             // Rating work must not hold the snapshot gate: metadata pages remain usable while stars are cold.
@@ -334,18 +392,24 @@ internal sealed class LibraryBrowser
         });
     }
 
-    private static IReadOnlyList<LibraryMap> ReadPreviewDetails(LibrarySetRow set, int start, bool includeStandard)
+    private static IReadOnlyList<LibraryMap> ReadPreviewDetails(LibrarySetRow set, int start, bool includeStandard, int count = 128)
     {
         var map = set.Map;
         if (map.ProjectPath is { } project)
         {
             var manifest = WorkspaceProject.ReadManifest(project, includeSync: false);
             return manifest.Difficulties.Where(d => Path.GetFileName(d.File) == d.File && d.File.EndsWith(".catchdiff", StringComparison.OrdinalIgnoreCase))
-                .Skip(start).Take(128).Select(d => map with { Path = Path.Combine(project, d.File), Directory = project, Difficulty = d.Name }).ToArray();
+                .Skip(start).Take(count).Select(d => map with
+                {
+                    Path = Path.Combine(project, d.File), Directory = project, Difficulty = d.Name,
+                    // The card's representative ID may belong to a different difficulty.
+                    BeatmapId = 0, BeatmapSetId = 0,
+                    LinkedOsuPath = d.FaOnly ? null : WorkspaceSynchronization.Target(d)
+                }).ToArray();
         }
         return Directory.EnumerateFiles(map.Directory, "*.osu").Order(WorkspaceSynchronization.Paths)
             .Select(LibraryDatabase.ReadMetadata).OfType<LibraryMap>().Where(d => includeStandard || d.Mode == 2)
-            .Skip(start).Take(128).ToArray();
+            .Skip(start).Take(count).ToArray();
     }
 
     public void Retire()

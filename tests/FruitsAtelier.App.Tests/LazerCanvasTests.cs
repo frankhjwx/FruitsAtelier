@@ -13,6 +13,7 @@ internal static class LazerCanvasTests
         var ui = new Ui(overview: false);
         ui.View.LibrarySettings.LazerEditing = true;
         var map = new MapDocument { DurationMs = 4000, IsDemo = false, ApproachRate = 5, CircleSize = 5 };
+        map.OriginalSections.Add(new OsuSection { Name = "Colours", Lines = { "Combo1: 10,20,30", "Combo2: 40,50,60" } });
         map.Fruits.AddRange([new Fruit { TimeMs = 1000, X = 256 }, new Fruit { TimeMs = 2000, X = 400 }]);
         ui.View.LoadDocument(map);
         ui.Paint();
@@ -27,6 +28,13 @@ internal static class LazerCanvasTests
         Invoke("DrawLazerCanvasCatcher", ui.Canvas);
         Check(ui.Canvas.Images.Any(image => image.Path.EndsWith("scoreboard-explosion-2@2x.png")),
             "Canvas catch emits the classic tall flash.");
+        Check(ui.Canvas.Sprites.Select(s => s.Tint).SequenceEqual([0x28323Cu, 0x28323Cu]),
+            "Both lighting layers use the caught object's colour by default.");
+        ui.View.LibrarySettings.UseFixedHitLightingColour = true;
+        ui.View.LibrarySettings.HitLightingColour = 0x16C2EF;
+        ui.Canvas.Clear(); Invoke("DrawLazerCanvasCatcher", ui.Canvas);
+        Check(ui.Canvas.Sprites.Select(s => s.Tint).SequenceEqual([0x16C2EFu, 0x16C2EFu]),
+            "A fixed tint applies to both layers of an existing catch.");
         Check(!ui.Canvas.Circles.Any(circle => circle.Filled && Math.Abs(circle.Radius - radius / 2) < .001),
             "Canvas catcher does not draw a plate stack.");
         ui.View.LibrarySettings.CatchHitLighting = CatchHitLightingMode.Off;
@@ -36,6 +44,14 @@ internal static class LazerCanvasTests
         ui.View.UpdateTransport(1700, 4000, true, false, false, null, null);
         ui.Paint(); ui.Canvas.Clear(); Invoke("DrawLazerCanvasCatcher", ui.Canvas);
         Check(!ui.Canvas.Images.Any(image => image.Path.Contains("scoreboard-explosion")), "Expired flashes do not reappear.");
+        ui.View.UpdateTransport(2050, 4000, true, false, false, null, null);
+        ui.Paint(); ui.Canvas.Clear(); Invoke("DrawLazerCanvasCatcher", ui.Canvas);
+        Check(ui.Canvas.Sprites.Select(s => s.Tint).SequenceEqual([0x16C2EFu, 0x16C2EFu]),
+            "The next combo colour must leave the fixed tint unchanged.");
+        ui.View.LibrarySettings.UseFixedHitLightingColour = false;
+        ui.Canvas.Clear(); Invoke("DrawLazerCanvasCatcher", ui.Canvas);
+        Check(ui.Canvas.Sprites.Select(s => s.Tint).SequenceEqual([0x0A141Eu, 0x0A141Eu]),
+            "Disabling the override restores the new object's own colour.");
         ui.View.UpdateTransport(1100, 4000, true, false, false, null, null);
         ui.Paint(); ui.Canvas.Clear(); Invoke("DrawLazerCanvasCatcher", ui.Canvas);
         Check(ui.Canvas.Images.Any(image => image.Path.Contains("scoreboard-explosion")), "Backward seek reconstructs catch lighting.");

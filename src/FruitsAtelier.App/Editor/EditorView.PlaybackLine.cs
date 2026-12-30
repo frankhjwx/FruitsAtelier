@@ -10,7 +10,7 @@ public sealed partial class EditorView
     private float playbackLineGrabOffset;
     internal Rect PlaybackLineHandleBounds => new(plot.X - 5, Screen(new(playhead, 0)).Y - 8, 15, 16);
     private bool MappingPlaybackLineHovered(float x, float y) => !HitsoundingPageVisible && !TimingPageVisible && !IsLazerEditing
-        && plot.Contains(x, y) && Math.Abs(y - Screen(new(playhead, 0)).Y) <= 6
+        && EditingPlot.Contains(x, y) && Math.Abs(y - Screen(new(playhead, 0)).Y) <= 6
         && (PlaybackLineHandleBounds.Contains(x, y) || Transform.ToMap(x, y).X is < 0 or > 512);
 
     private bool BeginPlaybackLineDrag(float x, float y)

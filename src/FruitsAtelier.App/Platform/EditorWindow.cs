@@ -78,6 +78,7 @@ internal sealed partial class EditorWindow : IDisposable
         Native.SyntheticInput = renderCheck;
         string? acknowledgementsPreviewPath = Environment.GetCommandLineArgs().Contains("--acknowledgements-preview")
             ? Path.Combine(Artifacts, "tests", "acknowledgements-preview", Guid.NewGuid().ToString("N") + ".json") : null;
+        if (!renderCheck && profileMap is null) view.BeatmapUpdates = new(log: AppLog.Write);
         view.InitializeLibrary(!renderCheck && profileMap is null, renderCheck || profileMap is not null
             ? new FruitsAtelier.Core.LibrarySettings { Workspace = Path.Combine(Artifacts, "render-library") } : null,
             forceFirstRunSetup: firstRunSetup, requireAcknowledgements: !renderCheck && profileMap is null,
@@ -212,6 +213,12 @@ internal sealed partial class EditorWindow : IDisposable
                 view.LoadDocument(FruitsAtelier.Core.DemoMap.Create()); view.CloseLibrary();
                 Diagnostics.RenderCheck.CheckWorkspaceSave(canvas, view);
                 AppLog.Write("Workspace save native checks passed in English and Chinese at both window sizes.");
+                Native.DestroyWindow(hwnd);
+                return 0;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--multiview-render-check"))
+            {
+                Diagnostics.MultiviewRenderCheck.Run(canvas);
                 Native.DestroyWindow(hwnd);
                 return 0;
             }
@@ -451,6 +458,7 @@ internal sealed partial class EditorWindow : IDisposable
     private void ConfirmDiscard(Action continuation)
     {
         if (view.ResolvePatternSessionsBeforeLeaving(() => ConfirmDiscard(continuation))) return;
+        if (view.ResolveMultiviewBeforeLeaving(() => ConfirmDiscard(continuation))) { Invalidate(); return; }
         if (view.WaitForSynchronization(ready => { if (ready) ConfirmDiscard(continuation); })) { Invalidate(); return; }
         if (view.DiscardConfirmationVisible || !view.PrepareFileOperation()) return;
         if (Native.GetCapture() == hwnd) Native.ReleaseCapture();

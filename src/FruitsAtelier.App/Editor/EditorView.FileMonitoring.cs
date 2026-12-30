@@ -8,7 +8,7 @@ public sealed partial class EditorView
     private DateTime nextMonitorConfiguration;
     private bool fileSyncPending, fileSearchMissing;
     private Task<bool>? acceptedFileCheck;
-    private bool SyncInteractionActive => WantsCapture || IsEditingText || SongSetupVisible || RatingEditInProgress
+    private bool SyncInteractionActive => MultiviewVisible || WantsCapture || IsEditingText || SongSetupVisible || RatingEditInProgress
         || BananaEditVisible || BananaEditVisible || StreamDialogVisible || TimingModal || DiscardConfirmationVisible || IsTestplaying;
 
     public void EnableFileMonitoring()
@@ -20,6 +20,7 @@ public sealed partial class EditorView
 
     public void StopFileMonitoring()
     {
+        PauseVersionChecks();
         RetireStoryboard();
         acceptedFileCheck = null;
         fileMonitor?.Dispose(); fileMonitor = null;
@@ -55,6 +56,11 @@ public sealed partial class EditorView
         ConfigureFileMonitoring();
         if (fileMonitor is null || !fileMonitor.IsReady(DateTime.UtcNow)) return;
         var changes = fileMonitor.Drain(DateTime.UtcNow);
+        if (changes.FullScan) libraryVersions.Clear();
+        else if (libraryVersions.Count > 0)
+            foreach (var directory in changes.Paths.Where(p => Path.GetExtension(p).ToLowerInvariant() is ".osu" or ".catchdiff")
+                .Select(Path.GetDirectoryName).OfType<string>().Distinct(WorkspaceSynchronization.Paths))
+                InvalidateVersions(directory);
         if (storyboardDirectory is { } mediaDirectory && (changes.FullScan || changes.Paths.Any(path =>
             WorkspaceProject.Within(mediaDirectory, path) && Path.GetExtension(path).ToLowerInvariant() is ".osb" or ".png" or ".jpg" or ".jpeg" or ".mp4" or ".m4v" or ".avi" or ".flv" or ".mov" or ".mpg" or ".wmv")))
         {

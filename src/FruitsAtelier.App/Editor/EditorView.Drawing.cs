@@ -42,6 +42,7 @@ public sealed partial class EditorView
         // Full-screen pages can return before laying out docks; never reuse their previous native viewport.
         browserRenderedViewport = browserToolbar = default;
         discussionMarkerHits.Clear(); discussionQuoteBounds.Clear(); discussionQuoteActions.Clear(); discussionQuoteViews.Clear();
+        if (versionCancellation is not null && (!LibraryVisible || updatesPage || resourcePage || ErrorVisible)) PauseVersionChecks();
         if (ErrorVisible)
         {
             this.width = width; this.height = height;
@@ -147,6 +148,7 @@ public sealed partial class EditorView
             else { DrawUpdateNotice(c); DrawSeasonalLibrary(c); DrawLibraryCollectionDialog(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawSongSetup(c); DrawDiscardConfirmation(c); }
             return;
         }
+        if (multiview is { } state) PumpMultiview(state);
         LayoutDockPanels();
         plot = new(canvas.X + 70, canvas.Y + 76 + ObjectTimelineHeight + PatternEditingBannerHeight, Math.Max(50, canvas.Width - 198 - DiscussionCanvasReserve), Math.Max(80, canvas.Height - 88 - ObjectTimelineHeight - PatternEditingBannerHeight));
         overview = OverviewTimelineCollapsed ? default
@@ -254,6 +256,11 @@ public sealed partial class EditorView
                 if (!pointerCovered) { mouseX = pointer.X; mouseY = pointer.Y; }
                 DrawDifficultyTabs(c);
             }
+            if (multiview is { } multi)
+            {
+                if (multi.Library.Visible) DrawMultiLibrary(c, multi);
+                else if (multi.Menu >= 0) DrawLaneMenu(c, multi);
+            }
             if (menu >= 0) DrawMenu(c);
             if (!librarySettingsOpen) DrawContextMenu(c);
             if (!librarySettingsOpen) DrawLanguageMenu(c);
@@ -286,7 +293,7 @@ public sealed partial class EditorView
         DrawDiscussionImagePreview(c);
         DrawDiscussionLinkTooltip(c);
         DrawDiscardConfirmation(c);
-        if (!librarySettingsOpen) DrawDifficultyTooltip(c);
+        if (!librarySettingsOpen && multiview?.Library.Visible != true) DrawDifficultyTooltip(c);
         if (!difficultyTabsExpanded) DrawShapeCursor(c);
     }
 
@@ -308,7 +315,7 @@ public sealed partial class EditorView
         Button(c, HeaderMenuBounds(1), L.Get("ui.edit"), () => menu = menu == 1 ? -1 : 1, menu == 1, textPadding: 6, textRightPadding: 4);
         Button(c, HeaderMenuBounds(2), L.Get("ui.view"), () => { gridLevelMenuOpen = false; menu = menu == 2 ? -1 : 2; }, menu == 2, textPadding: 6, textRightPadding: 4);
         Button(c, HeaderMenuBounds(5), L.Get("dock.layout"), () => menu = menu == 5 ? -1 : 5, menu == 5);
-        Button(c, HeaderMenuBounds(4), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4);
+        Button(c, HeaderMenuBounds(4), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4, !MultiviewVisible);
         if (!difficultyTabsExpanded) DrawDifficultyTabs(c);
         Button(c, EditorSettingsButtonBounds, L.Get("library.settings"), OpenSettings);
         DrawSkinSelector(c);
@@ -399,6 +406,7 @@ public sealed partial class EditorView
         c.Circle(snapX, snapCenterY, 6, Accent);
         c.Text(L.Get("ui.snapDivisor", divisor), snapSlider.Right - 28, snapTextY, 11, Foreground, 40);
         c.Line(0, canvas.Y + 38, toolbarRight, canvas.Y + 38, Grid);
+        if (multiview is { } state) { DrawMultiview(c, state); return; }
         if (IsOsuCanvas) { DrawOsuCanvas(c); return; }
         c.Text(L.Get("ui.timeAxis"), canvas.X + 11, plot.Y - 20, 10, Muted, 43);
         var playfield = Playfield;
@@ -468,6 +476,18 @@ public sealed partial class EditorView
         }
         c.Unclip();
         c.Clip(CanvasRenderBounds);
+        DrawCanvasObjects(c, playfield, axisStart, axisEnd);
+        float headY = Screen(new(LazerPresentationTime, 0)).Y;
+        c.Line(plot.X, headY, plot.Right, headY, MappingPlaybackLineHovered(mouseX, mouseY) || drag == DragKind.PlaybackLine ? 0xFFF0A6u : Gold, 1.5f);
+        c.Fill(new(plot.X, headY - 3, 5, 6), Gold);
+        DrawLazerCanvasCatcher(c);
+        DrawLazerPlayfieldCorners(c);
+        c.Unclip();
+        DrawPendingAxisTooltip(c);
+    }
+
+    private void DrawCanvasObjects(ICanvas c, Rect playfield, double axisStart, double axisEnd)
+    {
         foreach (var shower in Document.BananaShowers.Where(item => item.Id != draftBanana))
         {
             var bounds = BananaRectangle(shower);
@@ -498,7 +518,7 @@ public sealed partial class EditorView
         if (draftBanana != Guid.Empty && Document.BananaShowers.FirstOrDefault(item => item.Id == draftBanana) is { } draft)
         {
             float startY = Screen(new(draft.TimeMs, 256)).Y;
-            double cursorTime = plot.Contains(mouseX, mouseY) ? MapAt(mouseX, mouseY, true).TimeMs : draft.TimeMs;
+            double cursorTime = EditingPlot.Contains(mouseX, mouseY) ? MapAt(mouseX, mouseY, true).TimeMs : draft.TimeMs;
             float cursorY = Screen(new(Math.Max(draft.TimeMs, cursorTime), 256)).Y;
             c.Fill(new(playfield.X, Math.Min(startY, cursorY), playfield.Width, Math.Abs(startY - cursorY)), 0x29251B, opacity: .6f);
             c.Line(playfield.X, startY, playfield.Right, startY, Gold, 2);
@@ -599,13 +619,6 @@ public sealed partial class EditorView
             DrawObjectSnapGuide(c, snapPoint);
         else if (drag == DragKind.None && nudgeSnapGuide is { } guide)
             DrawObjectSnapGuide(c, guide.Point, guide.Target);
-        float headY = Screen(new(LazerPresentationTime, 0)).Y;
-        c.Line(plot.X, headY, plot.Right, headY, MappingPlaybackLineHovered(mouseX, mouseY) || drag == DragKind.PlaybackLine ? 0xFFF0A6u : Gold, 1.5f);
-        c.Fill(new(plot.X, headY - 3, 5, 6), Gold);
-        DrawLazerCanvasCatcher(c);
-        DrawLazerPlayfieldCorners(c);
-        c.Unclip();
-        DrawPendingAxisTooltip(c);
     }
 
     private void DrawCanvasCatchObjects(ICanvas c)
@@ -720,7 +733,7 @@ public sealed partial class EditorView
         float starX = r.Right - starWidth - indicatorWidth;
         c.Text(L.Get("ui.previewStats", Number(PreviewApproachRate), Number(PreviewCircleSize), PreviewModName), r.X, r.Y + 23, 10, Foreground, Math.Max(0, starX - r.X - 8));
         c.Text(stars, starX, r.Y + 23, 10, Foreground, starWidth);
-        if (RatingRefreshing(activeDifficulty)) DrawRatingSpinner(c, r.Right - 5, r.Y + 30);
+        if (CurrentStarRatingRefreshing) DrawRatingSpinner(c, r.Right - 5, r.Y + 30);
         else if (CurrentStarRatingFailed) c.Text("!", r.Right - 10, r.Y + 23, 10, Error, 10, true);
         DrawPreviewMods(c, r);
         DrawPreviewDisplayModes(c, r);
@@ -782,13 +795,15 @@ public sealed partial class EditorView
         double lastPulse = Math.Max(kiaiTransitions[index].TimeMs, beatStart);
         float phase = (float)Math.Clamp((playhead - lastPulse) / beatLength, 0, 1);
         float pulse = (1 - phase) * (1 - phase);
-        var badge = new Rect(plot.X + 10, plot.Y + 10, 88, 28);
+        var badge = MultiviewVisible ? new Rect(canvas.X + 2, plot.Y - 25, plot.X - canvas.X - 6, 28)
+            : new Rect(plot.X + 10, plot.Y + 10, 88, 28);
         c.Fill(badge, Chrome(0x182430, Panel), 14, .92f);
         c.Fill(badge, 0xD89532, 14, .08f + .29f * pulse);
         c.Stroke(badge, Blend(0xF5BB62, 0x526070, .3f + .7f * pulse), 1.3f, 14);
-        c.Circle(badge.X + 15, badge.Y + 14, 4, 0xFFD174, true, 1, .45f + .55f * pulse);
-        c.Text(L.Get("timeline.kiaiIndicator"), badge.X + 27, badge.Y + 5, 13,
-            Chrome(Blend(0xFFF0D4, 0xA1A9AC, .35f + .65f * pulse), Foreground), badge.Width - 31);
+        c.Circle(badge.X + (MultiviewVisible ? 11 : 15), badge.Y + 14, 4, 0xFFD174, true, 1, .45f + .55f * pulse);
+        float inset = MultiviewVisible ? 20 : 27;
+        c.Text(L.Get("timeline.kiaiIndicator"), badge.X + inset, badge.Y + 5, 13,
+            Chrome(Blend(0xFFF0D4, 0xA1A9AC, .35f + .65f * pulse), Foreground), badge.Width - inset - 4);
 
         static uint Blend(uint bright, uint dim, float amount)
         {
@@ -884,7 +899,8 @@ public sealed partial class EditorView
             : deferredConversion ? L.Get("editor.status.convertingSlider") : conversion?.Diagnostics.FirstOrDefault() ?? StatusMessage;
         float speedLabelX = DrawPlaybackSpeedSelector(c);
         float noticeRight = speedLabelX;
-        if (fullSyncBackup is { } backup && WorkspaceSession?.Directory == backup.Directory)
+        if (multiview is { } state) notice = MultiStatus(state, notice);
+        else if (fullSyncBackup is { } backup && WorkspaceSession?.Directory == backup.Directory)
         {
             noticeRight -= 218;
             Button(c, new(noticeRight, height - 25, 210, 22), L.Get("sync.restoreFullBackup"),
@@ -905,7 +921,13 @@ public sealed partial class EditorView
     {
         menuHitStart = hits.Count;
         var items = new List<(string Label, Action Action, bool Enabled, bool Active, bool Separator, bool Heading, bool KeepOpen)>();
-        if (menu == 0)
+        if (MultiviewVisible && menu == 0)
+        {
+            Item(ShortcutMenuLabel(L.Get("ui.saveMenu"), "save"), SaveMultiview);
+            Item(L.Get("library.back"), ShowLibrary);
+            Item(L.Get("ui.exitMenu"), () => RequestClose?.Invoke());
+        }
+        else if (menu == 0)
         {
             Item(L.Get("project.new"), () => RequestNewProject?.Invoke());
             Item(L.Get("difficulty.templateTab"), OpenMapTemplates);
@@ -925,10 +947,10 @@ public sealed partial class EditorView
         }
         else if (menu == 1)
         {
-            Item(ShortcutMenuLabel(L.Get("ui.undoMenu"), "undo"), Undo, history.CanUndo);
-            Item(ShortcutMenuLabel(L.Get("ui.redoMenu"), "redo"), Redo, history.CanRedo);
-            Item(L.Get("history.menu"), ShowVersionHistory, WorkspaceSession is not null);
-            Item(ShortcutMenuLabel(L.Get("history.revertSave") + "  Ctrl+L", "rollback"), RequestPreviousSave, WorkspaceSession is not null && !VersionHistoryBusy);
+            Item(ShortcutMenuLabel(L.Get("ui.undoMenu"), "undo"), Undo, CanUndo);
+            Item(ShortcutMenuLabel(L.Get("ui.redoMenu"), "redo"), Redo, CanRedo);
+            Item(L.Get("history.menu"), ShowVersionHistory, !MultiviewVisible && WorkspaceSession is not null);
+            Item(ShortcutMenuLabel(L.Get("history.revertSave") + "  Ctrl+L", "rollback"), RequestPreviousSave, !MultiviewVisible && WorkspaceSession is not null && !VersionHistoryBusy);
             Item(L.Get("history.togglePointCurve"), TogglePointCurve, SelectedTrack is not null && anchorSelection.Count == 1 && draftTrack == Guid.Empty && !notesLocked);
             Item(ShortcutMenuLabel(L.Get("ui.deleteMenu"), "delete"), DeleteSelection, selection != Guid.Empty);
             Item(ShortcutMenuLabel(L.Get("editor.command.reverseSelection") + "  Ctrl+G", "reverse"), ReverseSelection, CanCopyObjects && !notesLocked);
@@ -946,7 +968,7 @@ public sealed partial class EditorView
             if (BeatmapRandomizer.IsAvailable) Item(L.Get("beatmapRandomizer.title"), ShowBeatmapRandomizer, ClipboardInteractionReady);
             Item(L.Get("slider.clearInternalNodes"), ClearSliderNodes, CanClearSliderNodes);
             Item(L.Get("aimod.title"), ShowAimod, ClipboardInteractionReady);
-            Item(L.Get("mv.title"), ShowMapsetVerifier, ClipboardInteractionReady);
+            Item(L.Get("mv.title"), ShowMapsetVerifier, !EditingExternal && ClipboardInteractionReady);
         }
         else if (menu == 5)
         {
@@ -1010,10 +1032,10 @@ public sealed partial class EditorView
             Item(L.Get("movement.analysis"), () => movementAnalysis = !movementAnalysis, active: movementAnalysis);
             Item(L.Get("movement.includeTiny"), () => movementIncludeTinyDroplets = !movementIncludeTinyDroplets, active: movementIncludeTinyDroplets);
             Separator();
-            Item(L.Get(IsLazerEditing ? "timing.pageLazer" : "timing.page"), () => ShowTimingPage(true));
-            Item(L.Get("timing.setup"), OpenTimingSetup);
+            Item(L.Get(IsLazerEditing ? "timing.pageLazer" : "timing.page"), () => ShowTimingPage(true), !MultiviewVisible);
+            Item(L.Get("timing.setup"), OpenTimingSetup, !MultiviewVisible);
             Separator();
-            Item(L.Get("recording.title"), OpenRecording, !AudioLoading && !deferredConversion);
+            Item(L.Get("recording.title"), OpenRecording, !MultiviewVisible && !AudioLoading && !deferredConversion);
         }
         float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : HeaderMenuBounds(menu).X;
         float top = menu == 3 ? difficultyAddButton.Bottom + 4 : 38;

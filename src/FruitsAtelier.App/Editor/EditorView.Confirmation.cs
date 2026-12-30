@@ -12,7 +12,7 @@ public sealed partial class EditorView
     private bool libraryExitConfirmation;
     private bool keepDeletedProjectBackup;
     private bool ContentConfirmationVisible => MapTemplatesVisible || FazVisible || discardConfirmation is not null || pendingLanguage is not null || VersionHistoryVisible || SynchronizationVisible || previousSaveRestore is not null;
-    public bool DiscardConfirmationVisible => ContentConfirmationVisible || SynchronizationBlocksInput || libraryRecycleTask is not null;
+    public bool DiscardConfirmationVisible => ContentConfirmationVisible || SynchronizationBlocksInput || libraryRecycleTask is not null || applyingUpdates is not null;
 
     public void ShowDiscardConfirmation(Action<int> answer)
     {
@@ -91,6 +91,7 @@ public sealed partial class EditorView
         if (!DiscardConfirmationVisible) return;
         hits.Clear(); fields.Clear();
         if (deletingLibrarySet is not null) { DrawLibrarySetDeletion(c); return; }
+        if (updateChoices is not null) { DrawBeatmapUpdateConfirmation(c); return; }
         if (libraryExitConfirmation)
         {
             float left = (width - 500) / 2, top = (height - 180) / 2;
@@ -164,8 +165,10 @@ public sealed partial class EditorView
         float x = (width - 500) / 2, y = (height - 180) / 2;
         c.Fill(new(x, y, 500, 180), Panel, 8);
         c.Stroke(new(x, y, 500, 180), Accent, 2, 8);
-        c.Text(L.Get("window.unsavedTitle"), x + 24, y + 24, 20, Foreground, 452, true);
-        c.Text(L.Get("window.unsavedPrompt"), x + 24, y + 62, 14, Foreground, 452);
+        string target = multiview is { ConfirmingChange: true } state
+            ? " · " + (state.Cross ? (EditingExternal ? "B · " : "A · ") : "") + state.Active.Session.Name : "";
+        c.Text(L.Get("window.unsavedTitle") + target, x + 24, y + 24, 20, Foreground, 452, true);
+        c.Text(L.Get(target.Length > 0 ? "multiview.savePrompt" : "window.unsavedPrompt"), x + 24, y + 62, 14, Foreground, 452);
         Button(c, new(x + 24, y + 116, 140, 40), L.Get("mac.save"), () => AnswerDiscard(6));
         Button(c, new(x + 180, y + 116, 140, 40), L.Get("mac.discard"), () => AnswerDiscard(7));
         Button(c, new(x + 336, y + 116, 140, 40), L.Get("mac.cancel"), () => AnswerDiscard(2), true);

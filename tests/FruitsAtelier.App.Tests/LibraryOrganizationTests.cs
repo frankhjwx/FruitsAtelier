@@ -59,7 +59,12 @@ internal static class LibraryOrganizationTests
         var document = new MapDocument { Name = "Local set", IsDemo = false };
         document.OriginalSections.Add(new OsuSection { Name = "Metadata", Lines = { "Title:Local title", "Artist:Local artist", "Creator:Local creator" } });
         WorkspaceProject.Create(localRoot, BeatmapProject.FromDocuments([document]), "");
-        var localDb = new LibraryDatabase(localRoot, ""); localDb.ReindexProjects();
+        var localDb = new LibraryDatabase(localRoot, "");
+        var beforeIndex = LibraryBrowser.Create(localDb, "", true, null, null, 0);
+        localDb.ReindexProjects();
+        Check(beforeIndex.Count == 0 && !beforeIndex.CanReorder(localDb, "", true, null, new()),
+            "project indexing invalidates a result loaded before the first scan");
+        beforeIndex.Retire();
         using (var local = localDb.SearchSnapshot("", projectsOnly: true, organization: new(Group: LibraryGrouping.Artist)))
             Check(local.Page(0)[0].Header == "L" && local.Page(0)[1].Map.Artist == "Local artist", "workspace-only sets use saved metadata for grouping");
 

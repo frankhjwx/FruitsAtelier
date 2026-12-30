@@ -95,6 +95,7 @@ internal sealed partial class DesktopWindow
         View.RequestOpenExternalPath = path => RunFile(() => { LibraryOperations.OpenExternalPath(path); return Task.CompletedTask; });
         string? acknowledgementsPreviewPath = Program.Arguments.Contains("--acknowledgements-preview")
             ? Path.Combine(DesktopPaths.Artifacts, "tests", "acknowledgements-preview", Guid.NewGuid().ToString("N") + ".json") : null;
+        if (!smokeCheck) View.BeatmapUpdates = new(log: DesktopPaths.Log);
         View.InitializeLibrary(show, smokeCheck ? new LibrarySettings { Workspace = Path.Combine(DesktopPaths.Artifacts, DesktopPaths.CheckFolder, "startup-workspace") } : null,
             forceFirstRunSetup: Program.Arguments.Contains("--first-run-setup"), requireAcknowledgements: !smokeCheck,
             acknowledgementsPath: acknowledgementsPreviewPath);

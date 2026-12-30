@@ -1,10 +1,10 @@
 # FruitsAtelier
 
-User Manual | Version 1.7.0
+User Manual | Version 1.7.1
 
 ## Using this manual
 
-This manual describes FruitsAtelier v1.7.0. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
+This manual describes FruitsAtelier v1.7.1. Browse by feature, search for a tool or shortcut, or follow the tutorials for a guided workflow. Menu names and shortcuts use the English interface.
 
 ### Choose an editing canvas
 
@@ -67,7 +67,7 @@ FA workspace files retain editing controls that an exported `.osu` cannot. Keep 
 
 ## Library and projects
 
-The Library is the entry point for maps and saved FA projects. **All songs** lists indexed Catch sets; **My Maps** lists your editable workspace projects.
+The Library is the entry point for maps and saved FA projects. **All songs** lists indexed Catch sets; **My Maps** filters the Library by the mapper usernames configured in General.
 
 ### Find and open a map
 
@@ -88,7 +88,7 @@ Right-click a set without a linked project and choose **Delete beatmap set…**.
 | MP3, OGG or WAV | Drop one audio file to create a project | Copied into workspace Resources |
 | `.osk` | Drop onto the Library or import through Appearance | Workspace Skins |
 
-Only Catch difficulties are indexed. Importing a set does not export it to Songs. Existing linked sources resume their workspace project when reopened.
+The Library indexes Catch difficulties. It also indexes osu!standard by default. You can turn off **Scan osu!standard maps** under **Settings → General**. Importing a set does not export it to Songs. Existing linked sources resume their workspace project when reopened.
 
 ### Work with difficulties
 
@@ -108,6 +108,14 @@ A saved project folder contains `project.catchdiff`, separate `.catchdiff` diffi
 
 Changing the workspace path in Settings opens another workspace; it does not move your existing files. See saving and backups.
 
+### Check for beatmap updates
+
+The Library checks visible online difficulties against public osu! pages by default. To disable checks, clear **Settings → General → Check for beatmap updates online in Library** and select **Apply**. To check one set again, select it and click **Check updates**.
+
+Choose **Review updates** to select files. A difficulty is preselected only if the local file still matches a previously verified version and the online copy has changed. If the direction of a change is unclear, the file starts unchecked. Local edits against an unchanged online version are excluded.
+
+Click **Confirm update** to back up and replace the selected `.osu` files. Enter and Esc cancel. Originals are kept under `.sync-history/beatmap-updates` in your workspace. Audio, images and FA project files stay in place. Review any synchronization conflicts when you next open the project.
+
 ### Leaving the Library
 
 In the Library main view, **Esc** opens an exit confirmation. Choose **Exit** to close the application; **Cancel**, **Enter** or **Esc** keeps it open. Active menus, fields and Library subpages are dismissed first. Closing the window normally does not show this extra confirmation.
@@ -125,6 +133,14 @@ Difficulty names remain visible while star ratings calculate in the background. 
 Use Layout to arrange dock panels, including Preview, Song Setup, Inspector, Notes and diagnostics. Mapping, Timing and Hitsounding keep separate layouts. Tool keys 1–4 select Select, Fruit, Slider and Banana Shower. Their representation follows the canvas.
 
 Use the Mapping Canvas selector above Sampleset, or press Tab in Compose, to switch between Catch time–X editing and osu!Legacy geometric editing. Settings → Experimental offers the alternate lazer Catch presentation. Editing canvases explains their different coordinates and editing rules.
+
+### Compare difficulties in Catch (Multiview)
+
+Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, choose two to four **Lanes** and use their dropdowns to select difficulties. The lanes share the same playback position. In **Compare maps**, click **Choose from Library** in B and load a Catch difficulty. Each map keeps its own position and zoom. Switching sides pauses playback.
+
+Select notes in any lane. Click **Set active** to edit that difficulty and switch the music, preview and both timelines to it. **Ctrl+S** saves only the active difficulty to its FA workspace. Other pending edits and the original Songs files stay unchanged.
+
+When switching away from an edited difficulty, choose **Save**, **Discard** or **Cancel**. Press **Esc** to close an open picker or menu, then return to the last active local difficulty in Catch.
 
 ### Seek and zoom
 
@@ -155,6 +171,8 @@ Changing the path opens a different workspace without moving existing projects. 
 ### Appearance and skins
 
 In **Appearance → Editor theme**, choose a preset or select **Custom**. Pick a colour or enter a six-digit HEX value. Switch between Library, Mapping Canvas and Testplay to preview the result with your skin. Choose **Done**, then **Apply** to save. Switching to a preset keeps your custom colours for later.
+
+To use one colour for the beam above the catcher, enable **Appearance → Fixed beam colour**, click the swatch, then choose **Done** and **Apply**. Clear the option to follow each caught object’s colour again.
 
 Choose a skin in **Appearance → Skin** or the editor's top-bar Skin menu. **Import .osk…** copies a skin into the workspace and selects it. Dropping an `.osk` onto the Library also imports it.
 
@@ -1191,7 +1209,7 @@ Use Movement Analysis, the strain graph, Catch Preview and Testplay for playabil
 
 ## Save, export and recover
 
-**Ctrl+S** saves all modified difficulties in the project, including synchronized Song Setup fields and linked `.osu` files. Edits made while saving remain unsaved; workspace-only saves retain pending export indicators.
+In the regular editor, **Ctrl+S** saves all modified difficulties in the project, including synchronized Song Setup fields and linked `.osu` files. In **Catch (Multiview)** it saves only the active difficulty to the workspace. Edits made while saving remain unsaved; workspace-only saves retain pending export indicators.
 
 ### File formats
 
@@ -1332,8 +1350,8 @@ See Testplay to play the scene, or Portable projects to share the project with i
 
 ## Keyboard and mouse shortcuts
 
-In Compose, Tab toggles the Catch and osu! canvases. Text fields,
-dialogs, Ctrl+Tab difficulty switching and Testplay retain their own Tab actions.
+In Compose, Tab toggles the Catch and osu! canvases. In Catch (Multiview), Tab returns to Catch.
+Use **Set active** in the lane header to switch difficulties in multiview. Text fields, dialogs and Testplay retain their own Tab actions.
 See [osu! canvas](EDITOR_UI.md#osu-canvas) for native slider controls and distance spacing.
 
 This reference describes the current factory-default bindings. Bindings depend on the active page,
@@ -1426,7 +1444,10 @@ Compose shortcut remain accessible through their existing menus and controls.
 | Alt+Enter | Toggle fullscreen and save the preference. Available in Library, Settings and testplay as well as the editor. |
 | Ctrl+O | Choose a difficulty in the current project. |
 | Ctrl+Shift+O | Open a supported beatmap, archive or project file. |
-| Ctrl+S | Save the project; also update linked exported difficulties. |
+| Ctrl+S | Save the project and update linked exported difficulties. In Catch (Multiview), save only the active difficulty to the workspace. |
+| Catch (Multiview) — Tab or Esc | Return to Catch when idle. Esc dismisses an open picker, menu or gesture first. |
+| Compare maps picker — Page Up / Page Down | Move one page through the results. |
+| Compare maps picker — Enter | Load the selected difficulty. |
 | Ctrl+L | Confirm rollback of the current difficulty to its previous saved version. Requires a workspace save history; unavailable after only the first save. Undo restores the edits from before rollback. |
 | Ctrl+Alt+E | Open export choices from Compose or Timing, outside focused Timing fields and modal dialogs. |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. Press Esc to collapse expanded difficulty tabs. |
@@ -1688,7 +1709,8 @@ Open **View → Recording Panel** to [preview and export a clip](RECORDING.md).
 | Song Setup: Tab / Shift+Tab | Cycle editable fields on the active tab. |
 | Song Setup | Valid dock fields apply immediately with project undo; there is no dialog-wide Apply/Cancel. |
 | Library: Ctrl+F | Focus and select the search text. |
-| Library: F5 | Rescan the library. |
+| Library: F5 | Rescan local files and clear online check results. |
+| Library update confirmation — Enter or Esc | Cancel without replacing any files. |
 | Library: Enter | Leave a text field; with no field focused, open the selected map. |
 | Pattern Searcher: double-click a result | Jump to the start of the match and select its objects. Slider events select the parent slider. |
 | Pattern Searcher: Shift+wheel | Scroll horizontally in a narrow dock. |

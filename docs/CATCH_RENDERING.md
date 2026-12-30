@@ -72,7 +72,10 @@ not produce catch lighting.
 Lighting uses the classic two-texture `LegacyHitExplosion` animation: a 300 ms
 tall flash with a 160 ms OutQuad expansion and a 700 ms wide flash with a 500 ms
 OutQuad expansion. Droplets omit the tall component. Combo scaling is clamped
-between 0.35 and 1.125, and both components use additive tinting. The existing
+between 0.35 and 1.125, and both components use additive tinting. Both use
+the caught object's colour unless **Fixed beam colour** overrides it at draw
+time. The [osu! skin.ini reference](https://osu.ppy.sh/wiki/en/Skinning/skin.ini#%5Bcatchthebeat%5D)
+defines separate hyperdash colours but no independent beam tint. The existing
 legacy sprite renderer also supplies this effect for the geometric catcher
 fallback; Argon and default-skin glow variants are not implemented.
 

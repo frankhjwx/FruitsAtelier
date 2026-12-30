@@ -152,6 +152,72 @@ preparation finishes. Escape or the Library button can return to the Library;
 unsaved changes retain the usual save, discard and cancel choices. Opening a
 project from the Library displays its loading screen until resources are ready.
 
+## Catch (Multiview)
+
+Choose **Mapping Canvas → Catch (Multiview)** above the tool palette.
+The lanes share the central canvas. The menu bar, difficulty tabs,
+tool palettes, dock panels and both timelines keep their editor layout.
+**Same mapset** starts with two lanes. Use **Lanes** to show up to four
+difficulties side by side, limited by the current project. The current
+difficulty starts active.
+The other lanes follow the difficulty tab order. Use a lane's dropdown to
+replace its difficulty. Reducing the lane count keeps the active difficulty.
+
+**Compare maps** keeps the current local difficulty in A. Use **Choose from
+Library** in B to search the Library index, browse All songs, My Maps,
+Favourites, Recent Visited, FA Collections or available osu! Collections, and
+choose a Catch difficulty. The picker supports the Library's grouping, group
+expansion, sort keys and sort direction. Its query, filters and scroll position
+are independent of the main Library. Choose **Load difficulty** or press Enter.
+Use B's dropdown to change the difficulty or **Change map** to reopen the
+picker. A single-difficulty project starts directly in this mode. The top tabs list the local project only.
+The B header identifies its map and difficulty inside the canvas.
+
+Use **Set active** in a lane header to switch the active view. The highlighted
+border and **Active** button identify the current lane. Narrow lanes use
+○ and ● for these buttons. The upper object timeline, lower overview, music,
+hitsounds, difficulty statistics and preview panel follow the active lane.
+
+- **Same mapset** keeps the lanes aligned in milliseconds. When the audio
+  is already loaded and shared, switching difficulties keeps it playing.
+- **Compare maps** starts a new B map at zero. Playback, scrolling and seeking
+  move only the active map. Switching sides pauses playback and restores the
+  other side's position. Changing difficulty within a side keeps its position
+  within the new duration.
+
+**Reference AR** shows the active difficulty's approach rate used for
+vertical spacing. **Slider Path** and **Movement Analysis** apply to every
+visible lane. Each lane uses its own objects, timing and circle size for
+movement indicators. Use **Zoom** to scale both axes or unlock it to adjust
+horizontal width and time spacing separately. Zooming out horizontally
+narrows the lane frames and headers and keeps the group centred on the
+canvas. In **Compare maps**, each side keeps its own zoom. Hover over a
+shortened difficulty name to see it in full. Beat lines run from X=0 to
+X=512 within each lane. The yellow playback line spans the lane frame.
+
+Discussion, including its web panel and timeline annotations, is disabled
+during multiview. Returning to the regular canvas makes it available again.
+
+Click, Ctrl-click or box-select notes in any lane without changing the active
+view. Catch tools, clipboard edits, undo and redo operate on the active
+difficulty only. Return to the regular editor for undo or redo steps that
+also affect other difficulties or shared resources.
+
+An asterisk in a lane's dropdown marks unsaved edits. Before switching away
+from an edited difficulty, including through its dropdown, choose **Save**
+to finish saving and switch, **Discard** to restore its last saved version
+and switch, or **Cancel** to keep editing. A failed save keeps the difficulty
+active with its edits intact. Changing a reference lane leaves the active
+difficulty alone.
+
+Ctrl+S and **Save** write the active difficulty to its FruitsAtelier workspace.
+Any pending edits to other local difficulties stay unsaved. B uses a separate
+project, importing its mapset on first save if needed. The original Songs
+files stay unchanged. Escape dismisses an open picker, menu or gesture first,
+then returns to the last active local difficulty in Catch. Leaving B prompts
+for its unsaved edits. Returning to Catch on the same local difficulty keeps
+its edits in place.
+
 ## 1 ms alignment on open
 
 **Settings → General → Map Import → Warn about possible 1 ms offsets when opening
@@ -842,8 +908,16 @@ visible time range over 200 ms. It starts at 6000 ms and ranges from 500 to
 
 **Settings → Appearance → Hit lighting** applies to the canvas, Catch Preview
 and testplay. **Follow mode** enables it in lazer editing and disables it in
-Mapping; **On** and **Off** override that choice. Apply saves the preference;
-closing Settings discards unapplied changes.
+Mapping. **On** and **Off** override that choice. Click **Apply** to save
+changes before closing Settings.
+
+The beam above the catcher normally follows each caught object's colour. To use
+one colour for every catch, tick **Fixed beam colour** below **Hit lighting**.
+Click the swatch to choose a colour or enter a hex value such as `#FFFFFF`
+(white), then click **Done** and **Apply**. Untick the option to follow object
+colours again. The editor remembers the last fixed colour. This setting leaves
+fruit colours and the beatmap unchanged.
+
 **Testplay fruit stack**, beside Hit lighting, controls caught fruit sprites on the
 testplay catcher. It defaults to on and does not affect judgments or Catch Preview.
 Apply saves the preference; closing Settings discards unapplied changes.
@@ -1304,8 +1378,8 @@ Difficulty names and other difficulty-specific settings are preserved. Disabling
 custom colors before synchronizing removes combo overrides from the other
 difficulties. Undo/redo in the source difficulty restores the synchronized fields
 across the set while retaining the other difficulties' independent object histories.
-Save / Ctrl+S saves all modifications in the project, including the synchronized
-fields in every affected linked `.osu`. Difficulty dirty indicators remain visible
+Outside [Catch (Multiview)](#catch-multiview), Save / Ctrl+S saves all project
+changes, including synchronized fields in every affected linked `.osu`. Difficulty dirty indicators remain visible
 until their changes have been saved, including while star ratings refresh.
 
 Difficulty edits the current difficulty's HP, CS, AR and OD from 0 to 10. Each
@@ -2118,7 +2192,7 @@ With N, left-click to set the start, then right-click at a later time to finish.
 | --- | --- |
 | Ctrl+O | Choose a difficulty in the current project |
 | Ctrl+Shift+O | Open `.osz` / `.osu` / `.catchproj` |
-| Ctrl+S | Save all modified difficulties; workspace-only projects offer an optional Songs export after saving |
+| Ctrl+S | Save all modified difficulties. Workspace-only projects offer an optional Songs export after saving. In [Catch (Multiview)](#catch-multiview), save only the active difficulty to the workspace. |
 | Ctrl+L | Confirm restoring the current difficulty to the preceding saved version; requires an earlier workspace save |
 | Ctrl+Alt+E | Export `.osu` |
 | Space | Play / pause |
@@ -2463,12 +2537,12 @@ F12 copies the current window content, including open dialogs and testplay, as a
 
 ## Mapping Canvas background
 
-Above Sampleset and Additions, the **Mapping Canvas** selector switches between
-**osu!Legacy** (two-dimensional circle and Legacy Slider editing) and **Catch**
-(horizontal position versus time, including FSlider editing). Hover over its
-heading or selector for an explanation. Switching uses the same action as Tab:
-it cancels the current interaction and clears selection without converting objects
-or changing beatmap content.
+Above Sampleset and Additions, **Mapping Canvas** offers **osu!Legacy**
+(two-dimensional circle and Legacy Slider editing), **Catch** (horizontal
+position versus time, including FSlider editing) and the
+[Catch (Multiview)](#catch-multiview) comparison. Tab switches between the two
+editing canvases. Switching between them cancels the current interaction and
+clears selection without converting objects or changing beatmap content.
 
 The main mapping canvas displays the current difficulty's background across its
 drawing area, upper object timeline and left tool palette. The image fits this

@@ -17,7 +17,7 @@ public sealed partial class EditorView
         copiedPatternText = null;
         copiedCut = path;
         objectClipboard = snapshot;
-        clipboardDifficulty = snapshot is null ? null : difficulties[activeDifficulty].Id;
+        clipboardDifficulty = snapshot is null ? null : CurrentSession.Id;
         ObjectClipboardText = text;
         RequestCopyText?.Invoke(text);
     }
@@ -182,7 +182,7 @@ public sealed partial class EditorView
             if (!double.IsFinite(playhead) || playhead < 0 || playhead > int.MaxValue)
                 throw new InvalidOperationException(L.Get("editor.error.pasteTimeRange"));
             var pasted = objectClipboard!.DeepClone();
-            bool crossDifficulty = clipboardDifficulty != difficulties[activeDifficulty].Id;
+            bool crossDifficulty = clipboardDifficulty != CurrentSession.Id;
             var sourceTiming = crossDifficulty && pasted.ImportedSliders.Count > 0 ? new TimingMap.Lookup(objectClipboard) : null;
             var targetTiming = sourceTiming is not null ? new TimingMap.Lookup(Document) : null;
             var parents = ClipboardParents(pasted).OrderBy(p => p.TimeMs).ThenBy(p => p.SourceOrder).ToArray();

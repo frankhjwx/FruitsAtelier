@@ -223,7 +223,11 @@ public sealed partial class EditorView
             InputKey(collaborationField, ref collaborationText, key, ctrl, shift, 128, RequestPasteField); return;
         }
         if (ctrl && key is 'Z' or 'Y')
-        { if (key == 'Y' || shift) history.Redo(); else history.Undo(); collaborationError = ""; }
+        {
+            if (key == 'Y' || shift) { if (CanRedo) history.Redo(); }
+            else if (CanUndo) history.Undo();
+            collaborationError = "";
+        }
     }
 
     internal static bool TryParseCollaborationTime(string text, out double value)

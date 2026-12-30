@@ -7,7 +7,7 @@ internal static class MyMapsTests
     public static void Run()
     {
         var defaults = JsonSerializer.Deserialize<LibrarySettings>("{}")!;
-        Check(defaults.ScanStandardMaps && defaults.MapperUsernames.Count == 0, "Compatible defaults");
+        Check(defaults.ScanStandardMaps && defaults.CheckBeatmapUpdates && defaults.MapperUsernames.Count == 0, "Compatible defaults");
         string root = Path.GetFullPath("artifacts/tests/my-maps-" + Guid.NewGuid().ToString("N"));
         string songs = Path.Combine(root, "Songs"), workspace = Path.Combine(root, "Workspace");
         Directory.CreateDirectory(songs);
@@ -52,14 +52,17 @@ internal static class MyMapsTests
                 var label = ui.Canvas.Texts.Single(t => t.Value == L.Get("settings.mapperUsernames"));
                 ui.Click(label.X + 20, label.Y + 40); ui.Type(" Mapper; Old Name; Mapper; ");
                 ui.ClickText(L.Get("settings.scanStandardMaps"));
-                Check(ui.View.LibrarySettings.ScanStandardMaps && ui.View.LibrarySettings.MapperUsernames.Count == 0, "Changes wait for Apply");
+                ui.ClickText(L.Get("settings.checkBeatmapUpdates"));
+                Check(ui.View.LibrarySettings.ScanStandardMaps && ui.View.LibrarySettings.CheckBeatmapUpdates
+                    && ui.View.LibrarySettings.MapperUsernames.Count == 0, "Changes wait for Apply");
                 string path = Path.Combine(root, Guid.NewGuid() + ".json");
                 ui.View.ApplySettings(path); ui.Paint();
                 var saved = LibrarySettings.Load(path);
-                Check(!saved.ScanStandardMaps && saved.MapperUsernames.SequenceEqual(new[] { "Mapper", "Old Name" }), "Names and scanning preference persist");
+                Check(!saved.ScanStandardMaps && !saved.CheckBeatmapUpdates && saved.MapperUsernames.SequenceEqual(new[] { "Mapper", "Old Name" }),
+                    "Names, local scanning and online check preferences persist");
                 ui.Key(27); ui.View.OpenSettings(); ui.Paint(); Scroll();
-                ui.ClickText(L.Get("settings.scanStandardMaps")); ui.Key(27);
-                Check(!ui.View.LibrarySettings.ScanStandardMaps, "Cancel discards drafts");
+                ui.ClickText(L.Get("settings.scanStandardMaps")); ui.ClickText(L.Get("settings.checkBeatmapUpdates")); ui.Key(27);
+                Check(!ui.View.LibrarySettings.ScanStandardMaps && !ui.View.LibrarySettings.CheckBeatmapUpdates, "Cancel discards drafts");
                 ui.View.CloseLibrary();
                 void Scroll() { var r = ui.View.SettingsBounds; ui.View.Wheel(r.Right - 60, r.Y + 200, -12000, false); ui.Paint(); }
             }

@@ -122,14 +122,23 @@ public sealed partial class EditorView
         c.Text(L.Get("settings.mappingCanvas"), bounds.X, top, 11, Foreground, bounds.Width, true);
         c.Fill(bounds, Panel, 4);
         c.Stroke(bounds, Grid, 1, 4);
-        Button(c, bounds, L.Get(IsOsuCanvas ? "mappingCanvas.legacy" : "mappingCanvas.catch") + " ▾", () =>
-        {
-            contextItems.Clear();
-            foreach (bool osu in new[] { true, false })
-                contextItems.Add(new((IsOsuCanvas == osu ? "✓ " : "") + L.Get(osu ? "mappingCanvas.legacy" : "mappingCanvas.catch"),
-                    () => { if (IsOsuCanvas != osu) ToggleOsuCanvas(); }));
-            contextBounds = new(bounds.X, Math.Min(bounds.Bottom, height - ContextMenuHeight - 8), 140, ContextMenuHeight);
-        });
+        string name = L.Get(MultiviewVisible ? "mappingCanvas.multiview" : IsOsuCanvas ? "mappingCanvas.legacy" : "mappingCanvas.catch");
+        Button(c, bounds, name + " ▾", OpenMappingCanvasMenu, fontSize: MultiviewVisible ? 9 : 12, textPadding: MultiviewVisible ? 3 : 9);
+    }
+
+    private void OpenMappingCanvasMenu()
+    {
+        contextItems.Clear();
+        foreach (bool osu in new[] { true, false })
+            contextItems.Add(new((!MultiviewVisible && IsOsuCanvas == osu ? "✓ " : "") + L.Get(osu ? "mappingCanvas.legacy" : "mappingCanvas.catch"),
+                () =>
+                {
+                    if (MultiviewVisible) ExitMultiview(osu);
+                    else if (IsOsuCanvas != osu) ToggleOsuCanvas();
+                }));
+        contextItems.Add(new(L.Get("mappingCanvas.multiview"), EnterMultiview, CanEnterMultiview, Active: MultiviewVisible));
+        var bounds = MappingCanvasSelectorBounds;
+        contextBounds = new(bounds.X, Math.Min(bounds.Bottom, height - ContextMenuHeight - 8), 186, ContextMenuHeight);
     }
 
     private void DrawPaletteTooltip(ICanvas c, string text, Rect button, bool left, bool above, bool centered = false)
@@ -291,7 +300,7 @@ public sealed partial class EditorView
     {
         if (AspirePlacement && !corridor || PointerOverCanvasBackgroundDim) return null;
         if (!IsOsuCanvas && tool == Tool.Fruit && !FruitPlacementContains(mouseX, mouseY)) return null;
-        if (tool is not (Tool.Fruit or Tool.Slider) || !plot.Contains(mouseX, mouseY) || drag != DragKind.None && !DrawingStroke
+        if (tool is not (Tool.Fruit or Tool.Slider) || !EditingPlot.Contains(mouseX, mouseY) || drag != DragKind.None && !DrawingStroke
             || menu >= 0 || contextItems.Count > 0 || editField >= 0 || !IsOsuCanvas && tool == Tool.Slider && draftTrack == Guid.Empty && SelectedTrack is not null) return null;
         if (IsOsuCanvas)
         {
@@ -326,7 +335,7 @@ public sealed partial class EditorView
     {
         if (AspirePlacement) { DrawAspirePlacement(c); return; }
         if (PointerOverCanvasBackgroundDim) return;
-        if (tool == Tool.Banana && plot.Contains(mouseX, mouseY) && drag == DragKind.None
+        if (tool == Tool.Banana && EditingPlot.Contains(mouseX, mouseY) && drag == DragKind.None
             && menu < 0 && contextItems.Count == 0 && editField < 0)
         {
             float y = Screen(MapAt(mouseX, mouseY, true)).Y;
@@ -379,7 +388,7 @@ public sealed partial class EditorView
     }
 
     private bool FruitPlacementContains(float x, float y)
-        => plot.Contains(x, y) && x >= Playfield.X && x <= Playfield.Right;
+        => EditingPlot.Contains(x, y) && x >= Playfield.X && x <= Playfield.Right;
 
     private void PlaceFruit(float x, float y)
     {
@@ -485,7 +494,7 @@ public sealed partial class EditorView
 
     private void RightClickCanvas(float x, float y)
     {
-        if (!plot.Contains(x, y)) return;
+        if (!EditingPlot.Contains(x, y)) return;
         if (TryEditCorridorPoint(x, y, CorridorPointAction.RestoreOrRemove)) return;
         if (draftBanana != Guid.Empty) { FinishBanana(x, y); return; }
         if (draftTrack != Guid.Empty)

@@ -20,6 +20,8 @@ the second pass for faster exports. The desktop distribution includes FFmpeg.
 
 Gameplay opens with the background, video, storyboard and 90% dim. Toggle
 the catcher, combo, hit lighting, fruit stack and dash trail independently.
+Preview and export use the beam colour set in **Settings → Appearance** when
+the panel opens.
 **Break indicators** is off by default. It controls the flashing warning
 arrows and both section-pass and section-fail skin images together. Gameplay
 brightens during breaks by up to 30 percentage points, following Testplay

@@ -25,6 +25,7 @@ public sealed partial class EditorView
     private bool draftRomanisedMetadata;
     private string draftMapperUsernames = "";
     private bool draftScanStandardMaps;
+    private bool draftCheckBeatmapUpdates;
     private ImportSliderConversionMode draftImportSliderConversion;
     private bool draftConfirmCompensatedImports;
     private bool draftWarnOnTimingOffsets;
@@ -60,8 +61,12 @@ public sealed partial class EditorView
     public Rect PreserveSameTimeObjectsToggleBounds { get; private set; }
     private bool draftLazerEditing;
     private CatchHitLightingMode draftCatchHitLighting;
-    internal Rect HitLightingSettingsBounds => new(SettingsContentX, SettingsTop + 476, (SettingsContentWidth - 12) / 2, SettingsControlHeight);
-    internal Rect TestplayFruitStackBounds => new(HitLightingSettingsBounds.Right + 12, SettingsTop + 476, (SettingsContentWidth - 12) / 2, SettingsControlHeight);
+    private bool draftUseFixedHitLightingColour;
+    private const int HitLightingColourIndex = 7;
+    internal Rect HitLightingSettingsBounds => new(SettingsContentX, SettingsTop + 388, (SettingsContentWidth - 12) / 2, SettingsControlHeight);
+    internal Rect TestplayFruitStackBounds => HitLightingSettingsBounds with { X = HitLightingSettingsBounds.Right + 12 };
+    internal Rect FixedBeamColourBounds { get; private set; }
+    internal Rect BeamColourPickerBounds => new(FixedBeamColourBounds.Right + 8, FixedBeamColourBounds.Y, 120, SettingsControlHeight);
     internal Rect LazerEditingToggleBounds { get; private set; }
     private bool draftReverseCanvasScroll;
     private double draftMovementLabelTimeThresholdMs;
@@ -72,7 +77,7 @@ public sealed partial class EditorView
     private int draftBackgroundDim, draftMappingCanvasBackgroundDim, draftCanvasGridOpacity;
     private bool draftForceBackgroundDim;
     private bool draftEnableVideoStoryboard;
-    private readonly uint[] draftSettingsColours = new uint[7];
+    private readonly uint[] draftSettingsColours = new uint[8];
     private uint SelectionHighlightColour => LibrarySettings.SelectionHighlightColour;
     private int settingsColourIndex = -1;
     private uint settingsColourOriginal;
@@ -92,7 +97,7 @@ public sealed partial class EditorView
     private const float SettingsControlPadding = 12;
     private float SettingsContentWidth => SettingsRight - SettingsContentX - 32 - (FirstRunSetupVisible && firstRunStep == 1 ? 300 : 0);
     private bool SettingsAudioVisible => librarySettingsOpen && (FirstRunSetupVisible ? firstRunStep == 2 : settingsCategory == SettingsCategory.Audio);
-    internal Rect SettingsSkinSelectorBounds => new(SettingsContentX, SettingsTop + 320,
+    internal Rect SettingsSkinSelectorBounds => new(SettingsContentX, SettingsTop + (FirstRunSetupVisible ? 320 : 264),
         SettingsContentWidth, SettingsControlHeight);
 
     private void SettingsButton(ICanvas c, Rect bounds, string label, Action action, bool active = false, bool enabled = true)
@@ -130,7 +135,8 @@ public sealed partial class EditorView
 
     public void OpenSettings()
     {
-        if (librarySettingsOpen || IsTestplaying || !PrepareFileOperation()) return;
+        if (librarySettingsOpen || IsTestplaying || !MultiviewVisible && !PrepareFileOperation()) return;
+        multiview?.Library.Refresh();
         if (AudioPlaying) RequestTogglePlayback?.Invoke();
         ResetSettingsDrafts();
         RefreshOsuLinkSettings();
@@ -156,6 +162,7 @@ public sealed partial class EditorView
         draftRomanisedMetadata = LibrarySettings.RomanisedMetadata;
         draftMapperUsernames = string.Join("; ", LibrarySettings.MapperUsernames ?? []);
         draftScanStandardMaps = LibrarySettings.ScanStandardMaps;
+        draftCheckBeatmapUpdates = LibrarySettings.CheckBeatmapUpdates;
         draftImportSliderConversion = LibrarySettings.ImportSliderConversion;
         draftConfirmCompensatedImports = LibrarySettings.ConfirmCompensatedImports;
         draftWarnOnTimingOffsets = LibrarySettings.WarnOnTimingOffsets;
@@ -166,6 +173,8 @@ public sealed partial class EditorView
         draftPreserveSameTimeObjects = LibrarySettings.PreserveSameTimeObjects;
         draftLazerEditing = LibrarySettings.LazerEditing;
         draftCatchHitLighting = LibrarySettings.CatchHitLighting;
+        draftUseFixedHitLightingColour = LibrarySettings.UseFixedHitLightingColour;
+        draftSettingsColours[HitLightingColourIndex] = LibrarySettings.HitLightingColour;
         draftReverseCanvasScroll = LibrarySettings.ReverseCanvasScroll;
         draftFreehand = LibrarySettings.Freehand;
         drawingControl = -1;
@@ -201,7 +210,8 @@ public sealed partial class EditorView
     private bool SettingsRootsChanged => draftWorkspace != LibrarySettings.Workspace || draftOsuRoot != LibrarySettings.OsuRoot;
 
     private bool SettingsChanged => ShortcutsChanged || draftEnableVideoStoryboard != LibrarySettings.EnableVideoStoryboard || draftMapperUsernames != string.Join("; ", LibrarySettings.MapperUsernames ?? []) ||
-        draftScanStandardMaps != LibrarySettings.ScanStandardMaps || draftMappingCanvasBackgroundDim != LibrarySettings.MappingCanvasBackgroundDim ||
+        draftScanStandardMaps != LibrarySettings.ScanStandardMaps || draftCheckBeatmapUpdates != LibrarySettings.CheckBeatmapUpdates ||
+        draftMappingCanvasBackgroundDim != LibrarySettings.MappingCanvasBackgroundDim ||
         draftSettingsColours[4] != LibrarySettings.CanvasGridColour ||
         draftSettingsColours[5] != LibrarySettings.CanvasCentreLineColour ||
         draftCanvasGridOpacity != LibrarySettings.CanvasGridOpacity ||
@@ -230,6 +240,8 @@ public sealed partial class EditorView
         draftPreserveSameTimeObjects != LibrarySettings.PreserveSameTimeObjects ||
         draftLazerEditing != LibrarySettings.LazerEditing ||
         draftCatchHitLighting != LibrarySettings.CatchHitLighting ||
+        draftUseFixedHitLightingColour != LibrarySettings.UseFixedHitLightingColour ||
+        draftSettingsColours[HitLightingColourIndex] != LibrarySettings.HitLightingColour ||
         draftReverseCanvasScroll != LibrarySettings.ReverseCanvasScroll ||
         draftFreehand != LibrarySettings.Freehand ||
         draftSettingsColours[0] != LibrarySettings.StandIndicatorColour ||
@@ -366,7 +378,9 @@ public sealed partial class EditorView
                 c.Text(L.Get("settings.importSettings"), SettingsContentX, scanTop + 12, SettingsSectionSize, Foreground, SettingsContentWidth, true);
                 TimingCheck(c, new(SettingsContentX, scanTop + 44, SettingsContentWidth, SettingsControlHeight),
                     "settings.scanStandardMaps", draftScanStandardMaps, () => draftScanStandardMaps = !draftScanStandardMaps);
-                generalContentHeight = scanTop + 76 - generalTop - 116 + 12;
+                TimingCheck(c, new(SettingsContentX, scanTop + 82, SettingsContentWidth, SettingsControlHeight),
+                    "settings.checkBeatmapUpdates", draftCheckBeatmapUpdates, () => draftCheckBeatmapUpdates = !draftCheckBeatmapUpdates);
+                generalContentHeight = scanTop + 82 + SettingsControlHeight - generalTop - 116 + 12;
                 c.Unclip();
                 ClipSettingsHits(generalFirstHit);
                 DrawSettingsScrollbar(c, GeneralContentHeight);
@@ -376,10 +390,10 @@ public sealed partial class EditorView
                 break;
             case SettingsCategory.Appearance:
                 DrawEditorThemeSelector(c);
-                c.Text(L.Get("settings.uiScale"), SettingsContentX, SettingsTop + 180, SettingsTextSize, Foreground, SettingsContentWidth, true);
-                var scaleBounds = new Rect(SettingsContentX, SettingsTop + 208, SettingsContentWidth, SettingsControlHeight);
+                var scaleBounds = EditorThemeSelectorBounds with { Y = EditorThemeSelectorBounds.Bottom + 8 };
+                c.Text(L.Get("settings.uiScale"), SettingsContentX, scaleBounds.Y + 8, SettingsTextSize, Foreground, scaleBounds.X - SettingsContentX - 12, true);
                 SettingsButton(c, scaleBounds, $"{draftUiScalePercent}% ▾", () => OpenUiScaleMenu(scaleBounds));
-                var highlightBounds = new Rect(SettingsContentX, SettingsTop + 254, SettingsContentWidth - 130, SettingsControlHeight);
+                var highlightBounds = new Rect(SettingsContentX, scaleBounds.Bottom + 8, SettingsContentWidth - 130, SettingsControlHeight);
                 c.Fill(highlightBounds, Surface, 4); c.Stroke(highlightBounds, Grid, radius: 4);
                 c.Fill(new(highlightBounds.X + 7, highlightBounds.Y + 6, 20, 20), draftSettingsColours[6], 3);
                 c.Text(L.Get("settings.selectionHighlight"), highlightBounds.X + 36, highlightBounds.Y + 7.5f,
@@ -388,14 +402,29 @@ public sealed partial class EditorView
                 hits.Add(new(highlightBounds, () => OpenSettingsColourPicker(6), true));
                 SettingsButton(c, new(highlightBounds.Right + 10, highlightBounds.Y, 120, SettingsControlHeight),
                     L.Get("settings.indicatorReset"), () => draftSettingsColours[6] = FruitsAtelier.Core.LibrarySettings.DefaultSelectionHighlightColour);
-                c.Line(SettingsContentX, SettingsTop + 304, SettingsContentX + SettingsContentWidth, SettingsTop + 304, Grid);
+                c.Line(SettingsContentX, SettingsTop + 252, SettingsContentX + SettingsContentWidth, SettingsTop + 252, Grid);
                 DrawSkinSelector(c, SettingsSkinSelectorBounds);
-                LibraryTextField(c, 4, L.Get("skin.defaultArchive"), draftDefaultSkin, SettingsTop + 370);
-                c.Line(SettingsContentX, SettingsTop + 458, SettingsContentX + SettingsContentWidth, SettingsTop + 458, Grid);
+                LibraryTextField(c, 4, L.Get("skin.defaultArchive"), draftDefaultSkin, SettingsTop + 304);
+                c.Line(SettingsContentX, SettingsTop + 376, SettingsContentX + SettingsContentWidth, SettingsTop + 376, Grid);
                 SettingsButton(c, HitLightingSettingsBounds, L.Get(HitLightingKey(draftCatchHitLighting)) + " ▾",
                     () => OpenHitLightingMenu(HitLightingSettingsBounds));
                 DrawTestplayCheckbox(c, TestplayFruitStackBounds, L.Get("testplay.showFruitStack"),
                     draftShowTestplayFruitStack, () => draftShowTestplayFruitStack = !draftShowTestplayFruitStack);
+                string beamLabel = L.Get("skin.fixedBeamColour");
+                FixedBeamColourBounds = new(SettingsContentX, HitLightingSettingsBounds.Bottom + 8,
+                    Math.Max(172, c.MeasureText(beamLabel, SettingsTextSize) + 36), SettingsControlHeight);
+                DrawTestplayCheckbox(c, FixedBeamColourBounds, beamLabel,
+                    draftUseFixedHitLightingColour, () => draftUseFixedHitLightingColour = !draftUseFixedHitLightingColour);
+                if (draftUseFixedHitLightingColour)
+                {
+                    var picker = BeamColourPickerBounds;
+                    uint colour = draftSettingsColours[HitLightingColourIndex];
+                    c.Fill(picker, Surface, 4); c.Stroke(picker, Grid, radius: 4);
+                    var swatch = new Rect(picker.X + 7, picker.Y + 6, 20, 20);
+                    c.Fill(swatch, colour, 3); c.Stroke(swatch, Grid, radius: 3);
+                    c.Text($"#{colour:X6}", picker.X + 36, picker.Y + 7.5f, SettingsTextSize, Foreground, 76);
+                    hits.Add(new(picker, () => OpenSettingsColourPicker(HitLightingColourIndex), true));
+                }
                 break;
             case SettingsCategory.Experimental:
                 float snapToggleTop = SettingsParagraph(c, L.Get("settings.experimentalSnapDivisions"), SettingsTop + 128, SettingsTextSize);
@@ -581,6 +610,7 @@ public sealed partial class EditorView
             settings.RomanisedMetadata = draftRomanisedMetadata;
             settings.MapperUsernames = draftMapperUsernames.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToList();
             settings.ScanStandardMaps = draftScanStandardMaps;
+            settings.CheckBeatmapUpdates = draftCheckBeatmapUpdates;
             settings.ImportSliderConversion = draftImportSliderConversion;
             settings.ConfirmCompensatedImports = draftConfirmCompensatedImports;
             settings.WarnOnTimingOffsets = draftWarnOnTimingOffsets;
@@ -611,6 +641,8 @@ public sealed partial class EditorView
             settings.RotationSelectionCentre = LibrarySettings.RotationSelectionCentre;
             settings.RotationClockwise = LibrarySettings.RotationClockwise;
             settings.CatchHitLighting = draftCatchHitLighting;
+            settings.UseFixedHitLightingColour = draftUseFixedHitLightingColour;
+            settings.HitLightingColour = draftSettingsColours[HitLightingColourIndex];
             settings.ReverseCanvasScroll = draftReverseCanvasScroll;
             settings.Freehand = draftFreehand;
             settings.StandIndicatorColour = draftSettingsColours[0]; settings.WalkIndicatorColour = draftSettingsColours[1];
@@ -658,6 +690,11 @@ public sealed partial class EditorView
             if (lazerEditingChanged) CancelInteraction();
             bool mediaChanged = settings.EnableVideoStoryboard != LibrarySettings.EnableVideoStoryboard;
             SaveLibraryMemory(); LibrarySettings = settings;
+            if (!settings.CheckBeatmapUpdates)
+            {
+                PauseVersionChecks();
+                updateNoticeUntil = default;
+            }
             SetPlaybackSpeed(PlaybackSpeed);
             if (mediaChanged) ApplyMediaPreference();
             if (workspaceChanged) ConfigurePatternGallery(Path.Combine(settings.Workspace, "Patterns"));
@@ -697,6 +734,7 @@ public sealed partial class EditorView
                 return;
             }
             EnableFileMonitoring();
+            libraryTransition = null;
             InvalidateLibraryRatings(); libraryBrowser?.Retire(); libraryBrowser = null; libraryDatabase = null; libraryResultsReady = false;
             foreach (var cached in libraryCategoryBrowsers.Values) cached.Browser?.Retire();
             libraryCategoryBrowsers.Clear();
@@ -859,7 +897,7 @@ public sealed partial class EditorView
         hits.Add(new(screen, () => { }, true));
         var dialog = new Rect((width - 560) / 2, (height - 430) / 2, 560, 430);
         c.Fill(dialog, Panel, 8); c.Stroke(dialog, Grid, radius: 8);
-        string[] names = ["movement.stand", "movement.walk", "movement.dash", "movement.hyperdash", "settings.canvasGridLine", "settings.canvasCentreLine", "settings.selectionHighlight"];
+        string[] names = ["movement.stand", "movement.walk", "movement.dash", "movement.hyperdash", "settings.canvasGridLine", "settings.canvasCentreLine", "settings.selectionHighlight", "skin.fixedBeamColour"];
         c.Text(L.Get(names[settingsColourIndex]), dialog.X + 20, dialog.Y + 17, 18, Foreground, 300, true);
         settingsPalette = new(dialog.X + 20, dialog.Y + 58, dialog.Width - 40, 216);
         DrawColourChart(c, settingsPalette, settingsHue, settingsSaturation, settingsValue);

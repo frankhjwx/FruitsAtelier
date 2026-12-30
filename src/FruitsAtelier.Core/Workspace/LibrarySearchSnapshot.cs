@@ -4,7 +4,12 @@ using System.Text.Json;
 namespace FruitsAtelier.Core;
 
 public sealed record LibrarySetRow(int Index, string Key, LibraryMap Map, int Count, bool? InSongs = null, int MissingCount = 0, string? Header = null,
-    [property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<LibraryMap>? DifficultyPreview = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] IReadOnlyList<LibraryMap>? DifficultyPreview = null,
+    bool? HasOnlineDifficulties = null)
+{
+    // Keep the exact filtered membership with the live card so checks never borrow the paging connection.
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<LibraryMap>? VersionSources { get; init; }
+}
 
 // A disk-backed result index keeps random scrolling independent of library size.
 // Callers serialize access on a worker; no query or disposal belongs on the UI thread.
@@ -244,8 +249,23 @@ public sealed class LibrarySearchSnapshot : IDisposable
                 : manifest is not null
                     ? WorkspaceProject.HasExistingSongsFile(manifest, songs)
                     : ExistsInSongs(map.Path);
-            rows.Add(new(reader.GetInt32(0), reader.GetString(1), map, difficultyCount, details?.InSongs ?? inSongs, details?.Maps.Count(d => d.ExternalMissing) ?? 0, DifficultyPreview: details?.Maps.Take(128).ToArray()));
+            string key = reader.GetString(1);
+            // Seed the detail pane from the same filtered membership as the card, including local-only rows.
+            IReadOnlyList<LibraryMap> sources = details?.Maps ?? (difficultyCount > 1 ? CardDifficulties(key, project) : [map]);
+            bool online = sources.Any(d => d.CanCheckOnline);
+            rows.Add(new(reader.GetInt32(0), key, map, difficultyCount, details?.InSongs ?? inSongs, details?.Maps.Count(d => d.ExternalMissing) ?? 0,
+                DifficultyPreview: sources.Count <= 128 ? sources : sources.Take(128).ToArray(), HasOnlineDifficulties: online) { VersionSources = sources });
         }
+        return rows;
+    }
+    private IReadOnlyList<LibraryMap> CardDifficulties(string key, string? project)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT m.data FROM matches s JOIN maps m ON m.path=s.path WHERE s.groupKey=$key ORDER BY s.path";
+        command.Parameters.AddWithValue("$key", key);
+        var rows = new List<LibraryMap>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) rows.Add(JsonSerializer.Deserialize<LibraryMap>(reader.GetString(0))! with { ProjectPath = project });
         return rows;
     }
     private bool ExistsInSongs(string? path)
@@ -354,6 +374,7 @@ public sealed class LibrarySearchSnapshot : IDisposable
             }
             entries.Add(metadata with { Path = Path.Combine(project, difficulty.File), Directory = project,
                 Difficulty = difficulty.Name, ProjectPath = project, ExternalMissing = missing.Contains(difficulty.Id),
+                LinkedOsuPath = difficulty.FaOnly ? null : WorkspaceSynchronization.Target(difficulty),
                 ReferenceSearching = searching && WorkspaceSynchronization.NeedsReferenceSearch(difficulty) });
         }
         entries.AddRange(live.Values.OrderBy(m => m.Path, WorkspaceSynchronization.Paths).Select(m => m with { ProjectPath = project }));

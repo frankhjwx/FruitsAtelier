@@ -335,24 +335,32 @@ public sealed partial class EditorView
         distanceLayoutTimeThreshold = LibrarySettings.MovementLabelTimeThresholdMs;
         distanceLayoutIncludeTiny = movementIncludeTinyDroplets;
         distanceLayoutSpeed = UsesSpeedDistanceSnap;
-        distanceLayout.Clear();
+        BuildDistanceLabels(c, Document, objects, movementIndices, movementBreaks, Playfield.Width, pixelsPerMs,
+            distanceLayout, MovementLabelValue);
+    }
+
+    private void BuildDistanceLabels(ICanvas c, MapDocument map, IReadOnlyList<ConvertedCatchObject> objects,
+        int[] movementIndices, IReadOnlyList<BreakPeriod> movementBreaks, float fieldWidth, double scale,
+        List<DistanceLabel> labels, Func<ConvertedCatchObject, ConvertedCatchObject, double?> value)
+    {
+        labels.Clear();
         var nearby = new List<DistanceLabel>();
         // Choose labels in map order, including offscreen predecessors, so scrolling cannot change priority.
         for (int i = 1; i < movementIndices.Length; i++)
         {
             var from = objects[movementIndices[i - 1]];
             var to = objects[movementIndices[i]];
-            if (to.TimeMs - from.TimeMs <= distanceLayoutTimeThreshold
-                || Document.BananaShowers.Any(s => s.TimeMs <= to.TimeMs && s.EndTimeMs >= from.TimeMs)
+            if (to.TimeMs - from.TimeMs <= LibrarySettings.MovementLabelTimeThresholdMs
+                || map.BananaShowers.Any(s => s.TimeMs <= to.TimeMs && s.EndTimeMs >= from.TimeMs)
                 || movementBreaks.Any(period => period.StartMs <= to.TimeMs && period.EndMs >= from.TimeMs)) continue;
-            if (MovementLabelValue(from, to) is not { } ratio) continue;
+            if (value(from, to) is not { } ratio) continue;
             string text = L.Get(UsesSpeedDistanceSnap ? "ds.lazerSpeed" : "assist.ratio", ratio);
             var label = new DistanceLabel((from.TimeMs + to.TimeMs) / 2,
-                (float)((from.X + to.X) / 2 / 512 * Playfield.Width) + 8, c.MeasureText(text, 11) + 8, text);
-            nearby.RemoveAll(other => (label.Time - other.Time) * pixelsPerMs > 21);
+                (float)((from.X + to.X) / 2 / 512 * fieldWidth) + 8, c.MeasureText(text, 11) + 8, text);
+            nearby.RemoveAll(other => (label.Time - other.Time) * scale > 21);
             if (nearby.Any(other => label.X <= other.X + other.Width + 3 && label.X + label.Width >= other.X - 3)) continue;
             nearby.Add(label);
-            distanceLayout.Add(label);
+            labels.Add(label);
         }
     }
 
@@ -362,27 +370,60 @@ public sealed partial class EditorView
         var objects = placementMovementObjects ?? playableObjects;
         EnsureMovementStates(objects, movementIncludeTinyDroplets);
         EnsureDistanceLabelLayout(c, objects);
-        double endTime = PresentationViewStart + plot.Height / pixelsPerMs;
         var occupied = new List<Rect>();
         if (PlacementGhostPoint() is not null || FlagTargets().Length == 1)
         {
             if (MovementPanelBounds() is { } panel) occupied.Add(panel);
         }
         foreach (var shower in Document.BananaShowers) occupied.Add(BananaRectangle(shower));
-        int low = 0, high = distanceLayout.Count;
+        DrawDistanceLabels(c, distanceLayout, Transform, EditingPlot, occupied);
+    }
+
+    private void DrawReferenceLabels(ICanvas c, MultiScene scene, TimelineTransform transform, Rect area)
+    {
+        var key = ((float)transform.Width, transform.PixelsPerMs, LibrarySettings.MovementLabelTimeThresholdMs,
+            UsesSpeedDistanceSnap, L.Language);
+        if (scene.LabelKey != key)
+        {
+            scene.Events ??= scene.Conversion.Objects.ToDictionary(o => (o.SourceId, o.EventIndex));
+            BuildDistanceLabels(c, scene.Snapshot, scene.Notes, scene.Movement!.Indices, scene.Breaks,
+                (float)transform.Width, transform.PixelsPerMs, scene.Labels, LabelValue);
+            scene.LabelKey = key;
+        }
+        DrawDistanceLabels(c, scene.Labels, transform, area);
+
+        double? LabelValue(ConvertedCatchObject from, ConvertedCatchObject to)
+        {
+            if (scene.Snapshot.BeatmapRandomizer is not { Active: true })
+            {
+                from = scene.Events!.GetValueOrDefault((from.SourceId, from.EventIndex), from);
+                to = scene.Events!.GetValueOrDefault((to.SourceId, to.EventIndex), to);
+            }
+            if (UsesSpeedDistanceSnap)
+                return to.TimeMs > from.TimeMs ? Math.Abs(to.X - from.X) / (to.TimeMs - from.TimeMs) : null;
+            return DistanceSnap.Ratio(new(from.TimeMs, from.X), new(to.TimeMs, to.X),
+                DistanceSnap.BaseVelocity(scene.Snapshot, from.TimeMs, scene.Timing));
+        }
+    }
+
+    private void DrawDistanceLabels(ICanvas c, List<DistanceLabel> labels, TimelineTransform transform, Rect area,
+        List<Rect>? occupied = null)
+    {
+        double endTime = transform.ViewStartMs + (transform.Bottom - area.Y) / transform.PixelsPerMs;
+        int low = 0, high = labels.Count;
         while (low < high)
         {
             int mid = low + (high - low) / 2;
-            if (distanceLayout[mid].Time < PresentationViewStart) low = mid + 1; else high = mid;
+            if (labels[mid].Time < transform.ViewStartMs) low = mid + 1; else high = mid;
         }
-        for (int i = low; i < distanceLayout.Count; i++)
+        for (int i = low; i < labels.Count; i++)
         {
-            var label = distanceLayout[i];
+            var label = labels[i];
             if (label.Time > endTime) break;
-            var bounds = new Rect(Playfield.X + label.X,
-                Screen(new(label.Time, 0)).Y - 9, label.Width, 18);
-            if (bounds.X < plot.X || bounds.Right > plot.Right || bounds.Y < plot.Y || bounds.Bottom > plot.Bottom
-                || occupied.Any(r => Intersects(r, bounds))) continue;
+            var bounds = new Rect((float)transform.Left + label.X,
+                (float)transform.ToScreen(new(label.Time, 0)).Y - 9, label.Width, 18);
+            if (bounds.X < area.X || bounds.Right > area.Right || bounds.Y < area.Y || bounds.Bottom > area.Bottom
+                || occupied?.Any(r => Intersects(r, bounds)) == true) continue;
             c.Fill(bounds, Background, 3, .8f);
             c.Text(label.Text, bounds.X + 4, bounds.Y + 2, 11, Foreground, label.Width - 8);
             distanceLabelBounds.Add(bounds);

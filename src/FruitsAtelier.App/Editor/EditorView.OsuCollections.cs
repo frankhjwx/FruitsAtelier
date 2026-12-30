@@ -29,7 +29,7 @@ public sealed partial class EditorView
             }
             catch (Exception error) { libraryError = error.Message; }
         }
-        if (!LibraryVisible || osuCollectionsTask is not null || DateTime.UtcNow < nextOsuCollectionCheck) return;
+        if ((!LibraryVisible && multiview?.Library.Visible != true) || osuCollectionsTask is not null || DateTime.UtcNow < nextOsuCollectionCheck) return;
         string root = LibrarySettings.OsuRoot;
         var previous = osuCollections;
         nextOsuCollectionCheck = DateTime.UtcNow.AddSeconds(3);

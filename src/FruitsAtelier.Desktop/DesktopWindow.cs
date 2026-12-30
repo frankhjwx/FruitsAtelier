@@ -437,6 +437,12 @@ internal sealed partial class DesktopWindow : Window
             if (!await View.ResolvePatternSessionsBeforeLeavingAsync()) return false;
             return await ConfirmDiscard();
         }
+        var resolved = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (View.ResolveMultiviewBeforeLeaving(() => resolved.TrySetResult(true), () => resolved.TrySetResult(false)))
+        {
+            editor.Refresh();
+            if (!await resolved.Task) return false;
+        }
         var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (View.WaitForSynchronization(result => ready.SetResult(result)))
         {

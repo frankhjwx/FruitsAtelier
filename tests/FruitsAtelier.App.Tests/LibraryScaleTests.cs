@@ -23,6 +23,35 @@ internal static class LibraryScaleTests
             using var snapshot = database.SearchSnapshot("");
             Check(snapshot.Count == 140, "difficulties share one set");
             Check(snapshot.Page(64).Count == 64 && snapshot.Page(128).Count == 12, "page boundaries");
+            var streaming = LibraryBrowser.Create(database, "", false, null, null, 0);
+            try
+            {
+                streaming.Select(streaming.Get(1)!);
+                Check(streaming.Detail(0)?.Difficulty == "Diff 0" && streaming.Detail(1)?.Difficulty == "Diff 1",
+                    "selecting a local Songs card shows its difficulties before background ranking starts");
+                streaming.RequestVisible(0, 8);
+                Check(SpinWait.SpinUntil(() => { streaming.Pump(); return !streaming.Loading; }, 5000)
+                    && streaming.Get(64) is not null && streaming.Get(128) is null, "only the adjacent page is read ahead");
+                streaming.RequestVisible(63, 71);
+                Check(SpinWait.SpinUntil(() => { streaming.Pump(); return !streaming.Loading; }, 5000)
+                    && streaming.Get(128) is not null, "continuous scrolling prepares the next boundary");
+            }
+            finally { streaming.Retire(); }
+            var jumping = LibraryBrowser.Create(database, "", false, null, null, 0);
+            try
+            {
+                lock (typeof(LibraryBrowser).GetField("gate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(jumping)!)
+                {
+                    jumping.RequestVisible(0, 8);
+                    jumping.RequestVisible(130, 139);
+                }
+                Check(SpinWait.SpinUntil(() => { jumping.Pump(); return !jumping.Loading; }, 5000)
+                    && jumping.Get(130) is not null && jumping.Get(64) is null, "a jump supersedes a queued preload");
+            }
+            finally { jumping.Retire(); }
+            var boundary = LibraryBrowser.Create(database, "", false, null, null, 63);
+            try { Check(boundary.Get(63) is not null && boundary.Get(64) is not null, "refresh publishes both sides of the visible page boundary"); }
+            finally { boundary.Retire(); }
             var last = snapshot.Page(139).Single();
             Check(last.Count == 2 && snapshot.FindIndex(last.Key) == 139, "set count and stable key lookup");
             Check(snapshot.Difficulties(last, 1).Single().Difficulty == "Diff 1", "difficulty offset");

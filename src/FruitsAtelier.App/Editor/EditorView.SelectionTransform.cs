@@ -97,7 +97,7 @@ public sealed partial class EditorView
     public bool SelectionScaleCursor => !notesLocked && SelectedDtb()?.Kind is not (DtbKind.Grid or DtbKind.Shape) && !LibraryVisible && !ExportVisible && !ErrorVisible
         && !DiscardConfirmationVisible && !SliderDialogVisible && !TimeJumpVisible && menu < 0
         && (drag == DragKind.Objects && selectionScaleSide != 0
-            || drag == DragKind.None && plot.Contains(mouseX, mouseY) && SelectionTransformBounds is { Width: > 0 } bounds
+            || drag == DragKind.None && EditingPlot.Contains(mouseX, mouseY) && SelectionTransformBounds is { Width: > 0 } bounds
                 && (SelectionScaleHandle(bounds, -1).Contains(mouseX, mouseY) || SelectionScaleHandle(bounds, 1).Contains(mouseX, mouseY)));
 
     private void DrawSelectionTransform(ICanvas c, bool background)

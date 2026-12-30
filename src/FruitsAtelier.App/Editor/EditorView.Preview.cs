@@ -35,7 +35,7 @@ public sealed partial class EditorView
     {
         get
         {
-            var session = difficulties[activeDifficulty];
+            var session = CurrentSession;
             return (previewMod switch { 1 => session.EasyStars, 2 => session.HardRockStars, _ => session.Stars }) ?? 0;
         }
     }

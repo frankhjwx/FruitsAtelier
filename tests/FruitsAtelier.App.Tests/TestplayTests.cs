@@ -523,6 +523,9 @@ internal static class TestplayTests
         Check(after.Y > before.Y && after.X == before.X && after.Opacity < before.Opacity, "missed combo end drops the previous stack at its release position");
         var uiClock = new ManualTime();
         var ui = new Ui(timeProvider: uiClock);
+        ui.View.LibrarySettings.CatchHitLighting = CatchHitLightingMode.On;
+        ui.View.LibrarySettings.UseFixedHitLightingColour = true;
+        ui.View.LibrarySettings.HitLightingColour = 0x16C2EF;
         var map = new MapDocument();
         map.Fruits.AddRange([new Fruit { TimeMs = 1000, X = 256 }, new Fruit { TimeMs = 5000, X = 256 }]);
         ui.LoadDocument(map); ui.OpenPreview(); ui.View.UpdateTransport(1100, 10000, true, false, false, null, null); ui.Paint();
@@ -542,6 +545,8 @@ internal static class TestplayTests
         ui.View.UpdateTransport(1100, 10000, true, false, false, null, null); ui.Paint(); AssertCatcherInFront();
         void AssertCatcherInFront()
         {
+            Check(ui.Canvas.Sprites.Count(s => s.Additive && s.Tint == 0x16C2EF) == 2,
+                "Preview and live testplay share the beam colour without tinting caught fruit.");
             var commands = ui.Canvas.Operations.Where(op => op.Clip is { } clip &&
                 (ui.View.IsTestplaying || clip == ui.View.PreviewViewport)).ToArray();
             var body = commands.First(op => op.Dot is { Color: 0xB5C9D0 });

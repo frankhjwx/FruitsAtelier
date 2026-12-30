@@ -185,7 +185,7 @@ public sealed partial class EditorView
         }
         if (galleryDragging)
         {
-            if (galleryDragIds.Length != 1 || !plot.Contains(x, y) || !CanStartGalleryPlacement)
+            if (galleryDragIds.Length != 1 || !EditingPlot.Contains(x, y) || !CanStartGalleryPlacement)
             { galleryRequestedTime = double.NaN; return true; }
             var point = Transform.ToMap(x, y);
             galleryRequestedTime = Math.Max(0, SnapTiming().Snap(point.TimeMs, divisor));
@@ -219,7 +219,7 @@ public sealed partial class EditorView
                     StartGalleryIo(() => { store.TransferPatterns(ids, folder, false); return ReloadGallery(store, "", true); });
                 return true;
             }
-            if (galleryDragIds.Length != 1 || !plot.Contains(x, y) || !CanStartGalleryPlacement)
+            if (galleryDragIds.Length != 1 || !EditingPlot.Contains(x, y) || !CanStartGalleryPlacement)
             { CancelPatternGalleryInteraction(); return true; }
             galleryDropChoosing = true;
             contextItems.Clear(); menu = -1;
@@ -472,7 +472,7 @@ public sealed partial class EditorView
             c.Text(L.Get("gallery.folderCount", galleryDragIds.Length), mouseX + 14, mouseY + 14, 11, Accent, 200);
             return;
         }
-        if (!galleryDragging || galleryDropChoosing || galleryDragIds.Length != 1 || !plot.Contains(mouseX, mouseY)) return;
+        if (!galleryDragging || galleryDropChoosing || galleryDragIds.Length != 1 || !EditingPlot.Contains(mouseX, mouseY)) return;
         if (galleryPlacement?.Preview is not { } preview || galleryPlacement.Placement is not { } prepared
             || galleryPlacement.Time != galleryRequestedTime)
         {

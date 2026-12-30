@@ -79,6 +79,48 @@ internal static class LibraryOrganizationRenderCheck
                     Invoke("SwitchLibraryCategory", false, false, false, imported.Id); Wait(1);
                     typeof(EditorView).GetField("collectionsScroll", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(view, 128f);
                     Paint(); Capture("osu-collection");
+                    if (dpi == 96)
+                    {
+                        var page = new VersionPage();
+                        using var http = new HttpClient(page);
+                        view.BeatmapUpdates = new(http);
+                        Capture("version-queued");
+                        for (int i = 0; i < 250 && !page.Requested; i++) { Paint(); Thread.Sleep(10); }
+                        Capture("version-checking");
+                        page.Reply.SetResult(Convert.ToHexString(System.Security.Cryptography.MD5.HashData(
+                            File.ReadAllBytes(Path.Combine(paths[0], "map.osu")))));
+                        for (int i = 0; i < 250 && typeof(EditorView).GetProperty("SelectedVersions", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view) is null; i++)
+                        { Paint(); Thread.Sleep(10); }
+                        Capture("version-matched");
+                        view.PointerDown(size.Item1 - 80, 286, 0, false, false);
+                        view.PointerUp(size.Item1 - 80, 286, 0);
+                        for (int i = 0; i < 250 && !view.DiscardConfirmationVisible; i++)
+                        {
+                            Paint();
+                            if ((bool)typeof(EditorView).GetProperty("ShowUpdateButton", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(view)!)
+                            {
+                                Capture("beatmap-updates");
+                                view.PointerDown(size.Item1 - 220, 325, 0, false, false);
+                                view.PointerUp(size.Item1 - 220, 325, 0);
+                            }
+                            Thread.Sleep(10);
+                        }
+                        if (!view.DiscardConfirmationVisible) throw new InvalidOperationException("Missing difficulty update confirmation.");
+                        Capture("confirm-updates");
+                        view.KeyDown(27, false, false);
+                        page.Throttle = true;
+                        Paint();
+                        view.PointerDown(size.Item1 - 80, 286, 0, false, false);
+                        view.PointerUp(size.Item1 - 80, 286, 0);
+                        for (int i = 0; i < 250 && view.BeatmapUpdates.Pause is null; i++) { Paint(); Thread.Sleep(10); }
+                        if (view.BeatmapUpdates.Pause is not { Status: 429 }) throw new InvalidOperationException("Missing Library request pause.");
+                        Paint(); Capture("version-paused");
+                        settings.CheckBeatmapUpdates = false;
+                        Paint(); Capture("version-disabled");
+                        settings.CheckBeatmapUpdates = true;
+                        view.BeatmapUpdates = null;
+                        Paint();
+                    }
                     view.PointerDown(40, 244, 0, false, false); view.PointerUp(40, 244, 0); Wait(2); Capture("recent");
                     Invoke("SwitchLibraryCategory", true, false, false, null!); Wait(2); Capture("my-maps");
                     view.PointerDown(320, size.Item1 < 1188 ? 222 : 190, 2, false, false);
@@ -168,6 +210,22 @@ internal static class LibraryOrganizationRenderCheck
         }
         finally { L.SetLanguage(language); }
     }
+    private sealed class VersionPage : HttpMessageHandler
+    {
+        public volatile bool Requested, Throttle;
+        public TaskCompletionSource<string> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Throttle) return new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests);
+            string hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            if (!Requested) { Requested = true; hash = await Reply.Task.WaitAsync(cancellationToken); }
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent($$"""<script id="json-beatmapset">{"id":456,"beatmaps":[{"id":123,"checksum":"{{hash}}"}]}</script>""")
+            };
+        }
+    }
+
     private static void WriteOsuCollectionFixture(string root, string directory)
     {
         string path = Path.Combine(directory, "map.osu");

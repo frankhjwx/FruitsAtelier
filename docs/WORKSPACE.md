@@ -217,8 +217,7 @@ are not currently exposed.
 
 Cards with a positive Beatmap ID show **Visit in osu web** in their upper-right
 corner. Clicking opens the public beatmap URL in the default browser without
-selecting or editing the map. The URL is constructed from local IDs; browsing,
-searching, sorting and drawing cards do not probe osu! servers. A stale ID may lead
+selecting or editing the map. The URL is constructed from local IDs. A stale ID may lead
 to an unavailable page. URL construction follows the behavior of the official
 [`BeatmapInfoExtensions.GetOnlineURL()`](https://github.com/ppy/osu/blob/44819244af116e8ae08fe2cbd29c6e489b5c9d4e/osu.Game/Beatmaps/BeatmapInfoExtensions.cs).
 
@@ -233,6 +232,78 @@ header positions and derives card offsets without materialising all row heights.
 Organization does not modify beatmap content or create undo entries. Queries,
 group headings and collapsed membership remain disk-backed and paged; rendering
 does not enumerate the entire library.
+
+When a tab has no saved preview, the previous cards and difficulty list remain
+visible and read-only until the destination is ready. Selecting a card uses its
+indexed difficulties immediately while the star order is calculated.
+
+### Online difficulty updates
+
+**Settings → General → Check for beatmap updates online in Library** is enabled
+by default. Turn it off and select **Apply** to stop version checks and hide
+their labels, buttons and retry countdown. Local scanning, **F5** and the
+**Visit in osu web** link remain available.
+
+Once the catalog opens, a dedicated background thread scans local files while
+the first search runs. The online worker uses the source files associated with
+each loaded card, so it can check versions without waiting for pagination or
+holding the catalog lock during a website request. An unfiltered All songs
+preview can start checking files and project links while the catalog opens.
+
+After scrolling stops for 200 ms, Library checks the visible cards, prioritizing
+the selected card. Tabs share results for the
+same local project or Songs folder. Difficulty filters and separate local
+copies of the same online set keep their own comparisons.
+Library can then check the next two preloaded rows with online difficulties,
+waiting three seconds after each preload. Local pagination independently reads one
+extra 64-row page in the scroll direction, prioritizing missing visible rows.
+When a background search for missing files finishes, only cards waiting for
+references are reloaded.
+Scrolling cancels obsolete requests, including those waiting for server responses.
+Newly visible cards take priority over offscreen preloads.
+The checks read public osu! beatmapset pages anonymously. Requests send online IDs
+without cookies, API credentials, filenames or local file contents. Checks and
+confirmed downloads share one request slot and back off on server throttling.
+Library spaces request starts at least one second apart across page checks and
+downloads, including when scrolling cancels a request. Page results are cached
+for 15 minutes, individual failures for two minutes. Refreshing the local index
+keeps valid results for unchanged cards.
+
+HTTP 429, 403 and 503 pause website requests for the whole Library. The sidebar
+shows the status code and remaining wait. Library follows `Retry-After` with a
+30-second minimum and falls back to two minutes when the header is absent.
+Existing comparisons remain visible and queued cards stay unchecked. When the
+pause ends, checks resume from the current viewport. The application log records
+failed HTTP status codes and transport or page-reading failures using the public
+set ID. Pause entries include the requested and applied wait and the number of
+requests started by this Library client in the 60 seconds up to the triggering request.
+
+**Check updates** requests fresh results for the selected set without downloading
+any difficulties. **F5** clears online results across all categories and rescans
+the Library. It preserves the rate limit and the last known matching file checksums.
+
+FA-only difficulties and files without positive beatmap and beatmapset IDs
+have no online status and do not count toward the online total. Queued cards
+show a spinner beside **Not checked**. The spinner stays visible during card
+selection and while a new tab loads. The active card shows **Checking…**.
+A green check and **Up to date** indicate a match. A partial match shows
+the number verified out of the online total. The details pane shows the
+result for each eligible difficulty. **Review updates** lists
+individual files. An unchanged local file whose online checksum has changed
+since a confirmed match is preselected. A mismatch with no known direction
+starts unchecked. Local edits against an unchanged online version are labelled
+separately and excluded. Checks use the exact linked `.osu` bytes, including
+line endings. Resolving a conflict with FA content can leave an exported file
+different from the online version. An unlinked FA difficulty has no external
+file to update.
+
+**Confirm update** downloads only checked difficulties from the public
+`/osu/{BeatmapID}` file URLs. Enter and Escape cancel the confirmation.
+FA verifies checksums, map identities and the original local bytes, backs up
+the originals under `.sync-history/beatmap-updates` in the workspace and
+replaces the selected files in place. Audio, backgrounds, other assets and FA
+authoring files are unchanged. Opening the project performs normal
+[synchronization and conflict review](SYNCHRONIZATION.md#baselines-and-conflicts).
 
 ## Difficulty synchronization
 

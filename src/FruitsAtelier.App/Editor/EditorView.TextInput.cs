@@ -153,6 +153,7 @@ public sealed partial class EditorView
             "copier:name" => copierName,
             "time" => timeJumpText,
             "gallery:search" => galleryQuery,
+            MultiSearchKey => multiview?.Library.Query ?? "",
             "gallery:tag-name" => galleryTagName,
             "gallery:tag-hex" => galleryTagHex,
             _ when key.StartsWith("collab:") => collaborationText,
@@ -238,6 +239,11 @@ public sealed partial class EditorView
     public void PasteFieldText(string text, string? expectedField = null)
     {
         if (ErrorVisible) return;
+        if (MultiviewInput is { Library.Visible: true } state)
+        {
+            if (expectedField is null || expectedField == MultiSearchKey) MultiText(state, text);
+            return;
+        }
         var document = Document;
         try { PasteFieldTextCore(text, expectedField); }
         finally { if (ReferenceEquals(document, Document)) CommitLiveDockEdits(); else InvalidateLiveDocks(); }

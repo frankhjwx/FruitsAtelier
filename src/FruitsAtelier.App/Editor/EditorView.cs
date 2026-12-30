@@ -43,6 +43,12 @@ public sealed partial class EditorView
         public MapEditingPreferences EditingPreferences { get; set; } = new();
         public string Name => OsuBeatmapReader.Setting(History.Document, "Metadata", "Version") ?? difficulty.Name;
         public EditorHistory History { get; } = new(PrepareDocument(difficulty.Document));
+        public ProjectDifficulty Capture(bool saved = false)
+        {
+            var document = saved ? History.CaptureSavedDocument() : History.Document.DeepClone();
+            return new() { Id = Id, FaOnly = FaOnly, Document = document,
+                Name = OsuBeatmapReader.Setting(document, "Metadata", "Version") ?? difficulty.Name };
+        }
         private static MapDocument PrepareDocument(MapDocument document)
         {
             LegacySliderVelocityEditing.Capture(document);
@@ -71,9 +77,9 @@ public sealed partial class EditorView
     }
     private int activeDifficulty;
     private bool projectStructureDirty;
-    private EditorHistory history => difficulties[activeDifficulty].History;
+    private EditorHistory history => CurrentSession.History;
     public string ProjectName { get; private set; } = L.Get("core.names.demo");
-    public string CurrentDifficultyName => difficulties[activeDifficulty].Name;
+    public string CurrentDifficultyName => CurrentSession.Name;
     public int DifficultyCount => difficulties.Count;
     public int ActiveDifficultyIndex => activeDifficulty;
     private readonly List<HitArea> hits = [];
@@ -145,9 +151,10 @@ public sealed partial class EditorView
 
     public Action? RequestClose { get; set; }
     public Action? RequestLoadSkin { get; set; }
-    public bool IsDirty => projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(DifficultyIsDirty);
-    public bool IsEditingText => recording?.NumberField is not null || ComboDialogVisible && comboField >= 0 || MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || HitsoundingTimingFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || BeatmapSeedFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
-    public bool WantsCapture => recording is { Dragging: true } || maskEditor is { Drag: not MaskDrag.None } || drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || patternScrollGrab.HasValue || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || beatmapDragging || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || settingsColourDrag != 0 || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
+    public bool IsDirty => projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(DifficultyIsDirty)
+        || multiview?.External?.Session.History.IsDirty == true;
+    public bool IsEditingText => multiview?.Library.Visible == true || recording?.NumberField is not null || ComboDialogVisible && comboField >= 0 || MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || HitsoundingTimingFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || BeatmapSeedFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
+    public bool WantsCapture => multiview?.Captured == true || recording is { Dragging: true } || maskEditor is { Drag: not MaskDrag.None } || drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || patternScrollGrab.HasValue || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || beatmapDragging || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || settingsColourDrag != 0 || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
     public MapDocument Document => history.Document;
     public string? SkinName => skin?.Name;
     public double PlayheadMs => playhead;
@@ -263,22 +270,25 @@ public sealed partial class EditorView
         RefreshConversionPresentation();
     }
 
-    private void RefreshConversionPresentation()
-    {
-        // Nested slider fruits inherit their parent's full-map visual index.
-        skinIndices = Document.Fruits.Select(f => (f.Id, Time: f.TimeMs, f.SourceOrder))
-            .Concat(Document.Tracks.Where(t => t.Nodes.Count > 0).Select(t => (t.Id, Time: t.Nodes[0].TimeMs, t.SourceOrder)))
-            .Concat(Document.ImportedSliders.Select(t => (t.Id, Time: t.TimeMs, t.SourceOrder)))
-            .Concat(Document.BananaShowers.Select(t => (t.Id, Time: t.TimeMs, t.SourceOrder)))
+    // Nested slider fruits inherit their parent's full-map visual index.
+    private static Dictionary<Guid, int> BuildSkinIndices(MapDocument document)
+        => document.Fruits.Select(f => (f.Id, Time: f.TimeMs, f.SourceOrder))
+            .Concat(document.Tracks.Where(t => t.Nodes.Count > 0).Select(t => (t.Id, Time: t.Nodes[0].TimeMs, t.SourceOrder)))
+            .Concat(document.ImportedSliders.Select(t => (t.Id, Time: t.TimeMs, t.SourceOrder)))
+            .Concat(document.BananaShowers.Select(t => (t.Id, Time: t.TimeMs, t.SourceOrder)))
             .OrderBy(source => source.Time).ThenBy(source => source.SourceOrder)
             .Select((source, index) => (source.Id, Index: index))
             .ToDictionary(source => source.Id, source => source.Index);
+
+    private void RefreshConversionPresentation(MultiScene? prepared = null)
+    {
+        skinIndices = prepared?.Indices ?? BuildSkinIndices(Document);
         RefreshBananaSegments();
         BuildComboColours();
         RefreshKiaiTransitions();
         RefreshBeatmapBackground();
         breakPeriods = OsuTimeline.Breaks(Document).ToArray();
-        hyperdashObjects = HyperDashCalculator.GetHyperDashStarts(playableObjects, Document.CircleSize);
+        hyperdashObjects = prepared?.Hyper ?? HyperDashCalculator.GetHyperDashStarts(playableObjects, Document.CircleSize);
     }
 
     private enum Tool { Select, Fruit, Slider, Banana }
@@ -286,12 +296,13 @@ public sealed partial class EditorView
     private sealed record HitArea(Rect Bounds, Action Action, bool Enabled);
     private sealed record NumericField(Rect Bounds, string Label, double Value, Action<double> Apply, bool Timestamp, bool Preference = false, TimingPoint? TimingOffset = null);
     private float FullPlayfieldWidth => plot.Width * 512 / (512 + PlayfieldPadding * 2);
-    private double MinimumCanvasZoom => IsLazerEditing ? .25 : Math.Min(1, MinimumPlayfieldWidth / Math.Max(1, FullPlayfieldWidth));
+    private double MinimumCanvasZoom => IsLazerEditing ? .25 : MultiviewVisible ? .1 : Math.Min(1, MinimumPlayfieldWidth / Math.Max(1, FullPlayfieldWidth));
     private float PlayfieldScale => IsLazerEditing ? LazerCanvasScale : FullPlayfieldWidth * (float)canvasZoom / 512;
     private Rect Playfield
     {
         get
         {
+            if (multiview is { Active.Area.Width: > 0 } state) return MultiField(state, state.Active.Area);
             float margin = (plot.Width - 512 * PlayfieldScale) / 2;
             return new(plot.X + margin + (float)(IsLazerEditing ? lazerPanX : canvasPanX), plot.Y, 512 * PlayfieldScale, plot.Height);
         }
@@ -447,11 +458,14 @@ public sealed partial class EditorView
         StatusMessage = "";
     }
 
+    private bool CanUndo => MultiviewVisible ? history.CanUndoDocumentOnly : history.CanUndo;
+    private bool CanRedo => MultiviewVisible ? history.CanRedoDocumentOnly : history.CanRedo;
+
     private void Undo()
     {
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.Marquee)
         { CancelInteraction(); return; }
-        if (!history.CanUndo) return;
+        if (!CanUndo) return;
         CancelInteraction();
         var before = Document;
         history.Undo();
@@ -463,7 +477,7 @@ public sealed partial class EditorView
     {
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.Marquee)
         { CancelInteraction(); return; }
-        if (!history.CanRedo) return;
+        if (!CanRedo) return;
         CancelInteraction();
         var before = Document;
         history.Redo();
