@@ -93,29 +93,43 @@ public sealed partial class EditorView
         else saved?.Invoke();
     }
 
-    private bool ConfirmExternalChanges(MultiviewState state, Action proceed, Action? cancelled = null)
+    private bool ConfirmLaneChanges(MultiviewState state, Action proceed, Action? cancelled = null)
     {
-        if (state.External?.Session.History.IsDirty != true) return false;
+        var lane = state.Active;
+        if (!lane.Session.History.HasDocumentChanges) return false;
         if (DiscardConfirmationVisible || !MultiControlsAvailable || state.Saving is not null)
         {
             cancelled?.Invoke();
             return true;
         }
-        state.ConfirmingExternal = true;
+        state.ConfirmingChange = true;
         ShowDiscardConfirmation(answer =>
         {
-            state.ConfirmingExternal = false;
-            if (answer == 6) SaveExternal(state, proceed, cancelled);
-            else if (answer == 7) proceed();
+            state.ConfirmingChange = false;
+            if (answer == 6)
+            {
+                if (lane.Source is not null) SaveExternal(state, proceed, cancelled);
+                else if (!BeginWorkspaceSave(saved =>
+                {
+                    if (saved && !lane.Session.History.IsDirty) proceed();
+                    else cancelled?.Invoke();
+                })) cancelled?.Invoke();
+            }
+            else if (answer == 7)
+            {
+                lane.Session.History.DiscardDocumentChanges();
+                Select(Guid.Empty);
+                proceed();
+            }
             else cancelled?.Invoke();
         });
         return true;
     }
 
     public bool ResolveMultiviewBeforeLeaving(Action continuation, Action? cancelled = null)
-        => multiview is { } state && ConfirmExternalChanges(state, () =>
+        => multiview is { } state && EditingExternal && ConfirmLaneChanges(state, () =>
         {
-            ExitMultiview(confirmed: true);
+            ExitMultiview();
             if (!MultiviewVisible) continuation();
             else cancelled?.Invoke();
         }, cancelled);

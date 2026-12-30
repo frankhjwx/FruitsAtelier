@@ -111,6 +111,7 @@
   "multiview.choose": "从曲库选择",
   "multiview.replace": "换图",
   "multiview.load": "载入此难度",
+  "multiview.savePrompt": "是否保存当前难度的修改后再继续？",
   "multiview.referenceAr": "参考 AR {0}",
   "multiview.selected": "已选中 {0} 个物件",
   "multiview.exit": "返回 Catch",

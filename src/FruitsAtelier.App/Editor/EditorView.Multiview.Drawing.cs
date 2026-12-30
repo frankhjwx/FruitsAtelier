@@ -127,7 +127,7 @@ public sealed partial class EditorView
             float y = bounds.Y + (state.Cross ? 31 : 4);
             float actionWidth = stacked ? bounds.Width - 8 : Math.Min(bounds.Width * .46f, 108);
             var choice = new Rect(bounds.X + 4, y, bounds.Width - 8 - (stacked ? 0 : actionWidth + 4), 27);
-            LibraryChoice(c, choice, (lane.Session.History.IsDirty ? "* " : "") + lane.Session.Name, () =>
+            LibraryChoice(c, choice, (lane.Session.History.HasDocumentChanges ? "* " : "") + lane.Session.Name, () =>
             {
                 state.Menu = index; state.Dropdown = choice; state.Offset = 0;
             });
@@ -138,7 +138,7 @@ public sealed partial class EditorView
             c.Stroke(button, active ? Accent : Grid, 1, 4);
             float labelWidth = c.MeasureText(label, 11, true);
             bool iconOnly = labelWidth > button.Width - 8;
-            Button(c, button, iconOnly ? (active ? "●" : "○") : label, () => ActivateLane(state, lane),
+            Button(c, button, iconOnly ? (active ? "●" : "○") : label, () => RequestLaneActivation(state, lane),
                 active, lane.Scene is not null, 11, textPadding: Math.Max(2, (button.Width - (iconOnly ? 10 : labelWidth)) / 2),
                 textRightPadding: 2);
             if (lane.Scene is { } scene) DrawMultiNotes(c, state, lane, scene, active);

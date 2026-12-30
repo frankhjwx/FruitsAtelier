@@ -111,6 +111,7 @@
   "multiview.choose": "ライブラリから選択",
   "multiview.replace": "譜面変更",
   "multiview.load": "難易度を読み込む",
+  "multiview.savePrompt": "続ける前に現在の難易度の変更を保存しますか？",
   "multiview.referenceAr": "基準 AR {0}",
   "multiview.selected": "選択中 {0} 個",
   "multiview.exit": "Catch に戻る",

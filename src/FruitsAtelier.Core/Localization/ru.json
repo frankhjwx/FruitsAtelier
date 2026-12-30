@@ -111,6 +111,7 @@
   "multiview.choose": "Выбрать из библиотеки",
   "multiview.replace": "Сменить карту",
   "multiview.load": "Загрузить сложность",
+  "multiview.savePrompt": "Сохранить изменения текущей сложности перед продолжением?",
   "multiview.referenceAr": "Базовый AR {0}",
   "multiview.selected": "Выбрано: {0}",
   "multiview.exit": "Вернуться в Catch",

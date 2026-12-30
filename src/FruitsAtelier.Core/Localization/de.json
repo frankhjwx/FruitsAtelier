@@ -110,6 +110,7 @@
   "multiview.choose": "Aus Bibliothek wählen",
   "multiview.replace": "Map wechseln",
   "multiview.load": "Schwierigkeit laden",
+  "multiview.savePrompt": "Änderungen am aktuellen Schwierigkeitsgrad speichern?",
   "multiview.referenceAr": "Referenz-AR {0}",
   "multiview.selected": "Auswahl: {0}",
   "multiview.exit": "Zurück zu Catch",

@@ -232,16 +232,22 @@ public sealed partial class EditorView
     private Task<WorkspaceSession>? workspaceSaveTask;
     private Action<bool>? workspaceSaveCompleted;
     private bool workspaceSaveBlocksInput;
+    private Guid? workspaceSaveDifficulty;
 
     public bool BeginWorkspaceSave(Action<bool>? completed = null, bool songsExportOfferShown = false)
     {
         if (RejectPatternProjectOperation() || EditingExternal) return false;
         if (!PrepareFileOperation(preserveMultiview: true)) return false;
-        var project = CaptureProject();
+        var active = multiview?.Active.Session;
+        var single = active is not null && WorkspaceSession is { } existing && !projectStructureDirty
+            && projectNotes == savedProjectNotes && ProjectName == existing.Project.Name
+            && existing.Project.Difficulties.Any(d => d.Id == active.Id) ? active.Capture() : null;
+        var project = single is not null ? WorkspaceSession!.Project : CaptureProject(active);
         var session = WorkspaceSession is { } current ? DetachedSession(current, project) : null;
         if (session is not null && songsExportOfferShown) session.Manifest.SongsExportOfferShown = true;
         string workspace = LibrarySettings.Workspace, songs = LibrarySettings.Songs;
-        var dirty = difficulties.Where(DifficultyIsDirty).Select(d => d.Id).ToArray();
+        var dirty = difficulties.Where(d => (active is null || d == active) && DifficultyIsDirty(d)).Select(d => d.Id).ToArray();
+        workspaceSaveDifficulty = active?.Id;
         workspaceSaveCompleted = completed;
         workspaceSaveBlocksInput = completed is not null;
         workspaceSaveTask = Task.Run(() =>
@@ -254,6 +260,7 @@ public sealed partial class EditorView
             else
             {
                 MarkPendingExports(session, dirty);
+                if (single is not null) return WorkspaceProject.SaveDifficulty(session, single.Id, single.Document, single.Name);
                 WorkspaceProject.Save(session, project);
             }
             return session;
@@ -268,6 +275,7 @@ public sealed partial class EditorView
         if (workspaceSaveTask is not { IsCompleted: true } task) return;
         workspaceSaveTask = null;
         var completed = workspaceSaveCompleted; workspaceSaveCompleted = null;
+        var only = workspaceSaveDifficulty; workspaceSaveDifficulty = null;
         bool saved = false;
         try
         {
@@ -275,7 +283,8 @@ public sealed partial class EditorView
             RestorePendingExports(WorkspaceSession);
             savedProjectNotes = WorkspaceSession.Project.Notes;
             foreach (var diff in WorkspaceSession.Project.Difficulties)
-                difficulties.FirstOrDefault(d => d.Id == diff.Id)?.History.MarkSaved(diff.Document);
+                if (only is null || diff.Id == only)
+                    difficulties.FirstOrDefault(d => d.Id == diff.Id)?.History.MarkSaved(diff.Document);
             if (ResourceSnapshotMatches(WorkspaceSession.Project)) projectStructureDirty = false;
             CheckWorkspaceResources(); InvalidateLibraryRatings(); libraryProjectsNeedReindex = true; QueueLibrarySearch();
             SetNotice(L.Get("files.saved", WorkspaceSession.Directory));

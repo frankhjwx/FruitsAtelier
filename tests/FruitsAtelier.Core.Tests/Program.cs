@@ -121,6 +121,7 @@ var tests = new (string Name, Action Run)[]
     ("Handle movement permits outside X and rejects invalid time", MoveHandle),
     ("History groups drag updates and preserves identity", HistoryTransactions),
     ("History cancellation, no-op and redo branching", HistoryCancelAndBranch),
+    ("Discard restores the saved difficulty and preserves earlier undo steps", HistoryDiscard),
     ("Deep clones do not alias nested editing state", CloneIndependence),
     ("Demo fixture is valid and initially populated", DemoFixture),
     ("Document rejects duplicate IDs and out-of-range objects", DocumentValidation),
@@ -353,6 +354,37 @@ static void HistoryCancelAndBranch()
     True(!history.CanRedo, "New branch retained obsolete redo.");
     history.Reset(DemoMap.Create());
     True(!history.IsDirty && !history.CanUndo && !history.CanRedo, "Reset retained history.");
+}
+
+static void HistoryDiscard()
+{
+    var history = new EditorHistory(DemoMap.Create());
+    void Move(double x)
+    {
+        history.Begin("Move"); history.Document.Fruits[0].X = x; history.Commit();
+    }
+    Move(150);
+    history.MarkSaved();
+    Move(200);
+    Move(250);
+    history.DiscardDocumentChanges();
+    Near(150, history.Document.Fruits[0].X);
+    True(!history.IsDirty && history.CanUndoDocumentOnly && !history.CanRedo, "Discard retained unsaved steps.");
+    history.Undo();
+    history.DiscardDocumentChanges();
+    Near(150, history.Document.Fruits[0].X);
+    True(!history.IsDirty && history.CanUndoDocumentOnly && !history.CanRedo, "Discard after undo lost the saved step.");
+    history.Undo();
+    Move(300);
+    history.DiscardDocumentChanges();
+    Near(150, history.Document.Fruits[0].X);
+    True(!history.IsDirty && !history.CanRedo, "Discard restored a superseded branch.");
+    history.EditResources("Shared sample", _ => { });
+    Move(350);
+    history.DiscardDocumentChanges();
+    True(history.IsDirty && !history.HasDocumentChanges && !history.CanUndoDocumentOnly, "Discard acknowledged shared edits.");
+    history.Undo();
+    True(!history.IsDirty && !history.CanRedoDocumentOnly, "Shared history lost its owner.");
 }
 
 static void CloneIndependence()

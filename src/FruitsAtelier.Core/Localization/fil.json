@@ -111,6 +111,7 @@
   "multiview.choose": "Pumili mula sa library",
   "multiview.replace": "Palitan ang map",
   "multiview.load": "I-load ang difficulty",
+  "multiview.savePrompt": "I-save ang mga pagbabago sa kasalukuyang difficulty bago magpatuloy?",
   "multiview.referenceAr": "Batayang AR {0}",
   "multiview.selected": "Napili: {0}",
   "multiview.exit": "Bumalik sa Catch",

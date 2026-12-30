@@ -111,6 +111,7 @@
   "multiview.choose": "Kies uit bibliotheek",
   "multiview.replace": "Andere map",
   "multiview.load": "Moeilijkheid laden",
+  "multiview.savePrompt": "Wijzigingen aan de huidige moeilijkheidsgraad opslaan?",
   "multiview.referenceAr": "Referentie-AR {0}",
   "multiview.selected": "Selectie: {0}",
   "multiview.exit": "Terug naar Catch",

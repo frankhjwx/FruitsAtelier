@@ -947,8 +947,8 @@ public sealed partial class EditorView
         }
         else if (menu == 1)
         {
-            Item(ShortcutMenuLabel(L.Get("ui.undoMenu"), "undo"), Undo, history.CanUndo);
-            Item(ShortcutMenuLabel(L.Get("ui.redoMenu"), "redo"), Redo, history.CanRedo);
+            Item(ShortcutMenuLabel(L.Get("ui.undoMenu"), "undo"), Undo, CanUndo);
+            Item(ShortcutMenuLabel(L.Get("ui.redoMenu"), "redo"), Redo, CanRedo);
             Item(L.Get("history.menu"), ShowVersionHistory, !MultiviewVisible && WorkspaceSession is not null);
             Item(ShortcutMenuLabel(L.Get("history.revertSave") + "  Ctrl+L", "rollback"), RequestPreviousSave, !MultiviewVisible && WorkspaceSession is not null && !VersionHistoryBusy);
             Item(L.Get("history.togglePointCurve"), TogglePointCurve, SelectedTrack is not null && anchorSelection.Count == 1 && draftTrack == Guid.Empty && !notesLocked);

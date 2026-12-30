@@ -111,6 +111,7 @@
   "multiview.choose": "Pilih dari pustaka",
   "multiview.replace": "Ganti map",
   "multiview.load": "Muat kesulitan",
+  "multiview.savePrompt": "Simpan perubahan pada tingkat kesulitan saat ini sebelum melanjutkan?",
   "multiview.referenceAr": "AR acuan {0}",
   "multiview.selected": "Dipilih: {0}",
   "multiview.exit": "Kembali ke Catch",

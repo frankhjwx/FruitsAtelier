@@ -56,7 +56,7 @@ public sealed partial class EditorView
         public Task<MultiLane>? ExternalLoad;
         public Task<ExternalSave>? Saving;
         public Action? Saved, Cancelled;
-        public bool ConfirmingExternal;
+        public bool ConfirmingChange;
         public bool Cross, Movement;
         public LanePosition? Left, Right;
         public LanePosition? InactivePosition => Active == External ? Left : Right;
@@ -192,6 +192,7 @@ public sealed partial class EditorView
     private void SetMultiviewMode(MultiviewState state, bool cross)
     {
         if (state.Cross == cross || !cross && DifficultyCount < 2) return;
+        if (state.Active != state.Primary && ConfirmLaneChanges(state, () => SetMultiviewMode(state, cross))) return;
         ActivateLane(state, state.Primary);
         state.Cross = cross;
         state.Menu = -1;
@@ -201,6 +202,7 @@ public sealed partial class EditorView
     private void ReplaceLocal(MultiviewState state, MultiLane lane, int index)
     {
         if (difficulties[index] == lane.Session || state.Loading is not null) return;
+        if (lane == state.Active && ConfirmLaneChanges(state, () => ReplaceLocal(state, lane, index))) return;
         var existing = state.Local.FirstOrDefault(l => l.Session == difficulties[index]);
         if (existing is not null)
         {
@@ -270,6 +272,12 @@ public sealed partial class EditorView
             catch (Exception e) { lane.Error = e.Message; }
             return true;
         }
+    }
+
+    private void RequestLaneActivation(MultiviewState state, MultiLane lane)
+    {
+        if (lane == state.Active || lane.Scene is null) return;
+        if (!ConfirmLaneChanges(state, () => ActivateLane(state, lane))) ActivateLane(state, lane);
     }
 
     private void ActivateLane(MultiviewState state, MultiLane lane)
@@ -351,10 +359,10 @@ public sealed partial class EditorView
         RevealDifficultyTab();
     }
 
-    private void ExitMultiview(bool legacy = false, bool confirmed = false)
+    private void ExitMultiview(bool legacy = false)
     {
         if (multiview is not { } state || !MultiControlsAvailable || state.Saving is not null) return;
-        if (!confirmed && ConfirmExternalChanges(state, () => ExitMultiview(legacy, confirmed: true))) return;
+        if (EditingExternal && ConfirmLaneChanges(state, () => ExitMultiview(legacy))) return;
         ActivateLane(state, state.Primary);
         multiview = null;
         if (objectSelection.Any(id => !CanSelectSlider(id))) SelectObjects(objectSelection, selection);

@@ -24,9 +24,12 @@ public sealed class EditorHistory
 
     public MapDocument Document { get; private set; }
     public long ContentRevision { get; private set; }
-    public bool IsDirty => resourceState != savedResourceState || !Document.ContentEquals(baseline);
+    public bool HasDocumentChanges => !Document.ContentEquals(baseline);
+    public bool IsDirty => resourceState != savedResourceState || HasDocumentChanges;
     public bool CanUndo => undo.Count > 0;
     public bool CanRedo => redo.Count > 0;
+    public bool CanUndoDocumentOnly => undo.TryPeek(out var change) && change.RestoreRelated is null;
+    public bool CanRedoDocumentOnly => redo.TryPeek(out var change) && change.RestoreRelated is null;
     public bool HasActiveTransaction => transactionStart is not null;
     public bool LastCommitBlockedBySectionLock { get; private set; }
     public bool RejectLockedSectionEdit()
@@ -105,6 +108,30 @@ public sealed class EditorHistory
 
     // The caller transfers a detached baseline prepared by its completed save worker.
     public void AdoptSavedSnapshot(MapDocument savedDocument) { baseline = savedDocument; savedResourceState = resourceState; }
+
+    public MapDocument CaptureSavedDocument() => baseline.DeepClone();
+
+    public void DiscardDocumentChanges()
+    {
+        if (HasActiveTransaction) throw new InvalidOperationException(L.Get("core.history.activeEdit"));
+        if (!HasDocumentChanges) return;
+        // Keep history through the save point, which may be ahead of the current version after Undo.
+        var saved = redo.TakeWhile(c => c.RestoreRelated is null).FirstOrDefault(c => c.After.ContentEquals(baseline));
+        if (saved is not null)
+        {
+            while (redo.TryPop(out var change))
+            {
+                undo.Push(change);
+                if (ReferenceEquals(change, saved)) break;
+            }
+        }
+        else
+            while (undo.TryPop(out var change) && !change.Before.ContentEquals(baseline)) { }
+        redo.Clear();
+        Document = CaptureSavedDocument();
+        breakSliderLengths.Retain(Document);
+        ContentRevision++;
+    }
 
     public void EditResources(string label, Action<bool> transition)
     {

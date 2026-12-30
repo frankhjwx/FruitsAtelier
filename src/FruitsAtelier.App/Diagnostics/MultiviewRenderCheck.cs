@@ -82,6 +82,14 @@ internal static class MultiviewRenderCheck
                     Paint("external");
                     if (view.Document.Fruits.Count != 1 || view.DifficultyCount != 4)
                         throw new InvalidOperationException($"Expected a single external note, got {view.Document.Fruits.Count} on {view.CurrentDifficultyName} at {external}.");
+                    view.KeyDown('A', true, false);
+                    view.KeyDown(46, false, false);
+                    var local = view.MultiviewActivationBounds(0);
+                    Click(local.X + 8, local.Y + 8);
+                    if (!view.DiscardConfirmationVisible) throw new InvalidOperationException("Missing difficulty save prompt.");
+                    Paint("unsaved");
+                    view.KeyDown(27, false, false);
+                    view.KeyDown('Z', true, false);
                     view.KeyDown(27, false, false);
                     if (view.IsDirty || view.MultiviewVisible || view.CurrentDifficultyName != "Overdose")
                         throw new InvalidOperationException("Exit did not restore the local difficulty.");

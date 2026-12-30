@@ -195,16 +195,24 @@ Discussion, including its web panel and timeline annotations, is disabled
 during multiview. Returning to the regular canvas makes it available again.
 
 Click, Ctrl-click or box-select notes in any lane without changing the active
-view. Use the usual Catch tools, clipboard, undo and redo on the active lane.
-Switching views preserves each difficulty's selection and edit history.
-An asterisk in a lane's dropdown marks unsaved edits.
+view. Catch tools, clipboard edits, undo and redo operate on the active
+difficulty only. Return to the regular editor for undo or redo steps that
+also affect other difficulties or shared resources.
 
-Ctrl+S saves the active side to the workspace. A saves the local project.
-B saves its selected difficulty in a separate project, importing its mapset
-on first save if needed. The original Songs files stay unchanged. Replacing
-an edited B difficulty or leaving comparison prompts you to save, discard or
-cancel. Escape dismisses an open picker, menu or gesture first, then returns
-to the last active local difficulty in Catch.
+An asterisk in a lane's dropdown marks unsaved edits. Before switching away
+from an edited difficulty, including through its dropdown, choose **Save**
+to finish saving and switch, **Discard** to restore its last saved version
+and switch, or **Cancel** to keep editing. A failed save keeps the difficulty
+active with its edits intact. Changing a reference lane leaves the active
+difficulty alone.
+
+Ctrl+S and **Save** write the active difficulty to its FruitsAtelier workspace.
+Any pending edits to other local difficulties stay unsaved. B uses a separate
+project, importing its mapset on first save if needed. The original Songs
+files stay unchanged. Escape dismisses an open picker, menu or gesture first,
+then returns to the last active local difficulty in Catch. Leaving B prompts
+for its unsaved edits. Returning to Catch on the same local difficulty keeps
+its edits in place.
 
 ## 1 ms alignment on open
 

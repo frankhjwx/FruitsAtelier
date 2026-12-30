@@ -118,10 +118,10 @@ public sealed partial class EditorView
         p.Browser?.Pump();
     }
 
-    private void LoadMultiMap(MultiviewState state, LibraryMap map, LibraryMap[]? alternatives = null, bool confirmed = false)
+    private void LoadMultiMap(MultiviewState state, LibraryMap map, LibraryMap[]? alternatives = null)
     {
         if (state.ExternalLoad is not null || map.Mode != 2) return;
-        if (!confirmed && ConfirmExternalChanges(state, () => LoadMultiMap(state, map, alternatives, confirmed: true))) return;
+        if (EditingExternal && ConfirmLaneChanges(state, () => LoadMultiMap(state, map, alternatives))) return;
         var browser = state.Library.Browser;
         var row = browser?.Selected;
         if (alternatives is null && (browser is null || row is null)) return;

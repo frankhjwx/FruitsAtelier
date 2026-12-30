@@ -43,6 +43,12 @@ public sealed partial class EditorView
         public MapEditingPreferences EditingPreferences { get; set; } = new();
         public string Name => OsuBeatmapReader.Setting(History.Document, "Metadata", "Version") ?? difficulty.Name;
         public EditorHistory History { get; } = new(PrepareDocument(difficulty.Document));
+        public ProjectDifficulty Capture(bool saved = false)
+        {
+            var document = saved ? History.CaptureSavedDocument() : History.Document.DeepClone();
+            return new() { Id = Id, FaOnly = FaOnly, Document = document,
+                Name = OsuBeatmapReader.Setting(document, "Metadata", "Version") ?? difficulty.Name };
+        }
         private static MapDocument PrepareDocument(MapDocument document)
         {
             LegacySliderVelocityEditing.Capture(document);
@@ -452,11 +458,14 @@ public sealed partial class EditorView
         StatusMessage = "";
     }
 
+    private bool CanUndo => MultiviewVisible ? history.CanUndoDocumentOnly : history.CanUndo;
+    private bool CanRedo => MultiviewVisible ? history.CanRedoDocumentOnly : history.CanRedo;
+
     private void Undo()
     {
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.Marquee)
         { CancelInteraction(); return; }
-        if (!history.CanUndo) return;
+        if (!CanUndo) return;
         CancelInteraction();
         var before = Document;
         history.Undo();
@@ -468,7 +477,7 @@ public sealed partial class EditorView
     {
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.Marquee)
         { CancelInteraction(); return; }
-        if (!history.CanRedo) return;
+        if (!CanRedo) return;
         CancelInteraction();
         var before = Document;
         history.Redo();

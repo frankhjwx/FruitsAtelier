@@ -111,6 +111,7 @@
   "multiview.choose": "เลือกจากคลัง",
   "multiview.replace": "เปลี่ยนบีทแมพ",
   "multiview.load": "โหลดความยาก",
+  "multiview.savePrompt": "บันทึกการเปลี่ยนแปลงของระดับความยากปัจจุบันก่อนดำเนินการต่อหรือไม่",
   "multiview.referenceAr": "AR อ้างอิง {0}",
   "multiview.selected": "เลือกแล้ว {0} รายการ",
   "multiview.exit": "กลับไปที่ Catch",

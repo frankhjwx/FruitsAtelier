@@ -168,10 +168,12 @@ public sealed partial class EditorView
         EnsureMapsetVerifierReport();
     }
 
-    public BeatmapProject CaptureProject() => new()
+    public BeatmapProject CaptureProject() => CaptureProject(null);
+
+    private BeatmapProject CaptureProject(DifficultySession? only) => new()
     {
         Name = ProjectName, Notes = projectNotes,
-        Difficulties = difficulties.Select(d => new ProjectDifficulty { Id = d.Id, Name = d.Name, FaOnly = d.FaOnly, Document = d.History.Document.DeepClone() }).ToList()
+        Difficulties = difficulties.Select(d => d.Capture(saved: only is not null && d != only)).ToList()
     };
 
     public void ResetDifficultyAudioState()

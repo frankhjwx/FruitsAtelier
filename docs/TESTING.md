@@ -9,7 +9,8 @@ Run `App.Tests --multiview-check` for canvas layout, per-lane selection,
 explicit activation, independent map positions and zoom, reference AR, Kiai
 placement, movement lines and labels, Discussion availability, bookmarks on
 both timelines, hitsounds, audio reuse, active-lane edits, undo and redo,
-separate workspace saves, unsaved-change prompts, Library search, collections,
+per-difficulty workspace saves, switching after save or discard, cancellation,
+failed saves, preservation of inactive edits, Library search, collections,
 grouping and sorting. The Windows editor's
 `--render-check --multiview-render-check` exercises the selector and comparison
 picker in English and Chinese at 96, 144 and 192 DPI. Inspect the active lane,

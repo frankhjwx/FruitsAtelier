@@ -111,6 +111,7 @@
   "multiview.choose": "Wybierz z biblioteki",
   "multiview.replace": "Zmień mapę",
   "multiview.load": "Wczytaj trudność",
+  "multiview.savePrompt": "Zapisać zmiany w bieżącym poziomie trudności przed kontynuacją?",
   "multiview.referenceAr": "Bazowe AR {0}",
   "multiview.selected": "Zaznaczono: {0}",
   "multiview.exit": "Wróć do Catch",

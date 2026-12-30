@@ -111,6 +111,7 @@
   "multiview.choose": "라이브러리에서 선택",
   "multiview.replace": "맵 변경",
   "multiview.load": "난이도 불러오기",
+  "multiview.savePrompt": "계속하기 전에 현재 난이도의 변경 사항을 저장할까요?",
   "multiview.referenceAr": "기준 AR {0}",
   "multiview.selected": "{0}개 선택",
   "multiview.exit": "Catch로 돌아가기",

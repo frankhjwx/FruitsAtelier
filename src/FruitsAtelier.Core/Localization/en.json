@@ -111,6 +111,7 @@
   "multiview.choose": "Choose from Library",
   "multiview.replace": "Change map",
   "multiview.load": "Load difficulty",
+  "multiview.savePrompt": "Save changes to the current difficulty before continuing?",
   "multiview.referenceAr": "Reference AR {0}",
   "multiview.selected": "Selected: {0}",
   "multiview.exit": "Back to Catch",

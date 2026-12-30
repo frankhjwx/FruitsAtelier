@@ -111,6 +111,7 @@
   "multiview.choose": "Elegir de la biblioteca",
   "multiview.replace": "Cambiar mapa",
   "multiview.load": "Cargar dificultad",
+  "multiview.savePrompt": "¿Guardar los cambios de la dificultad actual antes de continuar?",
   "multiview.referenceAr": "AR de referencia {0}",
   "multiview.selected": "Selección: {0}",
   "multiview.exit": "Volver a Catch",
