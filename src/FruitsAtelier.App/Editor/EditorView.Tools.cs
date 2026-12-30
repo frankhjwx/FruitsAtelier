@@ -128,7 +128,8 @@ public sealed partial class EditorView
             foreach (bool osu in new[] { true, false })
                 contextItems.Add(new((IsOsuCanvas == osu ? "✓ " : "") + L.Get(osu ? "mappingCanvas.legacy" : "mappingCanvas.catch"),
                     () => { if (IsOsuCanvas != osu) ToggleOsuCanvas(); }));
-            contextBounds = new(bounds.X, Math.Min(bounds.Bottom, height - ContextMenuHeight - 8), 140, ContextMenuHeight);
+            contextItems.Add(new(L.Get("mappingCanvas.multiview"), EnterMultiview, CanEnterMultiview));
+            contextBounds = new(bounds.X, Math.Min(bounds.Bottom, height - ContextMenuHeight - 8), 186, ContextMenuHeight);
         });
     }
 

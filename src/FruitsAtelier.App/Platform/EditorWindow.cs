@@ -216,6 +216,12 @@ internal sealed partial class EditorWindow : IDisposable
                 Native.DestroyWindow(hwnd);
                 return 0;
             }
+            if (Environment.GetCommandLineArgs().Contains("--multiview-render-check"))
+            {
+                Diagnostics.MultiviewRenderCheck.Run(canvas);
+                Native.DestroyWindow(hwnd);
+                return 0;
+            }
             if (Environment.GetCommandLineArgs().Contains("--difficulty-tabs-render-check"))
             {
                 Diagnostics.DifficultyTabsRenderCheck.Run(canvas);

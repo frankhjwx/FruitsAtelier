@@ -919,6 +919,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
+        if (multiview is { } state && !ErrorVisible) { MultiDoubleClick(state, x, y); return; }
         if (RecordingVisible) return;
         if (DifficultyRowsInput) return;
         if (ComboDialogVisible) return;
@@ -1059,6 +1060,7 @@ public sealed partial class EditorView
 
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)
     {
+        if (multiview is { } state && !ErrorVisible) { MultiWheel(state, x, y, delta, shift, alt); return; }
         if (recording is { } r)
         {
             if (r.Export is null) r.Scroll = Math.Clamp(r.Scroll - delta * .4f, 0, r.MaxScroll);
@@ -1979,6 +1981,7 @@ public sealed partial class EditorView
 
     public void CancelInteraction(bool preserveTestplay = false)
     {
+        if (multiview is { } state) { state.Seeking = false; state.Selecting = null; state.Library.Scroll = null; }
         if (recording is not null) recording.Dragging = false;
         if (maskEditor is { } mask) mask.Drag = MaskDrag.None;
         ClearAspireGesture();
@@ -2327,6 +2330,7 @@ public sealed partial class EditorView
     }
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
+        if (multiview is { } state && !ErrorVisible) { MultiDown(state, x, y, button, shift, ctrl); return; }
         if (recording is { } panel && !ErrorVisible) { RecordingDown(panel, x, y, button); return; }
         ClearNudgeSnap();
         if (DrawingStroke || beatmapDragging || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
@@ -2350,6 +2354,7 @@ public sealed partial class EditorView
     }
     public void PointerMove(float x, float y, bool shift, bool ctrl)
     {
+        if (multiview is { } state && !ErrorVisible) { MultiMove(state, x, y); return; }
         if (recording is { } panel && !ErrorVisible) { mouseX = x; mouseY = y; ScrubRecording(panel, x); return; }
         if (libraryExitConfirmation) { mouseX = x; mouseY = y; return; }
         if (maskEditor is { } mask && !ErrorVisible) { MaskMove(mask, x, y); return; }
@@ -2367,6 +2372,14 @@ public sealed partial class EditorView
     }
     public void PointerUp(float x, float y, int button, bool shift = false)
     {
+        if (multiview is { } state && !ErrorVisible)
+        {
+            MultiMove(state, x, y);
+            state.Selecting = null;
+            state.Library.Scroll = null;
+            state.Seeking = textSelecting = false;
+            return;
+        }
         if (recording is { } panel)
         {
             if (button == 0) { ScrubRecording(panel, x); panel.Dragging = false; }
@@ -2391,6 +2404,7 @@ public sealed partial class EditorView
     }
     public void KeyDown(int virtualKey, bool ctrl, bool shift)
     {
+        if (multiview is { } state && !ErrorVisible) { MultiKey(state, virtualKey, ctrl, shift); return; }
         if (recording is { } panel && !ErrorVisible) { RecordingKey(panel, virtualKey, ctrl, shift); return; }
         ClearNudgeSnap();
         if (beatmapDragging)
@@ -2470,6 +2484,7 @@ public sealed partial class EditorView
     }
     public void TextInput(char value)
     {
+        if (multiview is { } state && !ErrorVisible) { if (!char.IsControl(value)) MultiText(state, value.ToString()); return; }
         if (recording is { } r) { if (!char.IsControl(value)) RecordingText(r, value.ToString()); return; }
         if (libraryExitConfirmation) return;
         if (MaskEditorVisible || MediaRefinementVisible) return;

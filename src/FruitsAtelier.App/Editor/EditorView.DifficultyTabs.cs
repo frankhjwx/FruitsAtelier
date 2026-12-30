@@ -259,9 +259,9 @@ public sealed partial class EditorView
     private bool RatingEditInProgress => EditingTimingSamples || RotationVisible || SliderConversionBusy || deferredConversion || draftTrack != Guid.Empty || draftBanana != Guid.Empty
         || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.DraftHandle or DragKind.BananaStart or DragKind.BananaEnd;
     private static readonly SemaphoreSlim ratingWorkers = new(1);
-    public double? CurrentStarRating => DifficultyRating(activeDifficulty);
-    public bool CurrentStarRatingFailed => difficulties[activeDifficulty].RatingFailed;
-    public bool CurrentStarRatingRefreshing => RatingRefreshing(activeDifficulty);
+    public double? CurrentStarRating => DifficultyRating(CurrentSession);
+    public bool CurrentStarRatingFailed => CurrentSession.RatingFailed;
+    public bool CurrentStarRatingRefreshing => CurrentSession.RatingTask is not null || RatingEditInProgress;
     public bool StarRatingsRefreshing
     {
         get
@@ -269,6 +269,7 @@ public sealed partial class EditorView
             // Hidden tabs must also retire completed tasks, otherwise the host redraws forever.
             for (int i = 0; i < difficulties.Count; i++)
                 if (difficulties[i].RatingTask is { IsCompleted: true }) _ = DifficultyRating(i);
+            if (multiview is { } state) return state.Active.Session.RatingTask is not null;
             return difficultySortPending && HasEditorProject && !LibraryVisible
                 || difficulties.Any(d => d.RatingTask is not null) || RatingEditInProgress;
         }
@@ -277,9 +278,10 @@ public sealed partial class EditorView
     private bool RatingRefreshing(int index) => difficulties[index].RatingTask is not null
         || index == activeDifficulty && RatingEditInProgress;
 
-    private double? DifficultyRating(int index)
+    private double? DifficultyRating(int index) => DifficultyRating(difficulties[index]);
+
+    private double? DifficultyRating(DifficultySession session)
     {
-        var session = difficulties[index];
         var document = session.History.Document;
         bool matches = session.RatingSnapshot is not null && session.RatingCompensation == compensateTinyDroplets
             && session.RatingSnapshot.ContentEquals(document);
@@ -303,14 +305,14 @@ public sealed partial class EditorView
             }
         }
         // Keep the previous complete result while a curve or banana shower is unfinished.
-        if (index == activeDifficulty && RatingEditInProgress) return session.Stars ?? 0;
+        if (session == CurrentSession && RatingEditInProgress) return session.Stars ?? 0;
         if (session.RatingTask is null && !matches)
         {
             difficultySortPending = true;
             var snapshot = document.DeepClone();
             bool compensation = compensateTinyDroplets;
             // Reuse the active editor's exported snapshot for background difficulty preprocessing.
-            var ratingReadBack = index == activeDifficulty && conversion is { Success: true }
+            var ratingReadBack = session == CurrentSession && conversion is { Success: true }
                 && !contentDragPreview && convertedWithCompensation == compensation
                 && convertedSnapshot?.ContentEquals(snapshot) == true ? playableExport?.ReadBack : null;
             session.RatingSnapshot = snapshot; session.RatingCompensation = compensation; session.RatingFailed = false;

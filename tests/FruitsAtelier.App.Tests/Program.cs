@@ -277,6 +277,11 @@ if (args.Contains("--library-opening-check"))
     catch (Exception error) { Console.Error.WriteLine(error); return 1; }
 }
 
+if (args.Contains("--multiview-check"))
+{
+    try { MultiviewTests.Run(); Console.WriteLine("PASS Catch multiview and comparison library"); return 0; }
+    catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+}
 if (args.Contains("--mapping-canvas-check"))
 {
     try
@@ -566,6 +571,7 @@ var tests = new (string Name, Action Run)[]
     ("Mapping canvas X-axis grid colours and opacity preserve horizontal lines and content", CanvasGridSettingsTests.Run),
     ("Recording preview, trim and encoding options", RecordingPanelTests.Run),
     ("Media imports, synchronization and background palettes", MediaPanelTests.Run),
+    ("Catch multiview and comparison library", MultiviewTests.Run),
     ("Mapping canvas backgrounds, image replacement and preferences", MappingCanvasBackgroundTests.Run),
     ("Mapping Canvas indicator colours persist and reset without editing the map", SettingsTests.IndicatorColours),
     ("Stack canvas edits individual fruits horizontally", StackDockTests.ManualFruits),

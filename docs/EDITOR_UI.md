@@ -152,6 +152,40 @@ preparation finishes. Escape or the Library button can return to the Library;
 unsaved changes retain the usual save, discard and cancel choices. Opening a
 project from the Library displays its loading screen until resources are ready.
 
+## Catch (Multiview)
+
+Choose **Mapping Canvas → Catch (Multiview)** above the tool palette. The
+read-only workspace uses the full editor area until you return to Catch or
+osu!Legacy. **Same mapset** shows two to four difficulties side by side, up
+to the number in the current project. The current difficulty starts active.
+The other lanes follow the difficulty tab order. Use a lane's dropdown to
+replace its difficulty. Reducing the lane count keeps the active difficulty.
+
+**Compare maps** keeps the current local difficulty in A. Use **Choose from
+Library** in B to search the Library index, browse All songs, My Maps,
+Favourites, Recent Visited, FA Collections or available osu! Collections, and
+choose a Catch difficulty. The picker supports the Library's grouping, group
+expansion, sort keys and sort direction. Its query, filters and scroll position
+are independent of the main Library. Choose **Load difficulty** or press Enter.
+Only the chosen file is read into the comparison. B stays outside the open
+project, its undo history and project saves. Use B's dropdown to change the
+difficulty or **Change map** to reopen the picker. A single-difficulty project
+starts directly in this mode.
+
+Click a lane or use Ctrl+Tab / Ctrl+Shift+Tab to change the active view. A
+highlighted border, speaker and **Active** label identify the music, hitsounds,
+difficulty statistics and object timeline source. All lanes share elapsed
+milliseconds and vertical zoom. They show their own timing grids. Switching
+between difficulties with the same ready audio keeps playback running. Changing
+audio pauses at the current position and loads the new source.
+
+Click a note to select its parent, Ctrl-click to toggle, or drag empty space
+to select a box. Double-click a note to seek. Ctrl+A selects all objects in
+the active lane and Ctrl+C copies a selection. Moving notes, placing objects,
+cut, paste, undo, redo and file drops are disabled. Use Space for playback,
+the wheel to seek and Alt+wheel to zoom. Escape dismisses an open picker or
+menu first, then returns to the last active local difficulty in Catch.
+
 ## 1 ms alignment on open
 
 **Settings → General → Map Import → Warn about possible 1 ms offsets when opening
@@ -2471,12 +2505,12 @@ F12 copies the current window content, including open dialogs and testplay, as a
 
 ## Mapping Canvas background
 
-Above Sampleset and Additions, the **Mapping Canvas** selector switches between
-**osu!Legacy** (two-dimensional circle and Legacy Slider editing) and **Catch**
-(horizontal position versus time, including FSlider editing). Hover over its
-heading or selector for an explanation. Switching uses the same action as Tab:
-it cancels the current interaction and clears selection without converting objects
-or changing beatmap content.
+Above Sampleset and Additions, **Mapping Canvas** offers **osu!Legacy**
+(two-dimensional circle and Legacy Slider editing), **Catch** (horizontal
+position versus time, including FSlider editing) and the read-only
+[Catch (Multiview)](#catch-multiview) comparison. Tab switches between the two
+editing canvases. Switching between them cancels the current interaction and
+clears selection without converting objects or changing beatmap content.
 
 The main mapping canvas displays the current difficulty's background across its
 drawing area, upper object timeline and left tool palette. The image fits this

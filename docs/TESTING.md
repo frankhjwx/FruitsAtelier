@@ -3,6 +3,16 @@
 [Linux builds and regression tests](LINUX.md#build-and-test) cover the Avalonia host,
 SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
 
+## Catch multiview
+
+Run `App.Tests --multiview-check` for lane counts, focus and read-only selection,
+audio reuse, project isolation, Library text search, collections, grouping,
+sorting and single-difficulty loading. The Windows editor's
+`--render-check --multiview-render-check` exercises the selector and comparison
+picker in English and Chinese at 96, 144 and 192 DPI. Inspect the active lane,
+difficulty selectors, time axis and Library columns under
+`artifacts/tests/multiview/native/`.
+
 ## Empty difficulty identity
 
 `Formats.Tests --reference-discovery-check` covers empty difficulties at known

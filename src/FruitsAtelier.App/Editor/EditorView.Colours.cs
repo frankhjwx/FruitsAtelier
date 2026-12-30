@@ -43,8 +43,13 @@ public sealed partial class EditorView
             if (parent.EventIndex > 0) comboEventIndices[(parent.Id, parent.EventIndex)] = indices;
             afterSpinner = spinner;
         }
+        beatmapColours = ReadBeatmapColours(Document);
+    }
+
+    private static uint[] ReadBeatmapColours(MapDocument document)
+    {
         var colours = new SortedDictionary<int, uint>();
-        foreach (string line in Document.OriginalSections.Where(s => s.Name.Equals("Colours", StringComparison.OrdinalIgnoreCase)).SelectMany(s => s.Lines))
+        foreach (string line in document.OriginalSections.Where(s => s.Name.Equals("Colours", StringComparison.OrdinalIgnoreCase)).SelectMany(s => s.Lines))
         {
             var parts = line.Split(':', 2);
             string name = parts[0].Trim();
@@ -54,7 +59,7 @@ public sealed partial class EditorView
             if (rgb.Length == 3 && byte.TryParse(rgb[0].Trim(), out byte r) && byte.TryParse(rgb[1].Trim(), out byte g)
                 && byte.TryParse(rgb[2].Trim(), out byte b)) colours[number] = (uint)(r << 16 | g << 8 | b);
         }
-        beatmapColours = colours.Values.ToArray();
+        return colours.Values.ToArray();
     }
 
     // Stream and Stack circles have their own entries. Slider children inherit the head's indices.

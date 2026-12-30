@@ -148,6 +148,11 @@ public sealed partial class EditorView
             else { DrawUpdateNotice(c); DrawSeasonalLibrary(c); DrawLibraryCollectionDialog(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawSongSetup(c); DrawDiscardConfirmation(c); }
             return;
         }
+        if (multiview is { } state)
+        {
+            DrawMultiview(c, state);
+            return;
+        }
         LayoutDockPanels();
         plot = new(canvas.X + 70, canvas.Y + 76 + ObjectTimelineHeight + PatternEditingBannerHeight, Math.Max(50, canvas.Width - 198 - DiscussionCanvasReserve), Math.Max(80, canvas.Height - 88 - ObjectTimelineHeight - PatternEditingBannerHeight));
         overview = OverviewTimelineCollapsed ? default
@@ -817,8 +822,8 @@ public sealed partial class EditorView
         double progress = TimelineDurationMs > 0 ? Math.Clamp(LazerPresentationTime / TimelineDurationMs, 0, 1) * 100 : 0;
         c.Text(AudioLoading ? "--.-%" : progress.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + "%",
             TimeDisplayBounds.Right - 64, timeY, 17 * scale, Muted, 64);
-        hits.Add(new(TimeDisplayBounds, OpenTimeJump, true));
-        if (TimeDisplayBounds.Contains(mouseX, mouseY) && !TimeJumpVisible)
+        if (!MultiviewVisible) hits.Add(new(TimeDisplayBounds, OpenTimeJump, true));
+        if (!MultiviewVisible && TimeDisplayBounds.Contains(mouseX, mouseY) && !TimeJumpVisible)
             c.Text(L.Get("timeJump.title"), 20, top - 20, 12, Foreground, 200);
         if (!AudioReady) c.Text(AudioNotice, 16, height - 39, 10, Gold, 192);
         DrawTransportControls(c);
@@ -874,7 +879,7 @@ public sealed partial class EditorView
         DrawBookmarkIntervals(c);
         DrawTimelineBookmarks(c, overview, 0, TimelineDurationMs);
         DrawCollaborationLocks(c, overview, 0, TimelineDurationMs);
-        DrawBookmarkToolbar(c);
+        if (!MultiviewVisible) DrawBookmarkToolbar(c);
     }
 
     private void DrawStatus(ICanvas c)

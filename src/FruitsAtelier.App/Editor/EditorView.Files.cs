@@ -43,6 +43,7 @@ public sealed partial class EditorView
     public void LoadProject(BeatmapProject project, Guid? initialDifficultyId = null)
     {
         if (PatternEditingActive) throw new InvalidOperationException(L.Get("gallery.finishEditing"));
+        ExitMultiview();
         StopRecording();
         project.Validate();
         pendingExports.Clear();
@@ -218,7 +219,7 @@ public sealed partial class EditorView
 
     private bool SwitchDifficultyCore(int index, bool reloadAudio)
     {
-        if (difficultyPauseTask is not null) return false;
+        if (MultiviewVisible || difficultyPauseTask is not null) return false;
         if (workspaceSaveTask is not null || syncCommitTask is not null) { NotifySynchronizationBlocked(); return false; }
         if (index < 0 || index >= difficulties.Count) return false;
         if (!syncBypass && WorkspaceSession?.Manifest.Difficulties.FirstOrDefault(d => d.Id == difficulties[index].Id) is { } linked
@@ -407,6 +408,7 @@ public sealed partial class EditorView
 
     public bool PrepareFileOperation(bool allowDifficultySave = false)
     {
+        ExitMultiview();
         if (RecordingVisible || MaskEditorVisible || MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
         if (ErrorVisible) return false;
         if (MapTemplatesVisible || addDifficultyConfirmation || nativeDifficultyConflict is not null) return false;

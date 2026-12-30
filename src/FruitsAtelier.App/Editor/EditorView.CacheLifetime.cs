@@ -101,7 +101,7 @@ public sealed partial class EditorView
         placementBreakObjects = null; placementBreakSource = null; placementBreakPreview = [];
         rotationConversionCache = new(); rotationValidation = null; bananaEditCache = new(); bananaEditSnapshot = null;
         metronomeSnapshot = null; cachedCurveSamples = null;
-        hyperdashObjects.Clear(); skinIndices.Clear(); comboEntries = [];
+        hyperdashObjects = []; skinIndices = []; comboEntries = [];
         CloseComboDialog(); comboPreview = null; automaticLabels.Clear();
         collaborationSelectionConversion = null; collaborationSelectionRanges = null; collaborationSelectableParents.Clear();
     }

@@ -326,7 +326,7 @@ internal sealed class LibraryBrowser
     public IReadOnlyList<LibraryMap> VersionSources(LibrarySetRow set, bool includeStandard)
         => IsPreview ? ReadPreviewDetails(set, 0, includeStandard, set.Count) : set.VersionSources ?? [set.Map];
 
-    private IReadOnlyList<LibraryMap> ReadDifficulties(LibrarySetRow set)
+    internal IReadOnlyList<LibraryMap> ReadDifficulties(LibrarySetRow set)
     {
         var maps = new List<LibraryMap>();
         lock (gate)

@@ -17,7 +17,7 @@ public sealed partial class EditorView
         copiedPatternText = null;
         copiedCut = path;
         objectClipboard = snapshot;
-        clipboardDifficulty = snapshot is null ? null : difficulties[activeDifficulty].Id;
+        clipboardDifficulty = snapshot is null ? null : CurrentSession.Id;
         ObjectClipboardText = text;
         RequestCopyText?.Invoke(text);
     }
@@ -102,7 +102,7 @@ public sealed partial class EditorView
         }
     }
 
-    private bool ClipboardInteractionReady => draftTrack == Guid.Empty && draftBanana == Guid.Empty && drag == DragKind.None && editField < 0;
+    private bool ClipboardInteractionReady => !MultiviewVisible && draftTrack == Guid.Empty && draftBanana == Guid.Empty && drag == DragKind.None && editField < 0;
 
     public bool CanCopySelection => CanCopyObjects || ClipboardInteractionReady && SelectedCutGrid() is not null;
 
@@ -110,7 +110,7 @@ public sealed partial class EditorView
     {
         get
         {
-            if (!ClipboardInteractionReady) return false;
+            if (!ClipboardInteractionReady && !MultiviewVisible) return false;
             var ids = ClipboardSelectedParentIds();
             return ids.Count > 0 && ids.IsSubsetOf(Document.Fruits.Select(f => f.Id)
                 .Concat(Document.Tracks.Where(t => t.Nodes.Count >= 2).Select(t => t.Id))
@@ -147,6 +147,7 @@ public sealed partial class EditorView
 
     public bool CutSelection()
     {
+        if (MultiviewVisible) return false;
         if (!TryCopySnapshot(out var snapshot)) return false;
         var ids = ClipboardParents(snapshot!).Select(p => p.Id).ToHashSet();
         string reference = SelectionReference(snapshot!);
