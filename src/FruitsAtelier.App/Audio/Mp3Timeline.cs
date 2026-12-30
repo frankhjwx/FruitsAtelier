@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using NAudio.Wave;
 
 namespace FruitsAtelier.App.Audio;
@@ -39,7 +40,7 @@ internal static class Mp3Timeline
             + ((flags & 4) != 0 ? 100 : 0) + ((flags & 8) != 0 ? 4 : 0);
         if (tag + 24 > frame.Length) return headerFrames - 528;
         var encoder = frame.AsSpan(tag, 4);
-        if (!encoder.SequenceEqual("LAME"u8) && !encoder.SequenceEqual("Lavf"u8) && !encoder.SequenceEqual("Lavc"u8))
+        if (!Ascii.EqualsIgnoreCase(encoder, "LAME"u8) && !encoder.SequenceEqual("Lavf"u8) && !encoder.SequenceEqual("Lavc"u8))
             return headerFrames - 528;
         int delay = frame[tag + 21] << 4 | frame[tag + 22] >> 4;
         int padding = (frame[tag + 22] & 15) << 8 | frame[tag + 23];

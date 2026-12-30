@@ -8,9 +8,9 @@ internal static class Mp3TimelineTests
         foreach (bool mono in new[] { false, true })
         foreach (string marker in new[] { "Info", "Xing" })
         foreach (uint flags in new uint[] { 0, 7, 15 })
-        foreach (string encoder in new[] { "LAME", "Lavf", "Lavc" })
+        foreach (string encoder in new[] { "LAME", "Lame3.100", "lame", "Lavf", "Lavc" })
         foreach (int delay in new[] { 0, 576, 1105 })
-        foreach (int padding in new[] { 0, 900 })
+        foreach (int padding in new[] { 0, 886, 900 })
         {
             byte[] frame = new byte[512];
             int offset = mono ? 21 : 36;
@@ -23,8 +23,10 @@ internal static class Mp3TimelineTests
             frame[tag + 22] = (byte)(((delay & 15) << 4) | (padding >> 8));
             frame[tag + 23] = (byte)padding;
             int headerFrames = marker == "Info" ? 1152 : 0;
-            if (Mp3Timeline.LeadingFrames(frame, mono, 1152) != headerFrames + (delay == 0 && padding == 0 ? -528 : delay + 1))
-                throw new Exception("MP3 origin must follow the encoded delay for each channel/header layout");
+            int expected = headerFrames + (delay == 0 && padding == 0 ? -528 : delay + 1);
+            int actual = Mp3Timeline.LeadingFrames(frame, mono, 1152);
+            if (actual != expected)
+                throw new Exception($"{marker} {encoder} (mono={mono}, flags={flags}, delay={delay}, padding={padding}) expected {expected} leading frames, got {actual}.");
         }
         if (Mp3Timeline.LeadingFrames(new byte[512], false, 1152) != -528)
             throw new Exception("Untagged MP3s must retain the legacy decoder delay");
