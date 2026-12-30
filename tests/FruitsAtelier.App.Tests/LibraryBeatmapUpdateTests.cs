@@ -310,6 +310,8 @@ internal static class LibraryBeatmapUpdateTests
             { Paint(); Thread.Sleep(10); }
             Check(view.LibrarySetTotal == 21 && !view.LibraryLoading, "prefetched page contains offscreen sets");
             view.StopFileMonitoring();
+            // The first partial scan can anchor the viewport on any folder in enumeration order.
+            view.Wheel(320, 250, 120 * view.LibrarySetTotal, false);
             Paint();
             var local = canvas.Texts.Single(t => t.X == 314 && t.Value == "Set 101");
             view.PointerDown(local.X + 2, local.Y + 2, 0, false, false);
