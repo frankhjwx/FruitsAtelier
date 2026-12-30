@@ -105,7 +105,8 @@ internal static class LibraryBeatmapUpdateTests
                 Check(Has("library.beatmap.review", 3) && Has("library.beatmap.local") && site.Requests.Count == 1,
                     "All songs immediately shows a linked project's Favourites result after F5");
                 Click(L.Get("library.myMaps"));
-                Wait(() => Has("library.beatmap.review", 3) && Has("library.beatmap.availableCount", 2));
+                // The previous tab's read-only cards can show the same update counts during the switch.
+                Wait(() => !view.LibraryLoading && view.LibrarySetTotal == 1 && Has("library.beatmap.review", 3) && Has("library.beatmap.availableCount", 2));
                 Check(Has("library.beatmap.availableCount", 2) && Has("library.beatmap.differentCount", 1) && Has("library.beatmap.local"),
                     "project rows use the linked .osu and distinguish version states");
                 ToggleChecks();
