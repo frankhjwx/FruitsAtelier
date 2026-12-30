@@ -302,7 +302,7 @@ public sealed partial class EditorView
     {
         get
         {
-            if (multiview is { Active.Area.Width: > 0 } state) return MultiField(state.Active.Area);
+            if (multiview is { Active.Area.Width: > 0 } state) return MultiField(state, state.Active.Area);
             float margin = (plot.Width - 512 * PlayfieldScale) / 2;
             return new(plot.X + margin + (float)(IsLazerEditing ? lazerPanX : canvasPanX), plot.Y, 512 * PlayfieldScale, plot.Height);
         }

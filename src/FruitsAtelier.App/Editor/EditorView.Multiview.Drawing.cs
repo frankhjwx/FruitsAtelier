@@ -8,6 +8,8 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private const float LaneGap = 5;
+    private float FullLaneWidth(MultiviewState state) => (plot.Width + LaneGap) / state.Count - LaneGap;
+    private double LaneZoom => IsLazerEditing ? LazerCanvasScale / LazerBaseScale : canvasZoom;
 
     private void DrawMultiview(ICanvas c, MultiviewState state)
     {
@@ -59,15 +61,29 @@ public sealed partial class EditorView
         else
             c.Text(L.Get("ui.ar") + " " + ar, canvas.X + 5, plot.Y + 12, 11, Muted, plot.X - canvas.X - 9);
         float laneTop = top + 31;
-        state.Body = new(plot.X, laneTop, plot.Width, plot.Bottom - laneTop);
-        for (int i = 0; i < state.Count; i++) DrawLane(c, state, i);
+        float full = FullLaneWidth(state);
+        // Leave room for the dropdown and activation button as the columns move together.
+        float minimum = Math.Min(state.Cross ? 140 : 80, full * .8f);
+        float FrameWidth(double zoom) => minimum + (full - minimum) * (float)Math.Min(1, zoom);
+        float current = FrameWidth(LaneZoom);
+        float other = state.Cross && state.InactivePosition is { } frozen ? FrameWidth(frozen.Zoom) : current;
+        float total = current + (state.Count - 1) * (other + LaneGap);
+        x = plot.X + (plot.Width - total) / 2;
+        bool stacked = Math.Min(current, other) < 184;
+        for (int i = 0; i < state.Count; i++)
+        {
+            float width = state.Lane(i) == state.Active ? current : other;
+            DrawLane(c, state, i, new(x, laneTop, width, plot.Bottom - laneTop), stacked);
+            x += width + LaneGap;
+        }
     }
 
-    private Rect MultiField(Rect area, LanePosition? position = null)
+    private Rect MultiField(MultiviewState state, Rect area, LanePosition? position = null)
     {
-        double zoom = position?.Zoom ?? (IsLazerEditing ? LazerCanvasScale / LazerBaseScale : canvasZoom);
+        double zoom = position?.Zoom ?? LaneZoom;
         double pan = position?.Pan ?? (IsLazerEditing ? lazerPanX : canvasPanX);
-        float width = area.Width * .88f * (float)zoom;
+        // Measure zoom against the original column, since the frame has already been scaled.
+        float width = (FullLaneWidth(state) - 4) * .88f * (float)zoom;
         double limit = Math.Max(0, area.Width * (zoom - 1) / 2);
         float x = area.X + (area.Width - width) / 2 + (float)Math.Clamp(pan, -limit, limit);
         return new(x, area.Y, width, area.Height);
@@ -92,14 +108,11 @@ public sealed partial class EditorView
         return (artist.Length > 0 ? artist + " - " : "") + (title.Length > 0 ? title : lane.Map.Name);
     }
 
-    private void DrawLane(ICanvas c, MultiviewState state, int index)
+    private void DrawLane(ICanvas c, MultiviewState state, int index, Rect bounds, bool stacked)
     {
-        float step = (state.Body.Width + LaneGap) / state.Count;
-        var bounds = new Rect(state.Body.X + index * step, state.Body.Y, step - LaneGap, state.Body.Height);
         var lane = state.Lane(index);
         bool active = lane == state.Active;
         float header = state.Cross ? 63 : 36;
-        bool stacked = bounds.Width < 184;
         if (stacked) header += 28;
         var area = new Rect(bounds.X + 2, bounds.Y + header, bounds.Width - 4, Math.Max(1, bounds.Height - header - 2));
         var head = bounds with { Height = header };
@@ -127,10 +140,15 @@ public sealed partial class EditorView
             float y = bounds.Y + (state.Cross ? 31 : 4);
             float actionWidth = stacked ? bounds.Width - 8 : Math.Min(bounds.Width * .46f, 108);
             var choice = new Rect(bounds.X + 4, y, bounds.Width - 8 - (stacked ? 0 : actionWidth + 4), 27);
-            LibraryChoice(c, choice, (lane.Session.History.HasDocumentChanges ? "* " : "") + lane.Session.Name, () =>
+            string difficulty = (lane.Session.History.HasDocumentChanges ? "* " : "") + lane.Session.Name;
+            bool compact = choice.Width < 86;
+            LibraryChoice(c, choice, difficulty, () =>
             {
                 state.Menu = index; state.Dropdown = choice; state.Offset = 0;
-            });
+            }, compact);
+            if (choice.Contains(mouseX, mouseY) && state.Menu < 0 && !state.Library.Visible
+                && c.MeasureText(difficulty, compact ? 10 : 12) > choice.Width - (compact ? 15 : 33))
+                DrawPaletteTooltip(c, difficulty, choice, left: false, above: true, centered: true);
             var button = new Rect(bounds.Right - actionWidth - 4, y + (stacked ? 29 : 0), actionWidth, 26);
             lane.ActivateButton = button;
             string label = L.Get(active ? "multiview.active" : "multiview.activate");
@@ -153,7 +171,7 @@ public sealed partial class EditorView
     {
         var area = lane.Area;
         LanePosition? frozen = state.Cross && !active ? state.InactivePosition : null;
-        var playfield = MultiField(area, frozen);
+        var playfield = MultiField(state, area, frozen);
         float field = playfield.Width, left = playfield.X;
         double start = frozen?.Start ?? PresentationViewStart;
         double scale = frozen?.Scale ?? pixelsPerMs;
@@ -187,7 +205,7 @@ public sealed partial class EditorView
             if (!beat.IsBeat && !beat.IsTimingBoundary && timing.At(beat.TimeMs).BeatLengthMs * scale / beat.Subdivision < 7) continue;
             float y = Y(beat.TimeMs);
             var style = GridStyle(beat);
-            c.Line(area.X, y, area.Right, y, style.Color, style.Width, beat.IsMeasure ? .65f : .35f);
+            c.Line(playfield.X, y, playfield.Right, y, style.Color, style.Width, beat.IsMeasure ? .65f : .35f);
         }
         if (active)
         {

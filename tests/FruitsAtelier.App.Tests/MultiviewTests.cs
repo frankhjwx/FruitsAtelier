@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
 
@@ -73,13 +74,20 @@ internal static class MultiviewTests
             var horizontal = view.CanvasAxisZoomBounds(0);
             ui.Click(horizontal.X + horizontal.Width * .45f, horizontal.Y + 6);
             Check(ui.Plot.Width > originalWidth && view.PixelsPerMs == timeScale, "Independent horizontal zoom failed.");
+            var wide = Frames();
+            ui.Click(horizontal.X + horizontal.Width * .02f / 1.9f, horizontal.Y + 6);
+            CheckContracted(2, wide);
+            Check(view.PixelsPerMs == timeScale, "Narrowing the frames changed vertical zoom.");
             ui.Click(scaleLock.X + 6, scaleLock.Y + 6);
             var zoom = view.ZoomSliderBounds;
             ui.Click(zoom.X + zoom.Width * .56f, zoom.Y + 10);
             ClickCanvas("3");
             Wait(() => InCanvas("Lane 2") && !view.MediaNeedsRedraw);
+            CheckUniformZoom(3);
             ClickCanvas("4");
             Wait(() => InCanvas("Lane 3") && !view.MediaNeedsRedraw);
+            CheckUniformZoom(4);
+            ui.Key(36);
             ui.ClickText(L.Get("movement.analysis"));
             Check(view.MovementAnalysisEnabled && MovementLines() == 4 && view.DistanceLabelBounds.Count == 4,
                 $"Movement analysis missed lanes ({MovementLines()} lines, {view.DistanceLabelBounds.Count} labels).");
@@ -218,6 +226,15 @@ internal static class MultiviewTests
             Check(view.CurrentDifficultyName == "Green" && view.Document.Fruits.Single().X == 210
                 && view.PlayheadMs == 0 && audioSwitches == 1, "B did not start at its own position.");
             Check(!view.CurrentStarRatingFailed && view.CaptureProject().Difficulties.Count == 5, "External map leaked into project data.");
+            var pair = Frames();
+            ui.Click(scaleLock.X + 6, scaleLock.Y + 6);
+            ui.Click(horizontal.X + horizontal.Width * .02f / 1.9f, horizontal.Y + 6);
+            var narrowed = Frames();
+            Check(narrowed[0].Width == pair[0].Width && narrowed[1].Width < pair[1].Width
+                && Math.Abs(narrowed[0].X + narrowed[1].Right - plot.X - plot.Right) < .01,
+                "Scaling B changed A's width or moved the pair off centre.");
+            ui.Click(horizontal.X + horizontal.Width * (.56f * .9f / 1.9f), horizontal.Y + 6);
+            ui.Click(scaleLock.X + 6, scaleLock.Y + 6);
             view.UpdateTransport(0, 30000, true, false, false, null, view.Document.AudioPath);
             view.UpdateTransport(850, 30000, true, true, false, null, view.Document.AudioPath);
             view.UpdateTransport(850, 30000, true, false, false, null, view.Document.AudioPath);
@@ -247,9 +264,10 @@ internal static class MultiviewTests
             ui.Paint();
             Activate(1);
             Check(view.PlayheadMs == 850 && view.ObjectTimelinePixelsPerMs == externalZoom && view.Document.Fruits.Count == 0, "B lost its playhead or edit.");
-            view.Wheel(plot.X + 20, plot.Bottom - 30, -120, false);
-            view.PointerDown(plot.X + 20, plot.Bottom - 30, 2, false, false);
-            view.PointerUp(plot.X + 20, plot.Bottom - 30, 2);
+            float inactiveX = Frames()[0].X + 20;
+            view.Wheel(inactiveX, plot.Bottom - 30, -120, false);
+            view.PointerDown(inactiveX, plot.Bottom - 30, 2, false, false);
+            view.PointerUp(inactiveX, plot.Bottom - 30, 2);
             Check(view.PlayheadMs == 850 && primary.Fruits.Count == 2, "Inactive canvas input leaked to a map.");
             ui.Key('Z', true);
             Check(view.Document.Fruits.Count == 1 && view.IsDirty, "Undo failed after switching back to B.");
@@ -271,7 +289,7 @@ internal static class MultiviewTests
             ui.Key('F');
             ui.ClickMap(1000, 328);
             Check(view.Document.Fruits.Count == 2 && primary.Fruits.Count == 2, "Fruit placement did not target B.");
-            ui.Click(plot.X + 22, plot.Bottom - 22);
+            ui.Click(inactiveX, plot.Bottom - 22);
             ui.Key(9, true, true);
             Check(view.CurrentDifficultyName == "Red", "Clicking the local canvas or Ctrl+Shift+Tab stole focus.");
             Activate(0);
@@ -406,11 +424,51 @@ internal static class MultiviewTests
             File.WriteAllText(Path.Combine(folder.FullName, name + ".osu"),
                 $"osu file format v14\n[General]\nMode:2\n[Metadata]\nTitle:{title}\nTitleUnicode:{unicode}\nArtist:Test\nCreator:{creator}\nVersion:{name}\n[Difficulty]\nCircleSize:4\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n{x},192,400,1,0,0:0:0:0:\n");
         }
+        Rect[] Frames()
+        {
+            var plot = view.CanvasPlotBounds;
+            return ui.Canvas.Outlines.Select(o => o.Bounds)
+                .Where(r => r.Y > plot.Y && r.Height > plot.Height / 2 && Math.Abs(r.Bottom - plot.Bottom) < .01)
+                .OrderBy(r => r.X).ToArray();
+        }
+        void CheckUniformZoom(int count)
+        {
+            var zoom = view.ZoomSliderBounds;
+            var before = Frames();
+            float width = ui.Plot.Width;
+            double scale = view.CanvasZoom;
+            ui.Click(zoom.X + zoom.Width * .02f / .9f, zoom.Y + 10);
+            CheckContracted(count, before);
+            Check(Math.Abs(ui.Plot.Width / width - view.CanvasZoom / scale) < .001, "Horizontal zoom was applied twice.");
+            ui.Click(zoom.X + zoom.Width * .56f, zoom.Y + 10);
+        }
+        void CheckContracted(int count, Rect[] before)
+        {
+            var plot = view.CanvasPlotBounds;
+            var frames = Frames();
+            Check(frames.Length == count && before.Length == count && frames[0].X > before[0].X
+                && Math.Abs(frames[0].X + frames[^1].Right - plot.X - plot.Right) < .01, $"Expected {count} centred frames.");
+            for (int i = 0; i < count; i++)
+            {
+                var frame = frames[i];
+                var button = view.MultiviewActivationBounds(i);
+                Check(frame.Width < before[i].Width && button.X >= frame.X && button.Right <= frame.Right
+                    && (i == 0 || Math.Abs(frame.X - frames[i - 1].Right - 5) < .01), "Lane header or spacing did not follow zoom.");
+                var vertical = ui.Canvas.Lines.Where(l => l.X1 == l.X2 && frame.Contains(l.X1, l.Y1)
+                    && l.Y2 - l.Y1 > frame.Height / 2).ToArray();
+                float left = vertical.Min(l => l.X1), right = vertical.Max(l => l.X1);
+                var beats = ui.Canvas.Lines.Where(l => l.Y1 == l.Y2 && frame.Contains(l.X1, l.Y1)
+                    && l.Opacity is .35f or .65f).ToArray();
+                Check(beats.Length > 0 && beats.All(l => Math.Abs(l.X1 - left) < .01 && Math.Abs(l.X2 - right) < .01),
+                    $"Beat lines did not stop at the grid edges in column {i + 1}.");
+            }
+        }
         int MovementLines() => ui.Canvas.Lines.Count(l => l.Width == 4 && l.Opacity == .65f && view.CanvasPlotBounds.Contains(l.X1, l.Y1));
         bool InCanvas(string value) => ui.Canvas.Texts.Any(t => t.Value == value && t.Y > view.ObjectTimelineBounds.Bottom);
         void ClickCanvas(string value)
         {
-            var label = ui.Canvas.Texts.Last(t => t.Value == value && t.Y > view.ObjectTimelineBounds.Bottom);
+            var label = ui.Canvas.Texts.Last(t => t.Value == value && t.Y > view.ObjectTimelineBounds.Bottom
+                && (value is not ("2" or "3" or "4") || t.Y < view.CanvasPlotBounds.Y + 24));
             ui.Click(label.X + 3, label.Y + 5);
         }
         void Answer(string option, string target)

@@ -60,8 +60,15 @@ internal static class MultiviewRenderCheck
                     bool compact = plot.Width < 400;
                     float modeWidth = Math.Min(145, (plot.Width - 170) / 2);
                     float labelWidth = plot.Width >= 680 || compact && plot.Width >= 220 ? 68 : 0;
+                    var zoom = view.ZoomSliderBounds;
+                    double initialZoom = view.CanvasZoom;
+                    Click(zoom.X + zoom.Width * .02f / .9f, zoom.Y + 10);
+                    Wait();
+                    Paint("zoom-two");
                     Click(plot.X + (compact ? 0 : modeWidth * 2 + 14) + labelWidth + 86, plot.Y - 11 + (compact ? 29 : 0));
                     Wait();
+                    Paint("zoom-four");
+                    Click(zoom.X + zoom.Width * (float)((initialZoom - .1) / .9), zoom.Y + 10);
                     var activate = view.MultiviewActivationBounds(3);
                     Click(activate.X + 8, activate.Y + 8);
                     Wait();
@@ -70,7 +77,8 @@ internal static class MultiviewRenderCheck
                     Click(plot.X + (compact ? 20 : modeWidth + 24), plot.Y - 11);
                     if (compact) Click(plot.X + 30, plot.Y + 52);
                     Paint("compare");
-                    Click(plot.X + plot.Width * .75f, plot.Y + plot.Height / 2 + 3);
+                    var field = view.PlayfieldBounds;
+                    Click(plot.X + plot.Right - field.X - field.Width / 2, plot.Y + plot.Height / 2 + 3);
                     Wait();
                     if (!view.IsEditingText) throw new InvalidOperationException("Comparison library did not open.");
                     Paint("library");

@@ -64,7 +64,7 @@ public sealed partial class EditorView
         public MultiLane? Lane(int index) => Cross ? index == 0 ? Primary : External : Local[index];
         public readonly MultiLibrary Library = new();
         public string Error = "";
-        public Rect Body, Dropdown;
+        public Rect Dropdown;
         public int Menu = -1, Offset;
         public MultiLane? Selecting;
         public float X, Y;

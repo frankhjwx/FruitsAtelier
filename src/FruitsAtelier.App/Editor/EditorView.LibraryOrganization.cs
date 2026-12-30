@@ -121,11 +121,11 @@ public sealed partial class EditorView
         return true;
     }
 
-    private void LibraryChoice(ICanvas c, Rect bounds, string label, Action action)
+    private void LibraryChoice(ICanvas c, Rect bounds, string label, Action action, bool compact = false)
     {
         c.Fill(bounds, Surface, 4); c.Stroke(bounds, Grid, radius: 4);
-        Button(c, bounds, label, action, textRightPadding: 24);
-        c.Text("▾", bounds.Right - 18, bounds.Y + 7, 12, Muted, 14);
+        Button(c, bounds, label, action, fontSize: compact ? 10 : 12, textPadding: compact ? 3 : 9, textRightPadding: compact ? 12 : 24);
+        c.Text("▾", bounds.Right - (compact ? 11 : 18), bounds.Y + 7, compact ? 10 : 12, Muted, compact ? 10 : 14);
     }
 
     private void ShowLibraryOrderMenu(Rect bounds, bool group)

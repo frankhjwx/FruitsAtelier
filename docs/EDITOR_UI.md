@@ -189,7 +189,11 @@ hitsounds, difficulty statistics and preview panel follow the active lane.
 vertical spacing. **Slider Path** and **Movement Analysis** apply to every
 visible lane. Each lane uses its own objects, timing and circle size for
 movement indicators. Use **Zoom** to scale both axes or unlock it to adjust
-horizontal width and time spacing separately. The lane headers stay fixed.
+horizontal width and time spacing separately. Zooming out horizontally
+narrows the lane frames and headers and keeps the group centred on the
+canvas. In **Compare maps**, each side keeps its own zoom. Hover over a
+shortened difficulty name to see it in full. Beat lines run from X=0 to
+X=512 within each lane. The yellow playback line spans the lane frame.
 
 Discussion, including its web panel and timeline annotations, is disabled
 during multiview. Returning to the regular canvas makes it available again.

@@ -5,7 +5,8 @@ SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
 
 ## Catch multiview
 
-Run `App.Tests --multiview-check` for canvas layout, per-lane selection,
+Run `App.Tests --multiview-check` for centred two-, three- and four-lane
+layouts, beat lines aligned to the playfield edges, per-lane selection,
 explicit activation, independent map positions and zoom, reference AR, Kiai
 placement, movement lines and labels, Discussion availability, bookmarks on
 both timelines, hitsounds, audio reuse, active-lane edits, undo and redo,
@@ -13,7 +14,8 @@ per-difficulty workspace saves, switching after save or discard, cancellation,
 failed saves, preservation of inactive edits, Library search, collections,
 grouping and sorting. The Windows editor's
 `--render-check --multiview-render-check` exercises the selector and comparison
-picker in English and Chinese at 96, 144 and 192 DPI. Inspect the active lane,
+picker in English and Chinese at 96, 144 and 192 DPI. Inspect the two- and
+four-lane frames at 12% zoom in the `zoom-two` and `zoom-four` captures, the active lane,
 both timelines and preview panel before and after activating B, along with
 the Library columns under
 `artifacts/tests/multiview/native/`.
