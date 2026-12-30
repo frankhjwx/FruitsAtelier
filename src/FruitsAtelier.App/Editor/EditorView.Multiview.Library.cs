@@ -1,3 +1,4 @@
+using FruitsAtelier.App.Platform;
 using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
@@ -117,24 +118,34 @@ public sealed partial class EditorView
         p.Browser?.Pump();
     }
 
-    private void LoadMultiMap(MultiviewState state, LibraryMap map, LibraryMap[]? alternatives = null)
+    private void LoadMultiMap(MultiviewState state, LibraryMap map, LibraryMap[]? alternatives = null, bool confirmed = false)
     {
         if (state.ExternalLoad is not null || map.Mode != 2) return;
+        if (!confirmed && ConfirmExternalChanges(state, () => LoadMultiMap(state, map, alternatives, confirmed: true))) return;
         var browser = state.Library.Browser;
         var row = browser?.Selected;
         if (alternatives is null && (browser is null || row is null)) return;
         bool compensation = compensateTinyDroplets;
         state.Error = "";
-        // Read only the chosen file. LibraryOperations.Open would import or synchronize the whole set.
+        var settings = LibrarySettings;
+        string? localProject = WorkspaceSession?.Directory;
+        var localSources = difficulties.Select(d => Path.GetDirectoryName(d.History.Document.SourcePath))
+            .OfType<string>().ToHashSet(WorkspaceSynchronization.Paths);
+        // A library result may predate a workspace save. Resolve the selected file without importing its set on preview.
         state.ExternalLoad = Task.Run(() =>
         {
             var maps = alternatives ?? browser!.ReadDifficulties(row!).Where(m => m.Mode == 2).ToArray();
-            var document = map.Path.EndsWith(".catchdiff", StringComparison.OrdinalIgnoreCase)
-                ? ProjectSerializer.ReadFile(map.Path) : OsuBeatmapReader.ReadFile(map.Path);
-            var session = new DifficultySession(new ProjectDifficulty { Name = map.Difficulty, Document = document });
+            var (source, faOnly) = ResolveMultiSource(map, settings);
+            if (source.ProjectPath is not null && WorkspaceSynchronization.Paths.Equals(source.ProjectPath, localProject)
+                || localSources.Contains(map.Directory) || source.LinkedOsuPath is { } path && localSources.Contains(Path.GetDirectoryName(path)!))
+                throw new InvalidOperationException(L.Get("library.sourceAlreadyLinked", localProject ?? map.Directory));
+            string hash = WorkspaceProject.Hash(source.Path);
+            var document = source.ProjectPath is not null ? ProjectSerializer.ReadFile(source.Path) : OsuBeatmapReader.ReadFile(source.Path);
+            if (source.ProjectPath is null) LibraryOperations.ApplyImportDropletDefaults(document, settings);
+            var session = new DifficultySession(new ProjectDifficulty { Name = source.Difficulty, Document = document, FaOnly = faOnly });
             return new MultiLane(session)
             {
-                Source = map, Alternatives = maps,
+                Source = source, SourceHash = hash, Alternatives = maps,
                 Scene = PrepareMultiScene(session.History.Document.DeepClone(), compensation)
             };
         });

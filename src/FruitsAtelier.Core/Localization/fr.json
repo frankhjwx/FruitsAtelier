@@ -111,7 +111,7 @@
   "multiview.choose": "Choisir dans la bibliothèque",
   "multiview.replace": "Changer de map",
   "multiview.load": "Charger la difficulté",
-  "multiview.readonly": "Lecture seule",
+  "multiview.referenceAr": "AR de référence {0}",
   "multiview.selected": "Sélection : {0}",
   "multiview.exit": "Retour à Catch",
   "multiview.single": "Une seule difficulté est disponible. Choisissez une autre série à comparer.",

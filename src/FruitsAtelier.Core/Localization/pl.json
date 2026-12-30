@@ -111,7 +111,7 @@
   "multiview.choose": "Wybierz z biblioteki",
   "multiview.replace": "Zmień mapę",
   "multiview.load": "Wczytaj trudność",
-  "multiview.readonly": "Tylko odczyt",
+  "multiview.referenceAr": "Bazowe AR {0}",
   "multiview.selected": "Zaznaczono: {0}",
   "multiview.exit": "Wróć do Catch",
   "multiview.single": "Dostępna jest jedna trudność. Wybierz inny zestaw do porównania.",

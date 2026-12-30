@@ -111,7 +111,7 @@
   "multiview.choose": "Kies uit bibliotheek",
   "multiview.replace": "Andere map",
   "multiview.load": "Moeilijkheid laden",
-  "multiview.readonly": "Alleen lezen",
+  "multiview.referenceAr": "Referentie-AR {0}",
   "multiview.selected": "Selectie: {0}",
   "multiview.exit": "Terug naar Catch",
   "multiview.single": "Er is één moeilijkheid. Kies een andere set ter vergelijking.",

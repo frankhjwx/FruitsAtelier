@@ -20,12 +20,14 @@ public sealed partial class EditorView
     private bool SliderDialogVisible => !LibraryVisible && (VerifierFixPromptVisible || TimingAlignmentPromptVisible || SliderImportPromptVisible || SliderImportSourcePromptVisible || SliderConversionBusy || sliderBatchErrors.Length > 0);
     private bool rememberSliderImportChoice;
 
+    private DifficultySession SliderTarget(int index) => index == activeDifficulty ? CurrentSession : difficulties[index];
+
     public void OfferSliderConversion(bool allDifficulties)
     {
         sliderImportWizard = false;
         sliderDialogHits.Clear();
-        sliderImportTargets = (allDifficulties ? Enumerable.Range(0, difficulties.Count) : new[] { activeDifficulty })
-            .Where(i => difficulties[i].History.Document.ImportedSliders.Count > 0).ToArray();
+        sliderImportTargets = (allDifficulties && !MultiviewVisible ? Enumerable.Range(0, difficulties.Count) : new[] { activeDifficulty })
+            .Where(i => SliderTarget(i).History.Document.ImportedSliders.Count > 0).ToArray();
     }
     public void AnswerSliderImport(bool convert)
     {
@@ -45,7 +47,7 @@ public sealed partial class EditorView
     public void ConvertAllSliders()
     {
         if (notesLocked) { StatusMessage = L.Get("assist.locked"); return; }
-        if (!PrepareFileOperation()) return;
+        if (!PrepareFileOperation(preserveMultiview: true)) return;
         OfferSliderConversion(false);
     }
     public void CancelSliderConversion()
@@ -57,10 +59,10 @@ public sealed partial class EditorView
     private void StartSliderBatch(int[] targets, IReadOnlyCollection<Guid>? selectionIds = null)
     {
         if (notesLocked) { StatusMessage = L.Get("assist.locked"); return; }
-        if (SliderDialogVisible || !PrepareFileOperation()) return;
+        if (SliderDialogVisible || !PrepareFileOperation(preserveMultiview: true)) return;
         sliderDialogHits.Clear();
         if (AudioPlaying) RequestTogglePlayback?.Invoke();
-        var inputs = targets.Distinct().Select(i => difficulties[i]).Where(d => d.History.Document.ImportedSliders.Count > 0)
+        var inputs = targets.Distinct().Select(SliderTarget).Where(d => d.History.Document.ImportedSliders.Count > 0)
             .Select(d => (Session: d, Before: d.History.Document.DeepClone())).ToArray();
         if (inputs.Length == 0) return;
         sliderBatchCancellation = new(); var token = sliderBatchCancellation.Token;
@@ -84,7 +86,7 @@ public sealed partial class EditorView
         if (cancelled || task.IsCanceled) { SetNotice(L.Get("sliderBatch.cancelled")); return; }
         if (task.IsFaulted) { sliderBatchErrors = [task.Exception!.GetBaseException().Message]; sliderErrorPage = 0; return; }
         var results = task.Result;
-        if (results.Any(r => !difficulties.Contains(r.Session) || !r.Before.ContentEquals(r.Session.History.Document)))
+        if (results.Any(r => r.Session != CurrentSession && !difficulties.Contains(r.Session) || !r.Before.ContentEquals(r.Session.History.Document)))
         { SetNotice(L.Get("sliderBatch.changed")); return; }
         if (results.Any(r => CollaborationSectionEditing.ChangesLockedContent(r.Before, r.After)))
         { SetNotice(L.Get("collab.locked")); return; }
@@ -148,7 +150,7 @@ public sealed partial class EditorView
         }
         else if (SliderImportPromptVisible)
         {
-            int count = sliderImportTargets.Sum(i => difficulties[i].History.Document.ImportedSliders.Count);
+            int count = sliderImportTargets.Sum(i => SliderTarget(i).History.Document.ImportedSliders.Count);
             c.Text(L.Get("sliderBatch.prompt", count, sliderImportTargets.Length), rect.X + 22, rect.Y + 65, 14, Foreground, rect.Width - 44);
             c.Text(L.Get("sliderImport.conversionMode"), rect.X + 22, rect.Y + 150, 12, Foreground, rect.Width - 44);
             if (sliderImportWizard)

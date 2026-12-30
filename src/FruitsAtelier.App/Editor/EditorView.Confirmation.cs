@@ -165,7 +165,8 @@ public sealed partial class EditorView
         float x = (width - 500) / 2, y = (height - 180) / 2;
         c.Fill(new(x, y, 500, 180), Panel, 8);
         c.Stroke(new(x, y, 500, 180), Accent, 2, 8);
-        c.Text(L.Get("window.unsavedTitle"), x + 24, y + 24, 20, Foreground, 452, true);
+        string target = multiview is { ConfirmingExternal: true, External: { } lane } ? " · B · " + lane.Session.Name : "";
+        c.Text(L.Get("window.unsavedTitle") + target, x + 24, y + 24, 20, Foreground, 452, true);
         c.Text(L.Get("window.unsavedPrompt"), x + 24, y + 62, 14, Foreground, 452);
         Button(c, new(x + 24, y + 116, 140, 40), L.Get("mac.save"), () => AnswerDiscard(6));
         Button(c, new(x + 180, y + 116, 140, 40), L.Get("mac.discard"), () => AnswerDiscard(7));

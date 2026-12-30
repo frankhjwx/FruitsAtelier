@@ -42,8 +42,12 @@ public sealed partial class EditorView
         && !BananaEditVisible && !StreamDialogVisible && !MergeDialogVisible && !VolumeDialogVisible
         && !ComboDialogVisible && !DistanceSnapDialogVisible && !HitsoundCopierVisible && !VersionHistoryVisible
         && !IsTestplaying && !SynchronizationBlocksInput && !SynchronizationWaitVisible;
-    private bool PanelVisible(DockPanel panel) => !TimingPageVisible && DockPanelExists(panel) && !PanelGroup(panel).Collapsed
+    private bool PanelEnabled(DockPanel panel) => panel != DockPanel.Discussion || !MultiviewVisible;
+    private bool PanelVisible(DockPanel panel) => !TimingPageVisible && PanelEnabled(panel) && DockPanelExists(panel) && !PanelGroup(panel).Collapsed
         && PanelGroup(panel).Active == panel;
+    private bool ExternalProjectPanel(DockGroup group) => EditingExternal && group.Active is
+        DockPanel.Notes or DockPanel.Media or DockPanel.CollaborationMapping or DockPanel.PatternGallery or DockPanel.MapsetVerifier;
+
     private Rect DockBounds(bool left) => new(left ? leftPanel.X : rightPanel.X, canvas.Y + 38,
         left ? leftPanel.Width : rightPanel.Width, Math.Max(0, canvas.Height - 38));
     private Rect PanelBounds(DockPanel panel) => DockBounds(ReferenceEquals(PanelGroup(panel), DockWorkspaceState.Left));
@@ -127,7 +131,7 @@ public sealed partial class EditorView
             && (panel != DockPanel.BeatmapRandomizer || BeatmapRandomizer.IsAvailable);
     private IEnumerable<DockPanel> AvailableDockPanels => HitsoundingPageVisible
         ? [DockPanel.HitsoundingConfig, DockPanel.HitsoundingInspector, DockPanel.SongSetup, DockPanel.Preview]
-        : Enum.GetValues<DockPanel>().Where(p => DockPanelAllowed(p, false));
+        : Enum.GetValues<DockPanel>().Where(p => PanelEnabled(p) && DockPanelAllowed(p, false));
     private void RemoveDockPanel(DockPanel panel)
     {
         if (!DockPanelExists(panel)) return;
@@ -137,7 +141,7 @@ public sealed partial class EditorView
     }
     private void AddDockPanel(DockPanel panel, bool left)
     {
-        if (TimingPageVisible || !DockPanelAllowed(panel, HitsoundingPageVisible) || DockPanelExists(panel)) return;
+        if (TimingPageVisible || !PanelEnabled(panel) || !DockPanelAllowed(panel, HitsoundingPageVisible) || DockPanelExists(panel)) return;
         var group = left ? DockWorkspaceState.Left : DockWorkspaceState.Right;
         group.Panels.Add(panel); group.Active = panel; group.Collapsed = false;
         if (panel == DockPanel.MapsetVerifier) EnsureMapsetVerifierReport();
@@ -267,6 +271,12 @@ public sealed partial class EditorView
                     float tabWidth = c.MeasureText(title, 12, true) + 24;
                     var tab = new Rect(x, bounds.Y + 6, tabWidth, 32);
                     dockAllTabs.Add((panel, tab));
+                    if (!PanelEnabled(panel))
+                    {
+                        c.TextOpacity(title, tab.X + 10, tab.Y + 8, 12, Muted, tab.Width - 20, false, .45f);
+                        x += tabWidth;
+                        continue;
+                    }
                     float clippedX = Math.Max(tab.X, strip.X), clippedRight = Math.Min(tab.Right, strip.Right);
                     if (clippedRight > clippedX) dockTabs.Add((panel, new(clippedX, tab.Y, clippedRight - clippedX, tab.Height)));
                     bool selected = group.Active == panel;
@@ -290,7 +300,9 @@ public sealed partial class EditorView
                 drawingDockContent = true;
                 try
                 {
-                    if (group.Active == DockPanel.HitsoundingConfig)
+                    if (!PanelEnabled(group.Active))
+                        c.Text(L.Get("editor.status.operationUnavailable"), bounds.X + 14, bounds.Y + 56, 13, Muted, bounds.Width - 28);
+                    else if (group.Active == DockPanel.HitsoundingConfig)
                         DrawHitsoundingDock(c, group, new(bounds.X + 8, bounds.Y + 44, Math.Max(0, bounds.Width - (left ? 30 : 16)), Math.Max(0, bounds.Height - 50)));
                     else if (group.Active == DockPanel.HitsoundingInspector)
                         DrawHitsoundingInspector(c, new(bounds.X + 8, bounds.Y + 44, Math.Max(0, bounds.Width - (left ? 30 : 16)), Math.Max(0, bounds.Height - 50)));
@@ -338,8 +350,7 @@ public sealed partial class EditorView
                     }
                     }
                 finally { drawingDockContent = false; }
-                // Panel tabs and layout stay interactive while authored fields are read-only.
-                if (MultiviewVisible && group.Active != DockPanel.Preview)
+                if (ExternalProjectPanel(group))
                     hits.RemoveRange(contentStart, hits.Count - contentStart);
                 c.Unclip();
                 float edge = left ? bounds.Right : bounds.X;

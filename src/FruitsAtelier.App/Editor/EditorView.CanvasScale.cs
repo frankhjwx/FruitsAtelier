@@ -17,7 +17,7 @@ public sealed partial class EditorView
     public Rect CanvasScaleLockBounds { get; private set; }
     internal Rect CanvasAxisZoomBounds(int axis) => new(zoomSlider.X + 12,
         zoomSlider.Y + axis * 15, Math.Max(1, zoomSlider.Width - 12), 15);
-    private float CanvasObjectWidth => IsLazerEditing ? Playfield.Width : Math.Min(Playfield.Width, FullPlayfieldWidth);
+    private float CanvasObjectWidth => IsLazerEditing ? Playfield.Width : Math.Min(Playfield.Width, multiview is { } state ? state.Active.Area.Width * .88f : FullPlayfieldWidth);
     private double MaximumCanvasZoom => UniformCanvasScale ? 1 : 2;
     private double MaximumObjectTimelineScale => LibrarySettings.ExperimentalSnapDivisions ? 16 : 1.5;
     private double CanvasPixelsPerMs => (IsLazerEditing
@@ -52,7 +52,8 @@ public sealed partial class EditorView
             lazerPanX = Math.Clamp(lazerPanX, -lazerLimit, lazerLimit);
             return;
         }
-        double limit = Math.Max(0, (FullPlayfieldWidth * canvasZoom * (512 + PlayfieldPadding * 2) / 512 - plot.Width) / 2);
+        double limit = multiview is { } state ? Math.Max(0, state.Active.Area.Width * (canvasZoom - 1) / 2)
+            : Math.Max(0, (FullPlayfieldWidth * canvasZoom * (512 + PlayfieldPadding * 2) / 512 - plot.Width) / 2);
         canvasPanX = UniformCanvasScale ? 0 : Math.Clamp(canvasPanX, -limit, limit);
     }
 

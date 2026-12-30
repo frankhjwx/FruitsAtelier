@@ -87,14 +87,14 @@ public sealed partial class EditorView
     internal DiscussionCategory ActiveDiscussionCategory => discussionCategory;
     internal OsuDiscussionSnapshot? DiscussionSnapshot => discussionSnapshot;
     internal bool DiscussionLoading => discussionLoad is not null;
-    public bool DiscussionNeedsRedraw => !LibraryVisible && !PatternEditingActive
+    public bool DiscussionNeedsRedraw => !MultiviewVisible && !LibraryVisible && !PatternEditingActive
         && (discussionCopiedLink is not null && timeProvider.GetUtcNow() >= discussionCopiedUntil
             || !discussionAvatarUpdates.IsEmpty || !discussionImageUpdates.IsEmpty || discussionImageLoad is { IsCompleted: true } || discussionLoad is { IsCompleted: true } || discussionAvatarLoad is { IsCompleted: true } || discussionCacheLoad is { IsCompleted: true }
             || DiscussionReadOnlyVisible && discussionSnapshot is not null && timeProvider.GetUtcNow() >= discussionRelativeRefresh);
 
     public void ShowDiscussionPanel()
     {
-        if (TimingPageVisible) return;
+        if (MultiviewVisible || TimingPageVisible) return;
         if (!DockPanelExists(DockPanel.Discussion)) AddDockPanel(DockPanel.Discussion, false);
         var group = PanelGroup(DockPanel.Discussion); group.Active = DockPanel.Discussion; group.Collapsed = false;
     }
@@ -112,7 +112,7 @@ public sealed partial class EditorView
         discussionTextHits.Clear();
         discussionHandHits.Clear(); discussionBodyHits.Clear();
         if (timeProvider.GetUtcNow() >= discussionCopiedUntil) discussionCopiedLink = null;
-        if (LibraryVisible || !HasEditorProject || PatternEditingActive) return;
+        if (MultiviewVisible || LibraryVisible || !HasEditorProject || PatternEditingActive) return;
         if (timeProvider.GetUtcNow() >= discussionRelativeRefresh) discussionRelativeRefresh = timeProvider.GetUtcNow().AddMinutes(1);
         long set = DiscussionOnlineId(Document, "BeatmapSetID"), beatmap = DiscussionOnlineId(Document, "BeatmapID");
         if (set != discussionSetId)

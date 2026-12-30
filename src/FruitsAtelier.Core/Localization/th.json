@@ -111,7 +111,7 @@
   "multiview.choose": "เลือกจากคลัง",
   "multiview.replace": "เปลี่ยนบีทแมพ",
   "multiview.load": "โหลดความยาก",
-  "multiview.readonly": "อ่านอย่างเดียว",
+  "multiview.referenceAr": "AR อ้างอิง {0}",
   "multiview.selected": "เลือกแล้ว {0} รายการ",
   "multiview.exit": "กลับไปที่ Catch",
   "multiview.single": "มีเพียงความยากเดียว เลือกชุดอื่นเพื่อเปรียบเทียบ",

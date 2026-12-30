@@ -111,7 +111,7 @@
   "multiview.choose": "라이브러리에서 선택",
   "multiview.replace": "맵 변경",
   "multiview.load": "난이도 불러오기",
-  "multiview.readonly": "읽기 전용",
+  "multiview.referenceAr": "기준 AR {0}",
   "multiview.selected": "{0}개 선택",
   "multiview.exit": "Catch로 돌아가기",
   "multiview.single": "난이도가 하나입니다. 비교할 다른 맵을 선택하세요.",

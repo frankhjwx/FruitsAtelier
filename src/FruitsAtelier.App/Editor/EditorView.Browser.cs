@@ -99,6 +99,7 @@ public sealed partial class EditorView
 
     public bool HandleBrowserEditorLink(string link, string page)
     {
+        if (MultiviewVisible) return false;
         var context = OsuBrowser.PageContext(page);
         if (context.Set <= 0 || context.Map <= 0 || !EditorTimestamp.IsEditorLink(link)
             || !EditorTimestamp.TryParse(link, out _)) return false;
@@ -117,7 +118,7 @@ public sealed partial class EditorView
     {
         get
         {
-            if (!HasEditorProject || PatternEditingActive) return null;
+            if (MultiviewVisible || !HasEditorProject || PatternEditingActive) return null;
             long set = DiscussionOnlineId(Document, "BeatmapSetID"), map = DiscussionOnlineId(Document, "BeatmapID");
             return set > 0 ? $"https://osu.ppy.sh/beatmapsets/{set}/discussion" + (map > 0 ? $"/{map}/timeline" : "")
                 : map > 0 ? $"https://osu.ppy.sh/b/{map}" : null;

@@ -4,7 +4,8 @@ public sealed partial class EditorView
 {
     public Action<string[]>? RequestLibraryDrop { get; set; }
     public Action<string>? RequestAudioProject { get; set; }
-    public bool CanDropAudio => !MultiviewVisible && !RecordingVisible && !MaskEditorVisible && !MediaRefinementVisible && !collectionDialogOpen && !OsuLinkFallbackRequired && !AcknowledgementsVisible && !librarySettingsOpen && !resourcePage && !updatesPage && !IsTestplaying
+    public bool CanDropAudio => !MultiviewVisible && EditorSurfaceAvailable;
+    private bool EditorSurfaceAvailable => !RecordingVisible && !MaskEditorVisible && !MediaRefinementVisible && !collectionDialogOpen && !OsuLinkFallbackRequired && !AcknowledgementsVisible && !librarySettingsOpen && !resourcePage && !updatesPage && !IsTestplaying
         && !ExportVisible && !ErrorVisible && !DiscardConfirmationVisible && !SongSetupVisible
         && !SliderDialogVisible && !SynchronizationVisible && !VersionHistoryVisible && !TimingModal
         && !ComboDialogVisible && !DistanceSnapDialogVisible && !VolumeDialogVisible && !BananaEditVisible && !StreamDialogVisible

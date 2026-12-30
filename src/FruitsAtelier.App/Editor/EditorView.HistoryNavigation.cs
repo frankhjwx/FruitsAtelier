@@ -18,7 +18,7 @@ public sealed partial class EditorView
         bool Visible(MapPoint point)
         {
             var screen = Transform.ToScreen(point);
-            return plot.Contains((float)screen.X, (float)screen.Y);
+            return EditingPlot.Contains((float)screen.X, (float)screen.Y);
         }
 
         void AddPositions(MapDocument source, MapDocument other, Func<Guid, bool> include)

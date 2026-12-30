@@ -111,7 +111,7 @@
   "multiview.choose": "Pilih dari pustaka",
   "multiview.replace": "Ganti map",
   "multiview.load": "Muat kesulitan",
-  "multiview.readonly": "Hanya baca",
+  "multiview.referenceAr": "AR acuan {0}",
   "multiview.selected": "Dipilih: {0}",
   "multiview.exit": "Kembali ke Catch",
   "multiview.single": "Hanya satu kesulitan tersedia. Pilih set lain untuk dibandingkan.",

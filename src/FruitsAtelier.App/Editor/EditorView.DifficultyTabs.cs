@@ -442,9 +442,7 @@ public sealed partial class EditorView
         bool canExpand = widths.Length > 1 && fullWidth > stripWidth - 38 && DifficultyRowLimit >= 2;
         if (!canExpand && difficultyTabsExpanded) ToggleDifficultyRows();
         DifficultyRowsButton = canExpand ? new(width - 42, 48, 30, 28) : default;
-        var external = multiview is { Cross: true } state ? state.External : null;
-        float externalWidth = external is null ? 0 : Math.Min(width * .32f, c.MeasureText("B · " + external.Session.Name, 12, true) + 114);
-        float available = stripWidth - (canExpand ? 70 : 38) - externalWidth;
+        float available = stripWidth - (canExpand ? 70 : 38);
         if (difficultyTabsExpanded)
         {
             DrawDifficultyRows(c, order, widths, available);
@@ -496,12 +494,6 @@ public sealed partial class EditorView
         }
         visibleDifficultyTabs = CountVisible(firstDifficultyTab);
         float x = difficultyTabStrip.X;
-        if (external is not null)
-        {
-            var tab = new Rect(x, 46, externalWidth - 6, 38);
-            DrawDifficultyTab(c, -1, tab, tab, true, external.Session);
-            x += externalWidth;
-        }
         if (overflow)
         {
             Button(c, new(x, 48, 30, 28), "‹", () => { firstDifficultyTab = Math.Max(0, firstDifficultyTab - 1); tabRemainder = 0; }, enabled: firstDifficultyTab > 0 || tabRemainder > 0);
@@ -597,18 +589,18 @@ public sealed partial class EditorView
         tabControlsEnd = hits.Count;
     }
 
-    private void DrawDifficultyTab(ICanvas c, int target, Rect rect, Rect hitRect, bool separator, DifficultySession? external = null)
+    private void DrawDifficultyTab(ICanvas c, int target, Rect rect, Rect hitRect, bool separator)
     {
-        var session = external ?? difficulties[target];
-        if (external is null) difficultyTabTargets.Add((hitRect, target));
+        var session = difficulties[target];
+        difficultyTabTargets.Add((hitRect, target));
         bool active = session == CurrentSession;
-        float x = rect.X, y = rect.Y, pin = external is null && IsDifficultyPinned(target) ? 20 : 0;
-        string name = FitTabName(c, external is null ? session.Name : "B · " + session.Name, rect.Width - 102 - pin);
-        if (external is null && name != session.Name) truncatedTabs.Add(target);
+        float x = rect.X, y = rect.Y, pin = IsDifficultyPinned(target) ? 20 : 0;
+        string name = FitTabName(c, session.Name, rect.Width - 102 - pin);
+        if (name != session.Name) truncatedTabs.Add(target);
         double? stars = DifficultyRating(session);
         uint colour = DifficultyColour(stars);
-        bool searching = external is null && SearchingReference(target);
-        bool missing = searching || external is null && DifficultySyncState(target) == WorkspaceSyncState.Missing;
+        bool searching = SearchingReference(target);
+        bool missing = searching || DifficultySyncState(target) == WorkspaceSyncState.Missing;
         if (missing) colour = 0xC4CAD2;
         bool hover = hitRect.Contains(mouseX, mouseY);
         if (tabPointer && tabMoved && target == tabPressed) c.Fill(rect, Chrome(0x2B3542, HoverSurface));
@@ -629,7 +621,7 @@ public sealed partial class EditorView
         c.Text(stars is null ? L.Get("project.starsUnavailable") : L.Get("project.stars", stars.Value),
             rect.Right - 59, y + 9, 10, active ? Foreground : Muted, 47);
         if (session.RatingTask is not null || active && RatingEditInProgress) DrawRatingSpinner(c, rect.Right - 9, y + 29);
-        if (external is null && DifficultyIsDirty(session)) c.Circle(rect.Right - 9, y + 16, 2.5f, Gold);
+        if (DifficultyIsDirty(session)) c.Circle(rect.Right - 9, y + 16, 2.5f, Gold);
         else if (session.RatingFailed) c.Text("!", rect.Right - 12, y + 8, 12, Error, 10, true);
         if (!MultiviewVisible && !difficultyTabsExpanded) hits.Add(new(hitRect, () => SwitchDifficulty(target), true));
     }

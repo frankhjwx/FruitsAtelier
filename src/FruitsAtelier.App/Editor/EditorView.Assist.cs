@@ -27,7 +27,7 @@ public sealed partial class EditorView
     private Rect notesLockFlyoutBounds;
     public bool DropletSelectionLocked => dropletSelectionLocked;
     private bool CanSelectSlider(Guid id) => CanSelectCollaborationObject(id)
-        && (MultiviewVisible || !LibrarySettings.LockSlidersToCanvas || !IsReadOnlySlider(id));
+        && (!LibrarySettings.LockSlidersToCanvas || !IsReadOnlySlider(id));
     private bool EffectiveGridSnap => !UsesSpeedDistanceSnap && (gridSnap ^ (shiftHeld && !altHeld));
     public (double? Previous, double? Next) DistanceReadout { get; private set; }
 
@@ -305,7 +305,6 @@ public sealed partial class EditorView
             assistButtons.Add(r);
             if (!Intersects(r, assistPalette)) continue;
             bool enabled = i is 4 or 5 || draftTrack == Guid.Empty && draftBanana == Guid.Empty;
-            if (MultiviewVisible && i is not (4 or 5)) enabled = false;
             if (i == 4 && UsesSpeedDistanceSnap) enabled = false;
             if (i is >= 1 and <= 3 && (TimingPageVisible || tool == Tool.Banana || !placement && sounds.Length == 0)) enabled = false;
             float opacity = !enabled ? .25f : active[i] ? 1 : .45f;
@@ -339,7 +338,6 @@ public sealed partial class EditorView
             float thumbHeight = availableHeight * availableHeight / (7 * size);
             c.Fill(new(assistPalette.Right + 2, assistPalette.Y + (availableHeight - thumbHeight) * assistScroll / assistScrollLimit, 3, thumbHeight), Muted, 1);
         }
-        if (MultiviewVisible) return;
         DrawComboFlyout(c);
         DrawDistanceSnapFlyout(c);
         DrawNotesLockFlyout(c);

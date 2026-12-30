@@ -44,6 +44,7 @@ public sealed partial class EditorView
     {
         if (PatternEditingActive) throw new InvalidOperationException(L.Get("gallery.finishEditing"));
         ExitMultiview();
+        if (MultiviewVisible) return;
         StopRecording();
         project.Validate();
         pendingExports.Clear();
@@ -406,9 +407,13 @@ public sealed partial class EditorView
 
     public void ChangeAudioPath(string path) => Edit(L.Get("editor.command.changeAudio"), () => Document.AudioPath = path);
 
-    public bool PrepareFileOperation(bool allowDifficultySave = false)
+    public bool PrepareFileOperation(bool allowDifficultySave = false, bool preserveMultiview = false)
     {
-        ExitMultiview();
+        if (MultiviewVisible && !preserveMultiview)
+        {
+            ExitMultiview();
+            if (MultiviewVisible) return false;
+        }
         if (RecordingVisible || MaskEditorVisible || MediaRefinementVisible || MediaEditingBusy || !CommitMediaOffset()) return false;
         if (ErrorVisible) return false;
         if (MapTemplatesVisible || addDifficultyConfirmation || nativeDifficultyConflict is not null) return false;
@@ -488,7 +493,7 @@ public sealed partial class EditorView
         if (ready && drag is not (DragKind.Timeline or DragKind.DifficultySeek) && !IsTestplaying)
             playhead = Math.Clamp(positionMs, 0, TimelineDurationMs);
         double previousViewStart = viewStart;
-        if (playing || ready && !wasReady) FollowPlayhead();
+        if (playing || ready && !wasReady && (multiview is not { Cross: true } || pinPlayhead)) FollowPlayhead();
         if (playing && !IsLazerEditing) ContinueDragAfterNavigation(previousViewStart, previousPlayhead, shiftHeld, placementCtrl, requireStarted: true);
         if (testplay is not null && testplayWithAudio)
         {

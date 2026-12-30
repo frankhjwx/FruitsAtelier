@@ -100,7 +100,7 @@ public sealed partial class EditorView
     }
     public void ShowLibrary()
     {
-        if (ResolvePatternSessionsBeforeLeaving(ShowLibrary)) return;
+        if (ResolvePatternSessionsBeforeLeaving(ShowLibrary) || ResolveMultiviewBeforeLeaving(ShowLibrary)) return;
         if (libraryOpenTask is not null) return;
         bool previousExitPending = mediaExitPending;
         mediaExitPending = true;
@@ -235,8 +235,8 @@ public sealed partial class EditorView
 
     public bool BeginWorkspaceSave(Action<bool>? completed = null, bool songsExportOfferShown = false)
     {
-        if (RejectPatternProjectOperation()) return false;
-        if (!PrepareFileOperation()) return false;
+        if (RejectPatternProjectOperation() || EditingExternal) return false;
+        if (!PrepareFileOperation(preserveMultiview: true)) return false;
         var project = CaptureProject();
         var session = WorkspaceSession is { } current ? DetachedSession(current, project) : null;
         if (session is not null && songsExportOfferShown) session.Manifest.SongsExportOfferShown = true;
@@ -291,6 +291,7 @@ public sealed partial class EditorView
         : Document.SourcePath is { } path && WorkspaceProject.Within(LibrarySettings.Songs, path) && File.Exists(path));
     public void SaveProject()
     {
+        if (MultiviewVisible) { SaveMultiview(); return; }
         if (PatternEditingActive) { SavePatternEditing(); return; }
         if (difficultySaveTask is not null || workspaceSaveTask is not null || syncCommitTask is not null) return;
         if (DiscardConfirmationVisible || ExportVisible || !PrepareFileOperation()) return;

@@ -111,7 +111,7 @@
   "multiview.choose": "從曲庫選擇",
   "multiview.replace": "換圖",
   "multiview.load": "載入此難度",
-  "multiview.readonly": "唯讀預覽",
+  "multiview.referenceAr": "參考 AR {0}",
   "multiview.selected": "已選取 {0} 個物件",
   "multiview.exit": "返回 Catch",
   "multiview.single": "目前圖集只有一個難度，請選擇另一張圖譜進行比較。",

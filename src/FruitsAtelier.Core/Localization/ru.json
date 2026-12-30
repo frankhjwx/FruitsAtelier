@@ -111,7 +111,7 @@
   "multiview.choose": "Выбрать из библиотеки",
   "multiview.replace": "Сменить карту",
   "multiview.load": "Загрузить сложность",
-  "multiview.readonly": "Только чтение",
+  "multiview.referenceAr": "Базовый AR {0}",
   "multiview.selected": "Выбрано: {0}",
   "multiview.exit": "Вернуться в Catch",
   "multiview.single": "Доступна одна сложность. Выберите другой набор для сравнения.",

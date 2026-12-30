@@ -32,7 +32,7 @@ public sealed partial class EditorView
 
     internal void OpenSongSetup()
     {
-        if (LibraryVisible || IsTestplaying || !HasEditorProject || !PrepareFileOperation()) return;
+        if (LibraryVisible || IsTestplaying || !HasEditorProject || !PrepareFileOperation(preserveMultiview: true)) return;
         if (AudioPlaying) RequestPausePlayback?.Invoke();
         menu = -1; languageMenuOpen = false; contextItems.Clear();
         InitializeSongSetup();

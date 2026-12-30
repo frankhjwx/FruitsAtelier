@@ -111,7 +111,7 @@
   "multiview.choose": "Pumili mula sa library",
   "multiview.replace": "Palitan ang map",
   "multiview.load": "I-load ang difficulty",
-  "multiview.readonly": "Basa lang",
+  "multiview.referenceAr": "Batayang AR {0}",
   "multiview.selected": "Napili: {0}",
   "multiview.exit": "Bumalik sa Catch",
   "multiview.single": "Iisa ang difficulty. Pumili ng ibang set para ihambing.",

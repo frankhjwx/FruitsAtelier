@@ -145,7 +145,8 @@ public sealed partial class EditorView
 
     public Action? RequestClose { get; set; }
     public Action? RequestLoadSkin { get; set; }
-    public bool IsDirty => projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(DifficultyIsDirty);
+    public bool IsDirty => projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(DifficultyIsDirty)
+        || multiview?.External?.Session.History.IsDirty == true;
     public bool IsEditingText => multiview?.Library.Visible == true || recording?.NumberField is not null || ComboDialogVisible && comboField >= 0 || MediaOffsetFocused || ShortcutSearchFocused || BookmarkPanelFocused || HitsoundingNameFocused || HitsoundingSearchFocused || HitsoundingTimingFocused || PatternNameVisible || GalleryTagTextFocused || GallerySearchFocused || MapTemplatesVisible || addDifficultyConfirmation || CollaborationFocused || BeatmapSeedFocused || RandomDockFocused || SongDockFocused || NotesFocused || PatternDockEditing && (stackNumericField >= 0 || bananaEditField >= 0) || BananaEditVisible && bananaEditField >= 0 || HitsoundCopierVisible && copierNewDiff && copierNameFocused || StreamDialogVisible && stackMode && stackNumericField >= 0 || timingField.Length > 0 || SongSetupVisible && songField.Length > 0 || DistanceSnapDialogVisible && dsBaseFocused || DistanceEditing || RotationVisible || TimeJumpVisible || editField >= 0 || (LibraryVisible || ExportVisible) && libraryField >= 0;
     public bool WantsCapture => multiview?.Captured == true || recording is { Dragging: true } || maskEditor is { Drag: not MaskDrag.None } || drawingControl >= 0 || hitsoundingPanning || hitsoundingNoteGesture != HitsoundingNoteGesture.None || mediaPickDragging || timingHelperScrolling || timingHelperVolumeDrag is not null || hitsoundingSetDragging || hitsoundingTimingDrag is not null || hitsoundingTimingBox || hitsoundingLibraryScrollbarDragging || hitsoundingLibraryPressed || hitsoundingStoryboardMove is not null || hitsoundingMoveSource is not null || hitsoundingMarquee || hitsoundingHeadDrag || hitsoundingPainting || hitsoundingDragFile is not null || hitsoundingSplitDrag is not null || overlayDragging != 0 || patternScrollGrab.HasValue || verifierScrollbarDragging || discussionTextPressed is not null || discussionPreviewDragging || discussionQuoteDrag is not null || discussionScrollbarDragging || galleryTagOrderPressed is not null || galleryTagDrag != 0 || PatternGalleryWantsCapture || templatePointer || collaborationReportDragging || rotationWindowDragging || rotationDragging || aimodGesture != AimodGesture.None || dockHorizontalDrag is not null || beatmapDragging || randomDragging || notesSelecting || dockPressed is not null || acknowledgementsScrollDragging || canvasDimDragging || movementPanelPointer || settingsColourDrag != 0 || backgroundDimDragging || workspaceScrollDragging || timingWindowDragging || timingScrollDragging || timingSnapDragging || timingVolumeStart is not null || textSelecting || songDrag >= 0 || dsSnapDragging || dsBaseDragging || dsSliderDrag >= 0 || distanceDragging || volumeDrag >= 0 || volumePopoverDrag >= 0 || drag != DragKind.None || libraryPointerActive || papaya is { Pressed: true } || tabPointer || streamSnapDragging || stackPointDragging >= 0 || stackFruitDragging >= 0 || SliderHoldNeedsRedraw || sliderHoldConsumed;
     public MapDocument Document => history.Document;
@@ -289,7 +290,7 @@ public sealed partial class EditorView
     private sealed record HitArea(Rect Bounds, Action Action, bool Enabled);
     private sealed record NumericField(Rect Bounds, string Label, double Value, Action<double> Apply, bool Timestamp, bool Preference = false, TimingPoint? TimingOffset = null);
     private float FullPlayfieldWidth => plot.Width * 512 / (512 + PlayfieldPadding * 2);
-    private double MinimumCanvasZoom => IsLazerEditing ? .25 : Math.Min(1, MinimumPlayfieldWidth / Math.Max(1, FullPlayfieldWidth));
+    private double MinimumCanvasZoom => IsLazerEditing ? .25 : MultiviewVisible ? .1 : Math.Min(1, MinimumPlayfieldWidth / Math.Max(1, FullPlayfieldWidth));
     private float PlayfieldScale => IsLazerEditing ? LazerCanvasScale : FullPlayfieldWidth * (float)canvasZoom / 512;
     private Rect Playfield
     {
@@ -428,7 +429,6 @@ public sealed partial class EditorView
 
     private void ChangeTool(Tool next)
     {
-        if (MultiviewVisible) return;
         if (next == Tool.Slider && RejectReadOnlySelection()) return;
         if (osuDraftSlider is not null || osuSpinnerStart is not null) CancelOsuInteraction();
         if (draftBanana != Guid.Empty)
@@ -454,7 +454,6 @@ public sealed partial class EditorView
 
     private void Undo()
     {
-        if (MultiviewVisible) return;
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.Marquee)
         { CancelInteraction(); return; }
         if (!history.CanUndo) return;
@@ -467,7 +466,6 @@ public sealed partial class EditorView
 
     private void Redo()
     {
-        if (MultiviewVisible) return;
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty || drag is DragKind.Objects or DragKind.SliderObject or DragKind.Anchor or DragKind.HandleIn or DragKind.HandleOut or DragKind.BananaStart or DragKind.BananaEnd or DragKind.Marquee)
         { CancelInteraction(); return; }
         if (!history.CanRedo) return;
@@ -494,7 +492,6 @@ public sealed partial class EditorView
 
     private bool Edit(string label, Action change, Action<bool, MapDocument, MapDocument>? restoreRelated = null, bool allowSliderDeletion = false, bool allowTimingSv = false, bool allowDropletMode = false)
     {
-        if (MultiviewVisible) return false;
         history.Begin(label, restoreRelated);
         try
         {

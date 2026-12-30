@@ -458,6 +458,7 @@ internal sealed partial class EditorWindow : IDisposable
     private void ConfirmDiscard(Action continuation)
     {
         if (view.ResolvePatternSessionsBeforeLeaving(() => ConfirmDiscard(continuation))) return;
+        if (view.ResolveMultiviewBeforeLeaving(() => ConfirmDiscard(continuation))) { Invalidate(); return; }
         if (view.WaitForSynchronization(ready => { if (ready) ConfirmDiscard(continuation); })) { Invalidate(); return; }
         if (view.DiscardConfirmationVisible || !view.PrepareFileOperation()) return;
         if (Native.GetCapture() == hwnd) Native.ReleaseCapture();

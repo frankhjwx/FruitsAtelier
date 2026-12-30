@@ -366,7 +366,7 @@ public sealed partial class EditorView
 
     private (Guid Id, double Start, double End, uint Color)? TimelinePlacementPreview()
     {
-        if (!plot.Contains(mouseX, mouseY) || drag != DragKind.None || menu >= 0 || contextItems.Count > 0 || editField >= 0)
+        if (!EditingPlot.Contains(mouseX, mouseY) || drag != DragKind.None || menu >= 0 || contextItems.Count > 0 || editField >= 0)
             return null;
         if (IsOsuCanvas && EnsureOsuDraftGeometry() is { } osuDraft)
             return (osuDraft.Id, osuDraft.TimeMs,

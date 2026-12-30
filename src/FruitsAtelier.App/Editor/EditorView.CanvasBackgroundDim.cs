@@ -36,7 +36,7 @@ public sealed partial class EditorView
             return new(r.X + 124 * CanvasControlsScale, r.Y + 4 * CanvasControlsScale, Math.Max(0, r.Width - 138 * CanvasControlsScale), r.Height - 8 * CanvasControlsScale);
         }
     }
-    private bool CanUseCanvasBackgroundDim => CanDropBackground && !TimingPageVisible && !TimeJumpVisible
+    private bool CanUseCanvasBackgroundDim => !LibraryVisible && EditorSurfaceAvailable && !TimingPageVisible && !TimeJumpVisible
         && !IsEditingText && drag == DragKind.None && !SliderHoldNeedsRedraw && !movementPanelPointer && dockPressed is null
         && menu < 0 && contextItems.Count == 0 && !panelMenuOpen && !volumePopoverOpen
         && !PatternGalleryPopupContains(mouseX, mouseY)

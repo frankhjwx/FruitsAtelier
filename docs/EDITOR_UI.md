@@ -155,10 +155,11 @@ project from the Library displays its loading screen until resources are ready.
 ## Catch (Multiview)
 
 Choose **Mapping Canvas → Catch (Multiview)** above the tool palette.
-The read-only lanes share the central canvas. The menu bar, difficulty tabs,
+The lanes share the central canvas. The menu bar, difficulty tabs,
 tool palettes, dock panels and both timelines keep their editor layout.
-**Same mapset** shows two to four difficulties side by side, up to the number
-in the current project. The current difficulty starts active.
+**Same mapset** starts with two lanes. Use **Lanes** to show up to four
+difficulties side by side, limited by the current project. The current
+difficulty starts active.
 The other lanes follow the difficulty tab order. Use a lane's dropdown to
 replace its difficulty. Reducing the lane count keeps the active difficulty.
 
@@ -168,27 +169,42 @@ Favourites, Recent Visited, FA Collections or available osu! Collections, and
 choose a Catch difficulty. The picker supports the Library's grouping, group
 expansion, sort keys and sort direction. Its query, filters and scroll position
 are independent of the main Library. Choose **Load difficulty** or press Enter.
-Only the chosen file is read into the comparison. B stays outside the open
-project, its undo history and project saves. Use B's dropdown to change the
-difficulty or **Change map** to reopen the picker. A single-difficulty project
-starts directly in this mode.
+Use B's dropdown to change the difficulty or **Change map** to reopen the
+picker. A single-difficulty project starts directly in this mode. The top tabs list the local project only.
+The B header identifies its map and difficulty inside the canvas.
 
 Use **Set active** in a lane header to switch the active view. The highlighted
 border and **Active** button identify the current lane. Narrow lanes use
 ○ and ● for these buttons. The upper object timeline, lower overview, music,
 hitsounds, difficulty statistics and preview panel follow the active lane.
-Each lane keeps its selection when you inspect notes in another lane.
-All lanes share elapsed milliseconds and vertical zoom. They show their own
-timing grids. Switching
-between difficulties with the same ready audio keeps playback running. Changing
-audio pauses at the current position and loads the new source.
 
-Click a note to select its parent, Ctrl-click to toggle, or drag empty space
-to select a box. Double-click a note to seek. Ctrl+A selects all objects in
-the active lane and Ctrl+C copies a selection. Moving notes, placing objects,
-cut, paste, undo, redo and file drops are disabled. Use Space for playback,
-the wheel to seek and Alt+wheel to zoom. Escape dismisses an open picker or
-menu first, then returns to the last active local difficulty in Catch.
+- **Same mapset** keeps the lanes aligned in milliseconds. When the audio
+  is already loaded and shared, switching difficulties keeps it playing.
+- **Compare maps** starts a new B map at zero. Playback, scrolling and seeking
+  move only the active map. Switching sides pauses playback and restores the
+  other side's position. Changing difficulty within a side keeps its position
+  within the new duration.
+
+**Reference AR** shows the active difficulty's approach rate used for
+vertical spacing. **Slider Path** and **Movement Analysis** apply to every
+visible lane. Each lane uses its own objects, timing and circle size for
+movement indicators. Use **Zoom** to scale both axes or unlock it to adjust
+horizontal width and time spacing separately. The lane headers stay fixed.
+
+Discussion, including its web panel and timeline annotations, is disabled
+during multiview. Returning to the regular canvas makes it available again.
+
+Click, Ctrl-click or box-select notes in any lane without changing the active
+view. Use the usual Catch tools, clipboard, undo and redo on the active lane.
+Switching views preserves each difficulty's selection and edit history.
+An asterisk in a lane's dropdown marks unsaved edits.
+
+Ctrl+S saves the active side to the workspace. A saves the local project.
+B saves its selected difficulty in a separate project, importing its mapset
+on first save if needed. The original Songs files stay unchanged. Replacing
+an edited B difficulty or leaving comparison prompts you to save, discard or
+cancel. Escape dismisses an open picker, menu or gesture first, then returns
+to the last active local difficulty in Catch.
 
 ## 1 ms alignment on open
 
@@ -2511,7 +2527,7 @@ F12 copies the current window content, including open dialogs and testplay, as a
 
 Above Sampleset and Additions, **Mapping Canvas** offers **osu!Legacy**
 (two-dimensional circle and Legacy Slider editing), **Catch** (horizontal
-position versus time, including FSlider editing) and the read-only
+position versus time, including FSlider editing) and the
 [Catch (Multiview)](#catch-multiview) comparison. Tab switches between the two
 editing canvases. Switching between them cancels the current interaction and
 clears selection without converting objects or changing beatmap content.

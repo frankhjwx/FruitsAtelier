@@ -334,7 +334,7 @@ public sealed partial class EditorView
             StartOverviewSeek(x, y);
             return;
         }
-        if (!plot.Contains(x, y)) return;
+        if (!EditingPlot.Contains(x, y)) return;
         if (ctrl && !shift && InsertDrawAnchor(x, y)) return;
         if (!ctrl && !shift && TryBeginShapeEdit(x, y)) return;
         if (!ctrl && !shift && !AspirePlacement && PickDrawLayer(x, y)) return;
@@ -924,7 +924,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
-        if (MultiviewInput is { } state) { MultiDoubleClick(state, x, y); return; }
+        if (MultiviewInput is { } state && MultiDoubleClick(state, x, y)) return;
         if (RecordingVisible) return;
         if (DifficultyRowsInput) return;
         if (ComboDialogVisible) return;
@@ -1002,7 +1002,7 @@ public sealed partial class EditorView
         }
         if (updatesPage) return;
         if (IsTestplaying) return;
-        if (notesLocked && plot.Contains(x, y)) { PointerDown(x, y, 0, shift, ctrl); return; }
+        if (notesLocked && EditingPlot.Contains(x, y)) { PointerDown(x, y, 0, shift, ctrl); return; }
         if (BananaEditVisible || StreamDialogVisible || MergeDialogVisible || VolumeDialogVisible || DistanceSnapDialogVisible) return;
         if (RotationVisible) return;
         if (TimeJumpVisible) { if (TimeJumpInputBounds.Contains(x, y)) SelectInput("time", timeJumpText); return; }
@@ -1029,7 +1029,7 @@ public sealed partial class EditorView
             }
             return;
         }
-        if (IsOsuCanvas && plot.Contains(x, y))
+        if (IsOsuCanvas && EditingPlot.Contains(x, y))
         {
             OsuDoubleClick(x, y, shift);
             return;
@@ -1037,12 +1037,12 @@ public sealed partial class EditorView
         if (FillingShape || GridActive && gridTool != GridTool.Curve || ctrl || tool == Tool.Fruit) { PointerDown(x, y, 0, shift, ctrl); return; }
         if (!LegacyMode && draftTrack != Guid.Empty && SelectedTrack is { } draft && Near(Point(draft.Nodes[^1]), x, y, 8))
         { draft.Nodes[^1].HandleOut = default; draftStraight = true; return; }
-        if (!shift && plot.Contains(x, y) && !buttonTargetIsUnavailable()
+        if (!shift && EditingPlot.Contains(x, y) && !buttonTargetIsUnavailable()
             && TryEditCorridorPoint(x, y, CorridorPointAction.ToggleBoundary)) return;
         if (menu < 0 && contextItems.Count == 0 && editField < 0 && LegacyDoubleClick(x, y)) return;
         if (drag != DragKind.None || buttonTargetIsUnavailable()) return;
         Guid sourceId = Guid.Empty;
-        if (sourceId == Guid.Empty && plot.Contains(x, y))
+        if (sourceId == Guid.Empty && EditingPlot.Contains(x, y))
         {
             var hit = HitCatchObject(x, y);
             if (hit is not null && !hit.IsStandalone) sourceId = hit.SourceId;
@@ -1065,7 +1065,11 @@ public sealed partial class EditorView
 
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)
     {
-        if (MultiviewInput is { } state && (state.Library.Visible || state.Menu >= 0)) { MultiWheel(state, x, y, delta); return; }
+        if (MultiviewInput is { } state)
+        {
+            if (state.Library.Visible || state.Menu >= 0) { MultiWheel(state, x, y, delta); return; }
+            if (state.PendingChange || state.Cross && OutsideActiveLane(state, x, y)) return;
+        }
         if (recording is { } r)
         {
             if (r.Export is null) r.Scroll = Math.Clamp(r.Scroll - delta * .4f, 0, r.MaxScroll);
@@ -1090,7 +1094,7 @@ public sealed partial class EditorView
         if (drag is DragKind.Aspire or DragKind.DtbPath) return;
         if (DrawingStroke)
         {
-            if (!ctrl && !ErrorVisible && plot.Contains(x, y))
+            if (!ctrl && !ErrorVisible && EditingPlot.Contains(x, y))
                 WheelStroke(x, y, delta, shift || shiftHeld, alt || altHeld);
             return;
         }
@@ -1730,7 +1734,7 @@ public sealed partial class EditorView
         }
         if (LibraryVisible && !librarySettingsOpen && !resourcePage && libraryField < 0 && UiScaleKey(virtualKey, ctrl)) return;
         if (librarySettingsOpen || LibraryVisible) { LibraryKey(virtualKey, ctrl, shift); return; }
-        if (editField < 0 && OsuToggleKey(virtualKey, ctrl, shift)) return;
+        if (!MultiviewVisible && editField < 0 && OsuToggleKey(virtualKey, ctrl, shift)) return;
         if (AdjustVolumeShortcut(virtualKey, altHeld && !ctrl && !shift && !(IsLazerEditing && virtualKey is 37 or 39))) return;
         if (virtualKey == 27 && VolumePopoverVisible) { CloseVolumePopover(); return; }
         if (TimingKey(virtualKey, ctrl, shift)) return;
@@ -1874,9 +1878,9 @@ public sealed partial class EditorView
             else if (virtualKey == 71 && !shift) ReverseSelection();
             else if (virtualKey == 76 && !shift) RequestPreviousSave();
             else if (virtualKey == 73 && !shift) DeleteCurrentTiming();
-            else if (virtualKey == 73 && shift && plot.Contains(mouseX, mouseY) && HitSliderLocation(mouseX, mouseY) is { } location) InsertControlPoint(location);
+            else if (virtualKey == 73 && shift && EditingPlot.Contains(mouseX, mouseY) && HitSliderLocation(mouseX, mouseY) is { } location) InsertControlPoint(location);
             else if (virtualKey == 80) AddTimingPoint(shift);
-            else if (virtualKey == 74 && !shift && plot.Contains(mouseX, mouseY) && SelectedTrack is { } extend) ExtendSlider(extend.Id, MapAt(mouseX, mouseY, true, clampX: false));
+            else if (virtualKey == 74 && !shift && EditingPlot.Contains(mouseX, mouseY) && SelectedTrack is { } extend) ExtendSlider(extend.Id, MapAt(mouseX, mouseY, true, clampX: false));
             return;
         }
         if (ctrl || altHeld) return;
@@ -2335,7 +2339,7 @@ public sealed partial class EditorView
     }
     public void PointerDown(float x, float y, int button, bool shift, bool ctrl)
     {
-        if (MultiviewInput is { } state) { MultiDown(state, x, y, button, shift, ctrl); return; }
+        if (MultiviewInput is { } state && MultiDown(state, x, y, button, shift, ctrl)) return;
         if (recording is { } panel && !ErrorVisible) { RecordingDown(panel, x, y, button); return; }
         ClearNudgeSnap();
         if (DrawingStroke || beatmapDragging || drag is DragKind.Aspire or DragKind.DtbPath) { if (button == 2) CancelInteraction(); return; }
@@ -2409,7 +2413,7 @@ public sealed partial class EditorView
     }
     public void KeyDown(int virtualKey, bool ctrl, bool shift)
     {
-        if (MultiviewInput is { } state) { MultiKey(state, virtualKey, ctrl, shift); return; }
+        if (MultiviewInput is { } state && MultiKey(state, virtualKey, ctrl, shift)) return;
         if (recording is { } panel && !ErrorVisible) { RecordingKey(panel, virtualKey, ctrl, shift); return; }
         ClearNudgeSnap();
         if (beatmapDragging)
@@ -2475,6 +2479,12 @@ public sealed partial class EditorView
             testplay.SetKey(ShortcutBinding.Normalize(virtualKey), true);
         bool physicalAlt = altHeld, physicalShift = shiftHeld;
         if (RouteShortcut(ref virtualKey, ref ctrl, ref shift, out bool routedAlt)) return;
+        if (MultiviewInput is not null && !IsEditingText)
+        {
+            if (ctrl && virtualKey is 9 or 'L' or 'O' || ctrl && routedAlt && virtualKey == 'E'
+                || virtualKey is 114 or 117) return;
+            if (ctrl && !shift && !routedAlt && virtualKey == 'S') { SaveMultiview(); return; }
+        }
         if (OperatingSystem.IsMacOS() && virtualKey == 8 && !IsEditingText && !LibraryVisible && !IsTestplaying
             && ActiveShortcutScope is ShortcutScope.Compose or ShortcutScope.Hitsounding or ShortcutScope.TimingPoints) virtualKey = 46;
         altHeld = routedAlt; shiftHeld = shift;
@@ -2489,7 +2499,7 @@ public sealed partial class EditorView
     }
     public void TextInput(char value)
     {
-        if (MultiviewInput is { } state) { if (!char.IsControl(value)) MultiText(state, value.ToString()); return; }
+        if (MultiviewInput is { Library.Visible: true } state) { if (!char.IsControl(value)) MultiText(state, value.ToString()); return; }
         if (recording is { } r) { if (!char.IsControl(value)) RecordingText(r, value.ToString()); return; }
         if (libraryExitConfirmation) return;
         if (MaskEditorVisible || MediaRefinementVisible) return;

@@ -34,12 +34,15 @@ internal static class MultiviewRenderCheck
                     var project = BeatmapProject.FromDocuments(new[] { "Salad", "Platter", "Rain", "Overdose" }.Select((name, i) =>
                     {
                         var map = DemoMap.Create();
+                        map.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 500, Effects = 1 });
                         map.Fruits.RemoveAll(f => f.TimeMs < 2400 && f.TimeMs % (1000 / (1 << Math.Min(i, 2))) != 0);
                         map.CircleSize = 2 + i;
                         SongSetup.Set(map, "Metadata", "Version", name);
                         return map;
                     }));
-                    view.LoadProject(project, project.Difficulties[2].Id);
+                    var initial = project.Difficulties[2].Id;
+                    view.LibrarySettings.MapEditingPreferences[initial] = new() { MovementAnalysis = true };
+                    view.LoadProject(project, initial);
                     Wait();
                     if (dpi != 192 && !view.CatchPreviewVisible)
                     {
@@ -62,6 +65,7 @@ internal static class MultiviewRenderCheck
                     var activate = view.MultiviewActivationBounds(3);
                     Click(activate.X + 8, activate.Y + 8);
                     Wait();
+                    if (!view.MovementAnalysisEnabled) throw new InvalidOperationException("Movement indicators were disabled by activation.");
                     Paint("lanes");
                     Click(plot.X + (compact ? 20 : modeWidth + 24), plot.Y - 11);
                     if (compact) Click(plot.X + 30, plot.Y + 52);
@@ -79,7 +83,8 @@ internal static class MultiviewRenderCheck
                     if (view.Document.Fruits.Count != 1 || view.DifficultyCount != 4)
                         throw new InvalidOperationException($"Expected a single external note, got {view.Document.Fruits.Count} on {view.CurrentDifficultyName} at {external}.");
                     view.KeyDown(27, false, false);
-                    if (view.IsDirty || view.MultiviewVisible) throw new InvalidOperationException("Exit changed the project.");
+                    if (view.IsDirty || view.MultiviewVisible || view.CurrentDifficultyName != "Overdose")
+                        throw new InvalidOperationException("Exit did not restore the local difficulty.");
                 }
                 finally { view.StopFileMonitoring(); }
 

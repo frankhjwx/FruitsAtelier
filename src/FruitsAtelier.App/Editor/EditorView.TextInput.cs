@@ -239,7 +239,7 @@ public sealed partial class EditorView
     public void PasteFieldText(string text, string? expectedField = null)
     {
         if (ErrorVisible) return;
-        if (MultiviewInput is { } state)
+        if (MultiviewInput is { Library.Visible: true } state)
         {
             if (expectedField is null || expectedField == MultiSearchKey) MultiText(state, text);
             return;

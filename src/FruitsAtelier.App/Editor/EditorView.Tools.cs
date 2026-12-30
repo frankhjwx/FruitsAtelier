@@ -300,7 +300,7 @@ public sealed partial class EditorView
     {
         if (AspirePlacement && !corridor || PointerOverCanvasBackgroundDim) return null;
         if (!IsOsuCanvas && tool == Tool.Fruit && !FruitPlacementContains(mouseX, mouseY)) return null;
-        if (tool is not (Tool.Fruit or Tool.Slider) || !plot.Contains(mouseX, mouseY) || drag != DragKind.None && !DrawingStroke
+        if (tool is not (Tool.Fruit or Tool.Slider) || !EditingPlot.Contains(mouseX, mouseY) || drag != DragKind.None && !DrawingStroke
             || menu >= 0 || contextItems.Count > 0 || editField >= 0 || !IsOsuCanvas && tool == Tool.Slider && draftTrack == Guid.Empty && SelectedTrack is not null) return null;
         if (IsOsuCanvas)
         {
@@ -335,7 +335,7 @@ public sealed partial class EditorView
     {
         if (AspirePlacement) { DrawAspirePlacement(c); return; }
         if (PointerOverCanvasBackgroundDim) return;
-        if (tool == Tool.Banana && plot.Contains(mouseX, mouseY) && drag == DragKind.None
+        if (tool == Tool.Banana && EditingPlot.Contains(mouseX, mouseY) && drag == DragKind.None
             && menu < 0 && contextItems.Count == 0 && editField < 0)
         {
             float y = Screen(MapAt(mouseX, mouseY, true)).Y;
@@ -388,7 +388,7 @@ public sealed partial class EditorView
     }
 
     private bool FruitPlacementContains(float x, float y)
-        => plot.Contains(x, y) && x >= Playfield.X && x <= Playfield.Right;
+        => EditingPlot.Contains(x, y) && x >= Playfield.X && x <= Playfield.Right;
 
     private void PlaceFruit(float x, float y)
     {
@@ -494,7 +494,7 @@ public sealed partial class EditorView
 
     private void RightClickCanvas(float x, float y)
     {
-        if (!plot.Contains(x, y)) return;
+        if (!EditingPlot.Contains(x, y)) return;
         if (TryEditCorridorPoint(x, y, CorridorPointAction.RestoreOrRemove)) return;
         if (draftBanana != Guid.Empty) { FinishBanana(x, y); return; }
         if (draftTrack != Guid.Empty)

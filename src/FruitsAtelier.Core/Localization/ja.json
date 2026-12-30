@@ -111,7 +111,7 @@
   "multiview.choose": "ライブラリから選択",
   "multiview.replace": "譜面変更",
   "multiview.load": "難易度を読み込む",
-  "multiview.readonly": "読み取り専用",
+  "multiview.referenceAr": "基準 AR {0}",
   "multiview.selected": "選択中 {0} 個",
   "multiview.exit": "Catch に戻る",
   "multiview.single": "難易度は 1 つです。比較する譜面を選択してください。",

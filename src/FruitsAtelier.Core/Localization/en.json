@@ -111,7 +111,7 @@
   "multiview.choose": "Choose from Library",
   "multiview.replace": "Change map",
   "multiview.load": "Load difficulty",
-  "multiview.readonly": "Read only",
+  "multiview.referenceAr": "Reference AR {0}",
   "multiview.selected": "Selected: {0}",
   "multiview.exit": "Back to Catch",
   "multiview.single": "Only one difficulty is available. Choose another mapset to compare.",

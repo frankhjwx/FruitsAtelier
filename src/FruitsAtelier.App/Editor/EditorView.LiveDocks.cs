@@ -29,7 +29,7 @@ public sealed partial class EditorView
     }
     private void CommitLiveDockEdits()
     {
-        if (MultiviewVisible || committingLiveDocks || !DockContentInputAvailable || history.HasActiveTransaction) return;
+        if (committingLiveDocks || !DockContentInputAvailable || history.HasActiveTransaction) return;
         committingLiveDocks = true;
         try
         {

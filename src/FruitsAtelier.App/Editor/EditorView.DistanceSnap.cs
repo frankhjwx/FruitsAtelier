@@ -80,7 +80,7 @@ public sealed partial class EditorView
 
     internal void OpenDistanceSnapDialog()
     {
-        if (LibraryVisible || IsTestplaying || !PrepareFileOperation()) return;
+        if (LibraryVisible || IsTestplaying || !PrepareFileOperation(preserveMultiview: true)) return;
         menu = -1; contextItems.Clear(); languageMenuOpen = false;
         dsRatioDraft = Document.DistanceSnapRatios.ToList();
         dsSpeedDraft = new[] { .5, 1d }.Concat(LibrarySettings.LazerDistanceCustomSpeeds).ToList();

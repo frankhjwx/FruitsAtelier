@@ -33,7 +33,7 @@ public sealed partial class EditorView
 
     internal void OpenComboDialog()
     {
-        if (LibraryVisible || IsTestplaying || !PrepareFileOperation()) return;
+        if (LibraryVisible || IsTestplaying || !PrepareFileOperation(preserveMultiview: true)) return;
         menu = -1; contextItems.Clear(); languageMenuOpen = false;
         var state = Document.AutoCombo;
         comboEnabled = state?.Enabled == true;
