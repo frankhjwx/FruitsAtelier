@@ -330,7 +330,7 @@ Use the following order, matching the established announcements:
 4. `**Fixes & improvements**` with the most useful fixes. Omit an empty section.
 5. `**Download / Update**` with the release's fixed-name **Windows x64 ZIP**
    link, extraction and launch instructions, and a reminder to keep `Update.exe`
-   and `current/` together. Link the **Linux x64 tarball** and the [Linux setup guide](LINUX.md).
+   and `current/` together. For Linux, link only the **Linux x64 tarball**.
    Include **Settings → Application updates** for Windows, then
    download, save, and restart only after verifying discovery by an older stable
    installation.
