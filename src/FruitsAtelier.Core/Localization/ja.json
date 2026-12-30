@@ -107,6 +107,7 @@
   "multiview.cross": "別の譜面と比較",
   "multiview.lanes": "レーン数",
   "multiview.active": "メイン",
+  "multiview.activate": "メインに設定",
   "multiview.choose": "ライブラリから選択",
   "multiview.replace": "譜面変更",
   "multiview.load": "難易度を読み込む",

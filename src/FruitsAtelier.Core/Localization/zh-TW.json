@@ -107,6 +107,7 @@
   "multiview.cross": "跨圖比較",
   "multiview.lanes": "軌道數",
   "multiview.active": "主視圖",
+  "multiview.activate": "設為主檢視",
   "multiview.choose": "從曲庫選擇",
   "multiview.replace": "換圖",
   "multiview.load": "載入此難度",

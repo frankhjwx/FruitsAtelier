@@ -11,7 +11,7 @@ public sealed partial class EditorView
 
     private void DrawCoordinateReadout(ICanvas c)
     {
-        bool pointerInside = plot.Contains(mouseX, mouseY);
+        bool pointerInside = (multiview?.Active.Area ?? plot).Contains(mouseX, mouseY);
         var osuPoint = IsOsuCanvas && pointerInside ? OsuCanvasPoint(mouseX, mouseY) : ((double X, double Y)?)null;
         double? x = IsOsuCanvas ? osuPoint?.X
             : pointerInside ? Math.Clamp(Transform.ToMap(mouseX, mouseY).X, 0, 512) : null;

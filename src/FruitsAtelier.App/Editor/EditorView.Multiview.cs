@@ -11,7 +11,9 @@ public sealed partial class EditorView
     internal bool MultiviewVisible => multiview is not null;
     private DifficultySession CurrentSession => multiview?.Active.Session ?? difficulties[activeDifficulty];
 
-    private sealed class MultiviewState(MultiLane current, double scale)
+    internal Rect MultiviewActivationBounds(int index) => multiview?.Lane(index)?.ActivateButton ?? default;
+
+    private sealed class MultiviewState(MultiLane current)
     {
         public readonly List<MultiLane> Local = [current];
         public MultiLane Active = current;
@@ -20,19 +22,16 @@ public sealed partial class EditorView
         public MultiLane? Loading;
         public Task<MultiLane>? ExternalLoad;
         public bool Cross;
-        public readonly double InitialScale = scale;
-        public double Scale = scale;
         public int Count => Cross ? 2 : Local.Count;
         public MultiLane? Lane(int index) => Cross ? index == 0 ? Primary : External : Local[index];
         public readonly MultiLibrary Library = new();
         public string Error = "";
         public Rect Body, Dropdown;
         public int Menu = -1, Offset;
-        public bool Seeking;
         public MultiLane? Selecting;
         public float X, Y;
         public Guid[] Additive = [];
-        public bool Captured => Seeking || Selecting is not null || Library.Scroll is not null;
+        public bool Captured => Selecting is not null || Library.Scroll is not null;
         public bool Busy => ExternalLoad is not null || Loading is not null || Local.Any(l => l.Preparing is not null) || Library.Busy;
     }
 
@@ -42,11 +41,12 @@ public sealed partial class EditorView
         public MapDocument Map => Session.History.Document;
         public MultiScene? Scene;
         public Task<MultiScene>? Preparing;
-        public Rect Area;
+        public Rect Area, ActivateButton;
         public readonly List<BeatGridLine> Beats = [];
         public readonly Dictionary<Guid, (float X, float Y)> SliderPoints = [];
         public readonly List<(float X, float Y, float Radius, ConvertedCatchObject Note)> Visible = [];
         public readonly HashSet<Guid> Selection = [];
+        public Guid Selected;
         public string Error = "";
         public LibraryMap? Source;
         public LibraryMap[] Alternatives = [];
@@ -103,7 +103,8 @@ public sealed partial class EditorView
         EnsureConversion();
         var lane = new MultiLane(difficulties[activeDifficulty]) { Scene = new(Document.DeepClone(), conversion!, playableExport) };
         lane.Selection.UnionWith(objectSelection);
-        var state = multiview = new(lane, Math.Clamp(pixelsPerMs, .03, .25)) { Cross = DifficultyCount == 1 };
+        lane.Selected = selection;
+        var state = multiview = new(lane) { Cross = DifficultyCount == 1 };
         menu = -1;
         tool = Tool.Select;
         contextItems.Clear();
@@ -237,7 +238,8 @@ public sealed partial class EditorView
         playableObjects = scene.Notes;
         contentDragPreview = false;
         RefreshConversionPresentation(scene);
-        SelectObjects(lane.Selection);
+        InvalidateLiveDocks();
+        MultiSelection(lane, lane.Selection, lane.Selected);
         RestoreSnapPreferences();
         pauseSnapDivisor = null;
         if (!reuse)

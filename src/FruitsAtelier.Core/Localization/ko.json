@@ -107,6 +107,7 @@
   "multiview.cross": "다른 맵 비교",
   "multiview.lanes": "레인 수",
   "multiview.active": "메인",
+  "multiview.activate": "기본 뷰로 설정",
   "multiview.choose": "라이브러리에서 선택",
   "multiview.replace": "맵 변경",
   "multiview.load": "난이도 불러오기",

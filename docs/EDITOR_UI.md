@@ -154,10 +154,11 @@ project from the Library displays its loading screen until resources are ready.
 
 ## Catch (Multiview)
 
-Choose **Mapping Canvas → Catch (Multiview)** above the tool palette. The
-read-only workspace uses the full editor area until you return to Catch or
-osu!Legacy. **Same mapset** shows two to four difficulties side by side, up
-to the number in the current project. The current difficulty starts active.
+Choose **Mapping Canvas → Catch (Multiview)** above the tool palette.
+The read-only lanes share the central canvas. The menu bar, difficulty tabs,
+tool palettes, dock panels and both timelines keep their editor layout.
+**Same mapset** shows two to four difficulties side by side, up to the number
+in the current project. The current difficulty starts active.
 The other lanes follow the difficulty tab order. Use a lane's dropdown to
 replace its difficulty. Reducing the lane count keeps the active difficulty.
 
@@ -172,10 +173,13 @@ project, its undo history and project saves. Use B's dropdown to change the
 difficulty or **Change map** to reopen the picker. A single-difficulty project
 starts directly in this mode.
 
-Click a lane or use Ctrl+Tab / Ctrl+Shift+Tab to change the active view. A
-highlighted border, speaker and **Active** label identify the music, hitsounds,
-difficulty statistics and object timeline source. All lanes share elapsed
-milliseconds and vertical zoom. They show their own timing grids. Switching
+Use **Set active** in a lane header to switch the active view. The highlighted
+border and **Active** button identify the current lane. Narrow lanes use
+○ and ● for these buttons. The upper object timeline, lower overview, music,
+hitsounds, difficulty statistics and preview panel follow the active lane.
+Each lane keeps its selection when you inspect notes in another lane.
+All lanes share elapsed milliseconds and vertical zoom. They show their own
+timing grids. Switching
 between difficulties with the same ready audio keeps playback running. Changing
 audio pauses at the current position and loads the new source.
 

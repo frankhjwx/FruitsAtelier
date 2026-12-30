@@ -4,7 +4,7 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
-    private MapEditingPreferences EditingPreferences => difficulties[activeDifficulty].EditingPreferences;
+    private MapEditingPreferences EditingPreferences => CurrentSession.EditingPreferences;
 
     private void RestoreMapEditingPreferences()
     {
@@ -40,7 +40,8 @@ public sealed partial class EditorView
 
     private void SaveMapEditingPreferences()
     {
-        LibrarySettings.MapEditingPreferences[difficulties[activeDifficulty].Id] = EditingPreferences;
+        if (multiview?.Active.Source is not null) return;
+        LibrarySettings.MapEditingPreferences[CurrentSession.Id] = EditingPreferences;
         RequestViewPreference?.Invoke();
     }
 }

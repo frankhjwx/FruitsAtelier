@@ -122,15 +122,23 @@ public sealed partial class EditorView
         c.Text(L.Get("settings.mappingCanvas"), bounds.X, top, 11, Foreground, bounds.Width, true);
         c.Fill(bounds, Panel, 4);
         c.Stroke(bounds, Grid, 1, 4);
-        Button(c, bounds, L.Get(IsOsuCanvas ? "mappingCanvas.legacy" : "mappingCanvas.catch") + " ▾", () =>
-        {
-            contextItems.Clear();
-            foreach (bool osu in new[] { true, false })
-                contextItems.Add(new((IsOsuCanvas == osu ? "✓ " : "") + L.Get(osu ? "mappingCanvas.legacy" : "mappingCanvas.catch"),
-                    () => { if (IsOsuCanvas != osu) ToggleOsuCanvas(); }));
-            contextItems.Add(new(L.Get("mappingCanvas.multiview"), EnterMultiview, CanEnterMultiview));
-            contextBounds = new(bounds.X, Math.Min(bounds.Bottom, height - ContextMenuHeight - 8), 186, ContextMenuHeight);
-        });
+        string name = L.Get(MultiviewVisible ? "mappingCanvas.multiview" : IsOsuCanvas ? "mappingCanvas.legacy" : "mappingCanvas.catch");
+        Button(c, bounds, name + " ▾", OpenMappingCanvasMenu, fontSize: MultiviewVisible ? 9 : 12, textPadding: MultiviewVisible ? 3 : 9);
+    }
+
+    private void OpenMappingCanvasMenu()
+    {
+        contextItems.Clear();
+        foreach (bool osu in new[] { true, false })
+            contextItems.Add(new((!MultiviewVisible && IsOsuCanvas == osu ? "✓ " : "") + L.Get(osu ? "mappingCanvas.legacy" : "mappingCanvas.catch"),
+                () =>
+                {
+                    if (MultiviewVisible) ExitMultiview(osu);
+                    else if (IsOsuCanvas != osu) ToggleOsuCanvas();
+                }));
+        contextItems.Add(new(L.Get("mappingCanvas.multiview"), EnterMultiview, CanEnterMultiview, Active: MultiviewVisible));
+        var bounds = MappingCanvasSelectorBounds;
+        contextBounds = new(bounds.X, Math.Min(bounds.Bottom, height - ContextMenuHeight - 8), 186, ContextMenuHeight);
     }
 
     private void DrawPaletteTooltip(ICanvas c, string text, Rect button, bool left, bool above, bool centered = false)

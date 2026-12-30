@@ -148,11 +148,7 @@ public sealed partial class EditorView
             else { DrawUpdateNotice(c); DrawSeasonalLibrary(c); DrawLibraryCollectionDialog(c); DrawContextMenu(c); DrawLanguageMenu(c); DrawSongSetup(c); DrawDiscardConfirmation(c); }
             return;
         }
-        if (multiview is { } state)
-        {
-            DrawMultiview(c, state);
-            return;
-        }
+        if (multiview is { } state) PumpMultiview(state);
         LayoutDockPanels();
         plot = new(canvas.X + 70, canvas.Y + 76 + ObjectTimelineHeight + PatternEditingBannerHeight, Math.Max(50, canvas.Width - 198 - DiscussionCanvasReserve), Math.Max(80, canvas.Height - 88 - ObjectTimelineHeight - PatternEditingBannerHeight));
         overview = OverviewTimelineCollapsed ? default
@@ -201,14 +197,22 @@ public sealed partial class EditorView
                 DrawStoryboardOverlay(c, new(leftPanel.Right, canvas.Y + 38,
                     canvas.Right - leftPanel.Right, plot.Bottom - canvas.Y - 38), LibrarySettings.MappingCanvasBackgroundDim / 100f);
                 DrawCollaborationCanvasLock(c);
+                int toolStart = hits.Count;
                 DrawToolPalette(c);
                 DrawDistanceReadout(c);
+                if (MultiviewVisible)
+                {
+                    hits.RemoveRange(toolStart, hits.Count - toolStart);
+                    hits.Add(new(MappingCanvasSelectorBounds, OpenMappingCanvasMenu, true));
+                }
                 DrawAssistPalette(c);
                 DrawDiscussionMarkers(c);
                 DrawSelectionBox(c);
                 DrawCoordinateReadout(c);
             }
+            int inspectorStart = hits.Count;
             DrawInspector(c);
+            if (MultiviewVisible) hits.RemoveRange(inspectorStart, hits.Count - inspectorStart);
             if (TimingPageVisible) DrawTimingPage(c); else DrawDockPanels(c);
             if (!TimingPageVisible && !HitsoundingPageVisible)
             {
@@ -216,7 +220,7 @@ public sealed partial class EditorView
                 DrawMovementOverlay(c);
                 DrawKiaiBadge(c);
                 DrawCanvasBackgroundDim(c);
-                DrawToolFlyouts(c);
+                if (!MultiviewVisible) DrawToolFlyouts(c);
             }
             DrawTransport(c);
             if (!TimingPageVisible && !OverviewTimelineCollapsed) DrawDiscussionOverview(c);
@@ -260,6 +264,11 @@ public sealed partial class EditorView
                 if (!pointerCovered) { mouseX = pointer.X; mouseY = pointer.Y; }
                 DrawDifficultyTabs(c);
             }
+            if (multiview is { } multi)
+            {
+                if (multi.Library.Visible) DrawMultiLibrary(c, multi);
+                else if (multi.Menu >= 0) DrawLaneMenu(c, multi);
+            }
             if (menu >= 0) DrawMenu(c);
             if (!librarySettingsOpen) DrawContextMenu(c);
             if (!librarySettingsOpen) DrawLanguageMenu(c);
@@ -292,7 +301,7 @@ public sealed partial class EditorView
         DrawDiscussionImagePreview(c);
         DrawDiscussionLinkTooltip(c);
         DrawDiscardConfirmation(c);
-        if (!librarySettingsOpen) DrawDifficultyTooltip(c);
+        if (!librarySettingsOpen && multiview?.Library.Visible != true) DrawDifficultyTooltip(c);
         if (!difficultyTabsExpanded) DrawShapeCursor(c);
     }
 
@@ -314,7 +323,7 @@ public sealed partial class EditorView
         Button(c, HeaderMenuBounds(1), L.Get("ui.edit"), () => menu = menu == 1 ? -1 : 1, menu == 1, textPadding: 6, textRightPadding: 4);
         Button(c, HeaderMenuBounds(2), L.Get("ui.view"), () => { gridLevelMenuOpen = false; menu = menu == 2 ? -1 : 2; }, menu == 2, textPadding: 6, textRightPadding: 4);
         Button(c, HeaderMenuBounds(5), L.Get("dock.layout"), () => menu = menu == 5 ? -1 : 5, menu == 5);
-        Button(c, HeaderMenuBounds(4), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4);
+        Button(c, HeaderMenuBounds(4), L.Get("timeline.timingMenu"), () => menu = menu == 4 ? -1 : 4, menu == 4, !MultiviewVisible);
         if (!difficultyTabsExpanded) DrawDifficultyTabs(c);
         Button(c, EditorSettingsButtonBounds, L.Get("library.settings"), OpenSettings);
         DrawSkinSelector(c);
@@ -390,7 +399,7 @@ public sealed partial class EditorView
         }
         DrawObjectTimeline(c);
         var breakButton = new Rect(breakX, canvas.Y + 4, breakWidth, 29);
-        bool canInsertBreak = InsertBreakCandidate() is not null;
+        bool canInsertBreak = !MultiviewVisible && InsertBreakCandidate() is not null;
         if (breakButton.Contains(mouseX, mouseY) && canInsertBreak) c.Fill(breakButton, Chrome(0x35455A, HoverSurface), 4);
         string breakLabel = L.Get("timeline.insertBreak");
         c.Text(breakLabel, breakButton.X + (breakButton.Width - c.MeasureText(breakLabel, 12)) / 2,
@@ -405,6 +414,7 @@ public sealed partial class EditorView
         c.Circle(snapX, snapCenterY, 6, Accent);
         c.Text(L.Get("ui.snapDivisor", divisor), snapSlider.Right - 28, snapTextY, 11, Foreground, 40);
         c.Line(0, canvas.Y + 38, toolbarRight, canvas.Y + 38, Grid);
+        if (multiview is { } state) { DrawMultiview(c, state); return; }
         if (IsOsuCanvas) { DrawOsuCanvas(c); return; }
         c.Text(L.Get("ui.timeAxis"), canvas.X + 11, plot.Y - 20, 10, Muted, 43);
         var playfield = Playfield;
@@ -726,7 +736,7 @@ public sealed partial class EditorView
         float starX = r.Right - starWidth - indicatorWidth;
         c.Text(L.Get("ui.previewStats", Number(PreviewApproachRate), Number(PreviewCircleSize), PreviewModName), r.X, r.Y + 23, 10, Foreground, Math.Max(0, starX - r.X - 8));
         c.Text(stars, starX, r.Y + 23, 10, Foreground, starWidth);
-        if (RatingRefreshing(activeDifficulty)) DrawRatingSpinner(c, r.Right - 5, r.Y + 30);
+        if (CurrentStarRatingRefreshing) DrawRatingSpinner(c, r.Right - 5, r.Y + 30);
         else if (CurrentStarRatingFailed) c.Text("!", r.Right - 10, r.Y + 23, 10, Error, 10, true);
         DrawPreviewMods(c, r);
         DrawPreviewDisplayModes(c, r);
@@ -822,8 +832,8 @@ public sealed partial class EditorView
         double progress = TimelineDurationMs > 0 ? Math.Clamp(LazerPresentationTime / TimelineDurationMs, 0, 1) * 100 : 0;
         c.Text(AudioLoading ? "--.-%" : progress.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + "%",
             TimeDisplayBounds.Right - 64, timeY, 17 * scale, Muted, 64);
-        if (!MultiviewVisible) hits.Add(new(TimeDisplayBounds, OpenTimeJump, true));
-        if (!MultiviewVisible && TimeDisplayBounds.Contains(mouseX, mouseY) && !TimeJumpVisible)
+        hits.Add(new(TimeDisplayBounds, OpenTimeJump, true));
+        if (TimeDisplayBounds.Contains(mouseX, mouseY) && !TimeJumpVisible)
             c.Text(L.Get("timeJump.title"), 20, top - 20, 12, Foreground, 200);
         if (!AudioReady) c.Text(AudioNotice, 16, height - 39, 10, Gold, 192);
         DrawTransportControls(c);
@@ -879,7 +889,7 @@ public sealed partial class EditorView
         DrawBookmarkIntervals(c);
         DrawTimelineBookmarks(c, overview, 0, TimelineDurationMs);
         DrawCollaborationLocks(c, overview, 0, TimelineDurationMs);
-        if (!MultiviewVisible) DrawBookmarkToolbar(c);
+        DrawBookmarkToolbar(c);
     }
 
     private void DrawStatus(ICanvas c)
@@ -890,7 +900,8 @@ public sealed partial class EditorView
             : deferredConversion ? L.Get("editor.status.convertingSlider") : conversion?.Diagnostics.FirstOrDefault() ?? StatusMessage;
         float speedLabelX = DrawPlaybackSpeedSelector(c);
         float noticeRight = speedLabelX;
-        if (fullSyncBackup is { } backup && WorkspaceSession?.Directory == backup.Directory)
+        if (multiview is { } state) notice = MultiStatus(state);
+        else if (fullSyncBackup is { } backup && WorkspaceSession?.Directory == backup.Directory)
         {
             noticeRight -= 218;
             Button(c, new(noticeRight, height - 25, 210, 22), L.Get("sync.restoreFullBackup"),
@@ -911,7 +922,16 @@ public sealed partial class EditorView
     {
         menuHitStart = hits.Count;
         var items = new List<(string Label, Action Action, bool Enabled, bool Active, bool Separator, bool Heading, bool KeepOpen)>();
-        if (menu == 0)
+        if (MultiviewVisible && menu == 0)
+        {
+            Item(L.Get("library.back"), ShowLibrary);
+            Item(L.Get("ui.exitMenu"), () => RequestClose?.Invoke());
+        }
+        else if (MultiviewVisible && menu == 1)
+        {
+            Item(ShortcutMenuLabel(L.Get("ui.copyMenu"), "copy"), () => CopySelection(), CanCopySelection);
+        }
+        else if (menu == 0)
         {
             Item(L.Get("project.new"), () => RequestNewProject?.Invoke());
             Item(L.Get("difficulty.templateTab"), OpenMapTemplates);
@@ -1016,10 +1036,10 @@ public sealed partial class EditorView
             Item(L.Get("movement.analysis"), () => movementAnalysis = !movementAnalysis, active: movementAnalysis);
             Item(L.Get("movement.includeTiny"), () => movementIncludeTinyDroplets = !movementIncludeTinyDroplets, active: movementIncludeTinyDroplets);
             Separator();
-            Item(L.Get(IsLazerEditing ? "timing.pageLazer" : "timing.page"), () => ShowTimingPage(true));
-            Item(L.Get("timing.setup"), OpenTimingSetup);
+            Item(L.Get(IsLazerEditing ? "timing.pageLazer" : "timing.page"), () => ShowTimingPage(true), !MultiviewVisible);
+            Item(L.Get("timing.setup"), OpenTimingSetup, !MultiviewVisible);
             Separator();
-            Item(L.Get("recording.title"), OpenRecording, !AudioLoading && !deferredConversion);
+            Item(L.Get("recording.title"), OpenRecording, !MultiviewVisible && !AudioLoading && !deferredConversion);
         }
         float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : HeaderMenuBounds(menu).X;
         float top = menu == 3 ? difficultyAddButton.Bottom + 4 : 38;

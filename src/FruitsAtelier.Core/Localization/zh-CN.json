@@ -107,6 +107,7 @@
   "multiview.cross": "跨图对比",
   "multiview.lanes": "轨道数",
   "multiview.active": "主视图",
+  "multiview.activate": "设为主视图",
   "multiview.choose": "从曲库选择",
   "multiview.replace": "换图",
   "multiview.load": "载入此难度",

@@ -135,7 +135,8 @@ public sealed partial class EditorView
 
     public void OpenSettings()
     {
-        if (librarySettingsOpen || IsTestplaying || !PrepareFileOperation()) return;
+        if (librarySettingsOpen || IsTestplaying || !MultiviewVisible && !PrepareFileOperation()) return;
+        multiview?.Library.Refresh();
         if (AudioPlaying) RequestTogglePlayback?.Invoke();
         ResetSettingsDrafts();
         RefreshOsuLinkSettings();

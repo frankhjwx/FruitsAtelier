@@ -18,7 +18,7 @@ internal static class MultiviewRenderCheck
         {
             string set = Directory.CreateDirectory(Path.Combine(songs, title)).FullName;
             foreach (string name in new[] { "Platter", "Rain" })
-                File.WriteAllText(Path.Combine(set, name + ".osu"), $"osu file format v14\n[General]\nMode:2\n[Metadata]\nTitle:{title}\nArtist:Luma\nCreator:Mapper\nVersion:{name}\n[HitObjects]\n220,192,400,1,0,0:0:0:0:\n");
+                File.WriteAllText(Path.Combine(set, name + ".osu"), $"osu file format v14\n[General]\nMode:2\n[Metadata]\nTitle:{title}\nArtist:Luma\nCreator:Mapper\nVersion:{name}\n[Difficulty]\nCircleSize:4\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n220,192,400,1,0,0:0:0:0:\n");
         }
         try
         {
@@ -41,19 +41,43 @@ internal static class MultiviewRenderCheck
                     }));
                     view.LoadProject(project, project.Difficulties[2].Id);
                     Wait();
+                    if (dpi != 192 && !view.CatchPreviewVisible)
+                    {
+                        var dock = view.DockToggleBounds(false);
+                        Click(dock.X + 8, dock.Y + 8);
+                    }
+                    var plot = view.CanvasPlotBounds;
+                    var timeline = view.ObjectTimelineBounds;
                     var button = view.MappingCanvasSelectorBounds;
                     Click(button.X + 5, button.Y + 5);
                     Click(button.X + 20, button.Bottom + 80);
                     if (!view.MultiviewVisible) throw new InvalidOperationException("Multiview selector did not open.");
-                    Click(126, 248);
+                    if (plot != view.CanvasPlotBounds || timeline != view.ObjectTimelineBounds || button != view.MappingCanvasSelectorBounds)
+                        throw new InvalidOperationException("The editor layout moved when entering multiview.");
+                    bool compact = plot.Width < 400;
+                    float modeWidth = Math.Min(145, (plot.Width - 170) / 2);
+                    float labelWidth = plot.Width >= 680 || compact && plot.Width >= 220 ? 68 : 0;
+                    Click(plot.X + (compact ? 0 : modeWidth * 2 + 14) + labelWidth + 86, plot.Y - 11 + (compact ? 29 : 0));
+                    Wait();
+                    var activate = view.MultiviewActivationBounds(3);
+                    Click(activate.X + 8, activate.Y + 8);
                     Wait();
                     Paint("lanes");
-                    Click(40, 175);
-                    Click(w * .75f + 52, (view.CanvasPlotBounds.Y + view.CanvasPlotBounds.Bottom) / 2 - 28);
+                    Click(plot.X + (compact ? 20 : modeWidth + 24), plot.Y - 11);
+                    if (compact) Click(plot.X + 30, plot.Y + 52);
+                    Paint("compare");
+                    Click(plot.X + plot.Width * .75f, plot.Y + plot.Height / 2 + 3);
                     Wait();
                     if (!view.IsEditingText) throw new InvalidOperationException("Comparison library did not open.");
                     Paint("library");
-                    view.KeyDown(27, false, false);
+                    view.KeyDown(13, false, false);
+                    Wait();
+                    var external = view.MultiviewActivationBounds(1);
+                    Click(external.X + 8, external.Y + 8);
+                    Wait();
+                    Paint("external");
+                    if (view.Document.Fruits.Count != 1 || view.DifficultyCount != 4)
+                        throw new InvalidOperationException($"Expected a single external note, got {view.Document.Fruits.Count} on {view.CurrentDifficultyName} at {external}.");
                     view.KeyDown(27, false, false);
                     if (view.IsDirty || view.MultiviewVisible) throw new InvalidOperationException("Exit changed the project.");
                 }

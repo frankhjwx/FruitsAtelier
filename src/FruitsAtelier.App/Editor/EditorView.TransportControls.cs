@@ -10,7 +10,7 @@ public sealed partial class EditorView
         Action[] actions = [Play, Pause, Stop, StartTestplay];
         bool[] enabled = [AudioReady && !AudioPlaying, AudioReady && AudioPlaying, true, !AudioLoading];
         string[] hints = ["timeline.transport.play", "timeline.transport.pause", "timeline.transport.stop", "testplay.start"];
-        for (int i = 0; i < (MultiviewVisible ? 3 : actions.Length); i++)
+        for (int i = 0; i < actions.Length; i++)
         {
             var r = TransportButtonBounds(i);
             if (i == 3) TestplayButtonBounds = r;

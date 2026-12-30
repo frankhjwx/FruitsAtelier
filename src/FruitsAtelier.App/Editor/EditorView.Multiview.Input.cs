@@ -5,10 +5,13 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
+    private MultiviewState? MultiviewInput => ErrorVisible || DiscardConfirmationVisible || IsTestplaying
+        || TimeJumpVisible || SettingsOwnsInput || VolumeDialogVisible ? null : multiview;
+
     private void MultiDown(MultiviewState state, float x, float y, int button, bool shift, bool ctrl)
     {
         mouseX = x; mouseY = y;
-        if (button != 0) { contextItems.Clear(); state.Menu = -1; return; }
+        if (button != 0) { contextItems.Clear(); state.Menu = menu = -1; return; }
         if (contextItems.Count > 0) { ActivateContextMenu(x, y); return; }
         if (state.ExternalLoad is not null)
         {
@@ -16,19 +19,44 @@ public sealed partial class EditorView
             return;
         }
         if (state.Loading is not null) return;
-        for (int i = hits.Count - 1; i >= 0; i--)
+        if (state.Library.Visible || state.Menu >= 0)
         {
-            var hit = hits[i];
-            if (!hit.Bounds.Contains(x, y)) continue;
-            if (hit.Enabled) { hit.Action(); hits.Clear(); }
+            if (!ClickHit(0)) state.Menu = -1;
             return;
         }
-        if (state.Library.Visible) return;
-        if (state.Menu >= 0) { state.Menu = -1; hits.Clear(); return; }
-        if (overview.Contains(x, y))
+        if (menu >= 0)
         {
-            state.Seeking = true;
-            MultiMove(state, x, y);
+            if (!ClickHit(menuHitStart)) menu = -1;
+            return;
+        }
+        if (BeginVolumePopoverPointer(x, y, button) || BookmarkToolbarPointerDown(x, y, button)
+            || DockTogglePointerDown(x, y, button) || BeginTimelinePanelResize(x, y, button)
+            || BeginDockHorizontal(x, y, button) || BeginDockPointer(x, y, button)
+            || CanvasScalePointerDown(x, y, button) || BeginCanvasBackgroundDimPointer(x, y, button)) return;
+        if (leftDockResizeBounds.Contains(x, y) || rightDockResizeBounds.Contains(x, y))
+        {
+            dockResizeLeft = leftDockResizeBounds.Contains(x, y);
+            drag = DragKind.PreviewResize;
+            return;
+        }
+        if (difficultyCurveVisible && DifficultyCurveGraphBounds.Contains(x, y))
+        {
+            drag = DragKind.DifficultySeek;
+            SeekDifficultyCurve(y);
+            return;
+        }
+        if (zoomSlider.Contains(x, y)) { SetCanvasZoom(x); drag = DragKind.CanvasZoom; return; }
+        if (snapSlider.Contains(x, y))
+        {
+            drag = DragKind.SnapDivisor;
+            SetSnapDivisor(x);
+            BeginPointerDrag(x, y);
+            return;
+        }
+        if (ClickHit(0)) return;
+        if (!OverviewTimelineCollapsed && !AudioLoading && (overview.Contains(x, y) || HitsTimelineHead(x, y)))
+        {
+            StartOverviewSeek(x, y);
             return;
         }
         if (objectTimeline.Contains(x, y))
@@ -45,7 +73,6 @@ public sealed partial class EditorView
         for (int i = 0; i < state.Count; i++)
         {
             if (state.Lane(i) is not { Scene: not null } lane || !lane.Area.Contains(x, y)) continue;
-            ActivateLane(state, lane);
             if (MultiNoteAt(lane, x, y) is { } note) MultiPick(lane, note.SourceId, ctrl || shift);
             else
             {
@@ -54,6 +81,18 @@ public sealed partial class EditorView
                 if (!ctrl && !shift) MultiSelection(lane, []);
             }
             return;
+        }
+
+        bool ClickHit(int first)
+        {
+            for (int i = hits.Count - 1; i >= first; i--)
+            {
+                var hit = hits[i];
+                if (!hit.Bounds.Contains(x, y)) continue;
+                if (hit.Enabled) { hit.Action(); hits.Clear(); }
+                return true;
+            }
+            return false;
         }
     }
 
@@ -71,9 +110,22 @@ public sealed partial class EditorView
 
     private void MultiSelection(MultiLane lane, IEnumerable<Guid> ids, Guid primary = default)
     {
-        SelectObjects(ids, primary);
-        lane.Selection.Clear();
-        lane.Selection.UnionWith(objectSelection);
+        if (lane == multiview?.Active)
+        {
+            SelectObjects(ids, primary);
+            lane.Selection.Clear();
+            lane.Selection.UnionWith(objectSelection);
+            lane.Selected = selection;
+        }
+        else
+        {
+            if (!ReferenceEquals(ids, lane.Selection))
+            {
+                lane.Selection.Clear();
+                lane.Selection.UnionWith(ids);
+            }
+            lane.Selected = lane.Selection.Contains(primary) ? primary : lane.Selection.FirstOrDefault();
+        }
     }
 
     private void MultiPick(MultiLane lane, Guid id, bool toggle)
@@ -98,8 +150,7 @@ public sealed partial class EditorView
             else if (textSelecting) MoveInputSelection(x);
             return;
         }
-        if (state.Seeking) SeekTo((x - overview.X) / overview.Width * TimelineDurationMs);
-        else if (state.Selecting is { } lane)
+        if (state.Selecting is { } lane)
         {
             var box = MultiBox(state);
             if (box.Width + box.Height < 4) return;
@@ -117,14 +168,14 @@ public sealed partial class EditorView
                 LoadMultiMap(state, map);
             return;
         }
-        if (state.Active.Area.Contains(x, y) && MultiNoteAt(state.Active, x, y) is { } note) SeekTo(note.TimeMs);
-        else if (objectTimeline.Contains(x, y)) SeekTo(ObjectTimelineStartMs + (x - objectTimeline.X) / objectTimelineScale);
+        if (TogglePaneSeparator(x, y)) return;
+        for (int i = 0; i < state.Count; i++)
+            if (state.Lane(i) is { } lane && lane.Area.Contains(x, y) && MultiNoteAt(lane, x, y) is { } note)
+            { SeekTo(note.TimeMs); return; }
+        if (objectTimeline.Contains(x, y)) SeekTo(ObjectTimelineStartMs + (x - objectTimeline.X) / objectTimelineScale);
     }
 
-    private static void ZoomMultiview(MultiviewState state, double steps)
-        => state.Scale = Math.Clamp(state.Scale * Math.Pow(1.15, steps), .03, 1.5);
-
-    private void MultiWheel(MultiviewState state, float x, float y, float delta, bool shift, bool alt)
+    private void MultiWheel(MultiviewState state, float x, float y, float delta)
     {
         if (contextItems.Count > 0 || state.ExternalLoad is not null) return;
         var p = state.Library;
@@ -137,12 +188,11 @@ public sealed partial class EditorView
             return;
         }
         if (state.Menu >= 0) state.Offset += steps * 2;
-        else if (alt) ZoomMultiview(state, -steps);
-        else SeekByWheel(-delta / 120 * (shift ? 4 : 1) * (LibrarySettings.ReverseCanvasScroll ? -1 : 1), 0);
     }
 
     private void MultiKey(MultiviewState state, int key, bool ctrl, bool shift)
     {
+        if (menu >= 0) { if (key == 27) menu = -1; return; }
         if (contextItems.Count > 0) { if (key == 27) contextItems.Clear(); return; }
         if (state.Menu >= 0) { if (key == 27) { state.Menu = -1; hits.Clear(); } return; }
         var p = state.Library;
@@ -159,7 +209,6 @@ public sealed partial class EditorView
         }
         if (key == 27 && state.Captured)
         {
-            state.Seeking = false;
             state.Selecting = null;
             return;
         }
@@ -169,11 +218,6 @@ public sealed partial class EditorView
         {
             if (key == 'A') MultiSelection(state.Active, state.Active.Scene!.First.Keys);
             if (key == 'C') CopySelection();
-            if (key == 9)
-            {
-                int index = state.Cross ? state.Active == state.Primary ? 0 : 1 : state.Local.IndexOf(state.Active);
-                if (state.Lane((index + (shift ? -1 : 1) + state.Count) % state.Count) is { } next) ActivateLane(state, next);
-            }
             return;
         }
         if (key == 32) TogglePlayback();

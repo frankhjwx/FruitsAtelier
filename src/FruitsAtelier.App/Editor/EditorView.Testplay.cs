@@ -30,7 +30,7 @@ public sealed partial class EditorView
     private double TestplayRealtime => timeProvider.GetTimestamp() * 1000d / timeProvider.TimestampFrequency;
     private double testplayStart;
     private readonly Dictionary<Guid, double> testplayApproachRates = [];
-    public double TestplayApproachRate => testplayApproachRates.GetValueOrDefault(difficulties[activeDifficulty].Id, PreviewApproachRate);
+    public double TestplayApproachRate => testplayApproachRates.GetValueOrDefault(CurrentSession.Id, PreviewApproachRate);
     private double testplayReturnPosition;
     private bool testplayWithAudio;
     private double transportSampleAt, transportSamplePosition, transportSampleLeadMs;
@@ -392,7 +392,7 @@ public sealed partial class EditorView
         Row(L.Get("testplay.hit50", frame.Hit50), 0xFFFFFF);
         Row(L.Get("testplay.misses", frame.Misses), 0xFFFFFF);
         y += 16;
-        var session = difficulties[activeDifficulty];
+        var session = CurrentSession;
         double? stars = previewMod switch { 1 => session.EasyStars, 2 => session.HardRockStars, _ => session.Stars };
         if (stars is double rating) Row(L.Get("testplay.stars", rating));
         Row(L.Get("testplay.drainTime", previewDrainTime));

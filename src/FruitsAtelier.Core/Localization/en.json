@@ -107,6 +107,7 @@
   "multiview.cross": "Compare maps",
   "multiview.lanes": "Lanes",
   "multiview.active": "Active",
+  "multiview.activate": "Set active",
   "multiview.choose": "Choose from Library",
   "multiview.replace": "Change map",
   "multiview.load": "Load difficulty",

@@ -286,6 +286,7 @@ public sealed partial class EditorView
                     Button(c, new(bounds.Right - 26, bounds.Y + 6, 24, 32), "›", () => group.TabScroll = Math.Min(total - strip.Width, group.TabScroll + strip.Width * .7f), enabled: group.TabScroll < total - strip.Width);
                 }
                 c.Line(bounds.X, bounds.Y + 38, bounds.Right, bounds.Y + 38, Grid);
+                int contentStart = hits.Count;
                 drawingDockContent = true;
                 try
                 {
@@ -337,6 +338,9 @@ public sealed partial class EditorView
                     }
                     }
                 finally { drawingDockContent = false; }
+                // Panel tabs and layout stay interactive while authored fields are read-only.
+                if (MultiviewVisible && group.Active != DockPanel.Preview)
+                    hits.RemoveRange(contentStart, hits.Count - contentStart);
                 c.Unclip();
                 float edge = left ? bounds.Right : bounds.X;
                 var resize = new Rect(edge - 4, bounds.Y, 8, bounds.Height);

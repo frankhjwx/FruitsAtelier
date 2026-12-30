@@ -5,12 +5,14 @@ SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
 
 ## Catch multiview
 
-Run `App.Tests --multiview-check` for lane counts, focus and read-only selection,
-audio reuse, project isolation, Library text search, collections, grouping,
-sorting and single-difficulty loading. The Windows editor's
+Run `App.Tests --multiview-check` for canvas layout, independent read-only
+selections, explicit activation, bookmark changes on both timelines, hitsound
+scheduling, audio reuse, undo history, project isolation, Library search,
+collections, grouping and sorting. The Windows editor's
 `--render-check --multiview-render-check` exercises the selector and comparison
 picker in English and Chinese at 96, 144 and 192 DPI. Inspect the active lane,
-difficulty selectors, time axis and Library columns under
+both timelines and preview panel before and after activating B, along with
+the Library columns under
 `artifacts/tests/multiview/native/`.
 
 ## Empty difficulty identity

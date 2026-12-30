@@ -107,6 +107,7 @@
   "multiview.cross": "เปรียบเทียบบีทแมพ",
   "multiview.lanes": "จำนวนเลน",
   "multiview.active": "หลัก",
+  "multiview.activate": "ตั้งเป็นมุมมองหลัก",
   "multiview.choose": "เลือกจากคลัง",
   "multiview.replace": "เปลี่ยนบีทแมพ",
   "multiview.load": "โหลดความยาก",

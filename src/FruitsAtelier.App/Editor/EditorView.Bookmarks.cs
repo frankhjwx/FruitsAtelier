@@ -99,6 +99,7 @@ public sealed partial class EditorView
         {
             var r = i < 4 ? new Rect(panel.X + 22 + i * 36, panel.Y + 5, 30, 24)
                 : new Rect(panel.X + 166, panel.Y + 5, 90, 24);
+            if (MultiviewVisible && i is not (2 or 3)) enabled[i] = false;
             bool hover = r.Contains(mouseX, mouseY);
             c.Fill(r, hover ? Chrome(0x405065, HoverSurface) : Chrome(0x19232D, Background), 4, opacity: opacity);
             uint ink = enabled[i] ? Chrome(0xF1F4F8, Foreground) : Chrome(0x738191, Muted);

@@ -295,6 +295,7 @@ public sealed partial class EditorView
     {
         get
         {
+            if (multiview is { Active.Area.Width: > 0 } state) return MultiField(state.Active.Area);
             float margin = (plot.Width - 512 * PlayfieldScale) / 2;
             return new(plot.X + margin + (float)(IsLazerEditing ? lazerPanX : canvasPanX), plot.Y, 512 * PlayfieldScale, plot.Height);
         }
@@ -427,6 +428,7 @@ public sealed partial class EditorView
 
     private void ChangeTool(Tool next)
     {
+        if (MultiviewVisible) return;
         if (next == Tool.Slider && RejectReadOnlySelection()) return;
         if (osuDraftSlider is not null || osuSpinnerStart is not null) CancelOsuInteraction();
         if (draftBanana != Guid.Empty)

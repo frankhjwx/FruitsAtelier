@@ -9,7 +9,7 @@ public sealed partial class EditorView
     private float ObjectTimelineHeight => LibrarySettings.ObjectTimelineHeight;
     private float TransportRowHeight => OverviewHeight;
     private float TransportScale => TransportRowHeight / 40;
-    private bool OverviewTimelineCollapsed => !MultiviewVisible && LibrarySettings.OverviewTimelineCollapsed;
+    private bool OverviewTimelineCollapsed => LibrarySettings.OverviewTimelineCollapsed;
     private float TransportTop => height - 28 - (OverviewTimelineCollapsed ? 0 : TransportRowHeight + 20);
     internal Rect ObjectTimelineResizeBounds => TimingPageVisible ? default
         : new(objectTimeline.X - 42, objectTimeline.Bottom + 1, objectTimeline.Width + 42, 8);
