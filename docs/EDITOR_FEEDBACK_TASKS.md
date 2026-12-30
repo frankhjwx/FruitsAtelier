@@ -133,7 +133,7 @@ work. Resolve their display and session-state contracts before implementation.
 | F28 | [x] Make editor shortcuts globally customizable. | High | Settings → Key Bindings provides command groups, search, alternate bindings, conflicts, clearing and resets, with separate Default/Lazer profiles and synchronized tool/menu hints. |
 | F29 | [ ] Add an actual difficulty/SR graph comparable to the requested MV view. | High; definition dependent | Decide between strain, independently rated sections and rolling-window star ratings. Define window size, boundaries, mods and cross-map scales; do not relabel strain as SR. |
 | F30 | [ ] Add advanced performance statistics including maximum PP. | High; algorithm dependent | Specify algorithm revision, mods, accuracy and FC/SS assumptions. Assess reusable calculation support separately from the basic statistics in F12. |
-| F31 | [ ] View multiple difficulties together for comparison or contest review. | High | Choose between rhythm rows, a read-only reference overlay and multiple fully editable canvases. Prefer a read-only first scope; coordinate navigation and scaling. F25 may satisfy the initial rhythm-comparison use case. |
+| F31 | [x] View multiple difficulties together for comparison or contest review. | High | [Catch (Multiview)](EDITOR_UI.md#catch-multiview) aligns up to four difficulties from one set or compares two maps with independent positions and zoom. Editing follows the active lane. |
 | F32 | [ ] Suggest time signatures from NC placement and cymbal/finish hitsounds. | High; reliability uncertain | Defer implementation until representative examples establish a useful inference rule. Authoring markers do not reliably encode meter; define confidence and user confirmation rather than automatic timing edits. |
 
 ### Suggested delivery sequence
@@ -141,7 +141,7 @@ work. Resolve their display and session-state contracts before implementation.
 1. Reproduce and fix editing defects; improve tick hierarchy, BPM labels, time-difference readouts and difficulty navigation.
 2. Improve practice and inspection through scoped testplay seeking, canvas waveforms and basic statistics.
 3. Agree on content-editing semantics for spacing gradients, slider transformations and timing-line dragging.
-4. Plan multi-difficulty comparison and SR/PP analysis as separate features.
+4. Plan rhythm timeline comparison (F25) and SR/PP analysis as separate features.
 
 Use [editing performance](EDITING_PERFORMANCE.md) for interactive paths and
 [building and testing](TESTING.md) for validation. Update the owning user-facing

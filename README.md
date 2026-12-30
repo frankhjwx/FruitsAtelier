@@ -8,7 +8,7 @@ An independent osu!catch beatmap editor for Windows, macOS and Linux. Find a tra
 
 [Website](https://fruitsatelier.himiko.moe/) · [Download](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**Current version: 1.7.0**
+**Current version: 1.7.1**
 
 ![FruitsAtelier's editing canvas, object timeline, and Catch preview](assets/screenshots/twin-bloom.png)
 
@@ -16,7 +16,7 @@ An independent osu!catch beatmap editor for Windows, macOS and Linux. Find a tra
 
 ## Make your next Catch beatmap
 
-- **Start from your library.** Browse and search osu!stable Songs, import folders or `.osz` archives, and resume saved projects. Work on multiple difficulties in tabs; Library names stay visible while stars calculate in the background, then sort by descending rating.
+- **Start from your library.** Browse and search osu!stable Songs, import folders or `.osz` archives, and resume saved projects. Work on multiple difficulties in tabs; Library names stay visible while stars calculate in the background, then sort by descending rating. [Check for beatmap updates](docs/WORKSPACE.md#online-difficulty-updates) in the Library. Review the differences and confirm which `.osu` files to replace. You can turn off online checks in **Settings → General**.
 - **Shape patterns directly.** Place fruits and banana showers on a vertical canvas where horizontal position is Catch placement and vertical position is time. Pan and zoom, then move, duplicate, flip, and delete selections with undo and redo. Press **Ctrl+Shift+R** to preview a rotation. On the Catch canvas, each standalone fruit and each slider endpoint stays at its original time.
 - **Tune timing and hitsounds.** Edit red and green timing points, tap tempo, resnap objects, and hear the beat metronome. Set new combos and hitsounds, including individual slider edges. Hitsound Copier (Beta) copies samples from another difficulty, with a preview before applying.
 - **Listen, preview, and testplay.** Play MP3, OGG, and WAV with hitsounds at 10%, 25%, 50%, 75%, 100%, or 150% speed. Share difficulty, visibility and speed mods between Preview and Testplay; testplay from the current position with configurable movement keys, dash, combo feedback, and optional autoplay. Enable Varispeed in Audio settings to make music pitch follow playback speed.
@@ -76,7 +76,7 @@ Download the Linux x64 tarball and checksum from [Releases](https://github.com/f
 
 The [user manual](docs/USER_MANUAL.md) covers setup, editing, saving, and testplay. The [keyboard and mouse reference](docs/KEY_BINDINGS.md) lists the full controls.
 
-After linking a difficulty through export, **Ctrl+S also updates its linked `.osu`**. Use **Ctrl+Alt+E** to open the export choices.
+In the regular editor, **Ctrl+S** also updates linked `.osu` files after export. In **Catch (Multiview)**, it saves only the active difficulty to your workspace. Use **Ctrl+Alt+E** to open the export choices.
 
 Workspace `.catchdiff` files retain authoring data; older `.catchproj` projects can also be opened. Keep the complete project folder and referenced resources. Version history lets you compare snapshots and restore a difficulty; its retention policy normally limits history to 30 days and 100 rounds per project. See [synchronization and recovery](docs/SYNCHRONIZATION.md) for details.
 

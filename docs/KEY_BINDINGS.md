@@ -1,7 +1,7 @@
 # Keyboard and mouse shortcut manual
 
-In Compose, Tab toggles the Catch and osu! canvases. Text fields,
-dialogs, Ctrl+Tab difficulty switching and Testplay retain their own Tab actions.
+In Compose, Tab toggles the Catch and osu! canvases. In Catch (Multiview), Tab returns to Catch.
+Use **Set active** in the lane header to switch difficulties in multiview. Text fields, dialogs and Testplay retain their own Tab actions.
 See [osu! canvas](EDITOR_UI.md#osu-canvas) for native slider controls and distance spacing.
 
 This reference describes the current factory-default bindings. Bindings depend on the active page,
@@ -94,7 +94,10 @@ Compose shortcut remain accessible through their existing menus and controls.
 | Alt+Enter | Toggle fullscreen and save the preference. Available in Library, Settings and testplay as well as the editor. |
 | Ctrl+O | Choose a difficulty in the current project. |
 | Ctrl+Shift+O | Open a supported beatmap, archive or project file. |
-| Ctrl+S | Save the project; also update linked exported difficulties. |
+| Ctrl+S | Save the project and update linked exported difficulties. In Catch (Multiview), save only the active difficulty to the workspace. |
+| Catch (Multiview) — Tab or Esc | Return to Catch when idle. Esc dismisses an open picker, menu or gesture first. |
+| Compare maps picker — Page Up / Page Down | Move one page through the results. |
+| Compare maps picker — Enter | Load the selected difficulty. |
 | Ctrl+L | Confirm rollback of the current difficulty to its previous saved version. Requires a workspace save history; unavailable after only the first save. Undo restores the edits from before rollback. |
 | Ctrl+Alt+E | Open export choices from Compose or Timing, outside focused Timing fields and modal dialogs. |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous difficulty. Press Esc to collapse expanded difficulty tabs. |
@@ -358,7 +361,8 @@ Open **View → Recording Panel** to [preview and export a clip](RECORDING.md).
 | Song Setup: Tab / Shift+Tab | Cycle editable fields on the active tab. |
 | Song Setup | Valid dock fields apply immediately with project undo; there is no dialog-wide Apply/Cancel. |
 | Library: Ctrl+F | Focus and select the search text. |
-| Library: F5 | Rescan the library. |
+| Library: F5 | Rescan local files and clear online check results. |
+| Library update confirmation — Enter or Esc | Cancel without replacing any files. |
 | Library: Enter | Leave a text field; with no field focused, open the selected map. |
 | Pattern Searcher: double-click a result | Jump to the start of the match and select its objects. Slider events select the parent slider. |
 | Pattern Searcher: Shift+wheel | Scroll horizontally in a narrow dock. |

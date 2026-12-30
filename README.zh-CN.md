@@ -8,7 +8,7 @@
 
 [官网](https://fruitsatelier.himiko.moe/) · [下载](https://github.com/frankhjwx/FruitsAtelier/releases/latest) · [Discord](https://discord.gg/Dwe7bshYHY)
 
-**当前版本：1.7.0**
+**当前版本：1.7.1**
 
 ![水果工坊的编辑画布、物件时间轴与 Catch 预览](assets/screenshots/twin-bloom.png)
 
@@ -16,7 +16,7 @@
 
 ## 制作你的下一张 Catch 谱面
 
-- **从曲库开始**：浏览、搜索 osu!stable Songs，导入文件夹或 `.osz`，继续编辑已保存的工程。通过标签页切换多个难度；星级在后台计算时仍显示难度名称，完成后按星级从高到低排列。
+- **从曲库开始**：浏览、搜索 osu!stable Songs，导入文件夹或 `.osz`，继续编辑已保存的工程。通过标签页切换多个难度；星级在后台计算时仍显示难度名称，完成后按星级从高到低排列。曲库会[在线检查谱面更新](docs/WORKSPACE.md#online-difficulty-updates)。查看差异后，勾选要替换的 `.osu` 文件并确认。可在**设置 → 常规**中关闭在线检查。
 - **直接编排物件**：在横轴表示 Catch 位置、纵轴表示时间的画布上放置水果和香蕉雨。平移、缩放视图，批量移动、复制、水平翻转或删除，支持撤销与重做。按 **Ctrl+Shift+R** 预览旋转。在 Catch 画布上，每个独立水果的时间和每条滑条的起止时间都保持不变。
 - **调整 Timing 与打击音**：编辑红线、绿线，打拍定速，重新吸附物件，并用节拍器辅助检查；设置新连击、物件打击音及各个滑条端点音效。Hitsound Copier（Beta）可从其他难度复制音效，应用前先预览结果。
 - **边听边看，随时试玩**：播放 MP3、OGG、WAV 及打击音，支持 10%、25%、50%、75%、100% 和 150% 速度。预览与试玩共享难度、可见性及速度 Mod，从当前位置开始试玩，支持自定义移动按键、冲刺、连击反馈与自动游玩。在音频设置中开启 Varispeed，音乐音高会随播放速度变化。
@@ -76,7 +76,7 @@ bash scripts/Install-Mac-SDK.sh
 
 [用户手册（英文）](docs/USER_MANUAL.md) 介绍入门、编辑、保存和试玩；[键盘与鼠标操作参考（英文）](docs/KEY_BINDINGS.md) 列出完整快捷键。
 
-难度通过导出关联文件后，**Ctrl+S 也会更新关联的 `.osu`**；使用 **Ctrl+Alt+E** 打开导出选项。
+在常规编辑模式下，**Ctrl+S** 也会更新通过导出关联的 `.osu` 文件。在 **Catch (Multiview)** 中，**Ctrl+S** 只将主视图的难度保存到工作区。按 **Ctrl+Alt+E** 打开导出选项。
 
 工作区的 `.catchdiff` 文件保留编辑数据，也支持打开旧版 `.catchproj` 工程。请保留完整工程文件夹与引用资源。版本历史支持比较快照和恢复单个难度，保留策略通常限制为 30 天、每个工程 100 轮。详见[同步与恢复说明（英文）](docs/SYNCHRONIZATION.md)。
 
