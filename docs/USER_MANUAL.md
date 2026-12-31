@@ -136,11 +136,11 @@ Use the Mapping Canvas selector above Sampleset, or press Tab in Compose, to swi
 
 ### Compare difficulties in Catch (Multiview)
 
-Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, choose two to four **Lanes** and use their dropdowns to select difficulties. The lanes share the same playback position. In **Compare maps**, click **Choose from Library** in B and load a Catch difficulty. Each map keeps its own position and zoom. Switching sides pauses playback.
+Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, use the dropdowns to display two to four difficulties at the same playback position. In **Compare maps**, select **Choose from Library** in B to load a different map. In **Compare sections**, A shows your current position and B starts at zero on the same difficulty. In both comparison modes each side keeps its position and zoom. Switching sides pauses playback. **Reference AR** follows Y zoom and playback speed.
 
-Select notes in any lane. Click **Set active** to edit that difficulty and switch the music, preview and both timelines to it. **Ctrl+S** saves only the active difficulty to its FA workspace. Other pending edits and the original Songs files stay unchanged.
+Box-select notes in any lane. Drag them to another lane to copy them where the translucent preview appears. **Esc** cancels the drag. To use the clipboard, press **Ctrl+C** or **Ctrl+X**, click **Set active** on the destination, seek and press **Ctrl+V**.
 
-When switching away from an edited difficulty, choose **Save**, **Discard** or **Cancel**. Press **Esc** to close an open picker or menu, then return to the last active local difficulty in Catch.
+You can switch lanes with unsaved edits. **Ctrl+S** saves only the active difficulty to its FA workspace. Press **Esc** to close a picker or menu, then return to Catch. When leaving Multiview or closing the editor, choose **Save** or **Discard** for each modified difficulty and click **Apply**, or use **Save all**. The original Songs files stay unchanged.
 
 ### Seek and zoom
 
@@ -1357,7 +1357,7 @@ See Testplay to play the scene, or Portable projects to share the project with i
 ## Keyboard and mouse shortcuts
 
 In Compose, Tab toggles the Catch and osu! canvases. In Catch (Multiview), Tab returns to Catch.
-Use **Set active** in the lane header to switch difficulties in multiview. Text fields, dialogs and Testplay retain their own Tab actions.
+In Multiview, **Ctrl+C** and **Ctrl+X** activate the lane containing the selection. Use **Set active** on the destination lane before pressing **Ctrl+V**. Text fields, dialogs and Testplay retain their own Tab actions.
 See [osu! canvas](EDITOR_UI.md#osu-canvas) for native slider controls and distance spacing.
 
 This reference describes the current factory-default bindings. Bindings depend on the active page,

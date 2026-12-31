@@ -98,15 +98,17 @@ public sealed partial class EditorView
     {
         if (workspace) draftWorkspace = path; else draftOsuRoot = path;
     }
-    public void ShowLibrary()
+    public void ShowLibrary() => ShowLibrary(MultiviewVisible);
+
+    private void ShowLibrary(bool leavingMultiview)
     {
-        if (ResolvePatternSessionsBeforeLeaving(ShowLibrary) || ResolveMultiviewBeforeLeaving(ShowLibrary)) return;
+        if (ResolvePatternSessionsBeforeLeaving(ShowLibrary) || ResolveMultiviewBeforeLeaving(() => ShowLibrary(true))) return;
         if (libraryOpenTask is not null) return;
         bool previousExitPending = mediaExitPending;
         mediaExitPending = true;
-        if (WaitForSynchronization(ready => { if (ready) ShowLibrary(); })) return;
+        if (WaitForSynchronization(ready => { if (ready) ShowLibrary(leavingMultiview); })) return;
         if (DiscardConfirmationVisible || !PrepareFileOperation()) { mediaExitPending = previousExitPending; return; }
-        if (HasEditorProject && IsDirty)
+        if (HasEditorProject && NeedsExitConfirmation(leavingMultiview))
         {
             ShowDiscardConfirmation(answer =>
             {
@@ -237,8 +239,12 @@ public sealed partial class EditorView
     public bool BeginWorkspaceSave(Action<bool>? completed = null, bool songsExportOfferShown = false)
     {
         if (RejectPatternProjectOperation() || EditingExternal) return false;
+        return BeginWorkspaceSave(multiview?.Active.Session, completed, songsExportOfferShown);
+    }
+
+    private bool BeginWorkspaceSave(DifficultySession? active, Action<bool>? completed, bool songsExportOfferShown)
+    {
         if (!PrepareFileOperation(preserveMultiview: true)) return false;
-        var active = multiview?.Active.Session;
         var single = active is not null && WorkspaceSession is { } existing && !projectStructureDirty
             && projectNotes == savedProjectNotes && ProjectName == existing.Project.Name
             && existing.Project.Difficulties.Any(d => d.Id == active.Id) ? active.Capture() : null;

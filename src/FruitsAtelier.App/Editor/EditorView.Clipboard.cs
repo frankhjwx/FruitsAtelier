@@ -104,7 +104,7 @@ public sealed partial class EditorView
 
     private bool ClipboardInteractionReady => draftTrack == Guid.Empty && draftBanana == Guid.Empty && drag == DragKind.None && editField < 0;
 
-    public bool CanCopySelection => CanCopyObjects || ClipboardInteractionReady && SelectedCutGrid() is not null;
+    public bool CanCopySelection => CanCopyObjects || HasMultiviewSelection || ClipboardInteractionReady && SelectedCutGrid() is not null;
 
     private bool CanCopyObjects
     {
@@ -125,6 +125,7 @@ public sealed partial class EditorView
 
     public bool CopySelection()
     {
+        ActivateMultiviewSelection();
         if (ClipboardInteractionReady && SelectedCutGrid() is { } grid && FocusedPath(grid) is { } cut)
         {
             var copy = cut with { Path = cut.Path.DeepClone() };
@@ -147,6 +148,7 @@ public sealed partial class EditorView
 
     public bool CutSelection()
     {
+        ActivateMultiviewSelection();
         if (!TryCopySnapshot(out var snapshot)) return false;
         var ids = ClipboardParents(snapshot!).Select(p => p.Id).ToHashSet();
         string reference = SelectionReference(snapshot!);
@@ -173,21 +175,26 @@ public sealed partial class EditorView
             return false;
         }
         if (objectClipboard is null && copiedCut is { } path) return PasteCut(path);
+        return PasteObjects(objectClipboard!, clipboardDifficulty, playhead);
+    }
+
+    private bool PasteObjects(MapDocument sourceMap, Guid? sourceDifficulty, double destination, double offsetX = 0)
+    {
         // A paste can be the first action after switching difficulties. The
         // validation worker needs a committed canvas to display until it finishes.
         if (renderedTiming is null) EnsureConversion();
         Guid[] pastedIds = [];
         if (!Edit(L.Get("editor.command.pasteObjects"), () =>
         {
-            if (!double.IsFinite(playhead) || playhead < 0 || playhead > int.MaxValue)
+            if (!double.IsFinite(destination) || destination < 0 || destination > int.MaxValue)
                 throw new InvalidOperationException(L.Get("editor.error.pasteTimeRange"));
-            var pasted = objectClipboard!.DeepClone();
-            bool crossDifficulty = clipboardDifficulty != CurrentSession.Id;
-            var sourceTiming = crossDifficulty && pasted.ImportedSliders.Count > 0 ? new TimingMap.Lookup(objectClipboard) : null;
+            var pasted = sourceMap.DeepClone();
+            bool crossDifficulty = sourceDifficulty != CurrentSession.Id;
+            var sourceTiming = crossDifficulty && pasted.ImportedSliders.Count > 0 ? new TimingMap.Lookup(sourceMap) : null;
             var targetTiming = sourceTiming is not null ? new TimingMap.Lookup(Document) : null;
             var parents = ClipboardParents(pasted).OrderBy(p => p.TimeMs).ThenBy(p => p.SourceOrder).ToArray();
             if (parents.Length == 0) throw new InvalidOperationException(L.Get("editor.error.clipboardInvalid"));
-            double ShiftTime(double time) => playhead + (time - parents[0].TimeMs);
+            double ShiftTime(double time) => destination + (time - parents[0].TimeMs);
             int firstOrder = NextClipboardSourceOrder(parents.Length);
             var replacements = parents.Select((parent, index) => (parent.Id, NewId: Guid.NewGuid(), Order: firstOrder + index))
                 .ToDictionary(p => p.Id);
@@ -201,24 +208,27 @@ public sealed partial class EditorView
                         target.Manual.Add(manual with { Id = replacement.NewId });
             }
             DtbElement.RemapGroups(pasted);
-            foreach (var grid in pasted.DtbGrids) grid.TransformFrom(grid, ShiftTime, x => x);
+            foreach (var grid in pasted.DtbGrids) grid.TransformFrom(grid, ShiftTime, x => x + offsetX);
             AppendFillLayers(Document, pasted);
-            double end = playhead;
+            double end = destination;
             foreach (var fruit in pasted.Fruits)
             {
                 var replacement = replacements[fruit.Id];
                 fruit.Id = replacement.NewId; fruit.SourceOrder = replacement.Order; fruit.TimeMs = ShiftTime(fruit.TimeMs);
+                fruit.X += offsetX;
                 IncludeEnd(fruit.TimeMs);
             }
             foreach (var track in pasted.Tracks)
             {
                 var replacement = replacements[track.Id];
                 track.Id = replacement.NewId; track.SourceOrder = replacement.Order;
+                foreach (var node in track.Nodes) node.X += offsetX;
                 ShiftTrack(track);
                 IncludeEnd(CurveMath.EndTimeMs(track));
             }
             foreach (var slider in pasted.ImportedSliders)
             {
+                TransformLegacyObject(slider, 0, offsetX);
                 if (sourceTiming is not null)
                     RetargetSlider(slider, ShiftTime(slider.TimeMs));
                 var replacement = replacements[slider.Id];
@@ -286,10 +296,10 @@ public sealed partial class EditorView
                 var sourceState = sourceTiming!.At(slider.TimeMs);
                 var targetState = targetTiming!.At(time);
                 // Keep geometric speed when BPM and the map's stored SV basis differ.
-                double scale = objectClipboard.SliderMultiplier * targetState.BeatLengthMs
+                double scale = sourceMap.SliderMultiplier * targetState.BeatLengthMs
                     / (Document.SliderMultiplier * sourceState.BeatLengthMs);
                 double own = slider.SliderVelocityMultiplier ?? sourceState.SliderVelocityMultiplier
-                    * objectClipboard.EffectiveSliderMultiplier / objectClipboard.SliderMultiplier;
+                    * sourceMap.EffectiveSliderMultiplier / sourceMap.SliderMultiplier;
                 slider.SliderVelocityMultiplier = own * scale;
                 if (slider.ProcessedSliderVelocityMultiplier is { } processed) slider.ProcessedSliderVelocityMultiplier = processed * scale;
                 if (slider.RandomizationBaseVelocity is { } baseline) slider.RandomizationBaseVelocity = baseline * scale;
@@ -313,7 +323,7 @@ public sealed partial class EditorView
 
             void IncludeEnd(double objectEnd)
             {
-                if (!double.IsFinite(objectEnd) || objectEnd < playhead || objectEnd > int.MaxValue)
+                if (!double.IsFinite(objectEnd) || objectEnd < destination || objectEnd > int.MaxValue)
                     throw new InvalidOperationException(L.Get("editor.error.pasteEndRange"));
                 end = Math.Max(end, objectEnd);
             }

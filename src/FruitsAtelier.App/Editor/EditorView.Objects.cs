@@ -225,6 +225,11 @@ public sealed partial class EditorView
         timelineEdgeScrollTimestamp = timeProvider.GetTimestamp();
         drag = DragKind.Objects;
         BeginPointerDrag(x, y);
+        if (multiview is { } state && !timeline && !scaleSelection)
+        {
+            state.Grab = state.Active.Transform.ToMap(x, y);
+            state.DragNotes = playableObjects;
+        }
     }
 
     private (DtbGrid Source, DtbGrid Target)[] dragGrids = [];

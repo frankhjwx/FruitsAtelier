@@ -184,39 +184,52 @@ hitsounds, difficulty statistics and preview panel follow the active lane.
   move only the active map. Switching sides pauses playback and restores the
   other side's position. Changing difficulty within a side keeps its position
   within the new duration.
+- **Compare sections** shows the same difficulty twice. A starts at the
+  current position and B at zero. Seek, pan and zoom each side independently.
+  Switching sides pauses playback. Each side keeps its selection, and both
+  show the same edits and share one undo history.
 
-**Reference AR** shows the active difficulty's approach rate used for
-vertical spacing. **Slider Path** and **Movement Analysis** apply to every
-visible lane. Each lane uses its own objects, timing and circle size for
-movement indicators. Use **Zoom** to scale both axes or unlock it to adjust
-horizontal width and time spacing separately. Zooming out horizontally
-narrows the lane frames and headers and keeps the group centred on the
-canvas. In **Compare maps**, each side keeps its own zoom. Hover over a
-shortened difficulty name to see it in full. Beat lines run from X=0 to
-X=512 within each lane. The yellow playback line spans the lane frame.
+**Reference AR** shows the equivalent approach rate for the active lane’s
+current falling speed. It uses 100% vertical zoom and 1× playback as the
+reference. Y zoom and playback speed update the reading, which can extend
+outside 0–10. Changing only X zoom leaves it unchanged.
+
+**Slider Path** and **Movement Analysis** apply to every visible lane.
+Each lane uses its own objects, timing and circle size for movement
+indicators. Use **Zoom** to scale both axes or unlock it to adjust horizontal
+width and time spacing separately. Zooming out horizontally narrows the
+lane frames and headers and keeps the group centred on the canvas. In
+**Compare maps** and **Compare sections**, each side keeps its own zoom.
+Hover over a shortened difficulty name to see it in full. Beat lines run
+from X=0 to X=512 within each lane. The yellow playback line spans the lane frame.
 
 Discussion, including its web panel and timeline annotations, is disabled
 during multiview. Returning to the regular canvas makes it available again.
 
-Click, Ctrl-click or box-select notes in any lane without changing the active
-view. Catch tools, clipboard edits, undo and redo operate on the active
-difficulty only. Return to the regular editor for undo or redo steps that
-also affect other difficulties or shared resources.
+Click, Ctrl-click or box-select notes in any lane. **Ctrl+C** copies the
+selection and **Ctrl+X** cuts it, activating its lane. Set the destination
+lane active, seek to the insertion point and press **Ctrl+V**. You can also
+drag a selection across lanes to copy it. Only the lane under the pointer
+shows a translucent preview. Release there to insert the group, or press
+**Esc** to cancel. Dragging leaves the clipboard and source objects intact.
 
-An asterisk in a lane's dropdown marks unsaved edits. Before switching away
-from an edited difficulty, including through its dropdown, choose **Save**
-to finish saving and switch, **Discard** to restore its last saved version
-and switch, or **Cancel** to keep editing. A failed save keeps the difficulty
-active with its edits intact. Changing a reference lane leaves the active
-difficulty alone.
+Undo and redo follow the active difficulty. Undo a drag copy in the
+destination lane. For a cut and paste across difficulties, undo the paste
+in the destination and the cut in the source. Return to the regular editor
+for undo or redo steps that also affect other difficulties or shared resources.
 
-Ctrl+S and **Save** write the active difficulty to its FruitsAtelier workspace.
-Any pending edits to other local difficulties stay unsaved. B uses a separate
-project, importing its mapset on first save if needed. The original Songs
-files stay unchanged. Escape dismisses an open picker, menu or gesture first,
-then returns to the last active local difficulty in Catch. Leaving B prompts
-for its unsaved edits. Returning to Catch on the same local difficulty keeps
-its edits in place.
+An asterisk marks unsaved edits. Switching active lanes, changing a dropdown
+or reducing the lane count keeps edits in memory. **Ctrl+S** and **Save**
+write only the active difficulty to its FruitsAtelier workspace. An external
+map uses a separate workspace, importing its mapset on first save if needed.
+The original Songs files stay unchanged.
+
+**Esc** dismisses an open picker, menu or gesture first, then returns to
+the last active local difficulty in Catch. Leaving Multiview or closing the
+editor lists each modified difficulty once, including hidden difficulties.
+Choose **Save** or **Discard** on each row and click **Apply**, or choose
+**Save all** for the entire list. **Cancel** resumes editing. If a save
+fails, completed saves stand and all remaining edits stay open.
 
 ## 1 ms alignment on open
 

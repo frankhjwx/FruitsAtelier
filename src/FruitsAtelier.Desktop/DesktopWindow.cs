@@ -437,6 +437,7 @@ internal sealed partial class DesktopWindow : Window
             if (!await View.ResolvePatternSessionsBeforeLeavingAsync()) return false;
             return await ConfirmDiscard();
         }
+        bool leavingMultiview = View.MultiviewVisible;
         var resolved = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (View.ResolveMultiviewBeforeLeaving(() => resolved.TrySetResult(true), () => resolved.TrySetResult(false)))
         {
@@ -448,9 +449,10 @@ internal sealed partial class DesktopWindow : Window
         {
             editor.Refresh();
             if (!await ready.Task) return false;
+            if (View.MultiviewVisible) return await ConfirmDiscard();
         }
         if (View.ErrorVisible || !View.PrepareFileOperation()) return false;
-        if (!View.IsDirty) return true;
+        if (!View.NeedsExitConfirmation(leavingMultiview)) return true;
         int answer = await Message(L.Get("app.name"), L.Get("window.confirmDiscard"), true);
         if (View.ErrorVisible) return false;
         return answer == 2 || answer == 1 && await Save();

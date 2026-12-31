@@ -22,6 +22,11 @@ public sealed partial class EditorView
         IsLazerEditing ? lazerTimelineTarget : mappingObjectTimelineScale, canvasScrollTarget, playbackLineFromBottom,
         IsLazerEditing ? lazerPanX : canvasPanX, divisor, pinPlayhead);
 
+    private LanePosition StartPosition => CurrentPosition with
+    {
+        Time = 0, Start = -plot.Height * EffectivePlaybackLineFromBottom / pixelsPerMs, Pinned = true
+    };
+
     private void RestoreLaneScale(LanePosition position)
     {
         if (IsLazerEditing)
@@ -46,30 +51,48 @@ public sealed partial class EditorView
 
     internal Rect MultiviewActivationBounds(int index) => multiview?.Lane(index)?.ActivateButton ?? default;
 
+    private enum MultiviewMode { Mapset, Maps, Sections }
+
     private sealed class MultiviewState(MultiLane current)
     {
         public readonly List<MultiLane> Local = [current];
         public MultiLane Active = current;
         public MultiLane Primary = current;
         public MultiLane? External;
+        public readonly List<MultiLane> Retained = [];
         public MultiLane? Loading;
         public Task<MultiLane>? ExternalLoad;
         public Task<ExternalSave>? Saving;
         public Action? Saved, Cancelled;
-        public bool ConfirmingChange;
-        public bool Cross, Movement;
+        public SaveChoice[]? Choices;
+        public int ChoiceOffset;
+        public bool Movement;
+        public MultiviewMode Mode;
+        public bool Cross => Mode == MultiviewMode.Maps;
+        public bool Independent => Mode != MultiviewMode.Mapset;
+        public MultiLane? Section;
+        public LanePosition OtherSection;
         public LanePosition? Left, Right;
-        public LanePosition? InactivePosition => Active == External ? Left : Right;
-        public int Count => Cross ? 2 : Local.Count;
-        public MultiLane? Lane(int index) => Cross ? index == 0 ? Primary : External : Local[index];
+        public LanePosition? InactivePosition => Mode switch
+        {
+            MultiviewMode.Maps => Active == External ? Left : Right,
+            MultiviewMode.Sections => OtherSection,
+            _ => null
+        };
+        public int Count => Independent ? 2 : Local.Count;
+        public MultiLane? Lane(int index) => !Independent ? Local[index] : index == 0 ? Primary : Section ?? External;
         public readonly MultiLibrary Library = new();
         public string Error = "";
         public Rect Dropdown;
         public int Menu = -1, Offset;
         public MultiLane? Selecting;
+        public MultiLane? SelectionSource, Pressed;
+        public MultiTransfer? Transfer;
+        public IReadOnlyList<ConvertedCatchObject>? DragNotes;
+        public MapPoint Grab;
         public float X, Y;
         public Guid[] Additive = [];
-        public bool Captured => Selecting is not null || Library.Scroll is not null;
+        public bool Captured => Selecting is not null || Library.Scroll is not null || Pressed is not null || Transfer is not null;
         public bool PendingChange => ExternalLoad is not null || Loading is not null || Saving is not null;
         public bool Busy => PendingChange || Local.Any(l => l.Preparing is not null) || Library.Busy;
     }
@@ -150,10 +173,13 @@ public sealed partial class EditorView
         if (IsOsuCanvas) ToggleOsuCanvas();
         EnsureConversion();
         var lane = new MultiLane(difficulties[activeDifficulty]) { Scene = CaptureMultiScene() };
-        lane.Selection.UnionWith(objectSelection);
-        lane.Selected = selection;
+        RememberLaneSelection(lane);
         StopDiscussions();
-        var state = multiview = new(lane) { Cross = DifficultyCount == 1, Movement = movementAnalysis };
+        var state = multiview = new(lane)
+        {
+            Mode = DifficultyCount == 1 ? MultiviewMode.Maps : MultiviewMode.Mapset,
+            Movement = movementAnalysis
+        };
         menu = -1;
         StatusMessage = "";
         tool = Tool.Select;
@@ -189,12 +215,19 @@ public sealed partial class EditorView
         if (lane?.Source is not null) lane.Session.RatingCancellation.Cancel();
     }
 
-    private void SetMultiviewMode(MultiviewState state, bool cross)
+    private void SetMultiviewMode(MultiviewState state, MultiviewMode mode)
     {
-        if (state.Cross == cross || !cross && DifficultyCount < 2) return;
-        if (state.Active != state.Primary && ConfirmLaneChanges(state, () => SetMultiviewMode(state, cross))) return;
-        ActivateLane(state, state.Primary);
-        state.Cross = cross;
+        if (state.Mode == mode || mode == MultiviewMode.Mapset && DifficultyCount < 2) return;
+        if (EditingExternal) ActivateLane(state, state.Primary);
+        state.Active = state.Primary;
+        state.SelectionSource = null;
+        state.Mode = mode;
+        state.Section = null;
+        if (mode == MultiviewMode.Sections)
+        {
+            state.Section = new(state.Primary.Session) { Scene = state.Primary.Scene };
+            state.OtherSection = StartPosition;
+        }
         state.Menu = -1;
         state.Error = "";
     }
@@ -202,7 +235,6 @@ public sealed partial class EditorView
     private void ReplaceLocal(MultiviewState state, MultiLane lane, int index)
     {
         if (difficulties[index] == lane.Session || state.Loading is not null) return;
-        if (lane == state.Active && ConfirmLaneChanges(state, () => ReplaceLocal(state, lane, index))) return;
         var existing = state.Local.FirstOrDefault(l => l.Session == difficulties[index]);
         if (existing is not null)
         {
@@ -224,8 +256,14 @@ public sealed partial class EditorView
 
     private void PumpMultiview(MultiviewState state)
     {
-        PumpExternalSave(state);
-        if (state != multiview) return;
+        // Share each committed conversion. Drag and draft previews belong to the editing lane.
+        if (state.Section is { } section && !RatingEditInProgress && !history.HasActiveTransaction
+            && (section.Scene?.Conversion != conversion || section.Scene?.Snapshot != convertedSnapshot))
+        {
+            var scene = state.Primary.Scene = section.Scene = CaptureMultiScene();
+            var inactive = state.Active == section ? state.Primary : section;
+            inactive.Selection.RemoveWhere(id => !scene.Indices.ContainsKey(id));
+        }
         foreach (var lane in state.Local) Complete(lane);
         if (state.ExternalLoad is { IsCompleted: true } loaded)
         {
@@ -236,15 +274,19 @@ public sealed partial class EditorView
                 var previous = state.External;
                 if (previous is null || !WorkspaceSynchronization.Paths.Equals(previous.Source!.Directory, next.Source!.Directory)
                     && (previous.Source.ProjectPath is null || !WorkspaceSynchronization.Paths.Equals(previous.Source.ProjectPath, next.Source.ProjectPath)))
-                    state.Right = CurrentPosition with
-                    {
-                        Time = 0, Start = -plot.Height * EffectivePlaybackLineFromBottom / pixelsPerMs,
-                        Divisor = next.Session.EditingPreferences.BeatSnapDivisor, Pinned = true
-                    };
+                    state.Right = StartPosition with { Divisor = next.Session.EditingPreferences.BeatSnapDivisor };
                 else if (state.Active == previous) state.Right = CurrentPosition;
                 state.External = next;
                 if (state.Active == previous) ActivateLane(state, next);
-                RetireLane(previous);
+                state.Retained.RemoveAll(l => l.Session == next.Session);
+                if (previous is not null && previous.Session.History.HasDocumentChanges)
+                {
+                    previous.Scene = null;
+                    previous.Visible.Clear();
+                    previous.Alternatives = [];
+                    state.Retained.Add(previous);
+                }
+                else RetireLane(previous);
                 state.Library.Visible = false;
                 textSelecting = false;
                 hits.Clear();
@@ -274,10 +316,34 @@ public sealed partial class EditorView
         }
     }
 
+    private void RememberLaneSelection(MultiLane lane)
+    {
+        lane.Selection.Clear();
+        lane.Selection.UnionWith(objectSelection);
+        lane.Selected = selection;
+    }
+
     private void RequestLaneActivation(MultiviewState state, MultiLane lane)
     {
+        state.SelectionSource = null;
         if (lane == state.Active || lane.Scene is null) return;
-        if (!ConfirmLaneChanges(state, () => ActivateLane(state, lane))) ActivateLane(state, lane);
+        if (state.Mode == MultiviewMode.Sections)
+        {
+            var target = state.OtherSection;
+            state.OtherSection = CurrentPosition;
+            RememberLaneSelection(state.Active);
+            Pause(false);
+            AudioPlaying = false;
+            RestoreTemporarySnap();
+            state.Active = lane;
+            MultiSelection(lane, lane.Selection, lane.Selected);
+            RestoreLaneScale(target);
+            pixelsPerMs = CanvasPixelsPerMs;
+            SeekTo(target.Time);
+            RestoreLanePan(target);
+            StatusMessage = "";
+        }
+        else ActivateLane(state, lane);
     }
 
     private void ActivateLane(MultiviewState state, MultiLane lane)
@@ -287,9 +353,7 @@ public sealed partial class EditorView
         EnsureConversion();
         if (outgoing.Scene?.Conversion != conversion || outgoing.Scene?.Snapshot != convertedSnapshot)
             outgoing.Scene = CaptureMultiScene();
-        outgoing.Selection.Clear();
-        outgoing.Selection.UnionWith(objectSelection);
-        outgoing.Selected = selection;
+        RememberLaneSelection(outgoing);
 
         // Same-set difficulties share the transport. In Compare each side owns its cursor, even for identical audio.
         bool changeSide = (lane.Source is null) != (outgoing.Source is null);
@@ -348,6 +412,13 @@ public sealed partial class EditorView
         }
         else if (restore) SeekTo(position);
         else if (AudioPlaying) PrimeScheduledHitsounds(playhead);
+        RestoreLanePan(target);
+        StatusMessage = "";
+        RevealDifficultyTab();
+    }
+
+    private void RestoreLanePan(LanePosition? target)
+    {
         if (target is { Pinned: false } pan)
         {
             pinPlayhead = false;
@@ -355,18 +426,22 @@ public sealed partial class EditorView
             ClampView();
         }
         else FollowPlayhead();
-        StatusMessage = "";
-        RevealDifficultyTab();
     }
 
     private void ExitMultiview(bool legacy = false)
     {
-        if (multiview is not { } state || !MultiControlsAvailable || state.Saving is not null) return;
-        if (EditingExternal && ConfirmLaneChanges(state, () => ExitMultiview(legacy))) return;
-        ActivateLane(state, state.Primary);
+        if (multiview is not { } state || !MultiControlsAvailable || state.Saving is not null || DiscardConfirmationVisible) return;
+        if (ConfirmMultiviewExit(state, () => FinishMultiview(state, legacy))) return;
+        FinishMultiview(state, legacy);
+    }
+
+    private void FinishMultiview(MultiviewState state, bool legacy)
+    {
+        if (EditingExternal) ActivateLane(state, state.Primary);
         multiview = null;
         if (objectSelection.Any(id => !CanSelectSlider(id))) SelectObjects(objectSelection, selection);
         foreach (var lane in state.Local) RetireLane(lane);
+        foreach (var lane in state.Retained) RetireLane(lane);
         RetireLane(state.External);
         RetireLane(state.Loading);
         CancelExternalLoad(state);

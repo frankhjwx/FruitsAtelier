@@ -134,6 +134,7 @@ public sealed partial class EditorView
 
     private void EndObjectDragSnap()
     {
+        if (multiview is { } state) state.DragNotes = null;
         ClearNudgeSnap();
         objectDragSnapFruits = [];
         objectDragDistanceReferences = [];

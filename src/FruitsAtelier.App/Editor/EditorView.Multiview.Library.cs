@@ -121,13 +121,19 @@ public sealed partial class EditorView
     private void LoadMultiMap(MultiviewState state, LibraryMap map, LibraryMap[]? alternatives = null)
     {
         if (state.ExternalLoad is not null || map.Mode != 2) return;
-        if (EditingExternal && ConfirmLaneChanges(state, () => LoadMultiMap(state, map, alternatives))) return;
+        if (state.External is { } current && MatchesSource(current.Source!, map))
+        {
+            CloseMultiLibrary(state);
+            return;
+        }
         var browser = state.Library.Browser;
         var row = browser?.Selected;
         if (alternatives is null && (browser is null || row is null)) return;
         bool compensation = compensateTinyDroplets;
         state.Error = "";
         var settings = LibrarySettings;
+        var retained = state.Retained.FirstOrDefault(l => MatchesSource(l.Source!, map));
+        var snapshot = retained?.Map.DeepClone();
         string? localProject = WorkspaceSession?.Directory;
         var localSources = difficulties.Select(d => Path.GetDirectoryName(d.History.Document.SourcePath))
             .OfType<string>().ToHashSet(WorkspaceSynchronization.Paths);
@@ -135,6 +141,12 @@ public sealed partial class EditorView
         state.ExternalLoad = Task.Run(() =>
         {
             var maps = alternatives ?? browser!.ReadDifficulties(row!).Where(m => m.Mode == 2).ToArray();
+            if (retained is not null)
+                return new MultiLane(retained.Session)
+                {
+                    Source = retained.Source, SourceHash = retained.SourceHash, Alternatives = maps,
+                    Scene = PrepareMultiScene(snapshot!, compensation)
+                };
             var (source, faOnly) = ResolveMultiSource(map, settings);
             if (source.ProjectPath is not null && WorkspaceSynchronization.Paths.Equals(source.ProjectPath, localProject)
                 || localSources.Contains(map.Directory) || source.LinkedOsuPath is { } path && localSources.Contains(Path.GetDirectoryName(path)!))

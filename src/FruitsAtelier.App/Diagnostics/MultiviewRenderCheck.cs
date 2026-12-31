@@ -57,15 +57,19 @@ internal static class MultiviewRenderCheck
                     if (!view.MultiviewVisible) throw new InvalidOperationException("Multiview selector did not open.");
                     if (plot != view.CanvasPlotBounds || timeline != view.ObjectTimelineBounds || button != view.MappingCanvasSelectorBounds)
                         throw new InvalidOperationException("The editor layout moved when entering multiview.");
-                    bool compact = plot.Width < 400;
-                    float modeWidth = Math.Min(145, (plot.Width - 170) / 2);
+                    bool compact = plot.Width < 520;
+                    void Mode(int index)
+                    {
+                        Click(plot.X + 20 + (compact ? 0 : 124 * index), plot.Y - 11);
+                        if (compact) Click(plot.X + 30, plot.Y + 20 + index * 32);
+                    }
                     float labelWidth = plot.Width >= 680 || compact && plot.Width >= 220 ? 68 : 0;
                     var zoom = view.ZoomSliderBounds;
                     double initialZoom = view.CanvasZoom;
                     Click(zoom.X + zoom.Width * .02f / .9f, zoom.Y + 10);
                     Wait();
                     Paint("zoom-two");
-                    Click(plot.X + (compact ? 0 : modeWidth * 2 + 14) + labelWidth + 86, plot.Y - 11 + (compact ? 29 : 0));
+                    Click(plot.X + (compact ? 0 : 378) + labelWidth + 86, plot.Y - 11 + (compact ? 29 : 0));
                     Wait();
                     Paint("zoom-four");
                     Click(zoom.X + zoom.Width * (float)((initialZoom - .1) / .9), zoom.Y + 10);
@@ -74,8 +78,25 @@ internal static class MultiviewRenderCheck
                     Wait();
                     if (!view.MovementAnalysisEnabled) throw new InvalidOperationException("Movement indicators were disabled by activation.");
                     Paint("lanes");
-                    Click(plot.X + (compact ? 20 : modeWidth + 24), plot.Y - 11);
-                    if (compact) Click(plot.X + 30, plot.Y + 52);
+                    Mode(2);
+                    var side = view.MultiviewActivationBounds(1);
+                    Click(side.X + 8, side.Y + 8);
+                    var right = view.PlayfieldBounds;
+                    view.Wheel(right.X + right.Width / 2, plot.Bottom - 35, -960, false);
+                    Paint("sections");
+                    if (view.PlayheadMs == 0) throw new InvalidOperationException("Section B did not move.");
+                    var left = view.MultiviewActivationBounds(0);
+                    Click(left.X + 8, left.Y + 8);
+                    if (view.PlayheadMs != 0) throw new InvalidOperationException("Section A moved with B.");
+                    var source = view.PlayfieldBounds;
+                    view.KeyDown('A', true, false);
+                    view.PointerDown(source.X + 96 * source.Width / 512,
+                        plot.Bottom - (float)((250 - view.ViewStartMs) * view.PixelsPerMs), 0, false, false);
+                    view.PointerMove(right.X + right.Width / 2, plot.Bottom - 60, false, false);
+                    Paint("transfer");
+                    view.KeyDown(27, false, false);
+                    if (view.IsDirty || view.WantsCapture) throw new InvalidOperationException("Cancelling a transfer changed the map.");
+                    Mode(1);
                     Paint("compare");
                     var field = view.PlayfieldBounds;
                     Click(plot.X + plot.Right - field.X - field.Width / 2, plot.Y + plot.Height / 2 + 3);
@@ -94,9 +115,19 @@ internal static class MultiviewRenderCheck
                     view.KeyDown(46, false, false);
                     var local = view.MultiviewActivationBounds(0);
                     Click(local.X + 8, local.Y + 8);
-                    if (!view.DiscardConfirmationVisible) throw new InvalidOperationException("Missing difficulty save prompt.");
+                    Wait();
+                    if (view.DiscardConfirmationVisible || !view.IsDirty) throw new InvalidOperationException("Switching lost B or prompted.");
+                    view.KeyDown('A', true, false);
+                    view.KeyDown(46, false, false);
+                    Wait();
+                    view.KeyDown(27, false, false);
+                    if (!view.DiscardConfirmationVisible) throw new InvalidOperationException("Missing difficulty save choices.");
                     Paint("unsaved");
                     view.KeyDown(27, false, false);
+                    view.KeyDown('Z', true, false);
+                    Wait();
+                    Click(external.X + 8, external.Y + 8);
+                    Wait();
                     view.KeyDown('Z', true, false);
                     view.KeyDown(27, false, false);
                     if (view.IsDirty || view.MultiviewVisible || view.CurrentDifficultyName != "Overdose")

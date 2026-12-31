@@ -88,6 +88,7 @@ public sealed partial class EditorView
         PumpMediaPanel();
         PumpAspireImage();
         PumpWorkspaceSave();
+        if (multiview is { } saving) PumpExternalSave(saving);
         PumpSynchronizationWait();
         PumpAudioProject();
         PumpLibraryOpen();
@@ -957,7 +958,7 @@ public sealed partial class EditorView
             Item(ShortcutMenuLabel(L.Get("rotation.title") + "  Ctrl+Shift+R", "rotate"), OpenRotation, CanCopyObjects && !notesLocked);
             Item(L.Get("editor.command.reversePath"), ReverseSelectedPath, SelectedTrack is not null && ClipboardInteractionReady && !notesLocked);
             Item(L.Get("ui.splitMenu"), SplitSelected, SelectedTrack is not null && draftTrack == Guid.Empty);
-            Item(ShortcutMenuLabel(L.Get("ui.cutMenu"), "cut"), () => CutSelection(), CanCopyObjects);
+            Item(ShortcutMenuLabel(L.Get("ui.cutMenu"), "cut"), () => CutSelection(), CanCopyObjects || HasMultiviewSelection);
             Item(ShortcutMenuLabel(L.Get("ui.copyMenu"), "copy"), () => CopySelection(), CanCopySelection || CanCopyTimestamp);
             Item(ShortcutMenuLabel(L.Get("ui.pasteMenu"), "paste"), RequestClipboardPaste, ClipboardInteractionReady && (CanPasteSelection || RequestPasteObjects is not null));
             if (CanEditBananas) Item(ShortcutMenuLabel(L.Get("bananaEdit.title") + "  Ctrl+F", "bananaEdit"), OpenBananaEdit, !notesLocked);

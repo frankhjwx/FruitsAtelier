@@ -21,6 +21,7 @@ internal static class MultiviewTests
             Write("Apple", "Red", "Mapper", "红苹果", 120);
             Write("Apple", "Green", "Mapper", "红苹果", 210);
             Write("Pear", "Gold", "Guest", "梨", 310);
+            Write("Pear", "Silver", "Guest", "梨", 320);
             string stable = Path.GetDirectoryName(songs)!;
             string green = Path.Combine(songs, "Apple", "Green.osu");
             string hash = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(File.ReadAllBytes(green)));
@@ -46,7 +47,7 @@ internal static class MultiviewTests
             }).ToArray());
             view.LoadProject(project);
             ui.PaintUntilReady();
-            Wait(() => !view.StarRatingsRefreshing);
+            Wait(() => !view.StarRatingsRefreshing && !view.LibraryLoading);
             view.CanReuseDifficultyAudio = _ => true;
             view.UpdateTransport(0, 30000, true, false, false, null, view.Document.AudioPath);
             ui.Paint();
@@ -64,7 +65,7 @@ internal static class MultiviewTests
                 && view.MappingCanvasSelectorBounds == selector && view.DifficultyTabBounds(0) == tab
                 && Has(L.Get("ui.file")) && Has(L.Get("ui.edit")), "Multiview changed the editor layout outside the canvas.");
             Check(InCanvas("Lane 1") && !InCanvas("Lane 2"), "Expected two initial lanes.");
-            Check(Has(L.Get("multiview.referenceAr", "5")), "Reference AR did not match the active map.");
+            CheckAr("-1.67");
             var kiai = ui.Canvas.Texts.Single(t => t.Value == L.Get("timeline.kiaiIndicator"));
             Check(kiai.X + kiai.MaxWidth <= plot.X, "Kiai covered a difficulty selector.");
             var scaleLock = view.CanvasScaleLockBounds;
@@ -74,10 +75,24 @@ internal static class MultiviewTests
             var horizontal = view.CanvasAxisZoomBounds(0);
             ui.Click(horizontal.X + horizontal.Width * .45f, horizontal.Y + 6);
             Check(ui.Plot.Width > originalWidth && view.PixelsPerMs == timeScale, "Independent horizontal zoom failed.");
+            CheckAr("-1.67");
+            var vertical = view.CanvasAxisZoomBounds(1);
+            view.PointerDown(vertical.X + vertical.Width * .7f / 1.9f, vertical.Y + 6, 0, false, false);
+            ui.Paint();
+            CheckAr("2.5");
+            view.PointerMove(vertical.Right, vertical.Y + 6, false, false);
+            ui.Paint();
+            CheckAr("9");
+            view.PointerUp(vertical.Right, vertical.Y + 6, 0);
+            view.SetPlaybackSpeed(.5); ui.Paint();
+            CheckAr("5");
+            view.SetPlaybackSpeed(1);
+            ui.Click(vertical.X + vertical.Width * .5f / 1.9f, vertical.Y + 6);
+            Check(!view.IsDirty && view.Document.ApproachRate == 5, "Zoom edited the beatmap.");
             var wide = Frames();
             ui.Click(horizontal.X + horizontal.Width * .02f / 1.9f, horizontal.Y + 6);
             CheckContracted(2, wide);
-            Check(view.PixelsPerMs == timeScale, "Narrowing the frames changed vertical zoom.");
+            Check(Math.Abs(view.PixelsPerMs - timeScale) < .00001, "Narrowing the frames changed vertical zoom.");
             ui.Click(scaleLock.X + 6, scaleLock.Y + 6);
             var zoom = view.ZoomSliderBounds;
             ui.Click(zoom.X + zoom.Width * .56f, zoom.Y + 10);
@@ -145,18 +160,16 @@ internal static class MultiviewTests
             double movedX = view.Document.Fruits[0].X;
             Check(movedX != 256 && view.IsDirty, "Dragging a fruit did not edit the active difficulty.");
             Activate(0);
-            Answer("cancel", "Lane 3");
-            Check(view.CurrentDifficultyName == "Lane 3" && view.Document.Fruits[0].X == movedX, "Cancel lost the active edit.");
+            Check(view.CurrentDifficultyName == "Lane 0" && !view.DiscardConfirmationVisible && InCanvas("* Lane 3"),
+                "Switching away from an edited lane interrupted editing.");
+            Activate(3);
+            Check(view.Document.Fruits[0].X == movedX, "Switching lost the active edit.");
             ui.Key('Z', true);
             Check(!view.IsDirty, "Undo did not target the active lane.");
             ui.Key('Y', true);
             Check(view.Document.Fruits[0].X == movedX, "Redo did not target the active lane.");
-            Activate(0);
-            Answer("discard", "Lane 3");
-            Check(view.CurrentDifficultyName == "Lane 0" && !view.IsDirty && !InCanvas("* Lane 3"), "Discard did not switch lanes cleanly.");
-            Activate(3);
-            ui.Key('Y', true);
-            Check(view.Document.Fruits[0].X == 256 && !view.IsDirty, "A discarded drag returned after reactivation.");
+            ui.Key('Z', true);
+            CheckTransfers();
             ClickCanvas("2");
             Wait(() => !view.MediaNeedsRedraw);
             Check(InCanvas("Lane 3") && !InCanvas("Lane 0") && !InCanvas("Lane 1"), "Reducing lanes removed the active map.");
@@ -173,13 +186,41 @@ internal static class MultiviewTests
             view.RequestScheduleHitsound = (sound, time) => { if (time == 600) scheduled.Add(sound.Name); };
             Activate(0);
             CheckTimelines(4);
-            Check(Has(L.Get("multiview.referenceAr", "7")), "Reference AR did not follow activation.");
+            CheckAr("2.58");
             Check(scheduled.Contains("hitclap") && !scheduled.Contains("hitfinish"), $"Unexpected sounds at 600ms on {view.CurrentDifficultyName} from {view.PlayheadMs}ms: {string.Join(", ", scheduled)}");
             Check(view.CurrentDifficultyName == "Lane 4" && audioSwitches == 0 && view.AudioPlaying, "Shared audio was reloaded.");
             view.UpdateTransport(400, 30000, true, false, false, null, view.Document.AudioPath);
             Wait(() => !view.LibraryOpening);
             var primary = view.Document;
             double localZoom = view.ObjectTimelinePixelsPerMs;
+            ui.ClickText("Compare sections");
+            Check(Frames().Length == 2 && Has("A  00:00:400") && Has("B  00:00:000"), "Section positions were not initialized.");
+            ui.Key('A', true);
+            ui.Key('X', true);
+            Check(!LaneDots(1).Any() && view.IsDirty, "The inactive section displayed stale notes after a cut.");
+            var cutConversion = view.Conversion;
+            Activate(1);
+            Check(view.PlayheadMs == 0 && audioSwitches == 0 && ReferenceEquals(primary, view.Document)
+                && ReferenceEquals(cutConversion, view.Conversion) && !view.DiscardConfirmationVisible, "Section activation reloaded the difficulty.");
+            view.UpdateTransport(1250, 30000, true, true, false, null, view.Document.AudioPath);
+            ui.Click(zoom.X + zoom.Width * .8f, zoom.Y + 10);
+            var sectionZoom = view.CanvasZoom;
+            ui.Key('V', true);
+            Check(view.Document.Fruits.Count == 2 && view.Document.Fruits.Min(f => f.TimeMs) == 1250, "Paste missed the second section.");
+            Activate(0);
+            Check(!view.AudioPlaying && view.PlayheadMs == 400 && view.CanvasZoom != sectionZoom && view.IsDirty
+                && audioSwitches == 0 && Has("B  00:01:250"), "Section navigation or playback leaked.");
+            ui.Key('Z', true);
+            Check(view.Document.Fruits.Count == 0 && !LaneDots(1).Any(), "Shared undo did not refresh the second section.");
+            // Undo can reveal the removed objects at 1250 ms. Park A over the original group again.
+            view.UpdateTransport(400, 30000, true, true, false, null, view.Document.AudioPath);
+            ui.Paint();
+            Activate(1);
+            Check(view.PlayheadMs == 1250 && view.CanvasZoom == sectionZoom, "Section B lost its cursor or zoom.");
+            ui.Key('Z', true);
+            Check(!view.IsDirty && LaneDots(0).Length == 2, $"Shared undo left {view.Document.Fruits.Count} fruits, {LaneDots(0).Length} visible in A, dirty={view.IsDirty}, head={view.PlayheadMs}, view={view.ViewStartMs}.");
+            Activate(0);
+            primary = view.Document;
             ui.ClickText("Compare maps");
             ui.ClickText("+ Choose from Library");
             Wait(() => Has("Apple") && Has("Pear"));
@@ -219,6 +260,7 @@ internal static class MultiviewTests
             ui.ClickText(L.Get("multiview.load"));
             Wait(() => Has("Green") && Has(L.Get("multiview.replace")));
             Check(ReferenceEquals(primary, view.Document) && view.DifficultyCount == 5, "Library selection replaced the open map.");
+            tab = view.DifficultyTabBounds(0);
             Activate(1);
             Wait(() => !view.LibraryOpening && !view.CurrentStarRatingRefreshing);
             Check(!ui.Canvas.Lines.Any(l => l.Color == 0xCA4104) && !Has("B · Green") && view.DifficultyTabBounds(0) == tab
@@ -248,15 +290,17 @@ internal static class MultiviewTests
             Check(view.Document.Fruits.Count == 0 && view.IsDirty, "Delete missed B.");
             var sourceBytes = File.ReadAllBytes(green);
             File.AppendAllText(green, "\n");
-            Activate(0);
-            Answer("save", "B · Green");
+            ui.Key(27);
+            CheckExit(1);
+            ui.ClickText(L.Get("multiview.saveAll"));
             Wait(() => view.ErrorVisible);
             Check(view.CurrentDifficultyName == "Green" && view.Document.Fruits.Count == 0 && view.IsDirty,
                 "A failed save switched lanes or lost the edit.");
             File.WriteAllBytes(green, sourceBytes);
             ui.Key(27);
+            ui.Key('S', true);
+            Wait(() => !view.MediaNeedsRedraw);
             Activate(0);
-            Answer("save", "B · Green");
             Wait(() => view.CurrentDifficultyName == "Lane 4" && !view.LibraryOpening);
             Check(view.PlayheadMs == 400 && view.ObjectTimelinePixelsPerMs == localZoom && primary.Fruits.Count == 2 && !view.IsDirty, "Editing or playing B changed A.");
             view.UpdateTransport(0, 30000, true, false, false, null, view.Document.AudioPath);
@@ -272,7 +316,8 @@ internal static class MultiviewTests
             ui.Key('Z', true);
             Check(view.Document.Fruits.Count == 1 && view.IsDirty, "Undo failed after switching back to B.");
             ui.Key(27);
-            Answer("cancel", "B · Green");
+            CheckExit(1);
+            ui.ClickText(L.Get("mac.cancel"));
             Check(view.MultiviewVisible && view.IsDirty, "Cancel dropped B.");
             ui.Key('Y', true);
             Check(!view.IsDirty && !view.ErrorVisible && view.MultiviewVisible, "Redo did not restore the saved B difficulty.");
@@ -293,56 +338,48 @@ internal static class MultiviewTests
             ui.Key(9, true, true);
             Check(view.CurrentDifficultyName == "Red", "Clicking the local canvas or Ctrl+Shift+Tab stole focus.");
             Activate(0);
-            Answer("cancel", "B · Red");
-            Check(view.CurrentDifficultyName == "Red" && view.Document.Fruits.Count == 2, "Cancel dropped the new fruit.");
+            Check(view.CurrentDifficultyName == "Lane 4" && !view.DiscardConfirmationVisible && view.IsDirty, "Switching lost B.");
+            Activate(1);
             ClickCanvas("* Red");
             ui.ClickText("Green");
-            Check(view.DiscardConfirmationVisible, "Changing B ignored unsaved edits.");
-            ui.ClickText(L.Get("mac.save"));
-            Wait(() => view.CurrentDifficultyName == "Green" || view.ErrorVisible);
+            Wait(() => view.CurrentDifficultyName == "Green" && !view.LibraryOpening || view.ErrorVisible);
             Check(!view.ErrorVisible && view.Document.Fruits.Count == 0, "B reopened a stale library file.");
-            Check(WorkspaceProject.Open(saved!).Project.Difficulties.Single(d => d.Name == "Red").Document.Fruits.Count == 2,
-                "Changing B did not save the outgoing difficulty.");
-            ui.Key('Z', true);
-            Check(!view.IsDirty, "The previous difficulty's undo stack leaked into B.");
-            Wait(() => !view.LibraryOpening);
-            ui.Key('F');
-            ui.ClickMap(1000, 194);
-            Check(view.IsDirty && view.Document.Fruits.Count == 1, "Could not edit the reloaded B.");
+            Check(WorkspaceProject.Open(saved!).Project.Difficulties.Single(d => d.Name == "Red").Document.Fruits.Count == 1,
+                "Changing B saved an edit without confirmation.");
+            ClickCanvas("Green");
+            ui.ClickText("Red");
+            Wait(() => view.CurrentDifficultyName == "Red" && !view.LibraryOpening);
+            Check(view.Document.Fruits.Count == 2 && view.IsDirty, "The hidden external edit was lost.");
+            ClickCanvas("* Red");
+            ui.ClickText("Green");
+            Wait(() => view.CurrentDifficultyName == "Green" && !view.LibraryOpening);
             ui.ClickText("Same mapset");
-            Answer("cancel", "B · Green");
-            Check(view.CurrentDifficultyName == "Green" && view.IsDirty, "Cancelling the mode change dropped B.");
-            Activate(0);
-            Answer("discard", "B · Green");
             Wait(() => !view.LibraryOpening);
-            Check(ReferenceEquals(view.Document, primary) && view.PlayheadMs == 700 && !view.IsDirty, "Discard did not return to A.");
+            Check(ReferenceEquals(view.Document, primary) && view.PlayheadMs == 700 && view.IsDirty, "Mode change lost A or the hidden edit.");
+            ui.ClickText("Compare maps");
+            ui.Key('1');
             ui.Key('A', true);
-            ui.Key(46);
+            ui.Key('X', true);
             Check(view.Document.Fruits.Count == 0 && InCanvas("Green") && InCanvas("* Lane 4"), "Editing A affected B.");
             Activate(1);
-            Answer("save", "A · Lane 4");
-            Wait(() => view.CurrentDifficultyName == "Green" && !view.LibraryOpening || view.ErrorVisible);
-            Check(!view.ErrorVisible && view.Document.Fruits.Count == 0 && !view.IsDirty
-                && WorkspaceProject.Open(view.WorkspaceSession!.Directory).Project.Difficulties.Single(d => d.Name == "Lane 4").Document.Fruits.Count == 0,
-                "Switching to B did not save the local difficulty or restore the last saved B.");
-            Activate(0);
-            Check(view.CurrentDifficultyName == "Lane 4" && !view.DiscardConfirmationVisible, "Saved B did not return directly to A.");
-            ui.Key('Z', true);
-            primary = view.Document;
-            Check(primary.Fruits.Count == 2 && InCanvas("Green") && view.IsDirty, $"Undo on A restored {primary.Fruits.Count} fruits, dirty={view.IsDirty}.");
-            ui.Key('S', true);
-            Wait(() => !view.SynchronizationBusy || view.ErrorVisible);
-            Check(!view.ErrorVisible && view.MultiviewVisible && !view.IsDirty && view.WorkspaceSession?.Project.Difficulties.Count == 5,
-                "Saving A affected B or left comparison.");
-            Activate(1);
-            ui.Key('F');
-            ui.ClickMap(1000, 194);
+            ui.Key('V', true);
+            Check(view.Document.Fruits.Count == 2 && primary.Fruits.Count == 0, "Cross-map cut/paste failed.");
             ui.Key(27);
-            Answer("discard", "B · Green");
+            CheckExit(3);
+            Choose(0, false);
+            ui.ClickText(L.Get("mac.cancel"));
+            Check(view.MultiviewVisible && view.Document.Fruits.Count == 2 && primary.Fruits.Count == 0, "Cancel discarded an edit.");
+            ui.Key(27);
+            CheckExit(3);
+            Choose(0, false); Choose(1, true); Choose(2, false);
+            ui.ClickText(L.Get("library.apply"));
+            Wait(() => !view.MultiviewVisible || view.ErrorVisible);
             ui.PaintUntilReady();
-            Check(WorkspaceProject.Open(saved!).Project.Difficulties.Single(d => d.Name == "Green").Document.Fruits.Count == 0,
-                "Discarding B changed its saved workspace.");
-            Check(!view.MultiviewVisible && ReferenceEquals(view.Document, primary) && view.PlayheadMs == 700
+            var external = WorkspaceProject.Open(saved!).Project;
+            Check(external.Difficulties.Single(d => d.Name == "Green").Document.Fruits.Count == 0
+                && external.Difficulties.Single(d => d.Name == "Red").Document.Fruits.Count == 2,
+                "The external workspace did not match the per-difficulty choices.");
+            Check(!view.MultiviewVisible && view.PlayheadMs == 700
                 && view.CurrentDifficultyName == "Lane 4", "Exit from B did not restore the local difficulty and position.");
             Check(!view.IsDirty && original.Difficulties.Zip(view.CaptureProject().Difficulties)
                 .All(pair => pair.First.Document.ContentEquals(pair.Second.Document)), "Editing B changed the open project.");
@@ -360,14 +397,17 @@ internal static class MultiviewTests
             ui.Key(46);
             ClickCanvas("* Lane 1");
             ClickCanvas("Lane 3");
-            Answer("save", "Lane 1");
             Wait(() => view.CurrentDifficultyName == "Lane 3" && !view.LibraryOpening);
+            ui.Key(27);
+            CheckExit(2);
+            Choose(0, false); Choose(1, true);
+            ui.ClickText(L.Get("library.apply"));
+            Wait(() => !view.MultiviewVisible);
             var local = WorkspaceProject.Open(view.WorkspaceSession!.Directory).Project;
             Check(local.Difficulties[1].Document.Fruits.Count == 0
                 && local.Difficulties[0].Document.AudioPath == original.Difficulties[0].Document.AudioPath
-                && view.CaptureProject().Difficulties[0].Document.AudioPath == Path.Combine(root, "pending.ogg") && view.IsDirty,
-                "Saving through the local dropdown included an inactive edit.");
-            ui.Key(27);
+                && view.CaptureProject().Difficulties[0].Document.AudioPath == original.Difficulties[0].Document.AudioPath && !view.IsDirty,
+                "Saving a hidden difficulty included an unselected edit.");
 
             ui.LoadDocument(original.Difficulties[0].Document.DeepClone());
             string? initialPath = view.Document.AudioPath;
@@ -385,9 +425,14 @@ internal static class MultiviewTests
             ui.Key('Z', true);
             Check(!view.IsDirty && view.Document.AudioPath == initialPath, "The local undo stack was unavailable.");
             ui.Key('Y', true);
+            ui.ClickText("Compare sections");
+            Activate(1);
             ui.Key(27);
-            Check(!view.MultiviewVisible && view.IsDirty && view.Document.AudioPath == unsaved, "Comparison changed a pending edit.");
+            CheckExit(1);
+            ui.ClickText(L.Get("mac.cancel"));
+            Check(view.MultiviewVisible && view.IsDirty && view.Document.AudioPath == unsaved, "Comparison changed a pending edit.");
             ui.Key('Z', true);
+            ui.Key(27);
             Check(!view.IsDirty && view.Document.AudioPath == initialPath, "Comparison disturbed the undo history.");
 
             var snapshot = OsuDiscussionClient.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "discussions.json")), 777);
@@ -410,6 +455,48 @@ internal static class MultiviewTests
             Wait(() => view.DiscussionSnapshot is not null);
             Check(view.CanvasDiscussionToggleBounds.Width > 0, "The Discussion panel was not restored.");
             view.StopDiscussions();
+
+            var linked = WorkspaceProject.Open(saved!);
+            view.LoadWorkspace(linked, initialDifficultyId: linked.Project.Difficulties.Single(d => d.Name == "Red").Id);
+            ui.PaintUntilReady();
+            selector = view.MappingCanvasSelectorBounds;
+            ui.Click(selector.X + 5, selector.Y + 6);
+            ui.ClickText("Catch (Multiview)");
+            Wait(() => !view.MediaNeedsRedraw);
+            ui.Key('A', true);
+            ui.Key('X', true);
+            int other = Frames()[0].Contains(Label("Active").X, Label("Active").Y) ? 1 : 0;
+            Activate(other);
+            ui.Key('V', true);
+            Check(view.CurrentDifficultyName == "Green" && view.Document.Fruits.Count == 2, "Linked paste missed Green.");
+            ui.ClickText("Compare maps");
+            ui.ClickText("+ Choose from Library");
+            ui.Type("Pear"); ui.Paint();
+            Wait(() => Has("Gold") && Has("Silver"));
+            ui.ClickText("Gold");
+            ui.ClickText(L.Get("multiview.load"));
+            Wait(() => InCanvas("Gold") && !view.MediaNeedsRedraw);
+            Activate(1);
+            ui.Key('V', true);
+            Check(view.Document.Fruits.Count == 3, "A clipboard selection did not survive loading a Library map.");
+            ClickCanvas("* Gold");
+            ui.ClickText("Silver");
+            Wait(() => view.CurrentDifficultyName == "Silver" && !view.LibraryOpening);
+            ui.Key('A', true);
+            ui.Key(46);
+            view.ShowLibrary();
+            ui.Paint();
+            CheckExit(4);
+            ui.ClickText(L.Get("multiview.saveAll"));
+            Wait(() => view.LibraryVisible || view.ErrorVisible || !view.MultiviewVisible && view.DiscardConfirmationVisible);
+            var pear = new LibraryDatabase(workspace, songs).ProjectForSource(Path.Combine(songs, "Pear"));
+            var appleDiffs = WorkspaceProject.Open(saved!).Project.Difficulties;
+            Check(view.LibraryVisible && !view.DiscardConfirmationVisible && !view.ErrorVisible && !view.MultiviewVisible
+                && appleDiffs.Single(d => d.Name == "Red").Document.Fruits.Count == 0
+                && appleDiffs.Single(d => d.Name == "Green").Document.Fruits.Count == 2
+                && pear is not null && WorkspaceProject.Open(pear).Project.Difficulties.All(d => d.Document.Fruits.Count == (d.Name == "Gold" ? 3 : 0))
+                && OsuBeatmapReader.ReadFile(Path.Combine(songs, "Pear", "Silver.osu")).Fruits.Count == 1,
+                "Save all did not return directly to the Library with both workspaces saved.");
         }
         finally
         {
@@ -471,11 +558,98 @@ internal static class MultiviewTests
                 && (value is not ("2" or "3" or "4") || t.Y < view.CanvasPlotBounds.Y + 24));
             ui.Click(label.X + 3, label.Y + 5);
         }
-        void Answer(string option, string target)
+        void CheckAr(string ar)
+        {
+            Check(Has(L.Get("multiview.referenceAr", ar)) || Has("AR " + ar),
+                $"Expected reference AR {ar} at {view.CanvasTimeZoom}, found " + string.Join(", ", ui.Canvas.Texts.Where(t => t.Value.Contains("AR")).Select(t => t.Value)));
+        }
+        RecordingCanvas.Dot[] LaneDots(int lane, float opacity = 1)
+        {
+            var frame = Frames()[lane];
+            return ui.Canvas.Circles.Where(d => d.Filled && d.Radius > 4 && frame.Contains(d.X, d.Y) && d.Opacity == opacity).ToArray();
+        }
+        void CheckTransfers()
+        {
+            ui.Key('A', true);
+            ui.Key('C', true);
+            string clipboard = view.ObjectClipboardText;
+            var source = LaneDots(3).MaxBy(n => n.X);
+            var frames = Frames();
+            float Centre(int i) => frames[i].X + frames[i].Width / 2;
+            float y = source.Y - 65;
+            void Move(float x)
+            {
+                view.PointerMove(x, y, false, false);
+                ui.Paint();
+            }
+            view.PointerDown(source.X, source.Y, 0, false, false);
+            Move(source.X - 6);
+            Move(Centre(2));
+            Check(LaneDots(2, .5f).Length == 2 && !view.IsDirty, "Entering another lane did not preview the original group.");
+            Move(Centre(1));
+            Check(LaneDots(1, .5f).Length == 2 && LaneDots(2, .5f).Length == 0, "Ghost remained in the previous target.");
+            Move(frames[1].Right + 2);
+            Check(LaneDots(1, .5f).Length == 0, "The gap retained a ghost.");
+            Move(Centre(0));
+            ui.Key(27);
+            Check(!view.WantsCapture && !view.IsDirty && LaneDots(0, .5f).Length == 0, "Escape left a drag or edit.");
+            view.PointerDown(source.X, source.Y, 0, false, false);
+            Move(Centre(2));
+            Move(Centre(1));
+            var preview = LaneDots(1, .5f);
+            view.PointerUp(Centre(1), y, 0);
+            ui.PaintUntilReady();
+            var project = view.CaptureProject();
+            Check(view.CurrentDifficultyName == "Lane 1" && view.SelectedObjectIds.Count == 2 && view.Document.Fruits.Count == 4
+                && project.Difficulties[2].Document.Fruits.Count == 2 && project.Difficulties[3].Document.Fruits.Count == 2
+                && view.ObjectClipboardText == clipboard && !view.WantsCapture, "Drop edited the wrong lane or overwrote the clipboard.");
+            Check(preview.Length == 2 && preview.All(p => LaneDots(1).Any(d => Math.Abs(p.X - d.X) < .01 && Math.Abs(p.Y - d.Y) < .01)),
+                "Dropped positions differ from the ghost.");
+            ui.Key('Z', true);
+            Check(!view.IsDirty, "One undo did not remove the copied group.");
+            void SelectInactiveGroup()
+            {
+                var original = LaneDots(3);
+                float x1 = original.Min(d => d.X) - 16, x2 = original.Max(d => d.X) + 16;
+                float y1 = original.Min(d => d.Y) - 16, y2 = original.Max(d => d.Y) + 16;
+                view.PointerDown(x1, y1, 0, false, false);
+                view.PointerMove(x2, y2, false, false);
+                view.PointerUp(x2, y2, 0);
+            }
+            SelectInactiveGroup();
+            Check(view.CurrentDifficultyName == "Lane 1" && view.CanCopySelection, "An inactive marquee stole focus or could not copy.");
+            view.PointerDown(source.X, source.Y, 0, false, false);
+            Move(Centre(2));
+            Move(Centre(1));
+            Check(LaneDots(1, .5f).Length == 2 && LaneDots(2, .5f).Length == 0, "An inactive drag retained a previous preview.");
+            view.PointerUp(Centre(1), y, 0);
+            ui.PaintUntilReady();
+            Check(view.CurrentDifficultyName == "Lane 1" && view.Document.Fruits.Count == 4, "Dragging onto the active lane failed.");
+            ui.Key('Z', true);
+            SelectInactiveGroup();
+            ui.Key('C', true);
+            Wait(() => !view.LibraryOpening);
+            Check(view.CurrentDifficultyName == "Lane 3" && view.SelectedObjectIds.Count == 2, "Copy ignored the inactive marquee.");
+            ui.Key('X', true);
+            Check(view.Document.Fruits.Count == 0, "Cut missed the inactive marquee selection.");
+            Activate(0);
+            ui.Key('V', true);
+            Check(view.Document.Fruits.Count == 4 && view.CaptureProject().Difficulties[3].Document.Fruits.Count == 0,
+                "Cut/paste between local difficulties failed.");
+            ui.Key('Z', true);
+            Activate(3);
+            ui.Key('Z', true);
+            Check(!view.IsDirty && view.Document.Fruits.Count == 2, "The source and target histories were not independent.");
+        }
+        void CheckExit(int count)
         {
             Check(view.DiscardConfirmationVisible && Has(L.Get("multiview.savePrompt"))
-                && Has(L.Get("window.unsavedTitle") + " · " + target), "Missing save prompt for " + target);
-            ui.ClickText(L.Get("mac." + option));
+                && ui.Canvas.Texts.Count(t => t.Value == L.Get("mac.discard")) == count, $"Expected {count} unsaved difficulties.");
+        }
+        void Choose(int row, bool save)
+        {
+            var label = ui.Canvas.Texts.Where(t => t.Value == L.Get(save ? "mac.save" : "mac.discard")).ElementAt(row);
+            ui.Click(label.X + 4, label.Y + 5);
         }
         void Activate(int index)
         {

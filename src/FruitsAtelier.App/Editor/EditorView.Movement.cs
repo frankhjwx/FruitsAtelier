@@ -239,6 +239,7 @@ public sealed partial class EditorView
     {
         MovementOverlayBounds = null;
         MovementReadout = (null, null);
+        if (multiview?.Transfer is not null) return;
         if (SelectedShape() is not null || DodgeActive && SelectedDtb()?.Kind is DtbKind.Grid or DtbKind.Corridor) return;
         IReadOnlyList<ConvertedCatchObject> objects = playableObjects;
         HashSet<Guid> sources;

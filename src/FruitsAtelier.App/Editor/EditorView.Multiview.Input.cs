@@ -16,6 +16,11 @@ public sealed partial class EditorView
     private bool MultiDown(MultiviewState state, float x, float y, int button, bool shift, bool ctrl)
     {
         mouseX = x; mouseY = y;
+        if (state.Transfer is not null || state.Pressed is not null)
+        {
+            if (button == 2) CancelInteraction();
+            return true;
+        }
         if (state.Saving is not null || state.Loading is not null) return true;
         if (state.ExternalLoad is not null)
         {
@@ -38,14 +43,28 @@ public sealed partial class EditorView
         if (EditingExternal && y > canvas.Y + 78 && !leftDockResizeBounds.Contains(x, y) && !rightDockResizeBounds.Contains(x, y)
             && (ExternalProjectPanel(DockWorkspaceState.Left) && DockBounds(true).Contains(x, y)
                 || ExternalProjectPanel(DockWorkspaceState.Right) && DockBounds(false).Contains(x, y))) return true;
-        if (!OutsideActiveLane(state, x, y)) return false;
+        if (!OutsideActiveLane(state, x, y))
+        {
+            if (state.Active.Area.Contains(x, y) || objectTimeline.Contains(x, y)) state.SelectionSource = null;
+            return false;
+        }
+        state.SelectionSource = null;
         if (button != 0 || !MultiControlsAvailable || editField >= 0 && !CommitField() || !CommitCollaborationField()) return true;
         notesFocused = false;
         songField = "";
         for (int i = 0; i < state.Count; i++)
         {
             if (state.Lane(i) is not { Scene: not null } lane || !lane.Area.Contains(x, y)) continue;
-            if (MultiNoteAt(lane, x, y) is { } note) MultiPick(lane, note.SourceId, ctrl || shift);
+            state.SelectionSource = lane;
+            if (MultiNoteAt(lane, x, y) is { } note)
+            {
+                if (ctrl || shift || !lane.Selection.Contains(note.SourceId)) MultiPick(lane, note.SourceId, ctrl || shift);
+                if (!ctrl && !shift && !notesLocked)
+                {
+                    state.Pressed = lane;
+                    state.Grab = lane.Transform.ToMap(x, y);
+                }
+            }
             else
             {
                 state.Selecting = lane; state.X = x; state.Y = y;
@@ -69,6 +88,15 @@ public sealed partial class EditorView
                 }
             state.Menu = -1;
         }
+    }
+
+    private bool HasMultiviewSelection => ClipboardInteractionReady && MultiviewInput is { SelectionSource.Selection.Count: > 0 };
+
+    private void ActivateMultiviewSelection()
+    {
+        if (MultiviewInput is { SelectionSource: { Selection.Count: > 0 } lane } state && MultiControlsAvailable
+            && !state.PendingChange && !state.Captured)
+            RequestLaneActivation(state, lane);
     }
 
     private static ConvertedCatchObject? MultiNoteAt(MultiLane lane, float x, float y)
@@ -181,7 +209,7 @@ public sealed partial class EditorView
         }
         if (key == 27 && state.Captured)
         {
-            state.Selecting = null;
+            CancelInteraction();
             return true;
         }
         if (state.PendingChange || state.Captured) return true;

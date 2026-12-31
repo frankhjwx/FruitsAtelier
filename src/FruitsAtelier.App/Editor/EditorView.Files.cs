@@ -499,7 +499,7 @@ public sealed partial class EditorView
             playhead = Math.Clamp(displayTime, 0, TimelineDurationMs);
         }
         double previousViewStart = viewStart;
-        if (playing || ready && !wasReady && (multiview is not { Cross: true } || pinPlayhead)) FollowPlayhead();
+        if (playing || ready && !wasReady && (multiview is not { Independent: true } || pinPlayhead)) FollowPlayhead();
         if (playing && !IsLazerEditing) ContinueDragAfterNavigation(previousViewStart, previousPlayhead, shiftHeld, placementCtrl, requireStarted: true);
         if (testplay is not null && testplayWithAudio)
         {

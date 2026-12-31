@@ -10,31 +10,52 @@ public sealed partial class EditorView
     private const float LaneGap = 5;
     private float FullLaneWidth(MultiviewState state) => (plot.Width + LaneGap) / state.Count - LaneGap;
     private double LaneZoom => IsLazerEditing ? LazerCanvasScale / LazerBaseScale : canvasZoom;
+    private static readonly (MultiviewMode Mode, string Key)[] MultiviewModes =
+    [
+        (MultiviewMode.Mapset, "multiview.same"),
+        (MultiviewMode.Maps, "multiview.cross"),
+        (MultiviewMode.Sections, "multiview.sections")
+    ];
+
+    private double ReferenceApproachRate()
+    {
+        // Keep the 100% vertical scale as the reference, independent of lane count and horizontal zoom.
+        double distance = IsLazerEditing ? 384 * LazerBaseScale
+            : CatchScrollTiming.FallDistance * FullPlayfieldWidth / CatchScrollTiming.PlayfieldWidth;
+        double preempt = distance / (pixelsPerMs * PlaybackSpeed);
+        return 5 + (1200 - preempt) / (preempt > 1200 ? 120 : 150);
+    }
 
     private void DrawMultiview(ICanvas c, MultiviewState state)
     {
         float top = plot.Y - 24;
         float x = plot.X;
-        bool compact = plot.Width < 400;
+        bool compact = plot.Width < 520;
         if (compact)
         {
             var mode = new Rect(x, top, plot.Width - 34, 26);
-            LibraryChoice(c, mode, L.Get(state.Cross ? "multiview.cross" : "multiview.same"), () =>
+            LibraryChoice(c, mode, L.Get(MultiviewModes[(int)state.Mode].Key), () =>
             {
                 contextItems.Clear();
-                contextItems.Add(new(L.Get("multiview.same"), () => SetMultiviewMode(state, false), DifficultyCount > 1, Active: !state.Cross));
-                contextItems.Add(new(L.Get("multiview.cross"), () => SetMultiviewMode(state, true), Active: state.Cross));
-                contextBounds = new(mode.X, mode.Bottom + 1, 180, ContextMenuHeight);
+                foreach (var (value, key) in MultiviewModes)
+                    contextItems.Add(new(L.Get(key), () => SetMultiviewMode(state, value),
+                        value != MultiviewMode.Mapset || DifficultyCount > 1, Active: state.Mode == value));
+                contextBounds = new(mode.X, mode.Bottom + 1, 210, ContextMenuHeight);
             });
         }
         else
         {
-            float modeWidth = Math.Min(145, (plot.Width - 170) / 2);
-            Button(c, new(x, top, modeWidth, 26), L.Get("multiview.same"), () => SetMultiviewMode(state, false), !state.Cross, DifficultyCount > 1);
-            Button(c, new(x + modeWidth + 4, top, modeWidth, 26), L.Get("multiview.cross"), () => SetMultiviewMode(state, true), state.Cross);
-            x += modeWidth * 2 + 14;
+            foreach (var (value, key) in MultiviewModes)
+            {
+                string label = L.Get(key);
+                Button(c, new(x, top, 120, 26), label, () => SetMultiviewMode(state, value),
+                    state.Mode == value, value != MultiviewMode.Mapset || DifficultyCount > 1,
+                    c.MeasureText(label, 12, true) <= 110 ? 12 : 10, textPadding: 5, textRightPadding: 5);
+                x += 124;
+            }
+            x += 6;
         }
-        if (!state.Cross)
+        if (!state.Independent)
         {
             if (compact) { top += 29; x = plot.X; }
             if (plot.Width >= 680 || compact && plot.Width >= 220)
@@ -50,30 +71,31 @@ public sealed partial class EditorView
                 x += 36;
             }
         }
-        float closeWidth = plot.Width >= 584 ? 120 : 28;
+        float closeWidth = plot.Width >= 620 ? 120 : 28;
         var close = new Rect(plot.Right - closeWidth, plot.Y - 24, closeWidth, 26);
         Button(c, close, closeWidth > 28 ? "← " + L.Get("multiview.exit") : "×", () => ExitMultiview());
-        float space = (compact && !state.Cross ? plot.Right : close.X) - x - 10;
-        string ar = Number(Document.ApproachRate);
+        float space = (compact && !state.Independent ? plot.Right : close.X) - x - 10;
+        string ar = Number(Math.Round(ReferenceApproachRate(), 2));
         string reference = L.Get("multiview.referenceAr", ar);
-        if ((!compact || !state.Cross) && c.MeasureText(reference, 11) <= space)
+        if ((!compact || !state.Independent) && c.MeasureText(reference, 11) <= space)
             c.Text(reference, x + 6, top + 5, 11, Muted, space);
         else
             c.Text(L.Get("ui.ar") + " " + ar, canvas.X + 5, plot.Y + 12, 11, Muted, plot.X - canvas.X - 9);
         float laneTop = top + 31;
         float full = FullLaneWidth(state);
         // Leave room for the dropdown and activation button as the columns move together.
-        float minimum = Math.Min(state.Cross ? 140 : 80, full * .8f);
+        float minimum = Math.Min(state.Independent ? 140 : 80, full * .8f);
         float FrameWidth(double zoom) => minimum + (full - minimum) * (float)Math.Min(1, zoom);
         float current = FrameWidth(LaneZoom);
-        float other = state.Cross && state.InactivePosition is { } frozen ? FrameWidth(frozen.Zoom) : current;
+        float other = state.InactivePosition is { } frozen ? FrameWidth(frozen.Zoom) : current;
         float total = current + (state.Count - 1) * (other + LaneGap);
         x = plot.X + (plot.Width - total) / 2;
         bool stacked = Math.Min(current, other) < 184;
+        string? sectionName = state.Section is null ? null : LaneDifficulty(state.Primary);
         for (int i = 0; i < state.Count; i++)
         {
             float width = state.Lane(i) == state.Active ? current : other;
-            DrawLane(c, state, i, new(x, laneTop, width, plot.Bottom - laneTop), stacked);
+            DrawLane(c, state, i, new(x, laneTop, width, plot.Bottom - laneTop), stacked, sectionName);
             x += width + LaneGap;
         }
     }
@@ -95,7 +117,7 @@ public sealed partial class EditorView
         if (state.Saving is not null) return L.Get("files.saving");
         if (state.Loading is not null || state.ExternalLoad is not null) return L.Get("browser.loading");
         if (notice.Length > 0) return notice;
-        string info = DifficultyCount == 1 && state.External is null ? L.Get("multiview.single")
+        string info = state.Cross && DifficultyCount == 1 && state.External is null ? L.Get("multiview.single")
             : L.Get("multiview.selected", objectSelection.Count);
         return L.Get("multiview.active") + " · " + state.Active.Session.Name + " · " + info;
     }
@@ -108,11 +130,14 @@ public sealed partial class EditorView
         return (artist.Length > 0 ? artist + " - " : "") + (title.Length > 0 ? title : lane.Map.Name);
     }
 
-    private void DrawLane(ICanvas c, MultiviewState state, int index, Rect bounds, bool stacked)
+    private static string LaneDifficulty(MultiLane lane)
+        => (lane.Session.History.HasDocumentChanges ? "* " : "") + lane.Session.Name;
+
+    private void DrawLane(ICanvas c, MultiviewState state, int index, Rect bounds, bool stacked, string? sectionName)
     {
         var lane = state.Lane(index);
         bool active = lane == state.Active;
-        float header = state.Cross ? 63 : 36;
+        float header = state.Independent ? 63 : 36;
         if (stacked) header += 28;
         var area = new Rect(bounds.X + 2, bounds.Y + header, bounds.Width - 4, Math.Max(1, bounds.Height - header - 2));
         var head = bounds with { Height = header };
@@ -137,12 +162,19 @@ public sealed partial class EditorView
                 if (index == 1) Button(c, new(bounds.Right - change - 3, bounds.Y + 2, change, 23),
                     L.Get("multiview.replace"), () => OpenMultiLibrary(state), fontSize: 11);
             }
-            float y = bounds.Y + (state.Cross ? 31 : 4);
+            float y = bounds.Y + (state.Independent ? 31 : 4);
             float actionWidth = stacked ? bounds.Width - 8 : Math.Min(bounds.Width * .46f, 108);
             var choice = new Rect(bounds.X + 4, y, bounds.Width - 8 - (stacked ? 0 : actionWidth + 4), 27);
-            string difficulty = (lane.Session.History.HasDocumentChanges ? "* " : "") + lane.Session.Name;
+            string difficulty = sectionName ?? LaneDifficulty(lane);
             bool compact = choice.Width < 86;
-            LibraryChoice(c, choice, difficulty, () =>
+            if (state.Mode == MultiviewMode.Sections)
+            {
+                string time = Time(active ? LazerPresentationTime : state.OtherSection.Time);
+                c.Text((index == 0 ? "A  " : "B  ") + time, bounds.X + 7, bounds.Y + 6, 12,
+                    active ? Gold : Muted, bounds.Width - 12, true);
+                c.Text(difficulty, choice.X + 3, y + 5, 12, Foreground, choice.Width - 6);
+            }
+            else LibraryChoice(c, choice, difficulty, () =>
             {
                 state.Menu = index; state.Dropdown = choice; state.Offset = 0;
             }, compact);
@@ -170,11 +202,17 @@ public sealed partial class EditorView
     private void DrawMultiNotes(ICanvas c, MultiviewState state, MultiLane lane, MultiScene scene, bool active)
     {
         var area = lane.Area;
-        LanePosition? frozen = state.Cross && !active ? state.InactivePosition : null;
+        LanePosition? frozen = active ? null : state.InactivePosition;
         var playfield = MultiField(state, area, frozen);
         float field = playfield.Width, left = playfield.X;
         double start = frozen?.Start ?? PresentationViewStart;
         double scale = frozen?.Scale ?? pixelsPerMs;
+        var transform = lane.Transform;
+        transform.Left = left;
+        transform.Width = field;
+        transform.Bottom = plot.Bottom;
+        transform.ViewStartMs = start;
+        transform.PixelsPerMs = scale;
         double end = start + (plot.Bottom - area.Y) / scale;
         float Y(double time) => plot.Bottom - (float)((time - start) * scale);
         float X(double x) => left + (float)x * field / 512;
@@ -212,6 +250,7 @@ public sealed partial class EditorView
             DrawCanvasObjects(c, playfield, start, end);
             c.Line(area.X, head, area.Right, head, MappingPlaybackLineHovered(mouseX, mouseY) || drag == DragKind.PlaybackLine ? 0xFFF0A6u : Gold, 1.5f);
             DrawLazerCanvasCatcher(c);
+            DrawMultiTransfer(c, state, lane, start, end);
             c.Unclip();
             DrawPendingAxisTooltip(c);
             return;
@@ -242,12 +281,6 @@ public sealed partial class EditorView
         }
         if (state.Movement)
         {
-            var transform = lane.Transform;
-            transform.Left = left;
-            transform.Width = field;
-            transform.Bottom = plot.Bottom;
-            transform.ViewStartMs = start;
-            transform.PixelsPerMs = scale;
             if (scene.Movement?.IncludeTiny != movementIncludeTinyDroplets)
             {
                 scene.Movement = BuildMovementSnapshot(scene.Notes, cs, movementIncludeTinyDroplets);
@@ -275,6 +308,7 @@ public sealed partial class EditorView
             if (lane.Selection.Contains(note.SourceId)) c.Circle(x, y, r + 3, Accent, false, 2);
         }
         if (state.Movement) DrawReferenceLabels(c, scene, lane.Transform, area);
+        DrawMultiTransfer(c, state, lane, start, end);
         if (showSelectionRect && lane == state.Selecting)
             c.Stroke(MultiBox(state), Accent, 1);
         c.Unclip();

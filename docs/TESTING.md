@@ -7,17 +7,20 @@ SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
 
 Run `App.Tests --multiview-check` for centred two-, three- and four-lane
 layouts, beat lines aligned to the playfield edges, per-lane selection,
-explicit activation, independent map positions and zoom, reference AR, Kiai
+explicit activation, independent positions and zoom for maps and sections,
+reference AR at different Y scales and playback speeds, Kiai
 placement, movement lines and labels, Discussion availability, bookmarks on
 both timelines, hitsounds, audio reuse, active-lane edits, undo and redo,
-per-difficulty workspace saves, switching after save or discard, cancellation,
+cross-lane clipboard edits, drag copies and preview cleanup, per-difficulty
+exit choices, Save all across workspaces, cancellation,
 failed saves, preservation of inactive edits, Library search, collections,
 grouping and sorting. The Windows editor's
 `--render-check --multiview-render-check` exercises the selector and comparison
 picker in English and Chinese at 96, 144 and 192 DPI. Inspect the two- and
 four-lane frames at 12% zoom in the `zoom-two` and `zoom-four` captures, the active lane,
 both timelines and preview panel before and after activating B, along with
-the Library columns under
+the Library columns, the two sections, the translucent drag preview and
+the unsaved difficulty list under
 `artifacts/tests/multiview/native/`.
 
 ## Empty difficulty identity

@@ -1068,7 +1068,7 @@ public sealed partial class EditorView
         if (MultiviewInput is { } state)
         {
             if (state.Library.Visible || state.Menu >= 0) { MultiWheel(state, x, y, delta); return; }
-            if (state.PendingChange || state.Cross && OutsideActiveLane(state, x, y)) return;
+            if (state.PendingChange || state.Captured || state.Independent && OutsideActiveLane(state, x, y)) return;
         }
         if (recording is { } r)
         {
@@ -1990,7 +1990,12 @@ public sealed partial class EditorView
 
     public void CancelInteraction(bool preserveTestplay = false)
     {
-        if (multiview is { } state) { state.Selecting = null; state.Library.Scroll = null; }
+        if (multiview is { } state)
+        {
+            state.Selecting = state.Pressed = null;
+            state.Transfer = null;
+            state.Library.Scroll = null;
+        }
         if (recording is not null) recording.Dragging = false;
         if (maskEditor is { } mask) mask.Drag = MaskDrag.None;
         ClearAspireGesture();
@@ -2363,7 +2368,11 @@ public sealed partial class EditorView
     }
     public void PointerMove(float x, float y, bool shift, bool ctrl)
     {
-        if (MultiviewInput is { } state && (state.Library.Visible || state.Selecting is not null)) { MultiMove(state, x, y); return; }
+        if (MultiviewInput is { } state)
+        {
+            if (state.Library.Visible || state.Selecting is not null) { MultiMove(state, x, y); return; }
+            if (MoveMultiTransfer(state, x, y, release: false)) return;
+        }
         if (recording is { } panel && !ErrorVisible) { mouseX = x; mouseY = y; ScrubRecording(panel, x); return; }
         if (libraryExitConfirmation) { mouseX = x; mouseY = y; return; }
         if (maskEditor is { } mask && !ErrorVisible) { MaskMove(mask, x, y); return; }
@@ -2381,6 +2390,7 @@ public sealed partial class EditorView
     }
     public void PointerUp(float x, float y, int button, bool shift = false)
     {
+        if (button == 0 && MultiviewInput is { } multi && MoveMultiTransfer(multi, x, y, release: true)) return;
         if (MultiviewInput is { } state && (state.Library.Visible || state.Selecting is not null))
         {
             MultiMove(state, x, y);

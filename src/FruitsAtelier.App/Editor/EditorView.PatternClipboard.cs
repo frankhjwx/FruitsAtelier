@@ -32,8 +32,13 @@ public sealed partial class EditorView
 
     public void PasteClipboardText(string text)
     {
-        if (!HasEditorProject || LibraryVisible || TimingPageVisible || !CanDropAudio || !ClipboardInteractionReady
+        if (!HasEditorProject || LibraryVisible || TimingPageVisible || !EditorSurfaceAvailable || !ClipboardInteractionReady
             || IsEditingText) return;
+        if (multiview is { } multi)
+        {
+            if (!notesLocked && !multi.PendingChange && !multi.Captured && multi.Menu < 0 && CanPasteSelection) PasteSelection();
+            return;
+        }
         if (TryPasteTimingClipboard(text)) return;
         if (HitsoundingPageVisible)
         {
