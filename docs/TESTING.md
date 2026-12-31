@@ -1256,7 +1256,8 @@ dotnet run --project tests/FruitsAtelier.Audio.Tests -c Release
 ```
 
 Use `Audio.Tests --vorbis-check [path.ogg]` to check OGG decoding, playback and
-paused/playing seeks. Without a path it uses the repository fixture; a supplied
+paused/playing seeks. It compares the first output buffer after a seek near EOF
+with the same frames from continuous decoding. Without a path it uses the repository fixture; a supplied
 project audio copy is read without modifying it.
 
 `Audio.Tests --preroll-check` checks silent preparation PCM at multiple speeds and
@@ -2024,9 +2025,10 @@ controls and captures both languages, compact/wide windows and 96/144/192 DPI un
 
 `App.Tests --timing-feedback-check` covers red and mixed red/green Kiai edits, draft and committed undo/redo, project roundtrips and osu export without extra green points. Native `--timing-sv-render-check` also operates the red-point Kiai toggle.
 
-`App.Tests --timing-feedback-check` includes waveform rendering, subdivision colours,
-zoom and cached audio, and also checks the floating F6 window: undimmed
-editor rendering, title dragging, four-corner proportional scaling down to 50%,
+`App.Tests --timing-feedback-check` checks the signed waveform contour, cursor
+and tap alignment with delayed clock samples, subdivision colours, zoom and cached
+audio. Checks for the floating F6 window cover undimmed editor rendering,
+title dragging, four-corner proportional scaling down to 50%,
 scaled numeric input, outside selection/deletion and undo, draft application after
 object edits, stale timing rejection and document retirement in English and Chinese.
 Windows `FruitsAtelier.App --render-check --timing-sv-render-check` captures and

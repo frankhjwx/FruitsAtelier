@@ -1117,8 +1117,14 @@ Ctrl+wheel changes Snap within its doubling/halving family (for example 1/3, 1/6
 a red line to edit it.
 Only red timing points and their BPM labels appear on the waveform. Nearby BPM
 labels use up to four rows. Every label remains visible, allowing overlap when all
-rows are occupied; red lines remain clickable. Audio is decoded
-in the background and its peak envelope is cached at multiple resolutions.
+rows are occupied; red lines remain clickable. Audio is decoded in the background.
+The filled contour follows the highest and lowest signed samples across channels
+in each time window. Zooming in reveals shorter windows down to about 0.25 ms.
+The waveform and beat grid share a time scale. An attack can fall between grid
+lines without changing the beatmap offset.
+On Windows the moving cursor and tap timing use the elapsed time since the last
+device clock sample, scaled by playback speed and limited to submitted audio.
+Pausing or seeking holds the reported position.
 The time ruler sits just below the waveform envelope. Snap subdivisions extend
 through a rectangular waveform band, using the editor's beat-grid colours. The
 band follows the waveform amplitude range symmetrically around its center, with

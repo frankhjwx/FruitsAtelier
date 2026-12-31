@@ -18,6 +18,7 @@ public interface ICanvas
         if (opacity > 0) Stroke(r, color, width, radius);
     }
     void Line(float x1, float y1, float x2, float y2, uint color, float width = 1, float opacity = 1);
+    void FillWaveform(ReadOnlySpan<Vector2> contour, uint color) { }
     const float GradientStart = .35f;
     void GradientLine(Vector2 start, Vector2 end, Vector2? control, uint color, float width, float opacity)
     {

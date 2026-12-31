@@ -388,6 +388,19 @@ public sealed partial class D2DCanvas : ICanvas, IDisposable
     public void Line(float x1, float y1, float x2, float y2, uint color, float width = 1, float opacity = 1)
         => context!.DrawLine(new Vector2(x1, y1), new Vector2(x2, y2), Brush(color, opacity), width);
 
+    public void FillWaveform(ReadOnlySpan<Vector2> contour, uint color)
+    {
+        using var path = factory!.CreatePathGeometry();
+        using (var sink = path.Open())
+        {
+            sink.BeginFigure(contour[0], FigureBegin.Filled);
+            foreach (var point in contour[1..]) sink.AddLine(point);
+            sink.EndFigure(FigureEnd.Closed);
+            sink.Close();
+        }
+        context!.FillGeometry(path, Brush(color));
+    }
+
     private readonly Dictionary<uint, ID2D1LinearGradientBrush> lineGradients = [];
     public void GradientLine(Vector2 start, Vector2 end, Vector2? control, uint color, float width, float opacity)
     {

@@ -1,7 +1,6 @@
 using L = FruitsAtelier.Localization.Strings;
 using System.Threading.Channels;
 using NAudio.CoreAudioApi;
-using NAudio.Vorbis;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 
@@ -251,7 +250,7 @@ public sealed class AudioTransport : IDisposable
             if (disposed != 0 || !state.CanPlay) return;
             requestedPosition = Math.Clamp(positionMs, int.MinValue, state.DurationMs);
             long version = ++seekVersion;
-            Volatile.Write(ref state, state with { PositionMs = requestedPosition });
+            Volatile.Write(ref state, state with { PositionMs = requestedPosition, OutputBufferAheadMs = 0 });
             Enqueue(new(CommandKind.Seek, loadVersion, Position: requestedPosition, SeekVersion: version));
         }
     }
@@ -426,7 +425,7 @@ public sealed class AudioTransport : IDisposable
         {
             ".wav" => new WaveFileReader(path),
             ".mp3" => MediaFoundationAudioReader.Open(path, cancelled),
-            ".ogg" => new VorbisWaveReader(path),
+            ".ogg" => new VorbisMusicReader(path),
             _ => throw new NotSupportedException(L.Get("audio.formats"))
         };
     }

@@ -447,7 +447,7 @@ public sealed partial class EditorView
     }
 
     public void UpdateTransport(double positionMs, double durationMs, bool ready, bool playing, bool loading,
-        string? error, string? filename, double? sampledAtMs = null, double outputBufferAheadMs = 0)
+        string? error, string? filename, double? sampledAtMs = null, double? outputBufferAheadMs = null)
     {
         if (recording is { } panel)
         {
@@ -493,7 +493,11 @@ public sealed partial class EditorView
         RefreshAimodAudio();
         AudioNotice = error ?? (loading ? L.Get("editor.audio.loading") : ready ? Path.GetFileName(filename) ?? L.Get("editor.audio.loaded") : L.Get("editor.audio.notLoaded"));
         if (ready && drag is not (DragKind.Timeline or DragKind.DifficultySeek) && !IsTestplaying)
-            playhead = Math.Clamp(positionMs, 0, TimelineDurationMs);
+        {
+            double displayTime = TimingPageVisible && playing && !loading && sampledAtMs.HasValue
+                ? TimingPlaybackPosition() : positionMs;
+            playhead = Math.Clamp(displayTime, 0, TimelineDurationMs);
+        }
         double previousViewStart = viewStart;
         if (playing || ready && !wasReady && (multiview is not { Cross: true } || pinPlayhead)) FollowPlayhead();
         if (playing && !IsLazerEditing) ContinueDragAfterNavigation(previousViewStart, previousPlayhead, shiftHeld, placementCtrl, requireStarted: true);
@@ -502,7 +506,7 @@ public sealed partial class EditorView
             if (testplayDriver is null)
             {
                 testplay!.UpdateAudio(positionMs, transportSampleAt, AudioDurationMs, ready, playing, loading,
-                    error is not null, outputBufferAheadMs);
+                    error is not null, outputBufferAheadMs ?? 0);
                 AdvanceTestplay();
             }
         }

@@ -1,3 +1,4 @@
+using System.Numerics;
 using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
@@ -14,6 +15,8 @@ public sealed partial class EditorView
     private string? waveformPath;
     private bool waveformFailed;
     private double waveformSpanMs = 10000;
+    private object waveformIdentity = new();
+    private Vector2[] waveformContour = [];
     private readonly List<BeatGridLine> waveformGrid = [];
     public bool WaveformNeedsRedraw => hitsoundingAuditionPath is not null || HitsoundingLibraryHoverNeedsRedraw || HitsoundingPageVisible && hitsoundingAudio.NeedsRedraw || hitsoundingImportTask is not null || hitsoundingResourcesChanged || TimingPageVisible && waveformTask is { IsCompleted: true };
     internal Rect WaveformBounds => new(16, 150, Math.Max(80, rightPanel.X - 32), Math.Max(100, TransportTop - 160));
@@ -41,7 +44,7 @@ public sealed partial class EditorView
         }
         if (waveformTask is { IsCompleted: true } task)
         {
-            if (task.IsCompletedSuccessfully) waveform = task.Result;
+            if (task.IsCompletedSuccessfully) { waveform = task.Result; waveformIdentity = new(); }
             else { _ = task.Exception; waveformFailed = !task.IsCanceled; }
             waveformTask = null;
         }
@@ -58,20 +61,13 @@ public sealed partial class EditorView
         c.Text(L.Get("ui.snapDivisor", divisor), snapSlider.Right - 28, 97, 10, Foreground, 40);
         c.Fill(r, Background);
         double start = playhead - waveformSpanMs / 2, msPerPixel = waveformSpanMs / r.Width;
-        float center = r.Y + r.Height / 2, rulerY = WaveformRulerY;
+        float rulerY = WaveformRulerY;
         c.Clip(r);
         float gridTop = WaveformGridTop;
         if (waveform != null)
-            // Anchor peak windows to audio time so playback only translates the envelope.
-            for (double bin = Math.Floor(start / msPerPixel); bin * msPerPixel < start + waveformSpanMs; bin++)
-            {
-                float peak = waveform.Peak(bin * msPerPixel, (bin + 1) * msPerPixel) * (r.Height * .16f);
-                float x = r.X + (float)(bin - start / msPerPixel);
-                // Overlapping filled columns avoid antialiased hairline seams at fractional DPI.
-                if (peak > 0) c.Fill(new(x, center - peak, 2, peak * 2), Accent);
-            }
+            DrawWaveformTiles(c, waveform, r, start, msPerPixel);
         else c.Text(L.Get(waveformFailed ? "timing.waveformError" : waveformTask != null ? "timing.waveformLoading" : "timing.waveformEmpty"),
-            r.X + 16, center + 20, 13, Muted, r.Width - 32);
+            r.X + 16, r.Y + r.Height / 2 + 20, 13, Muted, r.Width - 32);
         renderedTiming!.FillGrid(Math.Max(0, start), start + waveformSpanMs, divisor, waveformGrid);
         foreach (var tick in waveformGrid)
         {
@@ -131,6 +127,46 @@ public sealed partial class EditorView
         c.Line(head, gridTop - 6, head, rulerY + 24, Accent, 2, .85f);
         c.Text(Time(playhead), head + 5, rulerY + 26, 12, Foreground, 110);
         c.Unclip();
+    }
+
+    private void DrawWaveformTiles(ICanvas c, AudioWaveform audio, Rect r, double start, double msPerPixel)
+    {
+        const int width = 128;
+        double span = width * msPerPixel;
+        int first = Math.Max(0, (int)Math.Floor(start / span));
+        double end = Math.Min(audio.DurationMs, start + waveformSpanMs);
+        for (int tile = first; tile * span < end; tile++)
+        {
+            double time = tile * span;
+            // Overlap the transparent tiles to cover fractional-pixel edges during scrolling.
+            var bounds = new Rect(r.X + (float)((time - start) / msPerPixel), WaveformGridTop, width + 1, r.Height * .32f);
+            c.CachedPreview((waveformIdentity, tile, msPerPixel, Accent), bounds,
+                (canvas, local) => DrawWaveformEnvelope(canvas, audio, local, time, msPerPixel));
+        }
+    }
+
+    private void DrawWaveformEnvelope(ICanvas c, AudioWaveform audio, Rect r, double start, double msPerPixel)
+    {
+        // Group whole bins on the audio timeline so scrolling only translates the contour.
+        int bins = Math.Max(1, (int)Math.Round(msPerPixel / (2 * audio.BinMs)));
+        double step = bins * audio.BinMs;
+        int first = Math.Max(0, (int)Math.Floor(start / step - .5));
+        int last = Math.Min((int)Math.Ceiling(audio.DurationMs / step) - 1,
+            (int)Math.Ceiling((start + r.Width * msPerPixel) / step - .5));
+        int count = last - first + 1;
+        if (count <= 0) return;
+        if (waveformContour.Length < count * 2) waveformContour = new Vector2[count * 2];
+        var contour = waveformContour.AsSpan(0, count * 2);
+        float center = r.Y + r.Height / 2, amplitude = r.Height / 2 - .4f;
+        for (int i = 0; i < count; i++)
+        {
+            int index = first + i;
+            var (min, max) = audio.BinRange(index * bins, (index + 1) * bins);
+            float x = r.X + (float)(((index + .5) * step - start) / msPerPixel);
+            contour[i] = new(x, center - max * amplitude - .4f);
+            contour[^(i + 1)] = new(x, center - min * amplitude + .4f);
+        }
+        c.FillWaveform(contour, Accent);
     }
 
     private void TimingWaveformPointer(float x, float y, int button)

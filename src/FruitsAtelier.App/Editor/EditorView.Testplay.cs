@@ -33,7 +33,8 @@ public sealed partial class EditorView
     public double TestplayApproachRate => testplayApproachRates.GetValueOrDefault(CurrentSession.Id, PreviewApproachRate);
     private double testplayReturnPosition;
     private bool testplayWithAudio;
-    private double transportSampleAt, transportSamplePosition, transportSampleLeadMs;
+    private double transportSampleAt, transportSamplePosition;
+    private double? transportSampleLeadMs;
     public bool IsTestplaying => testplay is not null;
     public int TestplayCombo => testplay?.Combo ?? 0;
     public double TestplayCatcherX => testplay?.X ?? 256;
@@ -129,7 +130,7 @@ public sealed partial class EditorView
         double now = TestplayRealtime;
         double clockStart = audioAlreadyPlaying ? Math.Min(AudioDurationMs,
             transportSamplePosition + Math.Max(0, now - transportSampleAt) * PlaybackSpeed
-            + (live ? 0 : CatchTestplaySession.LiveHitsoundLead(transportSampleLeadMs, PlaybackSpeed))) : testplayStart;
+            + (live ? 0 : CatchTestplaySession.LiveHitsoundLead(transportSampleLeadMs ?? 0, PlaybackSpeed))) : testplayStart;
         var clock = new CatchTestplayClock(clockStart, PlaybackSpeed, now, startPaused || AudioReady && !audioAlreadyPlaying);
         if (AudioReady) clock.Synchronize(clockStart, now, now);
         testplay = new(session, clock, testplayStart, AudioReady, audioAlreadyPlaying, LibrarySettings.TestplayLeftKey,

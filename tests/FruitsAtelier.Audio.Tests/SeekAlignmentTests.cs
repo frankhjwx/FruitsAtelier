@@ -3,6 +3,37 @@ using FruitsAtelier.App.Audio;
 
 internal static class SeekAlignmentTests
 {
+    public static async Task VorbisTail(string file)
+    {
+        PausePositionTests.BufferedPlayer player = null!;
+        using var audio = new AudioTransport(1, () => player = new());
+        if (!await audio.LoadAsync(file)) throw new Exception(audio.Error);
+        double target = audio.DurationMs - 150;
+        audio.Seek(target);
+        await audio.WaitForCommandsAsync();
+        double position = audio.PositionMs;
+        int rate = player.OutputWaveFormat.SampleRate;
+        long frame = (long)Math.Round(position * rate / 1000);
+        if (Math.Abs(frame - Math.Round(target * rate / 1000)) > 1)
+            throw new Exception($"OGG seek to {target:R} ms landed at {position:R} ms.");
+        audio.Play();
+        await audio.WaitForCommandsAsync();
+
+        using var reader = new NAudio.Vorbis.VorbisWaveReader(file);
+        var reference = new NAudio.Wave.SampleProviders.SampleToWaveProvider16(reader.ToSampleProvider());
+        long skip = frame * reference.WaveFormat.BlockAlign;
+        var buffer = new byte[Math.Max(65536, player.FirstBuffer.Length)];
+        while (skip > 0)
+        {
+            int read = reference.Read(buffer, 0, (int)Math.Min(skip, buffer.Length));
+            if (read == 0) throw new EndOfStreamException();
+            skip -= read;
+        }
+        int count = reference.Read(buffer, 0, player.FirstBuffer.Length);
+        if (!player.FirstBuffer.AsSpan().SequenceEqual(buffer.AsSpan(0, count)))
+            throw new Exception("OGG playback after a seek into the last page differs from continuous waveform decoding.");
+    }
+
     public static Task Run(string root)
     {
         var failures = new List<string>();

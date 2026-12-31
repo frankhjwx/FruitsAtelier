@@ -11,6 +11,7 @@ internal static class TimingFeedbackTests
 
     public static void Run()
     {
+        WaveformClock();
         string language = L.Language;
         try
         {
@@ -115,6 +116,59 @@ internal static class TimingFeedbackTests
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void WaveformClock()
+    {
+        var ui = new Ui(false, new Clock());
+        var map = Map();
+        map.AudioPath = "pulse.wav";
+        var samples = new float[16000];
+        samples[8000] = 1;
+        samples[8001] = -.25f;
+        int offset = 0;
+        var waveform = AudioWaveform.Read(8000, 1, buffer =>
+        {
+            int count = Math.Min(buffer.Length, samples.Length - offset);
+            samples.AsSpan(offset, count).CopyTo(buffer);
+            offset += count;
+            return count;
+        }, default);
+        ui.View.RequestWaveform = (_, _) => Task.FromResult(waveform);
+        ui.LoadDocument(map);
+        ui.View.UpdateTransport(0, 20000, true, false, false, null, map.AudioPath);
+        ui.Key(114);
+        void Sample(double time, double age, double lead, bool playing = true)
+        {
+            ui.View.UpdateTransport(time, 20000, true, playing, false, null, map.AudioPath, -age, lead);
+            ui.Paint();
+        }
+        Sample(950, 50, 80);
+        var r = ui.View.WaveformBounds;
+        float center = r.X + r.Width / 2;
+        var contour = ui.Canvas.WaveformTiles.SelectMany(t => t);
+        var pulse = contour.MinBy(p => p.Y);
+        Check(ui.View.PlayheadMs == 1000 && Math.Abs(pulse.X - center) < 1
+            && Math.Abs(pulse.Y - ui.View.WaveformGridTop) < .001
+            && Math.Abs(contour.Max(p => p.Y) - (r.Y + r.Height * .54f)) < 1,
+            "The signed pulse at the current tap time should intersect the waveform cursor.");
+        ui.View.SetPlaybackSpeed(.5);
+        Sample(950, 50, 80);
+        Check(ui.View.PlayheadMs == 975, "Timing interpolation should follow playback speed.");
+        Sample(950, 50, 12);
+        Check(ui.View.PlayheadMs == 962, "The cursor cannot pass the last submitted frame.");
+        Sample(728, 50, 0);
+        Check(ui.View.PlayheadMs == 728, "A pending seek has no submitted audio to interpolate.");
+        Sample(728, 50, 80, playing: false);
+        Check(ui.View.PlayheadMs == 728 && ui.View.Document.ContentEquals(map),
+            "A paused waveform must retain the exact seek position and the original timing.");
+        ui.View.SetPlaybackSpeed(1);
+        for (int i = 0; i < 10; i++)
+        {
+            Sample(950 + 500 * i, 50, 80);
+            ui.Key('T'); ui.View.KeyUp('T');
+        }
+        CheckTiming(ui, 1000, 120);
     }
 
     private static MapDocument Map()

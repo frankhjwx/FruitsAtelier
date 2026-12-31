@@ -199,6 +199,17 @@ internal sealed partial class DesktopCanvas(DrawingContext context, ImageCache i
         brush.GradientStops.Add(new GradientStop(rgb, 1));
         context.DrawGeometry(null, new Pen(brush, width), path);
     }
+    public void FillWaveform(ReadOnlySpan<Vector2> contour, uint color)
+    {
+        var path = new StreamGeometry();
+        using (var sink = path.Open())
+        {
+            sink.BeginFigure(new Point(contour[0].X, contour[0].Y), true);
+            foreach (var point in contour[1..]) sink.LineTo(new Point(point.X, point.Y));
+            sink.EndFigure(true);
+        }
+        context.DrawGeometry(Brush(color), null, path);
+    }
     public void Polyline(IReadOnlyList<System.Numerics.Vector2> points, float x, float y, float scale, uint color, float width, float opacity)
     {
         if (points.Count < 2 || scale <= 0 || opacity <= 0) return;

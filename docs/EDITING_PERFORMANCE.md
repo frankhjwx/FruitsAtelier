@@ -346,7 +346,11 @@ reuse per-difficulty export caches passed from the completed worker; these cache
 are released when the synchronization chain ends and never shared with UI conversion.
 
 The Timing waveform fills one reusable grid for its two drawing passes and retains
-sorted red-line values for the current timing snapshot. Stream previews initialize
+sorted red-line values for the current timing snapshot. Signed peak windows stay
+anchored to audio time. The two desktop renderers reuse the bounded preview raster
+cache for overlapping waveform tiles keyed by the current decode identity, tile
+index, time scale, colour, dimensions and DPI. The identity keeps cached rasters
+independent of the decoded sample arrays. Stream previews initialize
 Stack adjustments only when that mode is selected. With a native testplay driver,
 transport polling leaves simulation updates to that driver and copies presentation
 state during rendering. The fallback driver still advances with transport updates.

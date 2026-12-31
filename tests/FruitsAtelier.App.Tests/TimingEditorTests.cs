@@ -571,9 +571,12 @@ internal static class TimingEditorTests
         Check(!ui.View.WaveformNeedsRedraw, "Completed waveform is consumed once");
         var before = ui.View.Document.DeepClone();
         var r = ui.View.WaveformBounds;
-        RecordingCanvas.Outline[] Envelope() => ui.Canvas.Fills.Where(f => f.Color == 0x59D3C3 && f.Bounds.Width == 2 && f.Bounds.Y > r.Y).ToArray();
-        var envelope = Envelope();
-        Check(envelope.Length > 20 && envelope.All(f => f.Bounds.Height <= r.Height * .32f + .001), "Waveform uses a filled envelope at half the former height");
+        var envelope = ui.Canvas.WaveformTiles[0];
+        Check(envelope.Length > 20 && envelope.All(p => p.Y >= ui.View.WaveformGridTop - .001 && p.Y <= ui.View.WaveformRulerY + .001),
+            "The waveform contour stays inside the grid.");
+        for (int i = 0; i < envelope.Length / 2; i++)
+            Check(envelope[i].X == envelope[^(i + 1)].X && envelope[i].Y < envelope[^(i + 1)].Y
+                && (i == 0 || envelope[i].X > envelope[i - 1].X), "The two waveform edges must form a continuous contour.");
         Check(ui.Canvas.Texts.All(t => !t.Value.Contains("Alt + wheel")), "Waveform omits instructional caption");
         var quarterTicks = ui.Canvas.Lines.Where(l => l.Y2 == ui.View.WaveformRulerY && l.Y1 < l.Y2).ToArray();
         Check(quarterTicks.Any(l => l.Color == 0x66AAFF), "Waveform ruler includes quarter snap ticks");
@@ -585,9 +588,9 @@ internal static class TimingEditorTests
             && l.Y1 > ui.View.WaveformGridTop && l.Y1 < ui.View.WaveformRulerY),
             "Waveform band has no internal horizontal reference lines");
         ui.View.UpdateTransport(1001, 10000, true, true, false, null, map.AudioPath); ui.Paint();
-        var moved = Envelope();
-        Check(envelope.Take(20).Select(f => f.Bounds.Height).SequenceEqual(moved.Take(20).Select(f => f.Bounds.Height))
-            && moved[10].Bounds.X < envelope[10].Bounds.X, "Playback translates fixed envelope peaks without resampling flicker");
+        var moved = ui.Canvas.WaveformTiles[0];
+        Check(envelope.Take(20).Select(p => p.Y).SequenceEqual(moved.Take(20).Select(p => p.Y))
+            && moved[10].X < envelope[10].X, "Playback translates fixed envelope peaks without resampling flicker");
         ui.SetSnapDivisor(3);
         var tripletTicks = ui.Canvas.Lines.Where(l => l.Y2 == ui.View.WaveformRulerY && l.Y1 < l.Y2).ToArray();
         Check(tripletTicks.Length < quarterTicks.Length && tripletTicks.Any(l => l.Color == 0xBB66EE), "Changing Snap updates ruler subdivisions and colours");

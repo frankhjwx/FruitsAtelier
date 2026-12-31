@@ -72,6 +72,12 @@ the remaining silence from the consumed map position.
 
 The output uses event-driven shared-mode `WasapiOut` with the system default device and 10 ms requested latency. MP3 decoding uses Windows Media Foundation; OGG Vorbis uses NVorbis; WAV uses NAudio's WAV reader. All streams are converted to 16-bit PCM before output. This version accepts mono and stereo audio.
 
+For OGG music, `VorbisMusicReader` reads the last two page headers to locate the
+final page. Its end granule can exclude encoder padding. Seeking directly into
+that page in NVorbis 0.10.4 can select later samples than the continuous waveform
+decode. The transport seeks to the frame before the page and decodes forward to
+the target. Earlier seeks use the decoder directly.
+
 MP3 loading prepares the complete PCM cache before reporting ready. The cache has a 512 MiB decoded-data limit. A five-minute 44.1 kHz stereo track needs about 50 MiB. Seeking rounds down to a complete sample frame. Disposing the reader releases its cached PCM.
 
 For long MPEG-1 Layer III tracks, `ParallelMp3Decoder` indexes consecutive frames in a read-only file mapping. It splits decoding across at most half the logical processors, capped at 12 ranges. Each later range starts two chunks early. The first 16 MP3 frames warm the decoder and the next 16 must produce exactly the same PCM as the preceding range. One extra compressed frame at each interior end covers the decoder delay. Unsupported layouts, inconsistent lengths, differing overlaps and slice failures use continuous decoding. A superseding load or disposal cancels indexing and decoding before the cache is published.

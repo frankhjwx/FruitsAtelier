@@ -1724,7 +1724,9 @@ sealed class RecordingCanvas : ICanvas
     public List<Outline> Fills { get; } = [];
     public List<Operation> Operations { get; } = [];
     public List<PaintCall> PaintCalls { get; } = [];
-    public void Clear() { Fills.Clear(); Images.Clear(); Sprites.Clear(); Texts.Clear(); Clips.Clear(); Circles.Clear(); Lines.Clear(); Outlines.Clear(); Operations.Clear(); PaintCalls.Clear(); clipStack.Clear(); }
+    public List<System.Numerics.Vector2[]> WaveformTiles { get; } = [];
+    public void FillWaveform(ReadOnlySpan<System.Numerics.Vector2> contour, uint color) => WaveformTiles.Add(contour.ToArray());
+    public void Clear() { WaveformTiles.Clear(); Fills.Clear(); Images.Clear(); Sprites.Clear(); Texts.Clear(); Clips.Clear(); Circles.Clear(); Lines.Clear(); Outlines.Clear(); Operations.Clear(); PaintCalls.Clear(); clipStack.Clear(); }
     public void Fill(Rect r, uint color, float radius = 0, float opacity = 1)
     { Fills.Add(new(r, color)); PaintCalls.Add(new(color, opacity, FillBounds: r)); }
     public void Stroke(Rect r, uint color, float width = 1, float radius = 0) => Outlines.Add(new(r, color));

@@ -215,6 +215,7 @@ async Task VorbisSample()
     string file = args.Length == 2 && args[0] == "--vorbis-check" ? Path.GetFullPath(args[1])
         : Path.Combine(AppContext.BaseDirectory, "Fixtures", "quiet-tone.ogg");
     True(File.Exists(file), "OGG fixture is missing");
+    await SeekAlignmentTests.VorbisTail(file);
     await ExerciseFile(file);
 }
 

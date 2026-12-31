@@ -706,10 +706,17 @@ public sealed partial class EditorView
         ResetHitsounds();
     }
 
+    private double TimingPlaybackPosition()
+    {
+        // A pending seek reports zero submitted frames. Hosts without a buffer measurement use the time limit alone.
+        double elapsed = Math.Clamp(TestplayRealtime - transportSampleAt, 0, 250) * PlaybackSpeed;
+        return transportSamplePosition + Math.Min(elapsed, transportSampleLeadMs ?? double.PositiveInfinity);
+    }
+
     private void TapTiming()
     {
-        double time = transportSamplePosition + Math.Clamp(TestplayRealtime - transportSampleAt, 0, 250) * PlaybackSpeed;
         if (!AudioPlaying) { timingError = L.Get("timing.tapPlaying"); return; }
+        double time = TimingPlaybackPosition();
         if (timingTaps.Count > 0 && (time <= timingTaps[^1] || time - timingTaps[^1] > 3000)) timingTaps.Clear();
         if (timingTaps.Count == 0) timingTapFirstIndex = 0;
         timingTaps.Add(time);
