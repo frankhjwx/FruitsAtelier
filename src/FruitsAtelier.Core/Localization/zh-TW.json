@@ -1896,6 +1896,8 @@
   "library.beatmap.available": "可更新",
   "library.beatmap.different": "與線上版本不同",
   "library.beatmap.local": "本機已修改",
+  "library.beatmap.force": "從 osu! 強制更新",
+  "library.beatmap.forcePrompt": "要用線上 .osu 檔案覆寫本機修改嗎？",
   "library.beatmap.unavailable": "無法檢查版本",
   "library.beatmap.review": "查看更新（{0}）",
   "library.beatmap.prompt": "更新所選難度的 .osu 檔案？",

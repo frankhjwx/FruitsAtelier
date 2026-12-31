@@ -1896,6 +1896,8 @@
   "library.beatmap.available": "更新あり",
   "library.beatmap.different": "オンライン版と異なります",
   "library.beatmap.local": "ローカルで変更済み",
+  "library.beatmap.force": "osu! から強制更新",
+  "library.beatmap.forcePrompt": "オンラインの .osu ファイルでローカルの変更を上書きしますか？",
   "library.beatmap.unavailable": "確認できません",
   "library.beatmap.review": "更新を確認（{0}）",
   "library.beatmap.prompt": "選択した .osu ファイルを更新しますか？",

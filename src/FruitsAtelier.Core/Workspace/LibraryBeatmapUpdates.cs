@@ -132,7 +132,7 @@ public sealed class LibraryBeatmapUpdates(HttpClient? client = null, TimeProvide
         return bytes;
     }
 
-    public async Task ApplyAsync(string workspace, IReadOnlyList<LibraryBeatmapVersion> selected, CancellationToken token)
+    public async Task ApplyAsync(string workspace, IReadOnlyList<LibraryBeatmapVersion> selected, CancellationToken token, bool forceLocal = false)
     {
         var staged = new Dictionary<string, string>(WorkspaceSynchronization.Paths);
         string backup = Path.Combine(workspace, ".sync-history", "beatmap-updates", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
@@ -141,7 +141,8 @@ public sealed class LibraryBeatmapUpdates(HttpClient? client = null, TimeProvide
             foreach (var item in selected)
             {
                 var source = item.Source;
-                if (!item.CanUpdate || staged.ContainsKey(source.Path)) throw new InvalidDataException(L.Get("library.setChanged"));
+                bool allowed = forceLocal ? selected.Count == 1 && item.State == BeatmapVersionState.Local : item.CanUpdate;
+                if (!allowed || staged.ContainsKey(source.Path)) throw new InvalidDataException(L.Get("library.setChanged"));
                 VerifyTarget(item);
                 byte[] bytes = await web.Download(source.BeatmapId, token).ConfigureAwait(false);
                 if (Convert.ToHexString(MD5.HashData(bytes)) != item.OnlineChecksum)

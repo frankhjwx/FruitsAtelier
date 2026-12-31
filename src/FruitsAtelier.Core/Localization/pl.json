@@ -1896,6 +1896,8 @@
   "library.beatmap.available": "Dostępna aktualizacja",
   "library.beatmap.different": "Inna wersja online",
   "library.beatmap.local": "Zmieniono lokalnie",
+  "library.beatmap.force": "Wymuś aktualizację z osu!",
+  "library.beatmap.forcePrompt": "Nadpisać lokalne zmiany plikiem .osu z serwisu osu!?",
   "library.beatmap.unavailable": "Nie można sprawdzić",
   "library.beatmap.review": "Zobacz aktualizacje ({0})",
   "library.beatmap.prompt": "Zaktualizować wybrane pliki .osu?",

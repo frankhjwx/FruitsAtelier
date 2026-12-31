@@ -191,10 +191,15 @@ internal sealed class LibraryBrowser
         }
         Selected = row; ContentRevision++;
     }
-    public void SelectMap(LibraryMap map)
+    public bool SelectKey(string key)
     {
-        var row = pages.Values.SelectMany(page => page).FirstOrDefault(row => row.Header is null && row.Map.Path == map.Path);
-        if (row is not null) Select(row);
+        if (Selected?.Key == key) return true;
+        var row = pages.Values.SelectMany(page => page).FirstOrDefault(row => row.Header is null && row.Key == key);
+        if (row is not null) { Select(row); return true; }
+        SuspendRatings();
+        Selected = null;
+        ContentRevision++;
+        return false;
     }
     public void Pump()
     {

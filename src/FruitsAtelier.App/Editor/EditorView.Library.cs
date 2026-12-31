@@ -136,7 +136,7 @@ public sealed partial class EditorView
             {
                 if (libraryQuery.Length > 0 && libraryBrowser?.Selected?.Key != current)
                 { libraryQuery = ""; libraryResultsReady = false; }
-                selectedLibraryGroup = current;
+                SelectLibraryGroup(current);
             }
         }
         if (HasEditorProject)
@@ -545,7 +545,7 @@ public sealed partial class EditorView
     }
     private void DrawLibrary(ICanvas c)
     {
-        libraryCards.Clear(); libraryHeaders.Clear(); libraryWebButtons.Clear(); visibleUpdateRows.Clear();
+        libraryCards.Clear(); libraryHeaders.Clear(); libraryWebButtons.Clear(); visibleUpdateRows.Clear(); localUpdateRows.Clear();
         libraryScrollTrack = libraryDiffTrack = default;
         libraryMapperSetupBounds = default;
         c.Fill(new(0, 0, width, height), Background);
@@ -718,6 +718,8 @@ public sealed partial class EditorView
         if (libraryTransition is null) libraryDiffScroll = start;
         libraryBrowser?.RequestDetails(start, CalculateLibraryRating, LibrarySettings.ScanStandardMaps,
             !LibraryUsesProjects && libraryCollection is null && string.IsNullOrWhiteSpace(libraryQuery));
+        bool checking = CheckingVersion(group);
+        var versions = checking ? null : SelectedVersions;
         var pending = new List<LibraryMap>();
         for (int i = start; i < Math.Min(group.Count, start + count); i++)
         {
@@ -736,17 +738,23 @@ public sealed partial class EditorView
             if (row.Contains(mouseX, mouseY)) c.Fill(row, Chrome(0x2B3542, HoverSurface), 4);
             hits.Add(new(row, () => OpenSelectedLibraryMap(diff, selectDifficulty: true), true));
             libraryRatings.TryGetValue(diff.Path, out var stars);
-            if (stars >= 6.7) c.Circle(x + 11, y + 11, 11, 0xE7EBF2);
-            c.Image(Path.Combine(AppContext.BaseDirectory, "assets", "icons", "osu", "RulesetCatch.png"), new(x, y, 22, 22), DifficultyColour(stars));
-            c.Text(diff.Difficulty, x + 32, y + 3, 13, diff.ExternalMissing || diff.ReferenceSearching ? Chrome(0x718092, Muted) : Foreground, 200);
-            if (diff.ReferenceSearching) c.Text(L.Get("sync.searchingReference"), x + 32, y + 20, 10, Muted, 200);
-            else if (diff.ExternalMissing) c.Text(L.Get("sync.missingBadge"), x + 32, y + 20, 10, Chrome(0x718092, Muted), 200);
-            else if (!CheckingVersion(group) && SelectedVersions is { } versions && versions.States.TryGetValue(diff.Path, out var state))
+            var file = versions?.ByPath.GetValueOrDefault(diff.Path);
+            bool pendingCheck = versions is null && ActiveBeatmapUpdates is not null && HasOnlineDifficulties(group) && diff.CanCheckOnline;
+            bool hasStatus = diff.ReferenceSearching || diff.ExternalMissing || diff.Mode != 2 || file is not null || pendingCheck;
+            float center = row.Y + row.Height / 2;
+            float nameY = center - (17 + (hasStatus ? 14 : 0)) / 2f, statusY = nameY + 17;
+            if (stars >= 6.7) c.Circle(x + 11, center, 11, 0xE7EBF2);
+            c.Image(Path.Combine(AppContext.BaseDirectory, "assets", "icons", "osu", "RulesetCatch.png"), new(x, center - 11, 22, 22), DifficultyColour(stars));
+            c.Text(diff.Difficulty, x + 32, nameY, 13, diff.ExternalMissing || diff.ReferenceSearching ? Chrome(0x718092, Muted) : Foreground, 200);
+            if (diff.ReferenceSearching) c.Text(L.Get("sync.searchingReference"), x + 32, statusY, 10, Muted, 200);
+            else if (diff.ExternalMissing) c.Text(L.Get("sync.missingBadge"), x + 32, statusY, 10, Chrome(0x718092, Muted), 200);
+            else if (file is not null)
             {
+                if (file.State == BeatmapVersionState.Local) localUpdateRows.Add((row, file));
                 if (diff.Mode != 2)
-                    c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, y + 20, 10, Muted, 118);
+                    c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, statusY, 10, Muted, 118);
                 float indent = diff.Mode == 2 ? 0 : 124;
-                c.Text(VersionLabel(state), x + 32 + indent, y + 20, 10, state switch
+                c.Text(VersionLabel(file.State), x + 32 + indent, statusY, 10, file.State switch
                 {
                     BeatmapVersionState.Current => MatchedColour,
                     BeatmapVersionState.Available => UpdateColour,
@@ -754,13 +762,10 @@ public sealed partial class EditorView
                     _ => Gold
                 }, 254 - indent);
             }
-            else if (diff.Mode != 2) c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, y + 20, 10, Muted, 200);
-            else if (ActiveBeatmapUpdates is not null && HasOnlineDifficulties(group) && diff.CanCheckOnline && (CheckingVersion(group) || SelectedVersions is null))
-            {
-                bool checking = CheckingVersion(group);
-                c.Text(L.Get(checking ? "library.beatmap.checking" : "library.beatmap.unchecked"), x + 32, y + 20, 10, checking ? UpdateColour : Muted, 254);
-            }
-            c.Text(stars is null ? "—" : stars.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "★", x + 238, y + 3, 12, Foreground, 60);
+            else if (diff.Mode != 2) c.Text(diff.Mode == 0 ? L.Get("sync.readOnlyStandard") : L.Get("sync.readOnlyMode", diff.Mode), x + 32, statusY, 10, Muted, 200);
+            else if (pendingCheck)
+                c.Text(L.Get(checking ? "library.beatmap.checking" : "library.beatmap.unchecked"), x + 32, statusY, 10, checking ? UpdateColour : Muted, 254);
+            c.Text(stars is null ? "—" : stars.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "★", x + 238, center - 8, 12, Foreground, 60);
         }
         DrawLibraryScrollbar(c, new(width - 16, firstY, 8, count * 40), start, group.Count, count, true);
         if (ratingTask is null && !libraryPointerActive)

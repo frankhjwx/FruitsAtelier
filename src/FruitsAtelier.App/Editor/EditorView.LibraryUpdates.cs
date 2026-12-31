@@ -11,6 +11,7 @@ public sealed partial class EditorView
     private const int VersionCheckDelayMs = 200;
     private static bool HasOnlineDifficulties(LibrarySetRow row) => row.HasOnlineDifficulties ?? row.Map.CanCheckOnline;
     private readonly List<LibrarySetRow> visibleUpdateRows = [];
+    private readonly List<(Rect Bounds, LibraryBeatmapVersion File)> localUpdateRows = [];
     private readonly record struct VersionKey(string Workspace, string Directory, long SetId, int Count, int Missing, string Query, string? Collection);
     // A linked project has a Songs folder key in All songs and a project key in Favourites.
     private VersionKey KeyFor(LibrarySetRow row)
@@ -23,7 +24,7 @@ public sealed partial class EditorView
     private readonly Dictionary<VersionKey, VersionCheck> libraryVersions = [];
     private sealed record VersionCheck(LibraryBeatmapVersion[] Files, DateTime Expires, bool PreviewOnly)
     {
-        public Dictionary<string, BeatmapVersionState> States { get; } = Files.ToDictionary(f => f.Row.Path, f => f.State);
+        public Dictionary<string, LibraryBeatmapVersion> ByPath { get; } = Files.ToDictionary(f => f.Row.Path);
         public int Available { get; } = Files.Count(f => f.State == BeatmapVersionState.Available);
         public int Different { get; } = Files.Count(f => f.State == BeatmapVersionState.Different);
         public int Current { get; } = Files.Count(f => f.State == BeatmapVersionState.Current);
@@ -241,29 +242,46 @@ public sealed partial class EditorView
     private void DrawUpdateButton(ICanvas c, float x, LibrarySetRow row)
     {
         if (SelectedVersions is not { } status || !ShowUpdateButton) return;
-        LibraryActionButton(c, new(x, 318, 288, 38), L.Get("library.beatmap.review", status.Available + status.Different), () =>
+        LibraryActionButton(c, new(x, 318, 288, 38), L.Get("library.beatmap.review", status.Available + status.Different),
+            () => ReviewUpdates(row, status), !SynchronizationBusy && !CheckingVersion(row) && BeatmapUpdates?.Pause is null);
+    }
+
+    private bool ShowLocalUpdateMenu(float x, float y)
+    {
+        var file = localUpdateRows.FirstOrDefault(r => r.Bounds.Contains(x, y)).File;
+        if (file is null || libraryBrowser?.Selected is not { } row || SelectedVersions is not { } status
+            || status.ByPath.GetValueOrDefault(file.Row.Path) != file) return false;
+        libraryField = -1;
+        libraryClickedCard = null;
+        contextItems.Add(new(L.Get("library.beatmap.force"), () => ReviewUpdates(row, status, file),
+            !SynchronizationBusy && !CheckingVersion(row) && BeatmapUpdates?.Pause is null));
+        contextBounds = new(Math.Clamp(x, 0, width - 270), Math.Clamp(y, 64, height - ContextMenuHeight), 270, ContextMenuHeight);
+        return true;
+    }
+
+    private void ReviewUpdates(LibrarySetRow row, VersionCheck status, LibraryBeatmapVersion? local = null)
+    {
+        if (DiscardConfirmationVisible || SynchronizationBusy || CheckingVersion(row) || libraryBrowser?.Selected?.Key != row.Key
+            || SelectedVersions != status || ActiveBeatmapUpdates is not { Pause: null } client) return;
+        PauseVersionChecks();
+        libraryClickedCard = null;
+        updateChoices = local is null ? status.Files.Where(v => v.CanUpdate).ToArray() : [local];
+        updatePage = 0;
+        checkedUpdates.Clear();
+        foreach (var item in updateChoices)
+            if (item.State == BeatmapVersionState.Available || item == local) checkedUpdates.Add(item);
+        string workspace = LibrarySettings.Workspace;
+        ShowDiscardConfirmation(answer =>
         {
-            if (DiscardConfirmationVisible || SynchronizationBusy || CheckingVersion(row) || libraryBrowser?.Selected?.Key != row.Key || SelectedVersions != status) return;
-            PauseVersionChecks();
-            libraryClickedCard = null;
-            updateChoices = status.Files.Where(v => v.CanUpdate).ToArray();
-            updatePage = 0;
-            checkedUpdates.Clear();
-            foreach (var item in updateChoices)
-                if (item.State == BeatmapVersionState.Available) checkedUpdates.Add(item);
-            string workspace = LibrarySettings.Workspace;
-            ShowDiscardConfirmation(answer =>
+            if (answer != 7 || checkedUpdates.Count == 0) { updateChoices = null; checkedUpdates.Clear(); return; }
+            var selected = checkedUpdates.ToArray();
+            Task? pending = versionTask;
+            applyingUpdates = Task.Run(async () =>
             {
-                if (answer != 7 || checkedUpdates.Count == 0) { updateChoices = null; checkedUpdates.Clear(); return; }
-                var selected = checkedUpdates.ToArray();
-                Task? pending = versionTask;
-                applyingUpdates = Task.Run(async () =>
-                {
-                    if (pending is not null) await pending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                    await BeatmapUpdates!.ApplyAsync(workspace, selected, CancellationToken.None);
-                });
+                if (pending is not null) await pending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await client.ApplyAsync(workspace, selected, CancellationToken.None, forceLocal: local is not null);
             });
-        }, enabled: !SynchronizationBusy && !CheckingVersion(row) && BeatmapUpdates?.Pause is null);
+        });
     }
 
     private void ReleaseVersionCheck()
@@ -325,7 +343,9 @@ public sealed partial class EditorView
         c.Fill(new(0, 0, width, height), Background, opacity: .65f);
         c.Fill(new(x, y, w, h), Panel, 8);
         c.Stroke(new(x, y, w, h), Accent, 2, 8);
-        c.Text(L.Get(busy ? "library.beatmap.busy" : "library.beatmap.prompt"), x + 24, y + 20, 17, Foreground, inner, true);
+        string prompt = L.Get(busy ? "library.beatmap.busy" : choices[0].State == BeatmapVersionState.Local
+            ? "library.beatmap.forcePrompt" : "library.beatmap.prompt");
+        c.Text(prompt, x + 24, y + 20, Math.Min(17, 17 * inner / Math.Max(1, c.MeasureText(prompt, 17, true))), Foreground, inner, true);
         c.Text(DisplayMetadata(choices[0].Row.Title, choices[0].Row.TitleUnicode), x + 24, y + 50, 14, Muted, inner);
         float top = y + 81;
         foreach (var item in choices.Skip(updatePage * perPage).Take(perPage))

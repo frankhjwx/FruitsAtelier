@@ -1896,6 +1896,8 @@
   "library.beatmap.available": "May update",
   "library.beatmap.different": "Iba sa online na bersyon",
   "library.beatmap.local": "Binago sa device",
+  "library.beatmap.force": "Sapilitang i-update mula sa osu!",
+  "library.beatmap.forcePrompt": "Ipatong ang online na .osu file sa mga lokal na pagbabago?",
   "library.beatmap.unavailable": "Hindi masuri ang bersyon",
   "library.beatmap.review": "Suriin ang mga update ({0})",
   "library.beatmap.prompt": "I-update ang mga napiling .osu file?",

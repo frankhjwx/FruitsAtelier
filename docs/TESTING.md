@@ -656,6 +656,9 @@ spinner continuity across pointer presses and tab switches, matched states,
 checks before catalog startup completes, cache reuse
 across tabs and local refreshes, detail action styling, per-set checks, F5,
 confirmation, stale files, selected downloads, backup and conflict review on open.
+It also opens a linked difficulty from All songs, checks the restored card and
+detail rows on return, verifies two-line alignment and exercises cancellation
+and confirmation of a single locally modified file from the context menu.
 
 `App.Tests --library-search-check` compares indexed substring searches with the
 independent catalog scan, including Unicode normalization, multiword and literal

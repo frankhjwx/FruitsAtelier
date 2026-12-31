@@ -30,7 +30,8 @@ internal static class LibraryDoubleClickTests
             Check(!view.HasEditorProject && !view.IsDirty, "double click leaves project loading to the host");
             Check(!selectedDifficulty, "card opening does not request a particular difficulty");
             Settle();
-            var difficulty = canvas.Texts.Single(t => t.X == 692 && t.Y == 337);
+            var difficulty = canvas.Texts.Single(t => t.X == 692 && t.Value == session.Manifest.Difficulties[0].Name);
+            Check(difficulty.Y + (difficulty.Size + 4) / 2 == 348, "A difficulty without a status is centred in its row.");
             view.PointerDown(difficulty.X + 2, difficulty.Y + 2, 0, false, false);
             view.PointerUp(difficulty.X + 2, difficulty.Y + 2, 0);
             Check(opens == 2 && selectedDifficulty && target?.Path == Path.Combine(session.Directory, session.Manifest.Difficulties[0].File),

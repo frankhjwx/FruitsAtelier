@@ -234,6 +234,7 @@ internal static class LibraryBeatmapUpdateTests
             var copies = client.CheckAsync(settings.Workspace, [rows[0], LibraryDatabase.ReadMetadata(copy)!], default, refresh: true).GetAwaiter().GetResult()!;
             Check(copies[0].State == BeatmapVersionState.Current && copies[1].State == BeatmapVersionState.Different,
                 "two local paths sharing an online ID compare independently");
+            LinkedDifficulty(root);
             VisibleOnly(settings);
             Console.WriteLine("PASS visible beatmap checks, confirmation, selected downloads, backups and deferred synchronization");
 
@@ -279,6 +280,91 @@ internal static class LibraryBeatmapUpdateTests
                 try { Directory.Delete(root, true); break; }
                 catch (IOException) when (attempt < 20) { Thread.Sleep(50); }
         }
+    }
+
+    private static void LinkedDifficulty(string root)
+    {
+        var settings = new LibrarySettings { Workspace = Path.Combine(root, "Linked"), Songs = Path.Combine(root, "Second", "Songs") };
+        string folder = Path.Combine(settings.Songs, "Linked"), other = Path.Combine(settings.Songs, "First");
+        Directory.CreateDirectory(folder); Directory.CreateDirectory(other);
+        File.WriteAllBytes(Path.Combine(other, "Other.osu"), Map(10, 0, "Other", 100));
+        string target = Path.Combine(folder, "Overdose.osu"), sibling = Path.Combine(folder, "Rain.osu");
+        byte[] online = Map(20, 1, "Overdose", 100), rain = Map(20, 2, "Rain", 100);
+        File.WriteAllBytes(target, online); File.WriteAllBytes(sibling, rain);
+        var project = BeatmapProject.FromDocuments([OsuBeatmapReader.ReadFile(target), OsuBeatmapReader.ReadFile(sibling)]);
+        var session = WorkspaceProject.Create(settings.Workspace, project, settings.Songs);
+        var site = new Website([online, rain]);
+        using var http = new HttpClient(site);
+        var client = new LibraryBeatmapUpdates(http);
+        var view = new EditorView(false) { BeatmapUpdates = client };
+        var canvas = new RecordingCanvas();
+        void Paint() { canvas.Clear(); view.Render(canvas, 980, 660); }
+        bool Detail(string name) => canvas.Texts.Any(t => t.X >= 660 && t.Value == name);
+        void Wait(Func<bool> ready)
+        {
+            for (int i = 0; i < 1500; i++)
+            {
+                Paint();
+                if (ready()) return;
+                Thread.Sleep(10);
+            }
+            throw new Exception("Linked difficulty timed out: " + string.Join(" | ", canvas.Texts.Select(t => t.Value)));
+        }
+        void Click(string label, int button = 0)
+        {
+            var t = canvas.Texts.Last(t => t.Value == label);
+            view.PointerDown(t.X + 2, t.Y + 2, button, false, false);
+            view.PointerUp(t.X + 2, t.Y + 2, button); Paint();
+        }
+        try
+        {
+            view.InitializeLibrary(true, settings);
+            view.RequestLibraryOpen = (map, select) => view.BeginLibraryOpen(map, selectDifficulty: select);
+            Wait(() => view.LibrarySetTotal == 2 && !view.LibraryLoading);
+            Click("Set 20");
+            Wait(() => Detail("Overdose") && Detail(L.Get("library.beatmap.current")));
+            Click("Overdose");
+            Wait(() => !view.LibraryVisible && !view.LibraryOpening && !view.SynchronizationBusy && !view.LibraryLoading);
+            Check(view.CurrentDifficultyName == "Overdose", "The chosen linked difficulty opens.");
+            view.ShowLibrary();
+            Wait(() => view.LibraryVisible && !view.LibraryLoading);
+            Check(Detail("Set 20") && Detail("Overdose") && Detail("Rain") && !Detail("Other"),
+                "All songs must restore the linked set and its difficulty list after editing.");
+            Click("Set 10");
+            Wait(() => Detail("Other"));
+            view.LoadWorkspace(WorkspaceProject.Open(session.Directory));
+            Wait(() => !view.LibraryOpening && !view.SynchronizationBusy);
+            view.ShowLibrary();
+            Wait(() => view.LibraryVisible);
+            Check(Detail("Overdose") && !Detail("Other"), "Returning selects the open project even when a different card was cached.");
+
+            File.AppendAllText(target, "\r\n");
+            byte[] local = File.ReadAllBytes(target);
+            Wait(() => Detail(L.Get("library.beatmap.local")) && !view.LibraryLoading);
+            var name = canvas.Texts.Single(t => t.Value == "Overdose");
+            var status = canvas.Texts.Single(t => t.X >= 660 && t.Value == L.Get("library.beatmap.local"));
+            view.PointerMove(name.X, name.Y + 3, false, false); Paint();
+            var row = canvas.Fills.Single(f => f.Bounds.Width == 296 && f.Bounds.Contains(name.X, name.Y + 3)).Bounds;
+            Check(Math.Abs(name.Y - row.Y - (row.Bottom - status.Y - status.Size - 4)) < 1,
+                "The difficulty and status must have equal outer margins.");
+            Click("Rain", 2);
+            Check(!canvas.Texts.Any(t => t.Value == L.Get("library.beatmap.force")), "A current row cannot be force updated.");
+            Click("Overdose", 2); Click(L.Get("library.beatmap.force"));
+            Check(view.DiscardConfirmationVisible && canvas.Texts.Any(t => t.Value == L.Get("library.beatmap.confirm", 1)),
+                "Only the clicked local difficulty is selected.");
+            view.KeyDown(27, false, false); Paint();
+            Check(!site.Requests.Any(r => r.Path.StartsWith("/osu/")) && File.ReadAllBytes(target).SequenceEqual(local),
+                "Cancelling a forced update must not download or write.");
+            Click(L.Get("library.beatmap.local"), 2); Click(L.Get("library.beatmap.force"));
+            Click(L.Get("library.beatmap.confirm", 1));
+            Wait(() => !view.DiscardConfirmationVisible && !view.LibraryLoading && !Detail(L.Get("library.beatmap.local"))
+                && canvas.Texts.Count(t => t.X >= 660 && t.Value == L.Get("library.beatmap.current")) == 2);
+            Check(site.Requests.Where(r => r.Path.StartsWith("/osu/")).Select(r => r.Path).SequenceEqual(["/osu/1"])
+                && File.ReadAllBytes(target).SequenceEqual(online) && File.ReadAllBytes(sibling).SequenceEqual(rain)
+                && Directory.GetFiles(Path.Combine(settings.Workspace, ".sync-history", "beatmap-updates"), "*.osu", SearchOption.AllDirectories)
+                    .Any(file => File.ReadAllBytes(file).SequenceEqual(local)), "Force update backs up and replaces only the selected .osu.");
+        }
+        finally { view.StopFileMonitoring(); view.CompleteLibraryCacheWrites(); }
     }
 
     private static void VisibleOnly(LibrarySettings settings)

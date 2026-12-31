@@ -1896,6 +1896,8 @@
   "library.beatmap.available": "Update beschikbaar",
   "library.beatmap.different": "Wijkt af van online versie",
   "library.beatmap.local": "Lokaal gewijzigd",
+  "library.beatmap.force": "Update van osu! forceren",
+  "library.beatmap.forcePrompt": "Lokale wijzigingen overschrijven met het online .osu-bestand?",
   "library.beatmap.unavailable": "Controle mislukt",
   "library.beatmap.review": "Updates bekijken ({0})",
   "library.beatmap.prompt": "Geselecteerde .osu-bestanden bijwerken?",

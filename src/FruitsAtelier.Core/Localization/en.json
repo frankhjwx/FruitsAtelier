@@ -1896,6 +1896,8 @@
   "library.beatmap.available": "Update available",
   "library.beatmap.different": "Differs from online version",
   "library.beatmap.local": "Modified locally",
+  "library.beatmap.force": "Force update from osu!",
+  "library.beatmap.forcePrompt": "Replace local edits with the online .osu file?",
   "library.beatmap.unavailable": "Cannot check version",
   "library.beatmap.review": "Review updates ({0})",
   "library.beatmap.prompt": "Update selected .osu files?",

@@ -161,10 +161,19 @@ public sealed partial class EditorView
         QueueLibrarySearch(); RememberLibraryPosition(); SaveLibraryMemory();
     }
 
+    private void SelectLibraryGroup(string key)
+    {
+        if (selectedLibraryGroup != key) libraryDiffScroll = 0;
+        selectedLibraryGroup = key;
+        if (libraryBrowser?.SelectKey(key) == false) QueueLibrarySearch();
+    }
+
+    private string LibraryGroupKey(LibraryMap map) => LibraryUsesProjects ? map.ProjectPath ?? map.Directory : map.Directory;
+
     private void OpenSelectedLibraryMap(LibraryMap map, bool selectDifficulty = false)
     {
-        libraryBrowser?.SelectMap(map);
-        selectedLibraryGroup = LibraryUsesProjects ? map.ProjectPath ?? map.Directory : map.Directory;
+        // A linked difficulty lives in the workspace even when its card is keyed by the Songs folder.
+        SelectLibraryGroup(selectDifficulty && libraryBrowser?.Selected is { } group ? group.Key : LibraryGroupKey(map));
         libraryField = -1; RememberLibraryPosition(); SaveLibraryMemory();
         RequestLibraryOpen?.Invoke(map, selectDifficulty);
     }
@@ -201,7 +210,7 @@ public sealed partial class EditorView
         { OpenSettings(); return true; }
         if (button == 0 && libraryWebButtons.FirstOrDefault(b => b.Bounds.Contains(x, y)) is var web && web.Url is not null)
         { RequestVisitOsuWeb?.Invoke(web.Url); return true; }
-        if (button == 2 && ShowCollectionContext(x, y)) return true;
+        if (button == 2 && (ShowLocalUpdateMenu(x, y) || ShowCollectionContext(x, y))) return true;
         if (button == 0 && libraryHeaders.FirstOrDefault(h => h.Bounds.Contains(x, y)) is var header && header.Key is not null)
         { ToggleLibraryGroup(header.Key); return true; }
         if (button == 2 && libraryListBounds.Contains(x, y))
@@ -210,8 +219,7 @@ public sealed partial class EditorView
             var map = libraryCards.FirstOrDefault(card => card.Bounds.Contains(x, y)).Map;
             if (map is not null)
             {
-                libraryBrowser?.SelectMap(map);
-                selectedLibraryGroup = LibraryUsesProjects ? map.ProjectPath ?? map.Directory : map.Directory;
+                SelectLibraryGroup(LibraryGroupKey(map));
                 libraryDiffScroll = 0;
                 RememberLibraryPosition();
                 string? project = map.ProjectPath;
@@ -300,8 +308,7 @@ public sealed partial class EditorView
         if (!libraryDraggingThumb && !libraryPointerMoved && libraryPressedMap is { } map && libraryListBounds.Contains(x, y))
         {
             libraryClickedCard = libraryCards.FirstOrDefault(card => card.Map == map);
-            libraryBrowser?.SelectMap(map);
-            selectedLibraryGroup = LibraryUsesProjects ? map.ProjectPath ?? map.Directory : map.Directory;
+            SelectLibraryGroup(LibraryGroupKey(map));
             libraryDiffScroll = 0; libraryField = -1;
         }
         libraryPointerActive = false; libraryPressedMap = null; RememberLibraryPosition(); SaveLibraryMemory();

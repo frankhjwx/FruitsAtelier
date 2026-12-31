@@ -292,7 +292,10 @@ result for each eligible difficulty. **Review updates** lists
 individual files. An unchanged local file whose online checksum has changed
 since a confirmed match is preselected. A mismatch with no known direction
 starts unchecked. Local edits against an unchanged online version are labelled
-separately and excluded. Checks use the exact linked `.osu` bytes, including
+**Modified locally** and excluded from bulk review. Right-click that difficulty
+in the details pane and choose **Force update from osu!** to review replacing
+just its linked `.osu` file. The confirmation selects only that difficulty.
+Checks use the exact linked `.osu` bytes, including
 line endings. Resolving a conflict with FA content can leave an exported file
 different from the online version. An unlinked FA difficulty has no external
 file to update.

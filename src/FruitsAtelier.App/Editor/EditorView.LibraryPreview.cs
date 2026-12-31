@@ -36,6 +36,7 @@ public sealed partial class EditorView
             var saved = JsonSerializer.Deserialize<LibraryPreview>(File.ReadAllText(file.FullName));
             if (saved is null || saved.Version != 1 || saved.Key != LibraryPreviewKey) continue;
             libraryBrowser = LibraryBrowser.Restore(saved.View);
+            if (selectedLibraryGroup is { } key) libraryBrowser.SelectKey(key);
             libraryBrowserQuery = libraryQuery;
             libraryResultsReady = true;
             return;

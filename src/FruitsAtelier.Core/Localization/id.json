@@ -1896,6 +1896,8 @@
   "library.beatmap.available": "Pembaruan tersedia",
   "library.beatmap.different": "Berbeda dari versi daring",
   "library.beatmap.local": "Diubah secara lokal",
+  "library.beatmap.force": "Paksa perbarui dari osu!",
+  "library.beatmap.forcePrompt": "Timpa perubahan lokal dengan berkas .osu daring?",
   "library.beatmap.unavailable": "Versi tidak dapat diperiksa",
   "library.beatmap.review": "Tinjau pembaruan ({0})",
   "library.beatmap.prompt": "Perbarui berkas .osu yang dipilih?",
