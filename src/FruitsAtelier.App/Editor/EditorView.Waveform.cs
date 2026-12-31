@@ -7,6 +7,9 @@ namespace FruitsAtelier.App.Editor;
 
 public sealed partial class EditorView
 {
+    // osu!lazer compensates for historical mapping latency in the waveform's visual time only.
+    private const double WaveformVisualOffsetMs = 20;
+
     public Func<string, byte[], CancellationToken, Task<AudioWaveform>>? RequestMemoryWaveform { get; set; }
     public Func<string, CancellationToken, Task<AudioWaveform>>? RequestWaveform { get; set; }
     private Task<AudioWaveform>? waveformTask;
@@ -65,7 +68,7 @@ public sealed partial class EditorView
         c.Clip(r);
         float gridTop = WaveformGridTop;
         if (waveform != null)
-            DrawWaveformTiles(c, waveform, r, start, msPerPixel);
+            DrawWaveformTiles(c, waveform, r, start + WaveformVisualOffsetMs, msPerPixel);
         else c.Text(L.Get(waveformFailed ? "timing.waveformError" : waveformTask != null ? "timing.waveformLoading" : "timing.waveformEmpty"),
             r.X + 16, r.Y + r.Height / 2 + 20, 13, Muted, r.Width - 32);
         renderedTiming!.FillGrid(Math.Max(0, start), start + waveformSpanMs, divisor, waveformGrid);
@@ -151,20 +154,35 @@ public sealed partial class EditorView
         int bins = Math.Max(1, (int)Math.Round(msPerPixel / (2 * audio.BinMs)));
         double step = bins * audio.BinMs;
         int first = Math.Max(0, (int)Math.Floor(start / step - .5));
-        int last = Math.Min((int)Math.Ceiling(audio.DurationMs / step) - 1,
-            (int)Math.Ceiling((start + r.Width * msPerPixel) / step - .5));
+        int finalIndex = (int)Math.Ceiling(audio.DurationMs / step) - 1;
+        int last = Math.Min(finalIndex, (int)Math.Ceiling((start + r.Width * msPerPixel) / step - .5));
         int count = last - first + 1;
         if (count <= 0) return;
+        // At two points per pixel a centred Gaussian (sigma 2) suppresses shimmer during scrolling.
+        // Read across tile boundaries so the same peak has the same height on both sides.
+        ReadOnlySpan<float> weights = bins == 1 ? [1f] :
+            [.19967563f, .17621312f, .12110939f, .06482519f, .02702316f, .00877313f, .00221820f];
+        int radius = weights.Length - 1;
+        Span<Vector2> ranges = stackalloc Vector2[count + radius * 2];
+        for (int i = 0; i < ranges.Length; i++)
+        {
+            int index = Math.Clamp(first + i - radius, 0, finalIndex);
+            var (min, max) = audio.BinRange(index * bins, (index + 1) * bins);
+            ranges[i] = new(min, max);
+        }
         if (waveformContour.Length < count * 2) waveformContour = new Vector2[count * 2];
         var contour = waveformContour.AsSpan(0, count * 2);
         float center = r.Y + r.Height / 2, amplitude = r.Height / 2 - .4f;
         for (int i = 0; i < count; i++)
         {
             int index = first + i;
-            var (min, max) = audio.BinRange(index * bins, (index + 1) * bins);
+            int mid = i + radius;
+            var range = ranges[mid] * weights[0];
+            for (int j = 1; j <= radius; j++)
+                range += (ranges[mid - j] + ranges[mid + j]) * weights[j];
             float x = r.X + (float)(((index + .5) * step - start) / msPerPixel);
-            contour[i] = new(x, center - max * amplitude - .4f);
-            contour[^(i + 1)] = new(x, center - min * amplitude + .4f);
+            contour[i] = new(x, center - range.Y * amplitude - .4f);
+            contour[^(i + 1)] = new(x, center - range.X * amplitude + .4f);
         }
         c.FillWaveform(contour, Accent);
     }

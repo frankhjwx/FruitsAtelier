@@ -147,11 +147,33 @@ internal static class TimingFeedbackTests
         var r = ui.View.WaveformBounds;
         float center = r.X + r.Width / 2;
         var contour = ui.Canvas.WaveformTiles.SelectMany(t => t);
-        var pulse = contour.MinBy(p => p.Y);
-        Check(ui.View.PlayheadMs == 1000 && Math.Abs(pulse.X - center) < 1
-            && Math.Abs(pulse.Y - ui.View.WaveformGridTop) < .001
-            && Math.Abs(contour.Max(p => p.Y) - (r.Y + r.Height * .54f)) < 1,
-            "The signed pulse at the current tap time should intersect the waveform cursor.");
+        void CheckPulse(bool zoomedIn)
+        {
+            var pulse = contour.MinBy(p => p.Y);
+            double expectedX = center - 20 * r.Width / ui.View.LibrarySettings.WaveformSpanMs;
+            float mid = r.Y + r.Height / 2;
+            float positive = mid - pulse.Y - .4f, negative = contour.Max(p => p.Y) - mid - .4f;
+            Check(ui.View.PlayheadMs == 1000 && Math.Abs(pulse.X - expectedX) < 1
+                && ui.Canvas.Lines.Any(l => Math.Abs(l.X1 - center) < .01 && l.Y2 == ui.View.WaveformRulerY)
+                && positive > 0 && Math.Abs(negative - positive * .25) < .001,
+                "Only the waveform should lead the 1000 ms beat and cursor by 20 ms.");
+            if (zoomedIn)
+                Check(Math.Abs(pulse.Y - ui.View.WaveformGridTop) < .001, "Close zoom preserves full sample peaks.");
+            else
+            {
+                var left = contour.Where(p => p.X < pulse.X).MinBy(p => p.Y);
+                var right = contour.Where(p => p.X > pulse.X).MinBy(p => p.Y);
+                Check(left.Y > pulse.Y && left.Y < mid - 1 && Math.Abs(left.Y - right.Y) < .001,
+                    "A narrow pulse should taper symmetrically at overview zoom.");
+            }
+        }
+        CheckPulse(false);
+        ui.View.Wheel(center, r.Y + 80, 16 * 120, false, alt: true);
+        ui.View.SetPlaybackSpeed(.1);
+        Sample(995, 50, 80);
+        CheckPulse(true);
+        Sample(1000, 50, 80, playing: false);
+        CheckPulse(true);
         ui.View.SetPlaybackSpeed(.5);
         Sample(950, 50, 80);
         Check(ui.View.PlayheadMs == 975, "Timing interpolation should follow playback speed.");

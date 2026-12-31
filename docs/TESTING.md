@@ -2025,9 +2025,10 @@ controls and captures both languages, compact/wide windows and 96/144/192 DPI un
 
 `App.Tests --timing-feedback-check` covers red and mixed red/green Kiai edits, draft and committed undo/redo, project roundtrips and osu export without extra green points. Native `--timing-sv-render-check` also operates the red-point Kiai toggle.
 
-`App.Tests --timing-feedback-check` checks the signed waveform contour, cursor
-and tap alignment with delayed clock samples, subdivision colours, zoom and cached
-audio. Checks for the floating F6 window cover undimmed editor rendering,
+`App.Tests --timing-feedback-check` checks signed peaks, overview smoothing, the
+20 ms waveform lead at full speed, 10% and pause, cursor and tap alignment with
+delayed clock samples, subdivision colours, zoom and cached audio.
+Checks for the floating F6 window cover undimmed editor rendering,
 title dragging, four-corner proportional scaling down to 50%,
 scaled numeric input, outside selection/deletion and undo, draft application after
 object edits, stale timing rejection and document retirement in English and Chinese.

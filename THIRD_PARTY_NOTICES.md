@@ -25,6 +25,18 @@ FA applies generation at edited gap boundaries while retaining its existing
 manual-boundary reconciliation and integer `.osu` timestamps. The upstream MIT
 notice is retained in `src/FruitsAtelier.Core/Gameplay/LICENSE.osu.txt`.
 
+## Timing waveform
+
+The Timing panel follows the 20 ms visual offset defined in
+[Editor.cs](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Screens/Edit/Editor.cs#L71-L82)
+and applied by [WaveformComparisonDisplay.cs](https://github.com/ppy/osu/blob/fbbb469a0f91864804a1bd2b1f39a03b020a8add/osu.Game/Screens/Edit/Timing/WaveformComparisonDisplay.cs#L217-L226)
+at ppy/osu revision `fbbb469a0f91864804a1bd2b1f39a03b020a8add`. The upstream
+MIT notice is retained in `src/FruitsAtelier.Core/Gameplay/LICENSE.osu.txt`.
+
+The zoomed-out contour uses a centred Gaussian filter informed by
+[osu!framework waveform resampling](https://github.com/ppy/osu-framework/blob/5b63f685ccf45aaecb2bbd89d49f702ac2ffe022/osu.Framework/Audio/Track/Waveform.cs#L279-L343).
+The upstream MIT notice is retained in `src/FruitsAtelier.Core/Conversion/LICENCE.osu-framework.txt`.
+
 ## Standard canvas temporal layers
 
 `EditorView.OsuCanvas.cs` uses an independently implemented time-proximity layer

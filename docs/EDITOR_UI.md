@@ -1119,9 +1119,12 @@ Only red timing points and their BPM labels appear on the waveform. Nearby BPM
 labels use up to four rows. Every label remains visible, allowing overlap when all
 rows are occupied; red lines remain clickable. Audio is decoded in the background.
 The filled contour follows the highest and lowest signed samples across channels
-in each time window. Zooming in reveals shorter windows down to about 0.25 ms.
-The waveform and beat grid share a time scale. An attack can fall between grid
-lines without changing the beatmap offset.
+in each time window. Wider views smooth adjacent peaks symmetrically to reduce
+flicker while scrolling. Zooming in reveals unfiltered windows of about 0.25 ms.
+The Timing panel draws the waveform 20 ms earlier on every track, matching
+osu!lazer’s visual offset. The shift stays constant when zooming, changing
+playback speed or pausing. The ruler, beat grid, cursor, clicks and seeks
+use the original beatmap time.
 On Windows the moving cursor and tap timing use the elapsed time since the last
 device clock sample, scaled by playback speed and limited to submitted audio.
 Pausing or seeking holds the reported position.
