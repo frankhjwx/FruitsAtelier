@@ -1205,6 +1205,15 @@ the list. Drag the list scrollbar or click its track to navigate longer lists wi
 changing the selected rows. Tab moves between numeric fields; Enter commits a field before accepting
 the dialog. Ctrl+Z/Y operate on the draft while no numeric field has focus.
 
+On the Timing tab, **Resnap Selected Green Lines** moves the selected editable
+green points to the nearest beat subdivision using the draft's red points and
+snap divisor. **Timing → Resnap All Green Lines** uses the current difficulty's
+authored timing and the editor's Snap setting in one undo step. Both commands
+truncate destinations to whole milliseconds and preserve all other point fields.
+Red points may share a timestamp with a green point. A destination occupied by
+another authored green point or requested by multiple green points is skipped
+for every affected move. The result reports the numbers moved and skipped.
+
 Ctrl+C copies the selected visible timing lines to the system clipboard. A one-second
 confirmation popup fades out during its final 300 ms. Right-clicking any selected
 row offers **Copy** without changing the selection. **Paste** appears when the

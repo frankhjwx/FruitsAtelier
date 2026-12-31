@@ -926,6 +926,12 @@ Press **F6**. Select a row, Ctrl-click to toggle rows, or Shift-click for a rang
 
 Kiai can be toggled on red points or mixed red/green selections without adding inherited points.
 
+After retiming a song, set Snap and choose **Timing → Resnap All Green Lines**.
+For part of the song, press **F6**, filter to **Inherited Points**, select the
+rows, and choose **Resnap Selected Green Lines** on the Timing tab. Check the
+moved and skipped counts before clicking **OK**. Conflicting green lines stay
+at their original times.
+
 **Ctrl+P** adds a red point at the playhead; **Ctrl+Shift+P** adds a green one. **Ctrl+I** deletes selected rows in the dialog or the current section outside it. Ordinary deletion protects the first red point.
 
 The dialog supports timing-row copy/cut/paste. **OK** commits the draft as one undo step; Cancel or Escape discards it. Review apply options before confirming: object scaling, resnapping, slider-length changes and marker adjustments are separate choices.

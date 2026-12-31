@@ -7,6 +7,31 @@ internal static class TimingBatchEditingTests
     {
         DurationIncludesImportedTails();
         ResnapMatchesIndependentLoop();
+        GreenResnap();
+    }
+
+    private static void GreenResnap()
+    {
+        var map = new MapDocument { SliderTickRate = 2 };
+        map.TimingPoints.AddRange(TimingEditing.Parse("""
+            0,500,4,1,0,100,1,0
+            118,-50,4,2,1,30,0,1
+            131,-100,4,2,1,80,0,0
+            246,-100,4,2,1,70,0,0
+            250,-100,4,2,1,60,0,0
+            896,-100,4,2,1,50,0,0
+            900,437.5,3,1,0,50,1,0
+            1018,-125,3,3,2,40,0,9
+            """));
+        var before = map.DeepClone();
+        var (moves, conflicts) = TimingEditing.PlanGreenResnap(map, 4);
+        Check(map.ContentEquals(before) && conflicts == 3 && moves.Select(m => (m.Point.TimeMs, m.TimeMs))
+            .SequenceEqual([(896d, 900d), (1018d, 1009d)]),
+            "Green resnap skips both competing lines and occupied times, allows a red boundary and truncates the new section grid");
+        var selected = new HashSet<TimingPoint> { map.TimingPoints[1], map.TimingPoints[3], map.TimingPoints[6] };
+        (moves, conflicts) = TimingEditing.PlanGreenResnap(map, 4, selected);
+        Check(conflicts == 1 && moves.Single() == (map.TimingPoints[1], 125d),
+            "Unselected green lines reserve their current times and selected red points stay fixed");
     }
 
     private static MapDocument ImportedMap(int version = 14) => OsuBeatmapReader.Read($"""

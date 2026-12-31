@@ -11,6 +11,7 @@ internal static class TimingEditorTests
             foreach (string lang in new[] { "en", "zh-CN" })
             {
                 L.SetLanguage(lang);
+                ResnapGreens();
                 KiaiSelection();
                 UnchangedBpm();
                 SliderTickRate();
@@ -103,6 +104,55 @@ internal static class TimingEditorTests
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void ResnapGreens()
+    {
+        var map = Map();
+        map.TimingPoints.AddRange(TimingEditing.Parse("""
+            117,-100,4,2,1,30,0,1
+            258,-100,4,3,2,75,0,8
+            500,-100,4,2,1,60,0,0
+            508,-100,4,2,1,40,0,0
+            """));
+        SongSetup.Set(map, "Editor", "Bookmarks", "117,258");
+        var ui = new Ui(false); ui.LoadDocument(map); ui.Resize(980, 620); ui.SetSnapDivisor(4);
+        var before = ui.View.Document.DeepClone();
+        var expected = before.DeepClone();
+        expected.TimingPoints[1].TimeMs = 125;
+        expected.TimingPoints[2].TimeMs = 250;
+        string resnap = L.Get("timing.resnapSelectedGreens", 4);
+        string result = L.Get("timing.greenResnapResult", 2, 1);
+        ui.Key(117); ui.ClickText(L.Get("timing.green")); ui.Key('A', ctrl: true);
+        ui.ClickText(resnap);
+        Check(ui.View.Document.ContentEquals(before) && ui.Canvas.Texts.Any(t => t.Value == result),
+            "F6 resnaps a filtered selection in the draft and reports conflicts");
+        ui.ClickText(resnap); ui.Key('Z', ctrl: true); ui.Key(13);
+        Check(!ui.View.IsDirty && ui.View.Document.ContentEquals(before), "A repeated resnap adds no draft history");
+        ui.Key(117); ui.Key('A', ctrl: true); ui.ClickText(resnap);
+        ui.Key('Z', ctrl: true); ui.Key('Y', ctrl: true); ui.Key(13);
+        Check(ui.View.Document.ContentEquals(expected), "Mixed selection resnaps only greens and preserves samples, effects, notes and bookmarks");
+        ui.Key('Z', ctrl: true);
+        Check(ui.View.Document.ContentEquals(before), "One undo restores the complete timing draft");
+        ui.ClickText(L.Get("timeline.timingMenu")); ui.ClickText(L.Get("timing.resnapAllGreens"));
+        Check(ui.View.StatusMessage == result && ui.View.Document.ContentEquals(expected), "Timing menu matches the F6 green selection");
+        ui.Key('Z', ctrl: true);
+        Check(ui.View.Document.ContentEquals(before), "All green lines undo together");
+
+        ui.View.UpdateTransport(0, 10000, true, false, false, null, null);
+        ui.Key(117); Set(ui, "bpm", "150"); ui.ClickText(L.Get("timing.green")); ui.Key(36);
+        ui.ClickText(resnap);
+        Check(ui.View.TimingFields.Single(f => f.Key == "offset").Value == "100", "Selected green uses the pending red BPM");
+        ui.Key(27);
+        Check(ui.View.Document.ContentEquals(before), "Cancel discards both the red change and the selected resnap");
+
+        ui.Key(117); ui.ClickText(L.Get("timing.green")); ui.Key(36);
+        var window = ui.View.TimingSetupBounds;
+        ui.Click(window.X + 28 + 284f / 12, window.Bottom - 56);
+        ui.ClickText(L.Get("timing.resnapSelectedGreens", 2)); ui.Key(13);
+        expected = before.DeepClone();
+        expected.TimingPoints[1].TimeMs = 0;
+        Check(ui.View.Document.ContentEquals(expected), "F6 uses its own subdivision and preserves unselected green lines");
     }
 
     private static void KiaiSelection()

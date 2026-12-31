@@ -1465,6 +1465,11 @@ It also checks imported slider extents after timing edits, history and persisten
 `App.Tests --timing-extent-check` moves a Legacy slider with absent or shorter audio,
 then checks timestamp navigation, undo/redo and reopening in English and Chinese.
 
+Green line resnap cases in `Core.Tests --timing-batch-check` cover red boundaries,
+fractional grid times and occupied or competing destinations. The App
+`--timing-feedback-check` exercises the Timing menu and F6 selection, draft
+red changes, conflict counts, cancellation, repeated application and undo.
+
 `App.Tests --selected-pen-nodes-check` checks control paint order, overlapping
 handle priority, anchor priority and visible handles with offscreen anchors.
 `App.Tests --selected-pen-nodes-performance` measures selected multi-node curves,

@@ -44,6 +44,7 @@ internal static class TimingVelocityTests
             {
                 L.SetLanguage(locale);
                 UnchangedSv();
+                ResnapWithGeneratedSv();
                 var map = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\nSliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n1000,-50,4,2,2,35,0,1\n2000,-25,4,2,2,35,0,1\n[HitObjects]\n100,192,1000,2,0,L|240:192,1,140\n100,192,2000,2,0,L|240:192,1,140\n");
                 var track = new CurveTrack { Kind = CurveKind.Linear, SliderVelocityMultiplier = 1.7 };
                 track.Nodes.AddRange([new() { TimeMs = 3000, X = 100 }, new() { TimeMs = 3500, X = 200 }]);
@@ -108,6 +109,28 @@ internal static class TimingVelocityTests
             }
         }
         finally { L.SetLanguage(language); }
+    }
+
+    private static void ResnapWithGeneratedSv()
+    {
+        var map = OsuBeatmapReader.Read("""
+            osu file format v14
+            [General]
+            Mode:2
+            [TimingPoints]
+            0,500,4,1,0,100,1,0
+            117,-100,4,2,1,35,0,1
+            773,-50,4,2,1,35,0,1
+            [HitObjects]
+            100,192,773,2,0,L|240:192,1,140
+            """);
+        var ui = new Ui(false); ui.LoadDocument(map); ui.SetSnapDivisor(4);
+        var expected = ui.View.Document.DeepClone();
+        expected.TimingPoints.Single(p => !p.Uninherited).TimeMs = 125;
+        ui.Key(117); ui.ClickText(L.Get("timing.showSv")); ui.ClickText(L.Get("timing.green"));
+        ui.Key('A', ctrl: true); ui.ClickText(L.Get("timing.resnapSelectedGreens", 4)); ui.Key(13);
+        Check(ui.View.Document.ContentEquals(expected) && ui.View.DisplayedTiming.Any(p => p.TimeMs == 773 && p.BeatLengthMs == -50),
+            "Resnapping visible greens moves the authored sample change and leaves generated SV attached to its slider");
     }
 
     private static void UnchangedSv()

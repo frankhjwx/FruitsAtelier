@@ -201,6 +201,26 @@ public static class TimingEditing
         Validate(map);
     }
 
+    public static (List<(TimingPoint Point, double TimeMs)> Moves, int Conflicts) PlanGreenResnap(
+        MapDocument map, int divisor, IReadOnlySet<TimingPoint>? selected = null)
+    {
+        var timing = new TimingMap.Lookup(map, applyMultiplierOverride: false);
+        var moves = new List<(TimingPoint Point, double TimeMs)>();
+        var reserved = map.TimingPoints.Where(p => !p.Uninherited).Select(p => p.TimeMs).ToHashSet();
+        var conflicts = new HashSet<double>();
+        foreach (var point in map.TimingPoints)
+        {
+            if (point.Uninherited || selected is not null && !selected.Contains(point)) continue;
+            double target = Math.Truncate(timing.Snap(point.TimeMs, divisor));
+            if (target == point.TimeMs) continue;
+            moves.Add((point, target));
+            if (!reserved.Add(target)) conflicts.Add(target);
+        }
+        // Resolve the whole batch before moving either line so selection order cannot decide which sample survives.
+        int skipped = moves.RemoveAll(move => conflicts.Contains(move.TimeMs));
+        return (moves, skipped);
+    }
+
     public static void ResnapLengths(MapDocument map, int divisor)
     {
         var timing = new TimingMap.Lookup(map);

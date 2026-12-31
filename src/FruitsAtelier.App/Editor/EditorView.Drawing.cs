@@ -1002,6 +1002,7 @@ public sealed partial class EditorView
             Item(L.Get("copier.title"), OpenHitsoundCopier);
             Separator();
             Item(L.Get("timing.resnapAll"), () => ResnapTimingSection(true));
+            Item(L.Get("timing.resnapAllGreens"), () => ResnapGreenLines(selectedOnly: false));
             Item(L.Get("timing.move"), () => OpenTimingCommand("move"));
             Item(L.Get("timing.recalculate"), () => Edit(L.Get("timing.recalculate"), () => TimingEditing.ResnapLengths(Document, divisor)));
             Item(L.Get("timing.deleteAll"), () => OpenTimingCommand("deleteAll"));
@@ -1039,7 +1040,7 @@ public sealed partial class EditorView
         }
         float x = menu == 3 ? Math.Min(difficultyAddButton.X, width - 288) : HeaderMenuBounds(menu).X;
         float top = menu == 3 ? difficultyAddButton.Bottom + 4 : 38;
-        float rowHeight = menu is 2 or 5 ? Math.Clamp((height - top - 15 - 10 * items.Count(i => i.Separator))
+        float rowHeight = menu is 2 or 4 or 5 ? Math.Clamp((height - top - 15 - 10 * items.Count(i => i.Separator))
             / items.Count(i => !i.Separator), 22, 34) : 34;
         MenuBounds = new(x, top, 282, 11 + items.Sum(item => item.Separator ? 10 : rowHeight));
         var rect = MenuBounds;

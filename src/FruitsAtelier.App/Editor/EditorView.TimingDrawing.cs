@@ -132,7 +132,10 @@ public sealed partial class EditorView
         TimingCheck(c, new(r.X + r.Width * .5f, applyY + 22, r.Width * .47f, 24), "timing.lengths", timingLengths, () => timingLengths = !timingLengths);
         TimingCheck(c, new(r.X + r.Width * .5f, applyY + 50, r.Width * .47f, 24), "timing.bookmarks", timingBookmarks, () => timingBookmarks = !timingBookmarks);
         DrawTimingSnap(c, new(r.X + 20, applyY + 78, 300, 32));
-        c.Text(timingError, r.X + 340, applyY + 82, 11, Error, r.Width - 360);
+        if (timingError.Length == 0 && timingGreenResult is { } result)
+            c.Text(L.Get("timing.greenResnapResult", result.Moved, result.Conflicts), r.X + 340, applyY + 82, 11,
+                result.Conflicts > 0 ? Gold : Accent, r.Width - 360);
+        else c.Text(timingError, r.X + 340, applyY + 82, 11, Error, r.Width - 360);
         Button(c, new(r.X + 20, r.Bottom - 46, r.Width * .65f - 24, 32), L.Get("song.ok"), ApplyTimingSetup, true);
         Button(c, new(r.X + r.Width * .65f, r.Bottom - 46, r.Width * .35f - 20, 32), L.Get("mac.cancel"), CloseTimingSetup);
         timingHitEnd = hits.Count;
@@ -178,6 +181,12 @@ public sealed partial class EditorView
             c.Text(L.Get("timing.shiftSelected"), r.X + 12, y, 12, Foreground, r.Width - 24); y += 20;
             TimingNumber(c, "shift", new(r.X + 12, y, r.Width - 112, 30), TimingN(timingShiftMs), v => timingShiftMs = v);
             TimingButton(c, new(r.Right - 94, y, 82, 30), L.Get("timing.shiftApply"), () => ShiftSelectedTiming(timingShiftMs), enabled: structure); y += 38;
+            if (points.Any(p => !p.Uninherited))
+            {
+                bool editable = structure || timingEntries.Any(e => timingSelected.Contains(e.Id) && !e.Point.Uninherited && TimingStructureEditable(e));
+                TimingButton(c, new(r.X + 12, y, r.Width - 24, 32), L.Get("timing.resnapSelectedGreens", timingSnap),
+                    () => ResnapGreenLines(selectedOnly: true), enabled: editable); y += 38;
+            }
             if (points.All(p => p.Uninherited)) { Number("bpm", p => 60000 / TimingMap.EffectiveBeatLength(p.BeatLengthMs), structure); Number("meter", p => p.Meter, structure); }
             else if (showTimingSv && points.All(p => !p.Uninherited)) Number("sv", p => -100 / p.BeatLengthMs, !timingSvLocked);
             else if (points.Any(p => p.Uninherited)) c.Text(L.Get("timing.mixedTypes"), r.X + 12, y, 12, Muted, r.Width - 24);

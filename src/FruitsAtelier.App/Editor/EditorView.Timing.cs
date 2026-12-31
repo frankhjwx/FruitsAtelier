@@ -24,6 +24,7 @@ public sealed partial class EditorView
     private readonly Stack<TimingEntry[]> timingUndo = [], timingRedo = [];
     private int timingTab, timingFilter, timingScroll, timingAnchor, timingCursor, timingNextId, timingSnap = 4, timingSort;
     private double timingShiftMs;
+    private (int Moved, int Conflicts)? timingGreenResult;
     private bool timingScale, timingResnap, timingLengths, timingBookmarks, timingMoveNotes, timingMoveMarkers, metronomeEnabled = true;
     private string timingField = "", timingText = "", timingInitialText = "", timingError = "", timingCommand = "";
     private Action<double>? timingFieldApply;
@@ -97,6 +98,7 @@ public sealed partial class EditorView
         timingSetupSourceSv = Document.SliderMultiplier; timingSetupSourceEffectiveSv = Document.EffectiveSliderMultiplier;
         timingEntries.Clear(); timingSelected.Clear(); timingUndo.Clear(); timingRedo.Clear();
         timingNextId = 0; timingTab = timingFilter = timingScroll = timingSort = 0; timingShiftMs = 0;
+        timingGreenResult = null;
         // The experimental preference can change while this timing draft is open.
         timingSetupUsesExport = showTimingSv || UseAspireBpm;
         RefreshDisplayedTiming();
@@ -145,7 +147,7 @@ public sealed partial class EditorView
     private void ChangeTimingDraft(Action action)
     {
         var before = TimingSnapshot();
-        try { action(); timingUndo.Push(before); timingRedo.Clear(); timingError = ""; }
+        try { action(); timingUndo.Push(before); timingRedo.Clear(); timingError = ""; timingGreenResult = null; }
         catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
         { timingEntries.Clear(); timingEntries.AddRange(before); timingError = ex.Message; }
     }
@@ -170,10 +172,50 @@ public sealed partial class EditorView
         });
     }
 
+    private void ResnapGreenLines(bool selectedOnly)
+    {
+        var map = Document;
+        HashSet<TimingPoint>? selected = null;
+        if (selectedOnly)
+        {
+            map = new MapDocument { BeatLengthMs = Document.BeatLengthMs, TimingOffsetMs = Document.TimingOffsetMs };
+            map.TimingPoints.AddRange(timingEntries.Where(e => !e.Derived).Select(e => e.Point));
+            // Export-only BPM rows can hide an authored red point. Snap against the draft's authoring grid.
+            if (timingSetupUsesExport)
+                map.TimingPoints.AddRange(timingSetupSource.Where((_, i) => !timingDisplayOriginals.Contains(i)));
+            selected = timingEntries.Where(e => timingSelected.Contains(e.Id) && TimingStructureEditable(e))
+                .Select(e => e.Point).ToHashSet();
+        }
+        else if (showTimingSv && timingSvLocked)
+        {
+            var locked = svOnlyTiming.Select(p => p.TimeMs).ToHashSet();
+            selected = map.TimingPoints.Where(p => !locked.Contains(p.TimeMs)).ToHashSet();
+        }
+
+        var (moves, conflicts) = TimingEditing.PlanGreenResnap(map, selectedOnly ? timingSnap : divisor, selected);
+        void Move()
+        {
+            foreach (var (point, time) in moves) point.TimeMs = time;
+        }
+        if (selectedOnly)
+        {
+            if (moves.Count > 0) ChangeTimingDraft(Move);
+            timingGreenResult = (moves.Count, conflicts);
+            return;
+        }
+        if (moves.Count > 0 && !Edit(L.Get("timing.resnapAllGreens"), () =>
+        {
+            Move();
+            TimingEditing.Validate(Document);
+        })) return;
+        StatusMessage = L.Get("timing.greenResnapResult", moves.Count, conflicts);
+    }
+
     private void TimingDraftUndo(bool redo)
     {
         var from = redo ? timingRedo : timingUndo; var to = redo ? timingUndo : timingRedo;
         if (!from.TryPop(out var snapshot)) return;
+        timingGreenResult = null;
         to.Push(TimingSnapshot()); timingEntries.Clear(); timingEntries.AddRange(snapshot);
         timingSelected.RemoveWhere(id => !timingEntries.Any(e => e.Id == id));
     }
