@@ -1,4 +1,3 @@
-using FruitsAtelier.App.Rendering;
 using FruitsAtelier.Core;
 
 namespace FruitsAtelier.App.Editor;
@@ -13,10 +12,25 @@ public sealed partial class EditorView
     private bool OutsideActiveLane(MultiviewState state, float x, float y) =>
         x >= plot.X && x <= plot.Right && y >= plot.Y - 24 && y <= plot.Bottom && !state.Active.Area.Contains(x, y);
 
+    private static MultiLane? LaneAt(MultiviewState state, float x, float y)
+    {
+        for (int i = 0; i < state.Count; i++)
+            if (state.Lane(i) is { Scene: not null } lane && lane.Area.Contains(x, y)) return lane;
+        return null;
+    }
+
+    private bool PrepareLaneInput()
+    {
+        if (!MultiControlsAvailable || WantsCapture || editField >= 0 && !CommitField() || !CommitCollaborationField()) return false;
+        notesFocused = false;
+        songField = "";
+        return true;
+    }
+
     private bool MultiDown(MultiviewState state, float x, float y, int button, bool shift, bool ctrl)
     {
         mouseX = x; mouseY = y;
-        if (state.Transfer is not null || state.Pressed is not null)
+        if (state.Transfer is not null)
         {
             if (button == 2) CancelInteraction();
             return true;
@@ -43,33 +57,20 @@ public sealed partial class EditorView
         if (EditingExternal && y > canvas.Y + 78 && !leftDockResizeBounds.Contains(x, y) && !rightDockResizeBounds.Contains(x, y)
             && (ExternalProjectPanel(DockWorkspaceState.Left) && DockBounds(true).Contains(x, y)
                 || ExternalProjectPanel(DockWorkspaceState.Right) && DockBounds(false).Contains(x, y))) return true;
-        if (!OutsideActiveLane(state, x, y))
+        if (!OutsideActiveLane(state, x, y)) return false;
+        if (!PrepareLaneInput()) return true;
+        if (LaneAt(state, x, y) is { } lane)
         {
-            if (state.Active.Area.Contains(x, y) || objectTimeline.Contains(x, y)) state.SelectionSource = null;
-            return false;
-        }
-        state.SelectionSource = null;
-        if (button != 0 || !MultiControlsAvailable || editField >= 0 && !CommitField() || !CommitCollaborationField()) return true;
-        notesFocused = false;
-        songField = "";
-        for (int i = 0; i < state.Count; i++)
-        {
-            if (state.Lane(i) is not { Scene: not null } lane || !lane.Area.Contains(x, y)) continue;
-            state.SelectionSource = lane;
-            if (MultiNoteAt(lane, x, y) is { } note)
-            {
-                if (ctrl || shift || !lane.Selection.Contains(note.SourceId)) MultiPick(lane, note.SourceId, ctrl || shift);
-                if (!ctrl && !shift && !notesLocked)
-                {
-                    state.Pressed = lane;
-                    state.Grab = lane.Transform.ToMap(x, y);
-                }
-            }
+            // Switching difficulty can change the scale. Pick the note the user actually saw.
+            var note = button == 0 ? MultiNoteAt(lane, x, y) : null;
+            RequestLaneActivation(state, lane);
+            if (button == 1) return false;
+            if (button != 0) return true;
+            if (note is null) BeginBox(x, y, ctrl || shift, false);
             else
             {
-                state.Selecting = lane; state.X = x; state.Y = y;
-                state.Additive = ctrl || shift ? lane.Selection.ToArray() : [];
-                if (!ctrl && !shift) MultiSelection(lane, []);
+                PickObject(note.SourceId, ctrl || shift);
+                if (!ctrl && !shift && objectSelection.Contains(note.SourceId)) BeginObjectDrag(x, y);
             }
             return true;
         }
@@ -90,15 +91,6 @@ public sealed partial class EditorView
         }
     }
 
-    private bool HasMultiviewSelection => ClipboardInteractionReady && MultiviewInput is { SelectionSource.Selection.Count: > 0 };
-
-    private void ActivateMultiviewSelection()
-    {
-        if (MultiviewInput is { SelectionSource: { Selection.Count: > 0 } lane } state && MultiControlsAvailable
-            && !state.PendingChange && !state.Captured)
-            RequestLaneActivation(state, lane);
-    }
-
     private static ConvertedCatchObject? MultiNoteAt(MultiLane lane, float x, float y)
     {
         ConvertedCatchObject? best = null;
@@ -111,61 +103,24 @@ public sealed partial class EditorView
         return best;
     }
 
-    private void MultiSelection(MultiLane lane, IEnumerable<Guid> ids, Guid primary = default)
-    {
-        if (lane == multiview?.Active)
-        {
-            SelectObjects(ids, primary);
-            lane.Selection.Clear();
-            lane.Selection.UnionWith(objectSelection);
-            lane.Selected = selection;
-        }
-        else
-        {
-            if (!ReferenceEquals(ids, lane.Selection))
-            {
-                lane.Selection.Clear();
-                lane.Selection.UnionWith(ids);
-            }
-            lane.Selected = lane.Selection.Contains(primary) ? primary : lane.Selection.FirstOrDefault();
-        }
-    }
-
-    private void MultiPick(MultiLane lane, Guid id, bool toggle)
-    {
-        if (toggle)
-        {
-            if (!lane.Selection.Add(id)) lane.Selection.Remove(id);
-            MultiSelection(lane, lane.Selection, id);
-        }
-        else MultiSelection(lane, [id], id);
-    }
-
-    private Rect MultiBox(MultiviewState state) => new(Math.Min(mouseX, state.X), Math.Min(mouseY, state.Y),
-        Math.Abs(mouseX - state.X), Math.Abs(mouseY - state.Y));
-
-    private void MultiMove(MultiviewState state, float x, float y)
+    private void MoveMultiLibrary(MultiviewState state, float x, float y)
     {
         mouseX = x; mouseY = y;
-        if (state.Library.Visible)
-        {
-            if (state.Library.Scroll is { } scroll) scroll(y);
-            else if (textSelecting) MoveInputSelection(x);
-            return;
-        }
-        if (state.Selecting is { } lane)
-        {
-            var box = MultiBox(state);
-            if (box.Width + box.Height < 4) return;
-            MultiSelection(lane, state.Additive.Concat(lane.Visible.Where(n => box.Contains(n.X, n.Y)).Select(n => n.Note.SourceId)));
-        }
+        if (state.Library.Scroll is { } scroll) scroll(y);
+        else if (textSelecting) MoveInputSelection(x);
     }
 
     private bool MultiDoubleClick(MultiviewState state, float x, float y)
     {
         if (state.Menu >= 0 || contextItems.Count > 0 || state.PendingChange || difficultyTabStrip.Contains(x, y)) return true;
         var picker = state.Library;
-        if (!picker.Visible) return OutsideActiveLane(state, x, y);
+        if (!picker.Visible)
+        {
+            if (!OutsideActiveLane(state, x, y)) return false;
+            if (menu < 0 && !panelMenuOpen && LaneAt(state, x, y) is { } lane && PrepareLaneInput())
+                RequestLaneActivation(state, lane);
+            return true;
+        }
         if (picker.SelectedBounds.Contains(x, y) && picker.Selected is { } map)
             LoadMultiMap(state, map);
         return true;

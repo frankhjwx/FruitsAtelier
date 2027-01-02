@@ -1,7 +1,7 @@
 # Keyboard and mouse shortcut manual
 
 In Compose, Tab toggles the Catch and osu! canvases. In Catch (Multiview), Tab returns to Catch.
-In Multiview, **Ctrl+C** and **Ctrl+X** activate the lane containing the selection. Use **Set active** on the destination lane before pressing **Ctrl+V**. Text fields, dialogs and Testplay retain their own Tab actions.
+In Multiview, **Ctrl+C** and **Ctrl+X** copy or cut the active selection. Click or scroll in the destination lane before pressing **Ctrl+V**. Text fields, dialogs and Testplay retain their own Tab actions.
 See [osu! canvas](EDITOR_UI.md#osu-canvas) for native slider controls and distance spacing.
 
 This reference describes the current factory-default bindings. Bindings depend on the active page,

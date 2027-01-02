@@ -51,7 +51,6 @@ public sealed partial class EditorView
 
     private void SelectObjects(IEnumerable<Guid> ids, Guid primary = default)
     {
-        if (multiview is { } state) state.SelectionSource = null;
         emptyGridSelection = focusedCut = Guid.Empty;
         hitsoundingHighlightedNotes.Clear();
         soundEdge = null; distanceObject = null; clickedCoordinate = null; timelineFruit = null;

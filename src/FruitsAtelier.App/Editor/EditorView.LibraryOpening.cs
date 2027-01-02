@@ -11,7 +11,9 @@ public sealed partial class EditorView
     private Action? libraryOpenCompleted;
     private string? libraryOpenDifficultyPath;
     private string? pendingLibraryDifficultyPath;
-    public bool LibraryOpening => difficultyPauseTask is not null || libraryOpenTask is not null || mediaOpening && !mediaExitPending && !ErrorVisible;
+    // Multiview publishes a prepared lane before loading its media. Keep the initiating gesture live.
+    public bool LibraryOpening => difficultyPauseTask is not null || libraryOpenTask is not null
+        || mediaOpening && !mediaExitPending && !ErrorVisible && !(MultiviewVisible && mediaPreparationInEditor);
 
     public void BeginLibraryOpen(LibraryMap map, Action? completed = null, bool selectDifficulty = false)
     {

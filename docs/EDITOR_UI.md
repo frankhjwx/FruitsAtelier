@@ -173,10 +173,14 @@ Use B's dropdown to change the difficulty or **Change map** to reopen the
 picker. A single-difficulty project starts directly in this mode. The top tabs list the local project only.
 The B header identifies its map and difficulty inside the canvas.
 
-Use **Set active** in a lane header to switch the active view. The highlighted
-border and **Active** button identify the current lane. Narrow lanes use
-○ and ● for these buttons. The upper object timeline, lower overview, music,
-hitsounds, difficulty statistics and preview panel follow the active lane.
+Click or scroll in a lane to activate it, or use **Set active** in its header.
+The first click can select a note or start a box selection. The first wheel
+step scrolls from the selected lane’s position using its beat grid.
+Hovering leaves the active lane unchanged. A drag switches lanes on drop.
+The highlighted border and **Active** button identify the current lane.
+Narrow lanes use ○ and ● for these buttons. The upper object timeline,
+lower overview, music, hitsounds, difficulty statistics and preview panel
+follow the active lane.
 
 - **Same mapset** keeps the lanes aligned in milliseconds. When the audio
   is already loaded and shared, switching difficulties keeps it playing.
@@ -207,10 +211,10 @@ Discussion, including its web panel and timeline annotations, is disabled
 during multiview. Returning to the regular canvas makes it available again.
 
 Click, Ctrl-click or box-select notes in any lane. **Ctrl+C** copies the
-selection and **Ctrl+X** cuts it, activating its lane. Set the destination
-lane active, seek to the insertion point and press **Ctrl+V**. You can also
-drag a selection across lanes to copy it. Only the lane under the pointer
-shows a translucent preview. Release there to insert the group, or press
+selection and **Ctrl+X** cuts it. Scroll to the insertion point in the
+destination lane and press **Ctrl+V**. You can also drag a selection across
+lanes to copy it. Only the lane under the pointer shows a translucent
+preview. Release there to insert the group, or press
 **Esc** to cancel. Dragging leaves the clipboard and source objects intact.
 
 Cross-lane drags use [Pattern Gallery placement](PATTERN_GALLERY.md#placement).

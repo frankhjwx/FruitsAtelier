@@ -79,14 +79,12 @@ internal static class MultiviewRenderCheck
                     if (!view.MovementAnalysisEnabled) throw new InvalidOperationException("Movement indicators were disabled by activation.");
                     Paint("lanes");
                     Mode(2);
-                    var side = view.MultiviewActivationBounds(1);
-                    Click(side.X + 8, side.Y + 8);
-                    var right = view.PlayfieldBounds;
-                    view.Wheel(right.X + right.Width / 2, plot.Bottom - 35, -960, false);
+                    var left = view.PlayfieldBounds;
+                    view.Wheel(plot.X + plot.Right - left.X - left.Width / 2, plot.Bottom - 35, -960, false);
                     Paint("sections");
+                    var right = view.PlayfieldBounds;
                     if (view.PlayheadMs == 0) throw new InvalidOperationException("Section B did not move.");
-                    var left = view.MultiviewActivationBounds(0);
-                    Click(left.X + 8, left.Y + 8);
+                    Click(left.X + left.Width / 2, plot.Bottom - 35);
                     if (view.PlayheadMs != 0) throw new InvalidOperationException("Section A moved with B.");
                     var source = view.PlayfieldBounds;
                     view.KeyDown('A', true, false);
@@ -106,8 +104,9 @@ internal static class MultiviewRenderCheck
                     view.KeyDown(13, false, false);
                     Wait();
                     var external = view.MultiviewActivationBounds(1);
-                    Click(external.X + 8, external.Y + 8);
+                    view.Wheel(plot.X + plot.Right - field.X - field.Width / 2, plot.Bottom - 35, -120, false);
                     Wait();
+                    if (view.PlayheadMs == 0) throw new InvalidOperationException("The wheel did not move the external map.");
                     Paint("external");
                     if (view.Document.Fruits.Count != 1 || view.DifficultyCount != 4)
                         throw new InvalidOperationException($"Expected a single external note, got {view.Document.Fruits.Count} on {view.CurrentDifficultyName} at {external}.");

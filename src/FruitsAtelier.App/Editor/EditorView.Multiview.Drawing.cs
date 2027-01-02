@@ -309,8 +309,6 @@ public sealed partial class EditorView
         }
         if (state.Movement) DrawReferenceLabels(c, scene, lane.Transform, area);
         DrawMultiTransfer(c, state, lane, start, end);
-        if (showSelectionRect && lane == state.Selecting)
-            c.Stroke(MultiBox(state), Accent, 1);
         c.Unclip();
     }
 

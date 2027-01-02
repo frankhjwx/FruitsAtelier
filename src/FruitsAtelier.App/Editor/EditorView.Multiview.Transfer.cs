@@ -18,24 +18,14 @@ public sealed partial class EditorView
     {
         if (state.Transfer is null)
         {
-            var source = state.Pressed ?? state.Active;
-            bool moving = drag == DragKind.Objects && state.DragNotes is not null && selectionScaleSide == 0;
-            if (!moving && state.Pressed is null) return false;
-            if (x >= source.Area.X && x <= source.Area.Right)
-            {
-                if (release) state.Pressed = null;
-                return !moving;
-            }
+            if (drag != DragKind.Objects || state.DragNotes is not { } notes || selectionScaleSide != 0) return false;
+            var source = state.Active;
+            if (x >= source.Area.X && x <= source.Area.Right) return false;
 
             // Leaving the column turns the in-place move into a copy of the original selection.
-            var notes = moving ? state.DragNotes! : source.Scene!.Notes;
-            if (moving)
-            {
-                CancelInteraction();
-                StatusMessage = "";
-            }
-            state.Pressed = null;
-            var ids = source == state.Active ? objectSelection : source.Selection;
+            CancelInteraction();
+            StatusMessage = "";
+            var ids = objectSelection;
             var selected = notes.Where(n => ids.Contains(n.SourceId)).ToArray();
             if (selected.Length == 0) return true;
             double first = ClipboardParents(source.Map).Where(p => ids.Contains(p.Id)).Min(p => p.TimeMs);
@@ -43,7 +33,7 @@ public sealed partial class EditorView
                 .Concat(source.Map.Fruits.Where(f => ids.Contains(f.Id)).Select(f => f.X))
                 .Concat(source.Map.Tracks.Where(t => ids.Contains(t.Id)).SelectMany(t => t.Nodes).Select(n => n.X))
                 .Concat(source.Map.ImportedSliders.Where(s => ids.Contains(s.Id)).Select(s => s.X)).ToArray();
-            var timing = source == state.Active ? SnapTiming() : source.Scene!.Timing;
+            var timing = SnapTiming();
             var beats = new double[selected.Length];
             beats[0] = PatternPlacement.BeatsBetween(timing, first, selected[0].TimeMs);
             for (int i = 1; i < beats.Length; i++)
@@ -59,7 +49,6 @@ public sealed partial class EditorView
         for (int i = 0; i < state.Count; i++)
         {
             if (state.Lane(i) is not { } target || MultiDrop(state, transfer, target) is not { } drop) continue;
-            if (transfer.Source != state.Active) RequestLaneActivation(state, transfer.Source);
             if (!TryCopySnapshot(out var snapshot, forTransfer: true)) return true;
             int count = ClipboardParents(snapshot!).Count();
             RequestLaneActivation(state, target);
@@ -74,7 +63,7 @@ public sealed partial class EditorView
     {
         if (target == transfer.Source || target.Scene is null || !target.Area.Contains(mouseX, mouseY)) return null;
         var point = target.Transform.ToMap(mouseX, mouseY);
-        var timing = target == state.Active ? SnapTiming() : target.Scene.Timing;
+        var timing = target.Scene.Timing;
         double time = timing.OffsetBeats(point.TimeMs, -transfer.GrabBeats);
         if (snap) time = timing.Snap(time, target.Session.EditingPreferences.BeatSnapDivisor);
         time = Math.Max(0, time);

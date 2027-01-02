@@ -138,7 +138,9 @@ Use the Mapping Canvas selector above Sampleset, or press Tab in Compose, to swi
 
 Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, use the dropdowns to display two to four difficulties at the same playback position. In **Compare maps**, select **Choose from Library** in B to load a different map. In **Compare sections**, A shows your current position and B starts at zero on the same difficulty. In both comparison modes each side keeps its position and zoom. Switching sides pauses playback. **Reference AR** follows Y zoom and playback speed.
 
-Box-select notes in any lane. Drag them to another lane to copy them where the translucent preview appears. **Esc** cancels the drag. To use the clipboard, press **Ctrl+C** or **Ctrl+X**, click **Set active** on the destination, seek and press **Ctrl+V**.
+Click or scroll in a lane to activate it. The first wheel step moves that lane from its current position. You can also use **Set active** in the header.
+
+Box-select notes in any lane. Drag them to another lane to copy them where the translucent preview appears. **Esc** cancels the drag. To use the clipboard, press **Ctrl+C** or **Ctrl+X**, scroll to the insertion point in the destination lane and press **Ctrl+V**.
 
 You can switch lanes with unsaved edits. **Ctrl+S** saves only the active difficulty to its FA workspace. Press **Esc** to close a picker or menu, then return to Catch. When leaving Multiview or closing the editor, choose **Save** or **Discard** for each modified difficulty and click **Apply**, or use **Save all**. The original Songs files stay unchanged.
 
@@ -1357,7 +1359,7 @@ See Testplay to play the scene, or Portable projects to share the project with i
 ## Keyboard and mouse shortcuts
 
 In Compose, Tab toggles the Catch and osu! canvases. In Catch (Multiview), Tab returns to Catch.
-In Multiview, **Ctrl+C** and **Ctrl+X** activate the lane containing the selection. Use **Set active** on the destination lane before pressing **Ctrl+V**. Text fields, dialogs and Testplay retain their own Tab actions.
+In Multiview, **Ctrl+C** and **Ctrl+X** copy or cut the active selection. Click or scroll in the destination lane before pressing **Ctrl+V**. Text fields, dialogs and Testplay retain their own Tab actions.
 See [osu! canvas](EDITOR_UI.md#osu-canvas) for native slider controls and distance spacing.
 
 This reference describes the current factory-default bindings. Bindings depend on the active page,

@@ -104,7 +104,7 @@ public sealed partial class EditorView
 
     private bool ClipboardInteractionReady => draftTrack == Guid.Empty && draftBanana == Guid.Empty && drag == DragKind.None && editField < 0;
 
-    public bool CanCopySelection => CanCopyObjects || HasMultiviewSelection || ClipboardInteractionReady && SelectedCutGrid() is not null;
+    public bool CanCopySelection => CanCopyObjects || ClipboardInteractionReady && SelectedCutGrid() is not null;
 
     private bool CanCopyObjects
     {
@@ -125,7 +125,6 @@ public sealed partial class EditorView
 
     public bool CopySelection()
     {
-        ActivateMultiviewSelection();
         if (ClipboardInteractionReady && SelectedCutGrid() is { } grid && FocusedPath(grid) is { } cut)
         {
             var copy = cut with { Path = cut.Path.DeepClone() };
@@ -148,7 +147,6 @@ public sealed partial class EditorView
 
     public bool CutSelection()
     {
-        ActivateMultiviewSelection();
         if (!TryCopySnapshot(out var snapshot)) return false;
         var ids = ClipboardParents(snapshot!).Select(p => p.Id).ToHashSet();
         string reference = SelectionReference(snapshot!);

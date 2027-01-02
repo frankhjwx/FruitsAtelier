@@ -7,9 +7,9 @@ SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
 
 Run `App.Tests --multiview-check` for centred two-, three- and four-lane
 layouts, beat lines aligned to the playfield edges, per-lane selection,
-explicit activation, independent positions and zoom for maps and sections,
-reference AR at different Y scales and playback speeds, Kiai
-placement, movement lines and labels, Discussion availability, bookmarks on
+activation by click, wheel and header, independent positions and zoom for
+maps and sections, reference AR at different Y scales and playback speeds,
+Kiai placement, movement lines and labels, Discussion availability, bookmarks on
 both timelines, hitsounds, audio reuse, active-lane edits, undo and redo,
 cross-lane clipboard edits, drag copies across tempos and sections, Legacy
 Slider preservation on drop, preview alignment and cleanup, per-difficulty

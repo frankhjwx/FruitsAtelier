@@ -416,7 +416,6 @@ public sealed partial class EditorView
 
     private void Select(Guid id, Guid track = default)
     {
-        if (multiview is { } state) state.SelectionSource = null;
         shapeOperation = default;
         emptyGridSelection = focusedCut = Guid.Empty;
         if (!CanSelectSlider(track != Guid.Empty ? track : id)) { id = Guid.Empty; track = Guid.Empty; }

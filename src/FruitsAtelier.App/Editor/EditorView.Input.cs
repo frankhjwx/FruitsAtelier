@@ -1068,7 +1068,13 @@ public sealed partial class EditorView
         if (MultiviewInput is { } state)
         {
             if (state.Library.Visible || state.Menu >= 0) { MultiWheel(state, x, y, delta); return; }
-            if (state.PendingChange || state.Captured || state.Independent && OutsideActiveLane(state, x, y)) return;
+            if (state.PendingChange || state.Captured) return;
+            if (OutsideActiveLane(state, x, y))
+            {
+                if (delta == 0 || menu >= 0 || panelMenuOpen || contextItems.Count > 0
+                    || LaneAt(state, x, y) is not { } lane || !PrepareLaneInput()) return;
+                RequestLaneActivation(state, lane);
+            }
         }
         if (recording is { } r)
         {
@@ -1539,7 +1545,7 @@ public sealed partial class EditorView
         if (AudioDiagnosticMarkerKeyDown(virtualKey, ctrl, shift)) return;
         if (FullscreenKeyDown(virtualKey, ctrl, shift)) return;
         if (VersionHistoryVisible) { VersionHistoryKey(virtualKey); return; }
-        if (virtualKey == 27 && mediaOpening && !mediaExitPending && !ContentConfirmationVisible
+        if (virtualKey == 27 && mediaOpening && LibraryOpening && !ContentConfirmationVisible
             && !ErrorVisible && libraryOpenTask is null)
         { ShowLibrary(); return; }
         if (SynchronizationBlocksInput || SynchronizationWaitVisible)
@@ -1992,7 +1998,6 @@ public sealed partial class EditorView
     {
         if (multiview is { } state)
         {
-            state.Selecting = state.Pressed = null;
             state.Transfer = null;
             state.Library.Scroll = null;
         }
@@ -2370,7 +2375,7 @@ public sealed partial class EditorView
     {
         if (MultiviewInput is { } state)
         {
-            if (state.Library.Visible || state.Selecting is not null) { MultiMove(state, x, y); return; }
+            if (state.Library.Visible) { MoveMultiLibrary(state, x, y); return; }
             if (MoveMultiTransfer(state, x, y, release: false)) return;
         }
         if (recording is { } panel && !ErrorVisible) { mouseX = x; mouseY = y; ScrubRecording(panel, x); return; }
@@ -2391,10 +2396,9 @@ public sealed partial class EditorView
     public void PointerUp(float x, float y, int button, bool shift = false)
     {
         if (button == 0 && MultiviewInput is { } multi && MoveMultiTransfer(multi, x, y, release: true)) return;
-        if (MultiviewInput is { } state && (state.Library.Visible || state.Selecting is not null))
+        if (MultiviewInput is { Library.Visible: true } state)
         {
-            MultiMove(state, x, y);
-            state.Selecting = null;
+            MoveMultiLibrary(state, x, y);
             state.Library.Scroll = null;
             textSelecting = false;
             return;

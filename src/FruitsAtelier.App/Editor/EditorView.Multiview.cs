@@ -85,14 +85,10 @@ public sealed partial class EditorView
         public string Error = "";
         public Rect Dropdown;
         public int Menu = -1, Offset;
-        public MultiLane? Selecting;
-        public MultiLane? SelectionSource, Pressed;
         public MultiTransfer? Transfer;
         public IReadOnlyList<ConvertedCatchObject>? DragNotes;
         public MapPoint Grab;
-        public float X, Y;
-        public Guid[] Additive = [];
-        public bool Captured => Selecting is not null || Library.Scroll is not null || Pressed is not null || Transfer is not null;
+        public bool Captured => Library.Scroll is not null || Transfer is not null;
         public bool PendingChange => ExternalLoad is not null || Loading is not null || Saving is not null;
         public bool Busy => PendingChange || Local.Any(l => l.Preparing is not null) || Library.Busy;
     }
@@ -220,7 +216,6 @@ public sealed partial class EditorView
         if (state.Mode == mode || mode == MultiviewMode.Mapset && DifficultyCount < 2) return;
         if (EditingExternal) ActivateLane(state, state.Primary);
         state.Active = state.Primary;
-        state.SelectionSource = null;
         state.Mode = mode;
         state.Section = null;
         if (mode == MultiviewMode.Sections)
@@ -325,8 +320,8 @@ public sealed partial class EditorView
 
     private void RequestLaneActivation(MultiviewState state, MultiLane lane)
     {
-        state.SelectionSource = null;
         if (lane == state.Active || lane.Scene is null) return;
+        lazerWheelRemainder = snapWheelRemainder = toolWheelRemainder = 0;
         if (state.Mode == MultiviewMode.Sections)
         {
             var target = state.OtherSection;
@@ -336,7 +331,7 @@ public sealed partial class EditorView
             AudioPlaying = false;
             RestoreTemporarySnap();
             state.Active = lane;
-            MultiSelection(lane, lane.Selection, lane.Selected);
+            SelectObjects(lane.Selection, lane.Selected);
             RestoreLaneScale(target);
             pixelsPerMs = CanvasPixelsPerMs;
             SeekTo(target.Time);
@@ -399,7 +394,7 @@ public sealed partial class EditorView
         contentDragPreview = false;
         RefreshConversionPresentation(scene);
         InvalidateLiveDocks();
-        MultiSelection(lane, lane.Selection, lane.Selected);
+        SelectObjects(lane.Selection, lane.Selected);
         RestoreSnapPreferences();
         if (target is { } saved) RestoreLaneScale(saved);
         pixelsPerMs = CanvasPixelsPerMs;
