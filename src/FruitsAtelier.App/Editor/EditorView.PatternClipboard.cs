@@ -36,7 +36,7 @@ public sealed partial class EditorView
             || IsEditingText) return;
         if (multiview is { } multi)
         {
-            if (!notesLocked && !multi.PendingChange && !multi.Captured && multi.Menu < 0 && CanPasteSelection) PasteSelection();
+            if (!notesLocked && MultiControlsAvailable && !multi.PendingChange && !multi.Captured && multi.Menu < 0 && CanPasteSelection) PasteSelection();
             return;
         }
         if (TryPasteTimingClipboard(text)) return;
@@ -96,10 +96,14 @@ public sealed partial class EditorView
     }
 
     private void PastePattern(PatternSnapshot pattern, double time)
+        => InsertPattern(pattern.ObjectCount, (before, order) =>
+            PatternPlacement.Prepare(pattern, before, time).CreateDocument(firstSourceOrder: order));
+
+    private void InsertPattern(int count, Func<MapDocument, int, MapDocument> prepare)
     {
         if (!CanStartGalleryPlacement) return;
         int order;
-        try { order = NextClipboardSourceOrder(pattern.ObjectCount); }
+        try { order = NextClipboardSourceOrder(count); }
         catch (InvalidOperationException error) { StatusMessage = error.Message; return; }
         CancelPatternGalleryInteraction();
         galleryFocused = false;
@@ -107,7 +111,6 @@ public sealed partial class EditorView
         galleryDragTarget = before; galleryDragHistory = history;
         int version = galleryDragVersion;
         StatusMessage = L.Get("gallery.preparing");
-        StartGalleryInsertion(before, version,
-            () => PatternPlacement.Prepare(pattern, before, time).CreateDocument(firstSourceOrder: order));
+        StartGalleryInsertion(before, version, () => prepare(before, order));
     }
 }

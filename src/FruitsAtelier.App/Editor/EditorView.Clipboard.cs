@@ -175,26 +175,21 @@ public sealed partial class EditorView
             return false;
         }
         if (objectClipboard is null && copiedCut is { } path) return PasteCut(path);
-        return PasteObjects(objectClipboard!, clipboardDifficulty, playhead);
-    }
-
-    private bool PasteObjects(MapDocument sourceMap, Guid? sourceDifficulty, double destination, double offsetX = 0)
-    {
         // A paste can be the first action after switching difficulties. The
         // validation worker needs a committed canvas to display until it finishes.
         if (renderedTiming is null) EnsureConversion();
         Guid[] pastedIds = [];
         if (!Edit(L.Get("editor.command.pasteObjects"), () =>
         {
-            if (!double.IsFinite(destination) || destination < 0 || destination > int.MaxValue)
+            if (!double.IsFinite(playhead) || playhead < 0 || playhead > int.MaxValue)
                 throw new InvalidOperationException(L.Get("editor.error.pasteTimeRange"));
-            var pasted = sourceMap.DeepClone();
-            bool crossDifficulty = sourceDifficulty != CurrentSession.Id;
-            var sourceTiming = crossDifficulty && pasted.ImportedSliders.Count > 0 ? new TimingMap.Lookup(sourceMap) : null;
+            var pasted = objectClipboard!.DeepClone();
+            bool crossDifficulty = clipboardDifficulty != CurrentSession.Id;
+            var sourceTiming = crossDifficulty && pasted.ImportedSliders.Count > 0 ? new TimingMap.Lookup(objectClipboard) : null;
             var targetTiming = sourceTiming is not null ? new TimingMap.Lookup(Document) : null;
             var parents = ClipboardParents(pasted).OrderBy(p => p.TimeMs).ThenBy(p => p.SourceOrder).ToArray();
             if (parents.Length == 0) throw new InvalidOperationException(L.Get("editor.error.clipboardInvalid"));
-            double ShiftTime(double time) => destination + (time - parents[0].TimeMs);
+            double ShiftTime(double time) => playhead + (time - parents[0].TimeMs);
             int firstOrder = NextClipboardSourceOrder(parents.Length);
             var replacements = parents.Select((parent, index) => (parent.Id, NewId: Guid.NewGuid(), Order: firstOrder + index))
                 .ToDictionary(p => p.Id);
@@ -208,27 +203,24 @@ public sealed partial class EditorView
                         target.Manual.Add(manual with { Id = replacement.NewId });
             }
             DtbElement.RemapGroups(pasted);
-            foreach (var grid in pasted.DtbGrids) grid.TransformFrom(grid, ShiftTime, x => x + offsetX);
+            foreach (var grid in pasted.DtbGrids) grid.TransformFrom(grid, ShiftTime, x => x);
             AppendFillLayers(Document, pasted);
-            double end = destination;
+            double end = playhead;
             foreach (var fruit in pasted.Fruits)
             {
                 var replacement = replacements[fruit.Id];
                 fruit.Id = replacement.NewId; fruit.SourceOrder = replacement.Order; fruit.TimeMs = ShiftTime(fruit.TimeMs);
-                fruit.X += offsetX;
                 IncludeEnd(fruit.TimeMs);
             }
             foreach (var track in pasted.Tracks)
             {
                 var replacement = replacements[track.Id];
                 track.Id = replacement.NewId; track.SourceOrder = replacement.Order;
-                foreach (var node in track.Nodes) node.X += offsetX;
                 ShiftTrack(track);
                 IncludeEnd(CurveMath.EndTimeMs(track));
             }
             foreach (var slider in pasted.ImportedSliders)
             {
-                TransformLegacyObject(slider, 0, offsetX);
                 if (sourceTiming is not null)
                     RetargetSlider(slider, ShiftTime(slider.TimeMs));
                 var replacement = replacements[slider.Id];
@@ -296,10 +288,10 @@ public sealed partial class EditorView
                 var sourceState = sourceTiming!.At(slider.TimeMs);
                 var targetState = targetTiming!.At(time);
                 // Keep geometric speed when BPM and the map's stored SV basis differ.
-                double scale = sourceMap.SliderMultiplier * targetState.BeatLengthMs
+                double scale = objectClipboard.SliderMultiplier * targetState.BeatLengthMs
                     / (Document.SliderMultiplier * sourceState.BeatLengthMs);
                 double own = slider.SliderVelocityMultiplier ?? sourceState.SliderVelocityMultiplier
-                    * sourceMap.EffectiveSliderMultiplier / sourceMap.SliderMultiplier;
+                    * objectClipboard.EffectiveSliderMultiplier / objectClipboard.SliderMultiplier;
                 slider.SliderVelocityMultiplier = own * scale;
                 if (slider.ProcessedSliderVelocityMultiplier is { } processed) slider.ProcessedSliderVelocityMultiplier = processed * scale;
                 if (slider.RandomizationBaseVelocity is { } baseline) slider.RandomizationBaseVelocity = baseline * scale;
@@ -323,7 +315,7 @@ public sealed partial class EditorView
 
             void IncludeEnd(double objectEnd)
             {
-                if (!double.IsFinite(objectEnd) || objectEnd < destination || objectEnd > int.MaxValue)
+                if (!double.IsFinite(objectEnd) || objectEnd < playhead || objectEnd > int.MaxValue)
                     throw new InvalidOperationException(L.Get("editor.error.pasteEndRange"));
                 end = Math.Max(end, objectEnd);
             }
@@ -334,7 +326,7 @@ public sealed partial class EditorView
         return true;
     }
 
-    private bool TryCopySnapshot(out MapDocument? snapshot)
+    private bool TryCopySnapshot(out MapDocument? snapshot, bool forTransfer = false)
     {
         snapshot = null;
         if (!CanCopyObjects)
@@ -362,7 +354,15 @@ public sealed partial class EditorView
         selected.ImportedSliders.AddRange(Document.ImportedSliders.Where(s => ids.Contains(s.Id)));
         selected.BananaShowers.AddRange(Document.BananaShowers.Where(s => ids.Contains(s.Id)));
         selected.HitsoundOverrides.AddRange(Document.HitsoundOverrides.Where(h => ids.Contains(h.SourceId)));
-        if (selected.ImportedSliders.Count > 0) selected.TimingPoints.AddRange(Document.TimingPoints);
+        if (forTransfer || selected.ImportedSliders.Count > 0) selected.TimingPoints.AddRange(Document.TimingPoints);
+        if (forTransfer)
+        {
+            selected.EnableSliderBpmMultiplier = Document.EnableSliderBpmMultiplier;
+            selected.DerandomizeFSliderDroplets = Document.DerandomizeFSliderDroplets;
+            selected.DerandomizeDropletsForHardRock = Document.DerandomizeDropletsForHardRock;
+            selected.RandomizeDropletStrength = Document.RandomizeDropletStrength;
+            selected.RandomizeDropletSeed = Document.RandomizeDropletSeed;
+        }
         try
         {
             OsuBeatmapReader.Validate(selected);

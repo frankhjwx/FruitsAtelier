@@ -112,6 +112,8 @@ internal static class PatternPlacementTests
         target.TimingPoints.AddRange([new() { TimeMs = 0, BeatLengthMs = 500 }, new() { TimeMs = 500, BeatLengthMs = 250 }]);
         var placed = PatternPlacement.Prepare(Capture(source), target, 0).CreateDocument();
         Near(placed.Fruits[1].TimeMs, 750, "fruits integrate across target red line");
+        var transfer = PatternPlacement.PrepareTransfer(source, target, 0, 1).CreateDocument();
+        Near(transfer.Fruits[1].TimeMs, 750, "transferred group follows the target tempo change");
         Throws(() => PatternPlacement.Prepare(Capture(source), target, 0, true), "one horizontal scale cannot represent variable tempo ratios");
         source.Tracks.Add(Track(0, 1000, 100, 200));
         Throws(() => PatternPlacement.Prepare(Capture(source), target, 0), "non-affine curve timing explicitly rejected");
@@ -158,6 +160,13 @@ internal static class PatternPlacementTests
         var refreshed = SliderRepresentationEditing.RefreshLegacyDroplets(placed);
         Check(refreshed.Success, "target derandomization can refresh placed Legacy: " + string.Join(";", refreshed.Diagnostics));
         Check(placed.ImportedSliders[0].RandomizationTrack is not null, "target derandomization establishes reusable baseline");
+        var prior = placed.DeepClone();
+        var copy = PatternPlacement.PrepareTransfer(placed, target, 1250, 1).CreateDocument(13.25);
+        Check(copy.ImportedSliders.Count == 0 && copy.Tracks.Count == 1 && placed.ContentEquals(prior),
+            "transferring a processed Legacy path preserves its source and converts the copy");
+        Near(copy.Tracks[0].Nodes[0].TimeMs, 1250, "converted slider head uses the destination beat");
+        Near(copy.Tracks[0].Nodes[0].X, placed.ImportedSliders[0].RandomizationTrack!.Nodes[0].X + 13.25,
+            "converted slider accepts a fractional offset");
         var refreshedSnapshot = Capture(placed);
         var sharedRefreshed = PatternClipboard.Decode(PatternClipboard.Encode(refreshedSnapshot));
         Check(sharedRefreshed.HasSameGeometry(refreshedSnapshot), "geometry clipboard retains the current Legacy path and duration");

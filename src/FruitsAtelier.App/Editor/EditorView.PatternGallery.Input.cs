@@ -430,6 +430,7 @@ public sealed partial class EditorView
     private void StartGalleryInsertion(MapDocument before, int dropVersion, Func<MapDocument> createInsertion)
     {
         bool compensation = compensateTinyDroplets;
+        bool transfer = MultiviewVisible;
         string language = L.Language;
         galleryDropTask = Task.Run(() =>
         {
@@ -437,7 +438,7 @@ public sealed partial class EditorView
             {
                 var inserted = createInsertion();
                 var candidate = before.DeepClone();
-                AppendGalleryObjects(candidate, inserted);
+                AppendGalleryObjects(candidate, inserted, transfer);
                 var cache = new OsuWriteCache();
                 var refresh = SliderRepresentationEditing.RefreshLegacyDroplets(candidate, compensation, before, cache);
                 if (!refresh.Success) throw new InvalidDataException(string.Join("; ", refresh.Diagnostics));
@@ -453,8 +454,13 @@ public sealed partial class EditorView
         });
     }
 
-    private static void AppendGalleryObjects(MapDocument target, MapDocument inserted)
+    private static void AppendGalleryObjects(MapDocument target, MapDocument inserted, bool transfer)
     {
+        if (transfer && target.AutoCombo is { Enabled: true } combos && inserted.AutoCombo is { } source)
+        {
+            combos.Managed.UnionWith(source.Managed);
+            combos.Manual.UnionWith(source.Manual);
+        }
         AppendFillLayers(target, inserted);
         target.Fruits.AddRange(inserted.Fruits);
         target.Tracks.AddRange(inserted.Tracks);

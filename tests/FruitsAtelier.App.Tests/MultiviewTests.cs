@@ -456,6 +456,7 @@ internal static class MultiviewTests
             Check(view.CanvasDiscussionToggleBounds.Width > 0, "The Discussion panel was not restored.");
             view.StopDiscussions();
 
+            CheckBeatTransfers();
             var linked = WorkspaceProject.Open(saved!);
             view.LoadWorkspace(linked, initialDifficultyId: linked.Project.Difficulties.Single(d => d.Name == "Red").Id);
             ui.PaintUntilReady();
@@ -568,6 +569,82 @@ internal static class MultiviewTests
             var frame = Frames()[lane];
             return ui.Canvas.Circles.Where(d => d.Filled && d.Radius > 4 && frame.Contains(d.X, d.Y) && d.Opacity == opacity).ToArray();
         }
+        void CheckBeatTransfers()
+        {
+            var source = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Metadata]\nVersion:Source\n[Difficulty]\nSliderMultiplier:1\nSliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n100,192,250,1,0\n160,192,500,2,2,L|220:192,2,60,2|4|8,1:2|2:3|3:4,2:3:4:70:clap.wav\n");
+            var target = new MapDocument { DurationMs = 30000, IsDemo = false };
+            SongSetup.Set(target, "Metadata", "Version", "Target");
+            target.TimingPoints.Add(new() { TimeMs = 0, BeatLengthMs = 400 });
+            source.TimingPoints.Add(new() { TimeMs = 1500, BeatLengthMs = 750 });
+            source.DurationMs = 30000;
+            view.LoadProject(BeatmapProject.FromDocuments([source, target]));
+            ui.PaintUntilReady();
+            var selector = view.MappingCanvasSelectorBounds;
+            ui.Click(selector.X + 5, selector.Y + 6);
+            ui.ClickText("Catch (Multiview)");
+            Wait(() => !view.MediaNeedsRedraw);
+            ui.Key('A', true);
+            var before = view.Document.DeepClone();
+            int from = Frames()[0].Contains(Label("Active").X, Label("Active").Y) ? 0 : 1;
+            Check(before.ImportedSliders.Count == 1 && LaneDots(from).Length > 0, "The source Legacy Slider was not visible.");
+            var fruit = LaneDots(from).MinBy(p => p.X);
+            var frame = Frames()[1 - from];
+            float x = frame.X + frame.Width * .4537f, y = fruit.Y - 48;
+            view.PointerDown(fruit.X, fruit.Y, 0, false, false);
+            view.PointerMove(x, y, false, false);
+            ui.Paint();
+            var preview = LaneDots(1 - from, .5f);
+            double TimeAt(float y) => view.ViewStartMs + (view.CanvasPlotBounds.Bottom - y) / view.PixelsPerMs;
+            var ghosts = preview.Where(p => p.Radius == fruit.Radius).Select(p => (p.X, Time: TimeAt(p.Y))).ToArray();
+            Check(ghosts.Length == 4 && !view.IsDirty && before.ContentEquals(view.Document), "Legacy preview edited its source or lost a repeat.");
+            view.PointerUp(x, y, 0);
+            Wait(() => !view.LibraryOpening && !view.PatternGalleryNeedsRedraw);
+            Check(view.Document.Tracks.Count == 1 && view.Document.ImportedSliders.Count == 0 && view.Document.Fruits.Count == 1,
+                "Legacy drag did not create an FSlider copy: " + view.StatusMessage);
+            var copy = view.Document.Tracks.Single();
+            var first = view.Document.Fruits.Single();
+            Check(copy.Id != before.ImportedSliders.Single().Id && copy.SpanCount == 2
+                && Math.Abs(first.TimeMs % 100) < .001 && Math.Abs(copy.Nodes[0].TimeMs - first.TimeMs - 200) < .001
+                && Math.Abs(CurveMath.EndTimeMs(copy) - copy.Nodes[0].TimeMs - 480) < .001
+                && Math.Abs(copy.Nodes[0].X - first.X - 48) < .001 && Math.Abs(copy.Nodes[^1].X - first.X - 96) < .001,
+                "The copied pattern did not adapt its beats and horizontal spacing to the target tempo.");
+            // Activating the target changes the vertical scale to its AR.
+            Check(ghosts.All(p => LaneDots(1 - from).Any(d => Math.Abs(p.X - d.X) < .6 && Math.Abs(p.Time - TimeAt(d.Y)) < 1)),
+                "Retimed ghosts did not match the inserted fruits.");
+            Check(OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches && before.ContentEquals(view.CaptureProject().Difficulties[0].Document),
+                "Legacy drag changed the original or produced an invalid export.");
+            ui.Key('Z', true);
+            Check(!view.IsDirty && view.Document.Tracks.Count == 0 && view.Document.Fruits.Count == 0, "Drag conversion required another undo.");
+            Activate(from);
+            view.UpdateTransport(0, 30000, true, true, false, null, view.Document.AudioPath);
+            ui.Paint();
+            ui.ClickText("Compare sections");
+            Activate(1);
+            view.UpdateTransport(2250, 30000, true, true, false, null, view.Document.AudioPath);
+            ui.Paint();
+            Activate(0);
+            ui.Key('A', true);
+            var middle = LaneDots(0).MaxBy(p => p.X);
+            frame = Frames()[1];
+            x = frame.X + frame.Width / 2;
+            view.PointerDown(middle.X, middle.Y, 0, false, false);
+            view.PointerMove(x, middle.Y, false, false);
+            ui.Paint();
+            Check(Math.Abs(LaneDots(1, .5f).Max(p => p.X) - x) < 1, "The grabbed repeat drifted from the pointer.");
+            view.PointerUp(x, middle.Y, 0);
+            Wait(() => !view.PatternGalleryNeedsRedraw);
+            Check(view.Document.ImportedSliders.Count == 1 && view.Document.Tracks.Count == 1
+                && view.Document.ImportedSliders.Single().Id == before.ImportedSliders.Single().Id, "The source Legacy slider was converted in place.");
+            var later = view.Document.Fruits.MaxBy(f => f.TimeMs)!;
+            var repeated = view.Document.Tracks.Single();
+            Check(later.TimeMs >= 1500 && Math.Abs(repeated.Nodes[0].TimeMs - later.TimeMs - 375) < .001
+                && Math.Abs(repeated.Nodes[^1].X - later.X - 180) < .001
+                && Math.Abs(repeated.Nodes[^1].TimeMs - TimeAt(middle.Y)) <= 750 / 8.0 + .01,
+                "Dragging to a slower section missed the target grid or the grabbed repeat.");
+            ui.Key('Z', true);
+            Check(!view.IsDirty && before.ContentEquals(view.Document), "Undo did not restore the shared Legacy source.");
+            ui.Key(27);
+        }
         void CheckTransfers()
         {
             ui.Key('A', true);
@@ -598,7 +675,7 @@ internal static class MultiviewTests
             Move(Centre(1));
             var preview = LaneDots(1, .5f);
             view.PointerUp(Centre(1), y, 0);
-            ui.PaintUntilReady();
+            Wait(() => !view.LibraryOpening && !view.PatternGalleryNeedsRedraw);
             var project = view.CaptureProject();
             Check(view.CurrentDifficultyName == "Lane 1" && view.SelectedObjectIds.Count == 2 && view.Document.Fruits.Count == 4
                 && project.Difficulties[2].Document.Fruits.Count == 2 && project.Difficulties[3].Document.Fruits.Count == 2
@@ -623,7 +700,7 @@ internal static class MultiviewTests
             Move(Centre(1));
             Check(LaneDots(1, .5f).Length == 2 && LaneDots(2, .5f).Length == 0, "An inactive drag retained a previous preview.");
             view.PointerUp(Centre(1), y, 0);
-            ui.PaintUntilReady();
+            Wait(() => !view.LibraryOpening && !view.PatternGalleryNeedsRedraw);
             Check(view.CurrentDifficultyName == "Lane 1" && view.Document.Fruits.Count == 4, "Dragging onto the active lane failed.");
             ui.Key('Z', true);
             SelectInactiveGroup();

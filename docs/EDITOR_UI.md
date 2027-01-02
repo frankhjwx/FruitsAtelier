@@ -213,6 +213,15 @@ drag a selection across lanes to copy it. Only the lane under the pointer
 shows a translucent preview. Release there to insert the group, or press
 **Esc** to cancel. Dragging leaves the clipboard and source objects intact.
 
+Cross-lane drags use [Pattern Gallery placement](PATTERN_GALLERY.md#placement).
+With snapping on, the first object snaps to the destination grid. The other
+objects retain their beat offsets. Horizontal spacing scales with the beat
+length at the start of the group, up to the playfield width. For example,
+dragging from 120 to 180 BPM reduces a 90 px gap to 60 px. The preview follows
+these changes as you move between lanes. On release, copied Legacy Sliders
+become FSliders in the destination. **Ctrl+V** keeps the original millisecond
+intervals and slider types.
+
 Undo and redo follow the active difficulty. Undo a drag copy in the
 destination lane. For a cut and paste across difficulties, undo the paste
 in the destination and the cut in the source. Return to the regular editor
@@ -1875,8 +1884,8 @@ Ctrl selection, clicks on event details and long-press actions remain available.
 For one selected slider, holding anywhere inside its box opens its action group;
 moving the pointer cancels the hold and continues the normal drag.
 Each drag is one undo step; Esc or lost capture restores its starting content.
-Legacy Sliders convert to FSliders on the first movement. Horizontal resizing
-converts exact circular arcs to bounded Bezier approximations in the same transaction.
+Moving a whole Legacy Slider within one lane keeps its representation. Horizontal
+resizing converts exact circular arcs to bounded Bezier approximations in the same transaction.
 
 Undo and redo reveal an affected position only when none of the affected positions is visible on the canvas. Deletion uses the removed position; restored notes and changed slider nodes use their resulting positions. Visible changes retain the viewport.
 

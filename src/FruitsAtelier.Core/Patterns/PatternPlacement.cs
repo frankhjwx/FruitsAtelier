@@ -34,6 +34,13 @@ public sealed class PreparedPatternPlacement
         if (firstSourceOrder < 0 || (long)firstSourceOrder + parents.Length >= int.MaxValue)
             throw new InvalidOperationException(L.Get("gallery.error.sourceOrder"));
         var ids = parents.Select((p, index) => (p.Id, NewId: Guid.NewGuid(), Order: firstSourceOrder + index)).ToDictionary(p => p.Id);
+        if (result.AutoCombo is { } combos)
+        {
+            var managed = combos.Managed.Where(ids.ContainsKey).Select(id => ids[id].NewId).ToArray();
+            var manual = combos.Manual.Where(t => ids.ContainsKey(t.Id)).Select(t => t with { Id = ids[t.Id].NewId }).ToArray();
+            combos.Managed.Clear(); combos.Managed.UnionWith(managed);
+            combos.Manual.Clear(); combos.Manual.UnionWith(manual);
+        }
         offsetX = ClampOffsetX(offsetX);
         foreach (var fruit in result.Fruits)
         {
@@ -86,17 +93,39 @@ public static class PatternPlacement
         double snappedStartTimeMs, bool preserveAbsoluteSpeed = false)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        return Prepare(snapshot.CreateDocument(), snapshot.StartTimeMs, target, snappedStartTimeMs, preserveAbsoluteSpeed);
+    }
+
+    public static PreparedPatternPlacement PrepareTransfer(MapDocument selection, MapDocument target,
+        double snappedStartTimeMs, double horizontalScale)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        if (!double.IsFinite(horizontalScale) || horizontalScale <= 0) throw new ArgumentOutOfRangeException(nameof(horizontalScale));
+        var source = selection.DeepClone();
+        if (source.ImportedSliders.Count > 0)
+        {
+            // Fit the original path at the source tempo before applying fractional destination coordinates.
+            var batch = SliderImportEditing.ConvertFollowingMap(source, source.ImportedSliders.Select(s => s.Id).ToArray());
+            if (batch.Failures.Count > 0) throw new InvalidDataException(batch.Failures[0].Reason);
+        }
+        // The fitted curve can reach farther than its visible fruit and droplet samples.
+        var (left, right) = Bounds(source);
+        if ((right - left) * horizontalScale >= 512) horizontalScale = Math.BitDecrement(512 / (right - left));
+        return Prepare(source, Parents(source).Min(p => p.Time), target, snappedStartTimeMs, false, horizontalScale);
+    }
+
+    private static PreparedPatternPlacement Prepare(MapDocument source, double origin, MapDocument target,
+        double snappedStartTimeMs, bool preserveAbsoluteSpeed, double? transferScale = null)
+    {
         ArgumentNullException.ThrowIfNull(target);
         if (!double.IsFinite(snappedStartTimeMs) || snappedStartTimeMs < 0 || snappedStartTimeMs > int.MaxValue)
             throw new InvalidDataException(L.Get("gallery.error.timeRange"));
-        var source = snapshot.CreateDocument();
         var sourceTiming = new TimingMap.Lookup(source);
         var targetTiming = new TimingMap.Lookup(target);
-        double origin = snapshot.StartTimeMs;
         double sourceEnd = EndTime(source, sourceTiming);
         double MapTime(double time) => targetTiming.OffsetBeats(snappedStartTimeMs, BeatsBetween(sourceTiming, origin, time));
-        double xScale = preserveAbsoluteSpeed ? AffineScale(origin, sourceEnd) : 1;
-        double xOrigin = Parents(source).OrderBy(p => p.Time).ThenBy(p => p.Order).Select(p =>
+        double xScale = transferScale ?? (preserveAbsoluteSpeed ? AffineScale(origin, sourceEnd) : 1);
+        double xOrigin = transferScale.HasValue ? 0 : Parents(source).OrderBy(p => p.Time).ThenBy(p => p.Order).Select(p =>
             source.Fruits.FirstOrDefault(f => f.Id == p.Id)?.X
             ?? source.Tracks.FirstOrDefault(t => t.Id == p.Id)?.Nodes[0].X
             ?? source.ImportedSliders.FirstOrDefault(s => s.Id == p.Id)?.X).FirstOrDefault(x => x is not null) ?? 256;
@@ -221,13 +250,14 @@ public static class PatternPlacement
         }
     }
 
-    internal static double BeatsBetween(TimingMap.Lookup timing, double start, double end)
+    public static double BeatsBetween(TimingMap.Lookup timing, double start, double end)
     {
         if (end < start) return -BeatsBetween(timing, end, start);
         double beats = 0, previous = start;
-        foreach (double boundary in timing.RedTimes)
+        int index = Array.BinarySearch(timing.RedTimes, start);
+        for (int i = index < 0 ? ~index : index + 1; i < timing.RedTimes.Length; i++)
         {
-            if (boundary <= start) continue;
+            double boundary = timing.RedTimes[i];
             if (boundary >= end) break;
             beats += (boundary - previous) / timing.At(previous).BeatLengthMs; previous = boundary;
         }

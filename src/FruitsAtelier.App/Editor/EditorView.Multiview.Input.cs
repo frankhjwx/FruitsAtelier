@@ -8,7 +8,7 @@ public sealed partial class EditorView
     private MultiviewState? MultiviewInput => MultiviewVisible && DockContentInputAvailable && !SettingsOwnsInput ? multiview : null;
 
     private bool MultiControlsAvailable => drag == DragKind.None && !RatingEditInProgress && !history.HasActiveTransaction
-        && !LegacyDropletRefreshBusy && workspaceSaveTask is null && difficultySaveTask is null;
+        && !LegacyDropletRefreshBusy && workspaceSaveTask is null && difficultySaveTask is null && galleryDropTask is null;
 
     private bool OutsideActiveLane(MultiviewState state, float x, float y) =>
         x >= plot.X && x <= plot.Right && y >= plot.Y - 24 && y <= plot.Bottom && !state.Active.Area.Contains(x, y);
@@ -21,7 +21,7 @@ public sealed partial class EditorView
             if (button == 2) CancelInteraction();
             return true;
         }
-        if (state.Saving is not null || state.Loading is not null) return true;
+        if (state.Saving is not null || state.Loading is not null || galleryDropTask is not null) return true;
         if (state.ExternalLoad is not null)
         {
             if (state.Library.Visible && state.Library.Cancel.Contains(x, y)) CloseMultiLibrary(state);
@@ -188,6 +188,11 @@ public sealed partial class EditorView
 
     private bool MultiKey(MultiviewState state, int key, bool ctrl, bool shift)
     {
+        if (galleryDropTask is not null)
+        {
+            if (key == 27) CancelPatternGalleryInteraction();
+            return true;
+        }
         if (state.Saving is not null) return true;
         if (menu >= 0 || contextItems.Count > 0)
         {
