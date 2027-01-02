@@ -12,8 +12,9 @@ playback line dragging in active and inactive lanes, positions and zoom for
 maps and sections, reference AR at different Y scales and playback speeds,
 Kiai placement, movement lines and labels, Discussion availability, bookmarks on
 both timelines, hitsounds, audio reuse, active-lane edits, undo and redo,
-cross-lane clipboard edits, drag copies across tempos and sections, Legacy
-Slider preservation on drop, preview alignment and cleanup, per-difficulty
+cross-lane clipboard edits, drag copies between sections and across maps with
+source and destination tempo changes, Legacy Slider preservation on drop and
+subsequent movement, preview alignment and cleanup, per-difficulty
 exit choices, Save all across workspaces, Discard all, cancellation,
 failed saves, preservation of inactive edits, Library search, collections,
 grouping and sorting. The Windows editor's
@@ -1135,7 +1136,9 @@ and independently of meter, bidirectional fruit and slider-start placement, exac
 and Distance Snap, undo, hover isolation, default preferences and Apply/Cancel.
 Whole-object checks sweep horizontally in both directions with DS, object and
 collinear candidates, with Grid Snap on/off, and verify ordering, export,
-cancellation and one-step undo/redo. Keyboard checks verify the guide at exact
+cancellation and one-step undo/redo. Legacy Slider checks cover fractional snap
+targets, mixed selections at both edges and playback line hit testing.
+Keyboard checks verify the guide at exact
 horizontal alignment, one-unit steps, selection exclusion and guide dismissal.
 On Windows, `FruitsAtelier.App.exe --render-check --object-snap-render-check`
 checks placement, dragging, keyboard alignment and configuration in English and

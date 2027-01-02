@@ -312,8 +312,10 @@ public sealed partial class EditorView
             IncludeTime(shower.EndTimeMs);
         }
 
+        bool movesLegacy = false;
         foreach (var slider in objectDragStart.ImportedSliders.Where(item => objectSelection.Contains(item.Id)))
         {
+            movesLegacy = true;
             IncludeX(slider.X);
             IncludeTime(slider.TimeMs);
             IncludeTime(ImportedSliderConverter.EndTimeMs(objectDragStart, slider));
@@ -331,9 +333,9 @@ public sealed partial class EditorView
                 : SnapTiming().Snap(minTime + deltaTime, divisor)) - minTime;
         if (double.IsFinite(minTime)) deltaTime = Math.Clamp(deltaTime, -minTime, EditableDurationMs - maxTime);
         else deltaTime = 0;
+        double minDeltaX = ClampVisibleX(double.NegativeInfinity), maxDeltaX = ClampVisibleX(double.PositiveInfinity);
         double snappedDeltaX = deltaX;
-        bool assistedSnapped = !objectDragTimeline && TrySnapDraggedObjects(deltaTime, deltaX,
-            ClampVisibleX(double.NegativeInfinity), ClampVisibleX(double.PositiveInfinity), out snappedDeltaX);
+        bool assistedSnapped = !objectDragTimeline && TrySnapDraggedObjects(deltaTime, deltaX, minDeltaX, maxDeltaX, out snappedDeltaX);
         if (assistedSnapped) deltaX = snappedDeltaX;
         else if (objectDragTimeline) deltaX = 0;
         else if (IsLazerEditing) deltaX = ClampVisibleX(deltaX);
@@ -341,6 +343,15 @@ public sealed partial class EditorView
         else if (objectDragStart.Tracks.FirstOrDefault(t => objectSelection.Contains(t.Id)) is { } firstTrack)
             deltaX = ClampVisibleX(SnapX(firstTrack.Nodes[0].X + deltaX) - firstTrack.Nodes[0].X);
         else deltaX = 0;
+
+        if (movesLegacy)
+        {
+            // Legacy paths read back at integer coordinates. Move the entire selection by one shared offset.
+            double min = Math.Ceiling(minDeltaX), max = Math.Floor(maxDeltaX);
+            int offset = min <= max ? (int)Math.Clamp(Math.Round(deltaX, MidpointRounding.AwayFromZero), min, max) : 0;
+            if (objectDragSnapPoint is { } guide) objectDragSnapPoint = guide with { X = guide.X + (offset - deltaX) };
+            deltaX = offset;
+        }
 
         foreach (var (source, target) in dragGrids)
             target.TransformFrom(source, t => t + deltaTime, v => v + deltaX);

@@ -517,6 +517,7 @@ internal static class MultiviewTests
             view.StopDiscussions();
 
             CheckBeatTransfers();
+            CheckMapTransfers();
             var linked = WorkspaceProject.Open(saved!);
             view.LoadWorkspace(linked, initialDifficultyId: linked.Project.Difficulties.Single(d => d.Name == "Red").Id);
             ui.PaintUntilReady();
@@ -751,6 +752,27 @@ internal static class MultiviewTests
                 "Retimed ghosts did not match the inserted fruits.");
             Check(OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches && before.ContentEquals(view.CaptureProject().Difficulties[0].Document),
                 "Legacy drag changed the original or produced an invalid export.");
+
+            ui.Key('A', true);
+            var inserted = view.Document.DeepClone();
+            var head = LaneDots(1 - from).MinBy(p => p.X);
+            float movedX = head.X + 57.625f * view.PlayfieldBounds.Width / 512;
+            view.PointerDown(head.X, head.Y, 0, false, false);
+            view.PointerMove(movedX, head.Y, false, false);
+            ui.Paint();
+            Check(view.Document.ImportedSliders.Single().X == copy.X + 58
+                && view.Document.Fruits.Single().X == inserted.Fruits.Single().X + 58,
+                "The transferred Legacy slider and fruit must preview the same integer movement.");
+            view.PointerUp(movedX, head.Y, 0);
+            ui.Paint();
+            var moved = view.Document.DeepClone();
+            Check(moved.ImportedSliders.Single().X == copy.X + 58 && moved.Tracks.Count == 0
+                && OsuBeatmapWriter.Serialize(moved).ObjectSequenceMatches, "Moving a transferred Legacy slider failed: " + view.StatusMessage);
+            ui.Key('Z', true);
+            Check(inserted.ContentEquals(view.Document), "Undo did not restore the transferred selection.");
+            ui.Key('Y', true);
+            Check(moved.ContentEquals(view.Document), "Redo did not restore the Legacy slider movement.");
+            ui.Key('Z', true);
             ui.Key('Z', true);
             Check(!view.IsDirty && view.Document.ImportedSliders.Count == 0 && view.Document.Fruits.Count == 0, "Drag copy required another undo.");
             Activate(from);
@@ -783,6 +805,79 @@ internal static class MultiviewTests
             ui.Key('Z', true);
             Check(!view.IsDirty && before.ContentEquals(view.Document), "Undo did not restore the shared Legacy source.");
             ui.Key(27);
+        }
+        void CheckMapTransfers()
+        {
+            var source = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Metadata]\nVersion:Local\n[Difficulty]\nSliderMultiplier:1\nSliderTickRate:1\n[TimingPoints]\n0,300,4,1,0,100,1,0\n900,400,4,1,0,100,1,0\n2400,300,4,1,0,100,1,0\n3300,400,4,1,0,100,1,0\n[HitObjects]\n100,192,300,1,0\n160,192,600,2,0,L|210:192,1,50\n220,192,1300,1,0\n");
+            source.DurationMs = 30000;
+            view.LoadDocument(source);
+            ui.PaintUntilReady();
+            var selector = view.MappingCanvasSelectorBounds;
+            ui.Click(selector.X + 5, selector.Y + 6);
+            ui.ClickText("Catch (Multiview)");
+            ui.ClickText("+ Choose from Library");
+            ui.Type("Pear"); ui.Paint();
+            Wait(() => Has("Silver"));
+            ui.ClickText("Silver");
+            ui.ClickText(L.Get("multiview.load"));
+            Wait(() => InCanvas("Silver") && !view.MediaNeedsRedraw);
+            Activate(1);
+            var external = view.Document.DeepClone();
+            Park(1000);
+            Activate(0);
+            Park(300);
+            ui.Key('A', true);
+            Copy(1, 300, 100);
+            var copied = view.Document.Fruits.OrderBy(f => f.TimeMs).ToArray();
+            Check(copied.Length == 3 && copied[1].TimeMs == 1000 && copied[2].TimeMs == 2500
+                && Math.Abs(copied[2].X - copied[1].X - 200) < .001,
+                "A change of tempo in the source lost the beat offsets or spacing.");
+            var slider = view.Document.ImportedSliders.Single();
+            Check(slider.TimeMs == 1500 && Math.Abs(ImportedSliderConverter.DurationMs(view.Document, slider) - 250) < .001
+                && Math.Abs(slider.X - copied[1].X - 100) <= .5, "Expected a half-beat Legacy slider at 120 BPM.");
+            Activate(0);
+            Check(source.ContentEquals(view.Document), "Dragging to another map edited the source.");
+            Park(2700);
+            Activate(1);
+            Copy(0, 1000, copied[1].X);
+            var returned = view.Document.Fruits.Where(f => f.TimeMs >= 2700).OrderBy(f => f.TimeMs).ToArray();
+            var back = view.Document.ImportedSliders.MaxBy(s => s.TimeMs)!;
+            Check(returned.Length == 2 && returned[0].TimeMs == 2700 && returned[1].TimeMs == 3700
+                && Math.Abs(returned[1].X - returned[0].X - 120) < .001 && back.TimeMs == 3000
+                && Math.Abs(ImportedSliderConverter.DurationMs(view.Document, back) - 150) < .001,
+                "Dragging back to 200 BPM across the target tempo change lost timing or spacing.");
+            ui.Key('Z', true);
+            Check(source.ContentEquals(view.Document), "Reverse drag did not undo independently.");
+            Activate(1);
+            ui.Key('Z', true);
+            Check(external.ContentEquals(view.Document), "Forward drag did not undo independently.");
+            ui.Key(27);
+            Wait(() => !view.MultiviewVisible);
+
+            void Park(double time)
+            {
+                view.UpdateTransport(time, 30000, true, true, false, null, view.Document.AudioPath);
+                view.UpdateTransport(time, 30000, true, false, false, null, view.Document.AudioPath);
+                ui.Paint();
+            }
+            void Copy(int destination, double time, double startX)
+            {
+                var start = ui.ScreenAt(time, startX);
+                var frame = Frames()[destination];
+                float x = frame.X + frame.Width * .32f, y = PlaybackY(destination);
+                view.PointerDown(start.X, start.Y, 0, false, false);
+                view.PointerMove(x, y, false, false);
+                ui.Paint();
+                var ghosts = LaneDots(destination, .5f);
+                Check(ghosts.Length >= 2 && ghosts.Any(g => Math.Abs(g.Y - y) < 1), "Missing cross-map preview at the target beat.");
+                view.PointerUp(x, y, 0);
+                Wait(() => !view.LibraryOpening && !view.PatternGalleryNeedsRedraw);
+                Check(view.SelectedObjectIds.Count == 3 && OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches
+                    && !LaneDots(destination, .5f).Any(), "Cross-map drag failed: " + view.StatusMessage);
+                var placed = LaneDots(destination);
+                Check(ghosts.All(g => placed.Any(p => Math.Abs(g.X - p.X) < 1 && Math.Abs(g.Y - p.Y) < 1)),
+                    "The cross-map preview did not match the inserted objects.");
+            }
         }
         void CheckTransfers()
         {

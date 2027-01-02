@@ -31,11 +31,11 @@ public sealed partial class EditorView
     {
         if (multiview is { } state)
         {
-            if (modified || !MultiLineHovered(state.Active, x, y) || !MultiControlsAvailable
-                || HitCatchObject(x, y) is not null || HitSelectedSliderControl(x, y)) return false;
+            if (modified || !MultiLineHovered(state.Active, x, y) || !MultiControlsAvailable) return false;
         }
         else if (!MappingPlaybackLineHovered(x, y)) return false;
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty) return true;
+        if (HitCatchObject(x, y) is not null || HitSelectedSliderControl(x, y)) return false;
         StartPlaybackLineDrag(y, multiview?.Active.PlaybackY ?? Screen(new(playhead, 0)).Y);
         return true;
     }

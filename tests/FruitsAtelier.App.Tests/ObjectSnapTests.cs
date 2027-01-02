@@ -284,8 +284,56 @@ internal static class ObjectSnapTests
         }
     }
 
+    private static void LegacyDragging()
+    {
+        var boundary = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n512,192,1000,2,0,L|412:192,1,100\n");
+        var edgeUi = new Ui(false);
+        edgeUi.LoadDocument(boundary);
+        edgeUi.View.UpdateTransport(1000, 8000, true, true, false, null, null);
+        edgeUi.Paint();
+        edgeUi.DownMap(1000, 514);
+        Check(edgeUi.View.SelectedObjectIds.Contains(boundary.ImportedSliders.Single().Id),
+            "The playback line intercepted the visible edge of the slider head.");
+        edgeUi.View.CancelInteraction();
+
+        foreach (int direction in new[] { -1, 1 })
+        {
+            var map = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n200,192,1000,2,0,B|240:150|320:200,2,120\n");
+            map.DurationMs = 8000;
+            var slider = map.ImportedSliders.Single();
+            var reference = new Fruit { TimeMs = 750, X = 200 + direction * 35.625 };
+            map.Fruits.Add(reference);
+            var ui = new Ui();
+            LoadWithObjectSnap(ui, map);
+            ui.Key('1');
+            ui.DownMap(1000, 200);
+            ui.MoveMap(1000, 200 + direction * 33);
+            Near(reference.X, ui.View.ObjectSnapTargetPoint!.Value.X);
+            ui.UpMap(1000, 200 + direction * 33);
+            var moved = ui.View.Document.ImportedSliders.Single();
+            Check(moved.X == slider.X + direction * 36 && moved.ControlPoints.Zip(slider.ControlPoints)
+                .All(p => p.First.X == p.Second.X + direction * 36 && p.First.GeometryY == p.Second.GeometryY)
+                && OsuBeatmapWriter.Serialize(ui.View.Document).ObjectSequenceMatches,
+                "Fractional object snap changed the Legacy path or blocked export.");
+            ui.Key('Z', ctrl: true);
+            Check(map.ContentEquals(ui.View.Document), "Legacy object snap did not undo.");
+
+            var edge = new Fruit { TimeMs = 3000, X = direction > 0 ? 487.25 : 24.75 };
+            map.Fruits.Add(edge);
+            ui.LoadDocument(map);
+            ui.Key('1'); ui.Key('A', ctrl: true);
+            ui.DownMap(1000, 200);
+            ui.MoveMap(1000, 200 + direction * 80);
+            ui.UpMap(1000, 200 + direction * 80);
+            Check(ui.View.Document.ImportedSliders.Single().X == 200 + direction * 24
+                && ui.Fruit(edge.Id).X == edge.X + direction * 24,
+                "The mixed selection did not stop at the last whole step inside the playfield.");
+        }
+    }
+
     private static void Dragging()
     {
+        LegacyDragging();
         foreach (bool headWins in new[] { false, true })
         {
             var map = new MapDocument { DurationMs = 8000, BeatLengthMs = 500 };

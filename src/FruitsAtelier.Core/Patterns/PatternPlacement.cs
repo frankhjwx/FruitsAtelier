@@ -110,12 +110,17 @@ public static class PatternPlacement
         if (!double.IsFinite(horizontalScale) || horizontalScale <= 0) throw new ArgumentOutOfRangeException(nameof(horizontalScale));
         // A slider path can extend beyond its visible fruit and droplet samples.
         var (left, right) = Bounds(selection);
-        if ((right - left) * horizontalScale >= 512) horizontalScale = Math.BitDecrement(512 / (right - left));
-        return Prepare(selection, Parents(selection).Min(p => p.Time), target, snappedStartTimeMs, false, horizontalScale);
+        if (right > left) horizontalScale = Math.Min(horizontalScale, 512 / (right - left));
+        // Use the same bounds throughout. Resampling a scaled Legacy path in float can
+        // reverse the offset limits at full width, as can rounding the two edges separately.
+        while (-left * horizontalScale > 512 - right * horizontalScale)
+            horizontalScale = Math.BitDecrement(horizontalScale);
+        return Prepare(selection, Parents(selection).Min(p => p.Time), target, snappedStartTimeMs, false,
+            (horizontalScale, left * horizontalScale, right * horizontalScale));
     }
 
     private static PreparedPatternPlacement Prepare(MapDocument source, double origin, MapDocument target,
-        double snappedStartTimeMs, bool preserveAbsoluteSpeed, double? transferScale = null)
+        double snappedStartTimeMs, bool preserveAbsoluteSpeed, (double Scale, double Left, double Right)? transfer = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (!double.IsFinite(snappedStartTimeMs) || snappedStartTimeMs < 0 || snappedStartTimeMs > int.MaxValue)
@@ -124,8 +129,8 @@ public static class PatternPlacement
         var targetTiming = new TimingMap.Lookup(target);
         double sourceEnd = EndTime(source, sourceTiming);
         double MapTime(double time) => targetTiming.OffsetBeats(snappedStartTimeMs, BeatsBetween(sourceTiming, origin, time));
-        double xScale = transferScale ?? (preserveAbsoluteSpeed ? AffineScale(origin, sourceEnd) : 1);
-        double xOrigin = transferScale.HasValue ? 0 : Parents(source).OrderBy(p => p.Time).ThenBy(p => p.Order).Select(p =>
+        double xScale = transfer?.Scale ?? (preserveAbsoluteSpeed ? AffineScale(origin, sourceEnd) : 1);
+        double xOrigin = transfer.HasValue ? 0 : Parents(source).OrderBy(p => p.Time).ThenBy(p => p.Order).Select(p =>
             source.Fruits.FirstOrDefault(f => f.Id == p.Id)?.X
             ?? source.Tracks.FirstOrDefault(t => t.Id == p.Id)?.Nodes[0].X
             ?? source.ImportedSliders.FirstOrDefault(s => s.Id == p.Id)?.X).FirstOrDefault(x => x is not null) ?? 256;
@@ -172,7 +177,7 @@ public static class PatternPlacement
         result.RandomizeDropletStrength = target.RandomizeDropletStrength; result.RandomizeDropletSeed = target.RandomizeDropletSeed;
         result.RandomizeNewSliders = target.RandomizeNewSliders; result.DerandomizeDroplets = target.DerandomizeDroplets;
         result.DurationMs = Math.Max(1, end);
-        var (minX, maxX) = Bounds(result);
+        var (minX, maxX) = transfer is { } fitted ? (fitted.Left, fitted.Right) : Bounds(result);
         if (maxX - minX > 512) throw new InvalidDataException(L.Get("gallery.error.tooWide"));
         return new(result, snappedStartTimeMs, end, xScale, minX, maxX);
 
@@ -290,7 +295,7 @@ public static class PatternPlacement
         void Include(double x) { min = Math.Min(min, x); max = Math.Max(max, x); }
         foreach (var fruit in map.Fruits) Include(fruit.X);
         foreach (var slider in map.ImportedSliders)
-            foreach (var point in ImportedSliderConverter.Path(slider)) Include(point.X);
+            foreach (var point in ImportedSliderConverter.Path(slider.RandomizationSource ?? slider)) Include(point.X);
         foreach (var track in map.Tracks)
         {
             double trackMin = double.PositiveInfinity, trackMax = double.NegativeInfinity;

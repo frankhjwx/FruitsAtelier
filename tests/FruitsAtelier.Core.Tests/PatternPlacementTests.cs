@@ -171,6 +171,20 @@ internal static class PatternPlacementTests
                 "transferred Legacy geometry round-trips through osu text");
         }
         Check(source.ContentEquals(original), "Legacy transfer changed the source curve");
+
+        var wide = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1\n[TimingPoints]\n0,300,4,1,0,100,1,0\n[HitObjects]\n436,192,300,2,0,P|376:152|448:96,1,180\n193,192,1200,1,0\n");
+        var slower = new MapDocument { BeatLengthMs = 800, SliderMultiplier = 1 };
+        var fitted = PatternPlacement.PrepareTransfer(wide, slower, 0, 800d / 300).CreateDocument();
+        Near(fitted.Fruits.Single().X, 0, "full-width transfer reaches the left edge");
+        Near(fitted.ImportedSliders.Single().X, 512, "full-width Legacy head reaches the right edge");
+        Near(ImportedSliderConverter.DurationMs(fitted, fitted.ImportedSliders.Single()), 1440, "width cap preserves beat duration");
+        Check(OsuBeatmapWriter.Serialize(fitted).ObjectSequenceMatches, "full-width Legacy transfer exports");
+
+        var pair = new MapDocument { BeatLengthMs = 300 };
+        pair.Fruits.AddRange([new() { X = 1, TimeMs = 300 }, new() { X = 308, TimeMs = 600 }]);
+        var edges = PatternPlacement.PrepareTransfer(pair, slower, 0, 800d / 300).CreateDocument();
+        Near(edges.Fruits[0].X, 0, "rounded offset range includes the left fruit");
+        Near(edges.Fruits[1].X, 512, "rounded offset range includes the right fruit");
     }
 
     private static void LegacyAndPreview()
