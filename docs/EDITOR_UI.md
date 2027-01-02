@@ -189,10 +189,11 @@ follow the active lane.
   the difficulty selector. The active time appears in gold. Switching lanes
   pauses playback and restores the selected lane’s position. Enabling sync
   again aligns all lanes to the active one and hides the individual times.
-- **Compare maps** starts a new B map at zero. Playback, scrolling and seeking
-  move only the active map. Switching sides pauses playback and restores the
-  other side's position. Changing difficulty within a side keeps its position
-  within the new duration.
+- **Compare maps** shows the current time above each loaded map’s difficulty
+  selector. The active time appears in gold. A new B map starts at zero.
+  Playback, scrolling and seeking move only the active map. Switching sides
+  pauses playback and restores the other side’s position. Changing difficulty
+  within a side keeps its position within the new duration.
 - **Compare sections** shows the same difficulty twice. A starts at the
   current position and B at zero. Seek, pan and zoom each side independently.
   Switching sides pauses playback. Each side keeps its selection, and both

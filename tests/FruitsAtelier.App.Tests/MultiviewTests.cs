@@ -243,6 +243,7 @@ internal static class MultiviewTests
             Activate(0);
             primary = view.Document;
             ui.ClickText("Compare maps");
+            Check(Has("A  00:00:400") && !Has("B  00:00:000"), "Only the loaded map should show a time.");
             ui.ClickText("+ Choose from Library");
             Wait(() => Has("Apple") && Has("Pear"));
             ui.ClickText(L.Get("library.myMaps"));
@@ -281,6 +282,7 @@ internal static class MultiviewTests
             ui.ClickText(L.Get("multiview.load"));
             Wait(() => Has("Green") && Has(L.Get("multiview.replace")));
             Check(ReferenceEquals(primary, view.Document) && view.DifficultyCount == 5, "Library selection replaced the open map.");
+            Check(Has("A  00:00:400") && Has("B  00:00:000"), "Loading B did not show both map positions.");
             tab = view.DifficultyTabBounds(0);
             Activate(1);
             Wait(() => !view.LibraryOpening && !view.CurrentStarRatingRefreshing);
@@ -300,6 +302,8 @@ internal static class MultiviewTests
             ui.Click(scaleLock.X + 6, scaleLock.Y + 6);
             view.UpdateTransport(0, 30000, true, false, false, null, view.Document.AudioPath);
             view.UpdateTransport(850, 30000, true, true, false, null, view.Document.AudioPath);
+            ui.Paint();
+            Check(Has("A  00:00:400") && Has("B  00:00:850"), "Playback in B should update only its own time.");
             view.UpdateTransport(850, 30000, true, false, false, null, view.Document.AudioPath);
             ui.Paint();
             ui.Key('A', true);
@@ -336,6 +340,7 @@ internal static class MultiviewTests
             view.UpdateTransport(0, 30000, true, false, false, null, view.Document.AudioPath);
             Wait(() => !view.LibraryOpening);
             Check(view.PlayheadMs == 750, "Loading audio reset the scroll position.");
+            Check(Has("A  00:00:750") && Has("B  00:00:850"), "Scrolling back in A lost one of the map times.");
             view.Wheel(Frames()[1].X + 20, plot.Bottom - 30, -120, false);
             Wait(() => !view.LibraryOpening);
             Check(view.CurrentDifficultyName == "Green" && view.PlayheadMs > 850 && view.Document.Fruits.Count == 0,
