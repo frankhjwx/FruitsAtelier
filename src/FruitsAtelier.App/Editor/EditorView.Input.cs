@@ -283,7 +283,7 @@ public sealed partial class EditorView
         }
         if (difficultyCurveVisible && DifficultyCurveGraphBounds.Contains(x, y))
         { drag = DragKind.DifficultySeek; SeekDifficultyCurve(y); return; }
-        if (BeginPlaybackLineDrag(x, y)) return;
+        if (BeginPlaybackLineDrag(x, y, ctrl || shift)) return;
         if (zoomSlider.Contains(x, y))
         {
             SetCanvasZoom(x);

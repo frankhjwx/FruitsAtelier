@@ -204,15 +204,19 @@ public sealed partial class EditorView
             Button(c, new(x + 240, top, 42, 30), "▶", () => state.ChoiceOffset = Math.Min(choices.Length - rows, state.ChoiceOffset + rows),
                 enabled: state.ChoiceOffset + rows < choices.Length);
         }
-        float bottom = y + h - 60, button = (w - 64) / 3;
+        float bottom = y + h - 60, button = (w - 74) / 4;
+        Rect ActionBounds(int index) => new(x + 22 + (button + 10) * index, bottom, button, 38);
         bool ready = choices.All(choice => choice.Save.HasValue);
-        SyncReviewButton(c, new(x + 22, bottom, button, 38), L.Get("library.apply"), () => AnswerDiscard(6), ready, ready);
-        SyncReviewButton(c, new(x + 32 + button, bottom, button, 38), L.Get("multiview.saveAll"), () =>
+        SyncReviewButton(c, ActionBounds(0), L.Get("library.apply"), () => AnswerDiscard(6), ready, ready);
+        SyncReviewButton(c, ActionBounds(1), L.Get("multiview.saveAll"), () => ApplyAll(true));
+        SyncReviewButton(c, ActionBounds(2), L.Get("multiview.discardAll"), () => ApplyAll(false));
+        SyncReviewButton(c, ActionBounds(3), L.Get("mac.cancel"), () => AnswerDiscard(2));
+
+        void ApplyAll(bool save)
         {
-            foreach (var choice in choices) choice.Save = true;
+            foreach (var choice in choices) choice.Save = save;
             AnswerDiscard(6);
-        });
-        SyncReviewButton(c, new(x + 42 + button * 2, bottom, button, 38), L.Get("mac.cancel"), () => AnswerDiscard(2));
+        }
     }
 
     public bool ResolveMultiviewBeforeLeaving(Action continuation, Action? cancelled = null)

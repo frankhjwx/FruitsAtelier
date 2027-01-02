@@ -55,10 +55,22 @@ public sealed partial class EditorView
             }
             x += 6;
         }
-        if (!state.Independent)
+        float closeWidth = plot.Width >= 620 ? 120 : 28;
+        var close = new Rect(plot.Right - closeWidth, plot.Y - 24, closeWidth, 26);
+        Button(c, close, closeWidth > 28 ? "← " + L.Get("multiview.exit") : "×", () => ExitMultiview());
+        float right = close.X;
+        MultiviewSyncBounds = default;
+        if (state.Mapset)
         {
-            if (compact) { top += 29; x = plot.X; }
-            if (plot.Width >= 680 || compact && plot.Width >= 220)
+            string sync = L.Get("multiview.syncTimelines");
+            float syncWidth = c.MeasureText(sync, 11, true) + 32;
+            if (compact || right - x < 108 + syncWidth)
+            {
+                top += 29;
+                x = plot.X;
+                right = plot.Right;
+            }
+            if (right - x >= 176 + syncWidth)
             {
                 c.Text(L.Get("multiview.lanes"), x + 4, top + 5, 11, Muted, 62);
                 x += 68;
@@ -70,21 +82,27 @@ public sealed partial class EditorView
                     state.Count == count, DifficultyCount >= count, 12, textPadding: 12);
                 x += 36;
             }
+            var toggle = MultiviewSyncBounds = new(x, top, Math.Min(syncWidth, right - x), 26);
+            Button(c, toggle, sync, () => ToggleMapsetSync(state), state.SyncTimelines, fontSize: 11, textPadding: 24);
+            c.Stroke(new(x + 6, top + 7, 12, 12), state.SyncTimelines ? Accent : Muted, 1, 2);
+            if (state.SyncTimelines)
+            {
+                c.Line(x + 9, top + 13, x + 11, top + 16, Accent, 1.5f);
+                c.Line(x + 11, top + 16, x + 16, top + 10, Accent, 1.5f);
+            }
+            x = toggle.Right + 4;
         }
-        float closeWidth = plot.Width >= 620 ? 120 : 28;
-        var close = new Rect(plot.Right - closeWidth, plot.Y - 24, closeWidth, 26);
-        Button(c, close, closeWidth > 28 ? "← " + L.Get("multiview.exit") : "×", () => ExitMultiview());
-        float space = (compact && !state.Independent ? plot.Right : close.X) - x - 10;
+        float space = right - x - 10;
         string ar = Number(Math.Round(ReferenceApproachRate(), 2));
         string reference = L.Get("multiview.referenceAr", ar);
-        if ((!compact || !state.Independent) && c.MeasureText(reference, 11) <= space)
+        if ((!compact || state.Mapset) && c.MeasureText(reference, 11) <= space)
             c.Text(reference, x + 6, top + 5, 11, Muted, space);
         else
             c.Text(L.Get("ui.ar") + " " + ar, canvas.X + 5, plot.Y + 12, 11, Muted, plot.X - canvas.X - 9);
         float laneTop = top + 31;
         float full = FullLaneWidth(state);
         // Leave room for the dropdown and activation button as the columns move together.
-        float minimum = Math.Min(state.Independent ? 140 : 80, full * .8f);
+        float minimum = Math.Min(state.Mapset ? 80 : 140, full * .8f);
         float FrameWidth(double zoom) => minimum + (full - minimum) * (float)Math.Min(1, zoom);
         float current = FrameWidth(LaneZoom);
         float other = state.InactivePosition is { } frozen ? FrameWidth(frozen.Zoom) : current;
@@ -137,7 +155,7 @@ public sealed partial class EditorView
     {
         var lane = state.Lane(index);
         bool active = lane == state.Active;
-        float header = state.Independent ? 63 : 36;
+        float header = state.Mapset ? 36 : 63;
         if (stacked) header += 28;
         var area = new Rect(bounds.X + 2, bounds.Y + header, bounds.Width - 4, Math.Max(1, bounds.Height - header - 2));
         var head = bounds with { Height = header };
@@ -162,7 +180,7 @@ public sealed partial class EditorView
                 if (index == 1) Button(c, new(bounds.Right - change - 3, bounds.Y + 2, change, 23),
                     L.Get("multiview.replace"), () => OpenMultiLibrary(state), fontSize: 11);
             }
-            float y = bounds.Y + (state.Independent ? 31 : 4);
+            float y = bounds.Y + (state.Mapset ? 4 : 31);
             float actionWidth = stacked ? bounds.Width - 8 : Math.Min(bounds.Width * .46f, 108);
             var choice = new Rect(bounds.X + 4, y, bounds.Width - 8 - (stacked ? 0 : actionWidth + 4), 27);
             string difficulty = sectionName ?? LaneDifficulty(lane);
@@ -205,8 +223,10 @@ public sealed partial class EditorView
         LanePosition? frozen = active ? null : state.InactivePosition;
         var playfield = MultiField(state, area, frozen);
         float field = playfield.Width, left = playfield.X;
-        double start = frozen?.Start ?? PresentationViewStart;
         double scale = frozen?.Scale ?? pixelsPerMs;
+        if (!active && state.IndependentMapset)
+            frozen = lane.Position with { Divisor = lane.Session.EditingPreferences.BeatSnapDivisor };
+        double start = frozen is { } saved ? LaneStart(saved, scale) : PresentationViewStart;
         var transform = lane.Transform;
         transform.Left = left;
         transform.Width = field;
@@ -216,7 +236,8 @@ public sealed partial class EditorView
         double end = start + (plot.Bottom - area.Y) / scale;
         float Y(double time) => plot.Bottom - (float)((time - start) * scale);
         float X(double x) => left + (float)x * field / 512;
-        float head = Y(frozen?.Time ?? LazerPresentationTime);
+        float head = lane.PlaybackY = Y(frozen?.Time ?? LazerPresentationTime);
+        bool highlight = drag == DragKind.PlaybackLine ? active : MultiLineHovered(lane, mouseX, mouseY);
         var timing = active ? SnapTiming() : scene.Timing;
         timing.FillGrid(start, end, frozen?.Divisor ?? divisor, lane.Beats);
         if (active)
@@ -248,14 +269,14 @@ public sealed partial class EditorView
         if (active)
         {
             DrawCanvasObjects(c, playfield, start, end);
-            c.Line(area.X, head, area.Right, head, MappingPlaybackLineHovered(mouseX, mouseY) || drag == DragKind.PlaybackLine ? 0xFFF0A6u : Gold, 1.5f);
+            c.Line(area.X, head, area.Right, head, highlight ? 0xFFF0A6u : Gold, highlight ? 2.5f : 1.5f);
             DrawLazerCanvasCatcher(c);
             DrawMultiTransfer(c, state, lane, start, end);
             c.Unclip();
             DrawPendingAxisTooltip(c);
             return;
         }
-        c.Line(area.X, head, area.Right, head, Gold, 1.5f);
+        c.Line(area.X, head, area.Right, head, highlight ? 0xFFF0A6u : Gold, highlight ? 2.5f : 1.5f);
         double cs = lane.Map.CircleSize;
         float objectWidth = IsLazerEditing ? field : Math.Min(field, area.Width * .88f);
         float radius = CatchSize.FruitRadius(cs) * objectWidth / 512;

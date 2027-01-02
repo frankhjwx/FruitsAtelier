@@ -63,13 +63,13 @@ internal static class MultiviewRenderCheck
                         Click(plot.X + 20 + (compact ? 0 : 124 * index), plot.Y - 11);
                         if (compact) Click(plot.X + 30, plot.Y + 20 + index * 32);
                     }
-                    float labelWidth = plot.Width >= 680 || compact && plot.Width >= 220 ? 68 : 0;
                     var zoom = view.ZoomSliderBounds;
                     double initialZoom = view.CanvasZoom;
                     Click(zoom.X + zoom.Width * .02f / .9f, zoom.Y + 10);
                     Wait();
                     Paint("zoom-two");
-                    Click(plot.X + (compact ? 0 : 378) + labelWidth + 86, plot.Y - 11 + (compact ? 29 : 0));
+                    var sync = view.MultiviewSyncBounds;
+                    Click(sync.X - 20, sync.Y + 12);
                     Wait();
                     Paint("zoom-four");
                     Click(zoom.X + zoom.Width * (float)((initialZoom - .1) / .9), zoom.Y + 10);
@@ -78,6 +78,21 @@ internal static class MultiviewRenderCheck
                     Wait();
                     if (!view.MovementAnalysisEnabled) throw new InvalidOperationException("Movement indicators were disabled by activation.");
                     Paint("lanes");
+                    Click(sync.X + 10, sync.Y + 12);
+                    var activeField = view.PlayfieldBounds;
+                    float firstX = plot.X + plot.Right - activeField.X - activeField.Width / 2;
+                    float line = view.PlaybackLineHandleBounds.Y + 8;
+                    view.PointerDown(firstX, line, 0, false, false);
+                    view.PointerMove(firstX, line - 34, false, false);
+                    Paint();
+                    view.PointerUp(firstX, line - 34, 0);
+                    if (Math.Abs(view.PlaybackLineHandleBounds.Y + 8 - (line - 34)) > .01)
+                        throw new InvalidOperationException("The inactive playback line did not follow the pointer.");
+                    view.Wheel(firstX, plot.Bottom - 35, -480, false);
+                    Paint("independent");
+                    Click(activate.X + 8, activate.Y + 8);
+                    if (view.PlayheadMs != 0) throw new InvalidOperationException("Scrolling changed the other difficulty.");
+                    Click(sync.X + 10, sync.Y + 12);
                     Mode(2);
                     var left = view.PlayfieldBounds;
                     view.Wheel(plot.X + plot.Right - left.X - left.Width / 2, plot.Bottom - 35, -960, false);

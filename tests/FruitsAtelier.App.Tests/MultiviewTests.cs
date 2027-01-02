@@ -119,6 +119,7 @@ internal static class MultiviewTests
             view.Wheel(lanes[0].X + 10, plot.Bottom - 35, 120, false);
             ui.Paint();
             Check(view.CurrentDifficultyName == "Lane 0" && view.PlayheadMs == 0, "Switching back lost the shared clock.");
+            CheckIndependentTimelines();
             var notes = ui.Canvas.Circles.Where(d => d.Filled && d.Radius > 4 && plot.Contains(d.X, d.Y))
                 .OrderBy(d => d.X).ToArray();
             Check(notes.Length == 8, $"Expected four lanes of two fruits, got {notes.Length}.");
@@ -435,6 +436,21 @@ internal static class MultiviewTests
                 && view.CaptureProject().Difficulties[0].Document.AudioPath == original.Difficulties[0].Document.AudioPath && !view.IsDirty,
                 "Saving a hidden difficulty included an unselected edit.");
 
+            ui.Click(selector.X + 5, selector.Y + 6);
+            ui.ClickText("Catch (Multiview)");
+            Wait(() => !view.MediaNeedsRedraw);
+            var beforeDiscard = view.CaptureProject();
+            ui.Key('A', true); ui.Key(46);
+            Activate(0);
+            ui.Key('A', true); ui.Key(46);
+            ui.Key(27);
+            CheckExit(2);
+            Choose(0, true);
+            ui.ClickText(L.Get("multiview.discardAll"));
+            Wait(() => !view.MultiviewVisible);
+            Check(!view.IsDirty && beforeDiscard.Difficulties.Zip(view.CaptureProject().Difficulties)
+                .All(pair => pair.First.Document.ContentEquals(pair.Second.Document)), "Discard all failed to restore all local charts.");
+
             ui.LoadDocument(original.Difficulties[0].Document.DeepClone());
             string? initialPath = view.Document.AudioPath;
             string unsaved = Path.Combine(root, "unsaved.ogg");
@@ -460,6 +476,11 @@ internal static class MultiviewTests
             Check(view.PlayheadMs == 0, "A partial Lazer wheel step leaked across sections.");
             view.Wheel(pairLazer[1].X + 10, plot.Bottom - 35, -60, false);
             Check(view.PlayheadMs == 125, "Lazer scrolling did not accumulate on the new side.");
+            ui.Paint();
+            float lazerBefore = PlaybackY(1);
+            DragLine(0, -24);
+            Check(view.PlayheadMs == 0 && Math.Abs(view.LazerCatchLineY - (lazerBefore - 24)) < .01
+                && Math.Abs(PlaybackY(1) - lazerBefore) < .01, "Dragging the inactive lazer line moved the other section.");
             ui.Key(27);
             CheckExit(1);
             ui.ClickText(L.Get("mac.cancel"));
@@ -602,6 +623,73 @@ internal static class MultiviewTests
         {
             var frame = Frames()[lane];
             return ui.Canvas.Circles.Where(d => d.Filled && d.Radius > 4 && frame.Contains(d.X, d.Y) && d.Opacity == opacity).ToArray();
+        }
+        float PlaybackY(int i)
+        {
+            var frame = Frames()[i];
+            return ui.Canvas.Lines.Single(l => l.Y1 == l.Y2 && Math.Abs(l.X1 - frame.X - 2) < .01
+                && Math.Abs(l.X2 - frame.Right + 2) < .01 && l.Width is 1.5f or 2.5f).Y1;
+        }
+        void DragLine(int i, float distance, bool cancel = false)
+        {
+            var frame = Frames()[i];
+            float x = frame.X + frame.Width * .59f, y = PlaybackY(i) + 3;
+            view.PointerMove(x, y, false, false);
+            ui.Paint();
+            Check(ui.Canvas.Lines.Any(l => l.Color == 0xFFF0A6u && l.Width == 2.5f && frame.Contains(l.X1, l.Y1)),
+                "The middle of the playback line did not highlight.");
+            view.PointerDown(x, y, 0, false, false);
+            Check(view.WantsCapture, "Playback line missed the first press.");
+            view.PointerMove(x, y + distance, false, false);
+            ui.Paint();
+            Check(Math.Abs(PlaybackY(i) - (y - 3 + distance)) < .01, "Line did not follow the pointer with its grab offset.");
+            if (cancel) ui.Key(27);
+            view.PointerUp(x, y + distance, 0);
+            ui.Paint();
+            Check(!view.WantsCapture, "Playback line did not release the pointer.");
+        }
+        void CheckIndependentTimelines()
+        {
+            var frames = Frames();
+            float y = PlaybackY(0);
+            DragLine(0, -30, cancel: true);
+            Check(Math.Abs(PlaybackY(0) - y) < .01 && view.MultiviewVisible, "Escape did not restore the line.");
+            ui.ClickText(L.Get("multiview.syncTimelines"));
+            for (int i = 1; i < frames.Length; i++)
+            {
+                view.Wheel(frames[i].X + 10, frames[i].Bottom - 40, -120 * i, false);
+                ui.Paint();
+                Check(view.PlayheadMs == 125 * i, "Wheel used another lane's position.");
+            }
+            for (int i = 0; i < frames.Length; i++)
+            {
+                Activate(i);
+                Check(view.PlayheadMs == 125 * i, "A parked lane lost its position.");
+            }
+            DragLine(1, -36);
+            Check(view.CurrentDifficultyName == "Lane 1" && view.PlayheadMs == 125 && Math.Abs(PlaybackY(3) - y) < .01,
+                "Dragging an inactive line moved another timeline.");
+            Activate(2);
+            Check(Math.Abs(PlaybackY(1) - (y - 36)) < .01 && view.PlayheadMs == 250, "Switching lost a parked line.");
+            var note = LaneDots(2).MaxBy(d => d.X);
+            view.PointerDoubleClick(note.X, note.Y, false, false);
+            ui.Paint();
+            Check(view.PlayheadMs == 400, "Double-click did not seek the independent lane.");
+            ui.Click(frames[2].X + 8, frames[2].Bottom - 12);
+            Activate(0);
+            note = LaneDots(2).MaxBy(d => d.X);
+            Check(Math.Abs(note.Y - PlaybackY(2)) < .01, "The note should overlap the parked line.");
+            ui.Click(note.X, note.Y);
+            Check(view.CurrentDifficultyName == "Lane 2" && view.SelectedObjectIds.Contains(view.Document.Fruits[0].Id),
+                "The inactive playback line intercepted a note.");
+            ui.ClickText(L.Get("multiview.syncTimelines"));
+            Activate(0);
+            Check(view.PlayheadMs == 400 && Math.Abs(PlaybackY(1) - y) < .01, "Resync did not follow the active lane.");
+            DragLine(1, -24);
+            Check(Math.Abs(PlaybackY(3) - (y - 24)) < .01, "Synchronized playback lines did not move together.");
+            DragLine(0, 24);
+            ui.Key(36);
+            Check(!view.IsDirty && view.CurrentDifficultyName == "Lane 0", "Timeline navigation edited a difficulty.");
         }
         void CheckBeatTransfers()
         {

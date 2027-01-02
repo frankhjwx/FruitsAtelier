@@ -20,8 +20,8 @@ internal static class PlaybackPlacementTests
             if (tail) map.Tracks.Add(track); else map.Fruits.Add(fruit);
             var ui = new Ui(); ui.LoadDocument(map);
             ui.View.SetSliderEditingMode(mode);
-            ui.View.UpdateTransport(1500, 20000, true, initiallyPlaying, false, null, "fixture.wav"); ui.Paint();
             if (tail && editControls) ui.EditTrack(track.Id); else ui.Key('1');
+            ui.View.UpdateTransport(1500, 20000, true, initiallyPlaying, false, null, "fixture.wav"); ui.Paint();
             var original = ui.View.Document.DeepClone();
             var pointer = ui.ScreenAt(tail ? 2000 : 1000, tail ? 300 : 100);
             ui.View.PointerDown(pointer.X, pointer.Y, 0, false, false);
@@ -170,8 +170,8 @@ internal static class PlaybackPlacementTests
             }
             else map.Tracks.Add(track);
             var ui = new Ui(); ui.LoadDocument(map); ui.View.SetSliderEditingMode(mode);
-            ui.View.UpdateTransport(1500, 20000, true, playing, false, null, "fixture.wav"); ui.Paint();
             if (kind == "controls") ui.EditTrack(track.Id);
+            ui.View.UpdateTransport(1500, 20000, true, playing, false, null, "fixture.wav"); ui.Paint();
             if (banana) ui.ClickMap(1500, 256);
             var baseline = ui.View.Document.DeepClone();
             double time = fruit ? 1000 : kind == "import" ? 1500 : 2000;

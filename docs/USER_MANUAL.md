@@ -136,13 +136,15 @@ Use the Mapping Canvas selector above Sampleset, or press Tab in Compose, to swi
 
 ### Compare difficulties in Catch (Multiview)
 
-Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, use the dropdowns to display two to four difficulties at the same playback position. In **Compare maps**, select **Choose from Library** in B to load a different map. In **Compare sections**, A shows your current position and B starts at zero on the same difficulty. In both comparison modes each side keeps its position and zoom. Switching sides pauses playback. **Reference AR** follows Y zoom and playback speed.
+Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, use the dropdowns to display two to four difficulties. **Sync timelines** is on by default. Turn it off to scroll each difficulty independently. Turn it back on to align all lanes to the active one.
 
-Click or scroll in a lane to activate it. The first wheel step moves that lane from its current position. You can also use **Set active** in the header.
+In **Compare maps**, select **Choose from Library** in B to load a different map. In **Compare sections**, A shows your current position and B starts at zero on the same difficulty. In both comparison modes each side keeps its position and zoom. Switching sides pauses playback. **Reference AR** follows Y zoom and playback speed.
+
+Click or scroll in a lane to activate it. The first wheel step moves that lane from its current position. You can also use **Set active** in the header. Drag any clear part of the yellow line to move it vertically. With sync off, each lane keeps its own line height.
 
 Box-select notes in any lane. Drag them to another lane to copy them where the translucent preview appears. **Esc** cancels the drag. To use the clipboard, press **Ctrl+C** or **Ctrl+X**, scroll to the insertion point in the destination lane and press **Ctrl+V**.
 
-You can switch lanes with unsaved edits. **Ctrl+S** saves only the active difficulty to its FA workspace. Press **Esc** to close a picker or menu, then return to Catch. When leaving Multiview or closing the editor, choose **Save** or **Discard** for each modified difficulty and click **Apply**, or use **Save all**. The original Songs files stay unchanged.
+You can switch lanes with unsaved edits. **Ctrl+S** saves only the active difficulty to its FA workspace. Press **Esc** to close a picker or menu, then return to Catch. When leaving Multiview or closing the editor, choose **Save** or **Discard** for each modified difficulty and click **Apply**. **Save all** and **Discard all** act immediately on the entire list. The original Songs files stay unchanged.
 
 ### Seek and zoom
 

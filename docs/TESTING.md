@@ -7,20 +7,22 @@ SDL audio, WebKitGTK, recording and the standalone archive on Ubuntu x64.
 
 Run `App.Tests --multiview-check` for centred two-, three- and four-lane
 layouts, beat lines aligned to the playfield edges, per-lane selection,
-activation by click, wheel and header, independent positions and zoom for
+activation by click, wheel and header, shared and independent mapset clocks,
+playback line dragging in active and inactive lanes, positions and zoom for
 maps and sections, reference AR at different Y scales and playback speeds,
 Kiai placement, movement lines and labels, Discussion availability, bookmarks on
 both timelines, hitsounds, audio reuse, active-lane edits, undo and redo,
 cross-lane clipboard edits, drag copies across tempos and sections, Legacy
 Slider preservation on drop, preview alignment and cleanup, per-difficulty
-exit choices, Save all across workspaces, cancellation,
+exit choices, Save all across workspaces, Discard all, cancellation,
 failed saves, preservation of inactive edits, Library search, collections,
 grouping and sorting. The Windows editor's
 `--render-check --multiview-render-check` exercises the selector and comparison
 picker in English and Chinese at 96, 144 and 192 DPI. Inspect the two- and
 four-lane frames at 12% zoom in the `zoom-two` and `zoom-four` captures, the active lane,
 both timelines and preview panel before and after activating B, along with
-the Library columns, the two sections, the translucent drag preview and
+the independent clocks and line heights in `independent`, the Library
+columns, the two sections, the translucent drag preview and
 the unsaved difficulty list under
 `artifacts/tests/multiview/native/`.
 

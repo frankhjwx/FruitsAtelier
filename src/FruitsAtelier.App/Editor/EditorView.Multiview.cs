@@ -19,7 +19,7 @@ public sealed partial class EditorView
 
     private LanePosition CurrentPosition => new(playhead, viewStart, pixelsPerMs,
         IsLazerEditing ? lazerZoomTarget : canvasZoom, IsLazerEditing ? lazerTimeZoomTarget : canvasTimeZoom,
-        IsLazerEditing ? lazerTimelineTarget : mappingObjectTimelineScale, canvasScrollTarget, playbackLineFromBottom,
+        IsLazerEditing ? lazerTimelineTarget : mappingObjectTimelineScale, canvasScrollTarget, PlaybackLineRatio,
         IsLazerEditing ? lazerPanX : canvasPanX, divisor, pinPlayhead);
 
     private LanePosition StartPosition => CurrentPosition with
@@ -46,9 +46,10 @@ public sealed partial class EditorView
         }
         canvasScrollFrom = canvasScrollTarget = position.Scroll;
         canvasScrollStarted = double.NegativeInfinity;
-        playbackLineFromBottom = position.PlaybackLine;
+        PlaybackLineRatio = position.PlaybackLine;
     }
 
+    internal Rect MultiviewSyncBounds { get; private set; }
     internal Rect MultiviewActivationBounds(int index) => multiview?.Lane(index)?.ActivateButton ?? default;
 
     private enum MultiviewMode { Mapset, Maps, Sections }
@@ -69,7 +70,11 @@ public sealed partial class EditorView
         public bool Movement;
         public MultiviewMode Mode;
         public bool Cross => Mode == MultiviewMode.Maps;
-        public bool Independent => Mode != MultiviewMode.Mapset;
+        public bool Mapset => Mode == MultiviewMode.Mapset;
+        public bool SyncTimelines = true;
+        public bool Independent => !Mapset || !SyncTimelines;
+        public bool IndependentMapset => Mapset && !SyncTimelines;
+        public double LazerLine = .1;
         public MultiLane? Section;
         public LanePosition OtherSection;
         public LanePosition? Left, Right;
@@ -79,8 +84,8 @@ public sealed partial class EditorView
             MultiviewMode.Sections => OtherSection,
             _ => null
         };
-        public int Count => Independent ? 2 : Local.Count;
-        public MultiLane? Lane(int index) => !Independent ? Local[index] : index == 0 ? Primary : Section ?? External;
+        public int Count => Mapset ? Local.Count : 2;
+        public MultiLane? Lane(int index) => Mapset ? Local[index] : index == 0 ? Primary : Section ?? External;
         public readonly MultiLibrary Library = new();
         public string Error = "";
         public Rect Dropdown;
@@ -100,6 +105,8 @@ public sealed partial class EditorView
         public MultiScene? Scene;
         public Task<MultiScene>? Preparing;
         public Rect Area, ActivateButton;
+        public float PlaybackY;
+        public LanePosition Position;
         public readonly TimelineTransform Transform = new(0, 0, 1, 0, 1);
         public readonly List<BeatGridLine> Beats = [];
         public readonly Dictionary<Guid, (float X, float Y)> SliderPoints = [];
@@ -153,7 +160,7 @@ public sealed partial class EditorView
 
     private MultiLane NewLocalLane(int index)
     {
-        var lane = new MultiLane(difficulties[index]);
+        var lane = new MultiLane(difficulties[index]) { Position = CurrentPosition };
         var snapshot = lane.Map.DeepClone();
         bool compensation = compensateTinyDroplets;
         lane.Preparing = Task.Run(() => PrepareMultiScene(snapshot, compensation));
@@ -185,6 +192,13 @@ public sealed partial class EditorView
         ResetLazerPresentation();
     }
 
+    private void ToggleMapsetSync(MultiviewState state)
+    {
+        state.SyncTimelines = !state.SyncTimelines;
+        if (!state.SyncTimelines)
+            foreach (var lane in state.Local) lane.Position = CurrentPosition;
+    }
+
     private void SetLaneCount(MultiviewState state, int count)
     {
         int[] order = DifficultyTabOrder;
@@ -214,6 +228,7 @@ public sealed partial class EditorView
     private void SetMultiviewMode(MultiviewState state, MultiviewMode mode)
     {
         if (state.Mode == mode || mode == MultiviewMode.Mapset && DifficultyCount < 2) return;
+        if (state.IndependentMapset) state.Active.Position = CurrentPosition;
         if (EditingExternal) ActivateLane(state, state.Primary);
         state.Active = state.Primary;
         state.Mode = mode;
@@ -245,7 +260,9 @@ public sealed partial class EditorView
         else
         {
             RetireLane(lane);
-            state.Local[state.Local.IndexOf(lane)] = NewLocalLane(index);
+            var replacement = NewLocalLane(index);
+            replacement.Position = lane.Position;
+            state.Local[state.Local.IndexOf(lane)] = replacement;
         }
     }
 
@@ -350,15 +367,16 @@ public sealed partial class EditorView
             outgoing.Scene = CaptureMultiScene();
         RememberLaneSelection(outgoing);
 
-        // Same-set difficulties share the transport. In Compare each side owns its cursor, even for identical audio.
+        bool separate = state.IndependentMapset;
+        if (separate) outgoing.Position = CurrentPosition;
         bool changeSide = (lane.Source is null) != (outgoing.Source is null);
         if (changeSide)
         {
             if (outgoing.Source is null) state.Left = CurrentPosition;
             else state.Right = CurrentPosition;
         }
-        bool restore = changeSide || lane.Source is not null;
-        LanePosition? target = restore ? (lane.Source is null ? state.Left : state.Right) : null;
+        bool restore = separate || changeSide || lane.Source is not null;
+        LanePosition? target = separate ? lane.Position : restore ? (lane.Source is null ? state.Left : state.Right) : null;
         double position = restore ? target?.Time ?? 0 : playhead;
         bool reuse = AudioReady && !AudioLoading && MediaFileVersion.SamePath(Document.AudioPath, lane.Map.AudioPath)
             && CanReuseDifficultyAudio?.Invoke(lane.Map.AudioPath) != false;
@@ -396,7 +414,11 @@ public sealed partial class EditorView
         InvalidateLiveDocks();
         SelectObjects(lane.Selection, lane.Selected);
         RestoreSnapPreferences();
-        if (target is { } saved) RestoreLaneScale(saved);
+        if (target is { } saved)
+        {
+            if (separate) PlaybackLineRatio = saved.PlaybackLine;
+            else RestoreLaneScale(saved);
+        }
         pixelsPerMs = CanvasPixelsPerMs;
         pauseSnapDivisor = null;
         if (!reuse)
@@ -412,12 +434,16 @@ public sealed partial class EditorView
         RevealDifficultyTab();
     }
 
+    // A shared zoom or a different AR can change the scale while a lane is parked.
+    private double LaneStart(LanePosition position, double scale) => position.Time -
+        (position.Pinned ? plot.Height * position.PlaybackLine : (position.Time - position.Start) * position.Scale) / scale;
+
     private void RestoreLanePan(LanePosition? target)
     {
         if (target is { Pinned: false } pan)
         {
             pinPlayhead = false;
-            viewStart = pan.Start;
+            viewStart = LaneStart(pan, pixelsPerMs);
             ClampView();
         }
         else FollowPlayhead();

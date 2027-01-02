@@ -66,7 +66,9 @@ public sealed partial class EditorView
             RequestLaneActivation(state, lane);
             if (button == 1) return false;
             if (button != 0) return true;
-            if (note is null) BeginBox(x, y, ctrl || shift, false);
+            if (note is null && !ctrl && !shift && MultiLineHovered(lane, x, y))
+                StartPlaybackLineDrag(y, lane.PlaybackY);
+            else if (note is null) BeginBox(x, y, ctrl || shift, false);
             else
             {
                 PickObject(note.SourceId, ctrl || shift);

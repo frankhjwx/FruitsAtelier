@@ -5,6 +5,16 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     public Action? RequestViewPreference { get; set; }
+    private double PlaybackLineRatio
+    {
+        get => IsLazerEditing && multiview is { } state ? state.LazerLine : playbackLineFromBottom;
+        set
+        {
+            if (IsLazerEditing && multiview is { } state) state.LazerLine = value;
+            else playbackLineFromBottom = value;
+        }
+    }
+
     private double playbackLineDragRatio, playbackLineDragViewStart;
     private bool playbackLineDragPinned;
     private float playbackLineGrabOffset;
@@ -13,29 +23,43 @@ public sealed partial class EditorView
         && EditingPlot.Contains(x, y) && Math.Abs(y - Screen(new(playhead, 0)).Y) <= 6
         && (PlaybackLineHandleBounds.Contains(x, y) || Transform.ToMap(x, y).X is < 0 or > 512);
 
-    private bool BeginPlaybackLineDrag(float x, float y)
+    private bool MultiLineHovered(MultiLane lane, float x, float y) =>
+        lane.Area.Contains(x, y) && Math.Abs(y - lane.PlaybackY) <= 6
+        && draftTrack == Guid.Empty && draftBanana == Guid.Empty;
+
+    private bool BeginPlaybackLineDrag(float x, float y, bool modified)
     {
-        if (IsLazerEditing) return false;
-        if (!MappingPlaybackLineHovered(x, y)) return false;
+        if (multiview is { } state)
+        {
+            if (modified || !MultiLineHovered(state.Active, x, y) || !MultiControlsAvailable
+                || HitCatchObject(x, y) is not null || HitSelectedSliderControl(x, y)) return false;
+        }
+        else if (!MappingPlaybackLineHovered(x, y)) return false;
         if (draftTrack != Guid.Empty || draftBanana != Guid.Empty) return true;
-        playbackLineDragRatio = playbackLineFromBottom;
+        StartPlaybackLineDrag(y, multiview?.Active.PlaybackY ?? Screen(new(playhead, 0)).Y);
+        return true;
+    }
+
+    private void StartPlaybackLineDrag(float y, float lineY)
+    {
+        playbackLineDragRatio = PlaybackLineRatio;
         playbackLineDragViewStart = viewStart;
         playbackLineDragPinned = pinPlayhead;
-        playbackLineGrabOffset = y - Screen(new(playhead, 0)).Y;
+        playbackLineGrabOffset = y - lineY;
         drag = DragKind.PlaybackLine;
-        return true;
     }
 
     private void MovePlaybackLine(float y)
     {
-        playbackLineFromBottom = Math.Clamp((plot.Bottom - y + playbackLineGrabOffset) / plot.Height, .05, .95);
+        double maximum = multiview is { } state ? Math.Clamp((plot.Bottom - state.Active.Area.Y - 6) / plot.Height, .05, .95) : .95;
+        PlaybackLineRatio = Math.Clamp((plot.Bottom - y + playbackLineGrabOffset) / plot.Height, .05, maximum);
         FollowPlayhead();
     }
 
     private void FinishPlaybackLineDrag()
     {
         drag = DragKind.None;
-        if (LibrarySettings.PlaybackLineFromBottom == playbackLineFromBottom) return;
+        if (IsLazerEditing || LibrarySettings.PlaybackLineFromBottom == playbackLineFromBottom) return;
         LibrarySettings.PlaybackLineFromBottom = playbackLineFromBottom;
         RequestViewPreference?.Invoke();
     }
@@ -43,7 +67,7 @@ public sealed partial class EditorView
     private void CancelPlaybackLineDrag()
     {
         if (drag != DragKind.PlaybackLine) return;
-        playbackLineFromBottom = playbackLineDragRatio;
+        PlaybackLineRatio = playbackLineDragRatio;
         viewStart = playbackLineDragViewStart;
         pinPlayhead = playbackLineDragPinned;
         drag = DragKind.None;

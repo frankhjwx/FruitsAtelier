@@ -27,7 +27,8 @@ public sealed partial class EditorView
         && playhead == lazerSeekTo
         ? LazerEase(lazerSeekFrom, lazerSeekTo, lazerSeekStarted, 300) : playhead;
     private double PresentationViewStart => IsLazerEditing ? viewStart + LazerPresentationTime - playhead : viewStart;
-    internal float LazerCatchLineY => plot.Y + plot.Height * .9f;
+    internal float LazerCatchLineY => multiview is { } state
+        ? plot.Bottom - plot.Height * (float)state.LazerLine : plot.Y + plot.Height * .9f;
     private float LazerBaseScale => Math.Min(plot.Width * .8f / 512, plot.Height * .9f / 384);
     internal float LazerCanvasScale => LazerBaseScale
         * (float)LazerEase(lazerZoomFrom, lazerZoomTarget, lazerZoomStarted, 200);

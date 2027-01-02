@@ -182,8 +182,12 @@ Narrow lanes use ○ and ● for these buttons. The upper object timeline,
 lower overview, music, hitsounds, difficulty statistics and preview panel
 follow the active lane.
 
-- **Same mapset** keeps the lanes aligned in milliseconds. When the audio
-  is already loaded and shared, switching difficulties keeps it playing.
+- **Same mapset** opens with **Sync timelines** enabled. The lanes share a
+  playback position and switching difficulties keeps shared audio playing.
+  Clear **Sync timelines** to scroll or seek each difficulty independently.
+  Each lane starts at the current position. Switching lanes pauses playback
+  and restores the selected lane’s position. Enabling sync again aligns all
+  lanes to the active one.
 - **Compare maps** starts a new B map at zero. Playback, scrolling and seeking
   move only the active map. Switching sides pauses playback and restores the
   other side's position. Changing difficulty within a side keeps its position
@@ -205,7 +209,12 @@ width and time spacing separately. Zooming out horizontally narrows the
 lane frames and headers and keeps the group centred on the canvas. In
 **Compare maps** and **Compare sections**, each side keeps its own zoom.
 Hover over a shortened difficulty name to see it in full. Beat lines run
-from X=0 to X=512 within each lane. The yellow playback line spans the lane frame.
+from X=0 to X=512 within each lane.
+
+Drag an empty part of the yellow playback line in any lane to adjust its
+height. Pressing the line activates that lane. Objects on the line remain
+selectable. The lines move together when timelines are synchronized.
+Otherwise each lane keeps its own height. **Esc** cancels the drag.
 
 Discussion, including its web panel and timeline annotations, is disabled
 during multiview. Returning to the regular canvas makes it available again.
@@ -242,7 +251,8 @@ The original Songs files stay unchanged.
 the last active local difficulty in Catch. Leaving Multiview or closing the
 editor lists each modified difficulty once, including hidden difficulties.
 Choose **Save** or **Discard** on each row and click **Apply**, or choose
-**Save all** for the entire list. **Cancel** resumes editing. If a save
+**Save all** or **Discard all** to apply that choice immediately to every
+listed difficulty across all pages. **Cancel** resumes editing. If a save
 fails, completed saves stand and all remaining edits stay open.
 
 ## 1 ms alignment on open
@@ -2979,7 +2989,9 @@ Unsaved content follows the existing save/discard confirmation.
 In Mapping, the playback line highlights near its handle or outside the 0–512
 playfield and can be dragged while paused or playing. Dragging changes
 its viewport height, clamped to 5–95%, without seeking; release saves the height and
-Escape cancels the drag. The lazer playback line remains fixed.
+Escape cancels the drag. The regular lazer canvas uses a fixed line.
+In [Multiview](#catch-multiview), you can drag the line across its width.
+Lazer line heights apply only to the current Multiview session.
 
 
 ## Storyboard hitsound files
