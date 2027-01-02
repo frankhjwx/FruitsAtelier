@@ -77,9 +77,16 @@ public sealed class PreparedPatternPlacement
         }
         void RemapSlider(ImportedSlider slider, Guid id, int order)
         {
-            slider.Id = id; slider.SourceOrder = order; slider.X += offsetX;
+            // Legacy object lines read back integer coordinates. Round once, after both scaling and translation.
+            double Coordinate(double value) => slider.OriginalLine is null ? value : Math.Round(value, MidpointRounding.AwayFromZero);
+            slider.Id = id; slider.SourceOrder = order;
+            slider.X = Coordinate(slider.X + offsetX);
+            slider.Y = Coordinate(slider.Y);
             for (int i = 0; i < slider.ControlPoints.Count; i++)
-                slider.ControlPoints[i] = slider.ControlPoints[i] with { X = slider.ControlPoints[i].X + offsetX };
+            {
+                var point = slider.ControlPoints[i];
+                slider.ControlPoints[i] = new(Coordinate(point.X + offsetX), Coordinate(point.GeometryY));
+            }
             slider.SyncGeometryLine();
             if (slider.RandomizationSource is { } source) RemapSlider(source, id, order);
             if (slider.RandomizationTrack is { } track) RemapTrack(track, id, order);
@@ -101,17 +108,10 @@ public static class PatternPlacement
     {
         ArgumentNullException.ThrowIfNull(selection);
         if (!double.IsFinite(horizontalScale) || horizontalScale <= 0) throw new ArgumentOutOfRangeException(nameof(horizontalScale));
-        var source = selection.DeepClone();
-        if (source.ImportedSliders.Count > 0)
-        {
-            // Fit the original path at the source tempo before applying fractional destination coordinates.
-            var batch = SliderImportEditing.ConvertFollowingMap(source, source.ImportedSliders.Select(s => s.Id).ToArray());
-            if (batch.Failures.Count > 0) throw new InvalidDataException(batch.Failures[0].Reason);
-        }
-        // The fitted curve can reach farther than its visible fruit and droplet samples.
-        var (left, right) = Bounds(source);
+        // A slider path can extend beyond its visible fruit and droplet samples.
+        var (left, right) = Bounds(selection);
         if ((right - left) * horizontalScale >= 512) horizontalScale = Math.BitDecrement(512 / (right - left));
-        return Prepare(source, Parents(source).Min(p => p.Time), target, snappedStartTimeMs, false, horizontalScale);
+        return Prepare(selection, Parents(selection).Min(p => p.Time), target, snappedStartTimeMs, false, horizontalScale);
     }
 
     private static PreparedPatternPlacement Prepare(MapDocument source, double origin, MapDocument target,

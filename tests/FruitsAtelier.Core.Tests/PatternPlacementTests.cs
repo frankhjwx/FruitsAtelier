@@ -8,6 +8,7 @@ internal static class PatternPlacementTests
         TempoAndStack();
         TimingBoundaries();
         CurveBoundsAndHistory();
+        LegacyTransferGeometry();
         LegacyAndPreview();
         PreviewDifficulty();
         GeometrySharing();
@@ -148,6 +149,30 @@ internal static class PatternPlacementTests
         Throws(() => PatternPlacement.Prepare(Capture(source), new() { BeatLengthMs = 1000 }, 0, true), "too-wide group cannot silently distort");
     }
 
+    private static void LegacyTransferGeometry()
+    {
+        var source = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n101,201,1000,6,2,B|189:234|232:181,2,140.5,2|4|8,1:2|2:3|3:4,2:3:4:70:clap.wav\n");
+        var original = source.DeepClone();
+        foreach (double scale in new[] { 1, .75 })
+        {
+            var target = new MapDocument { BeatLengthMs = 500 * scale, SliderMultiplier = 1.6 };
+            var placed = PatternPlacement.PrepareTransfer(source, target, 2000, scale).CreateDocument(13.6);
+            var slider = placed.ImportedSliders.Single();
+            Check(slider.Id != source.ImportedSliders[0].Id && slider.PathType == 'B' && slider.SpanCount == 2
+                && slider.X == slider.ControlPoints[0].X && slider.Y == slider.ControlPoints[0].GeometryY,
+                "a transferred Legacy curve keeps its head, type and repeats");
+            Near(slider.X, scale == 1 ? 115 : 89, "round after the final horizontal offset");
+            Near(slider.ControlPoints[1].GeometryY, scale == 1 ? 234 : 226, "round scaled geometric Y about the head");
+            Near(slider.PixelLength, 140.5 * scale, "retain scaled path length precision");
+            Near(ImportedSliderConverter.DurationMs(placed, slider), ImportedSliderConverter.DurationMs(source, source.ImportedSliders[0]) * scale,
+                "retain the beat duration of the repeated curve");
+            var output = OsuBeatmapWriter.Serialize(placed);
+            Check(output.ObjectSequenceMatches && OsuBeatmapReader.Read(output.Text).ImportedSliders.Single().ControlPoints.SequenceEqual(slider.ControlPoints),
+                "transferred Legacy geometry round-trips through osu text");
+        }
+        Check(source.ContentEquals(original), "Legacy transfer changed the source curve");
+    }
+
     private static void LegacyAndPreview()
     {
         var source = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1.4\nSliderTickRate:2\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n100,192,1000,2,0,L|300:192,2,200\n256,192,3000,8,0,4000\n");
@@ -162,11 +187,14 @@ internal static class PatternPlacementTests
         Check(placed.ImportedSliders[0].RandomizationTrack is not null, "target derandomization establishes reusable baseline");
         var prior = placed.DeepClone();
         var copy = PatternPlacement.PrepareTransfer(placed, target, 1250, 1).CreateDocument(13.25);
-        Check(copy.ImportedSliders.Count == 0 && copy.Tracks.Count == 1 && placed.ContentEquals(prior),
-            "transferring a processed Legacy path preserves its source and converts the copy");
-        Near(copy.Tracks[0].Nodes[0].TimeMs, 1250, "converted slider head uses the destination beat");
-        Near(copy.Tracks[0].Nodes[0].X, placed.ImportedSliders[0].RandomizationTrack!.Nodes[0].X + 13.25,
-            "converted slider accepts a fractional offset");
+        Check(copy.ImportedSliders.Count == 1 && copy.Tracks.Count == 0 && placed.ContentEquals(prior),
+            "transferring a processed Legacy path preserves its source and representation");
+        var copied = copy.ImportedSliders.Single();
+        Near(copied.TimeMs, 1250, "Legacy slider head uses the destination beat");
+        Near(copied.X, Math.Round(placed.ImportedSliders[0].RandomizationSource!.X + 13.25, MidpointRounding.AwayFromZero),
+            "Legacy slider accepts a fractional offset");
+        Check(SliderRepresentationEditing.RefreshLegacyDroplets(copy).Success && OsuBeatmapWriter.Serialize(copy).ObjectSequenceMatches,
+            "processed Legacy copy retains a valid baseline and export");
         var refreshedSnapshot = Capture(placed);
         var sharedRefreshed = PatternClipboard.Decode(PatternClipboard.Encode(refreshedSnapshot));
         Check(sharedRefreshed.HasSameGeometry(refreshedSnapshot), "geometry clipboard retains the current Legacy path and duration");

@@ -12,7 +12,7 @@ reference AR at different Y scales and playback speeds, Kiai
 placement, movement lines and labels, Discussion availability, bookmarks on
 both timelines, hitsounds, audio reuse, active-lane edits, undo and redo,
 cross-lane clipboard edits, drag copies across tempos and sections, Legacy
-Slider conversion on drop, preview alignment and cleanup, per-difficulty
+Slider preservation on drop, preview alignment and cleanup, per-difficulty
 exit choices, Save all across workspaces, cancellation,
 failed saves, preservation of inactive edits, Library search, collections,
 grouping and sorting. The Windows editor's

@@ -599,14 +599,15 @@ internal static class MultiviewTests
             Check(ghosts.Length == 4 && !view.IsDirty && before.ContentEquals(view.Document), "Legacy preview edited its source or lost a repeat.");
             view.PointerUp(x, y, 0);
             Wait(() => !view.LibraryOpening && !view.PatternGalleryNeedsRedraw);
-            Check(view.Document.Tracks.Count == 1 && view.Document.ImportedSliders.Count == 0 && view.Document.Fruits.Count == 1,
-                "Legacy drag did not create an FSlider copy: " + view.StatusMessage);
-            var copy = view.Document.Tracks.Single();
+            Check(view.Document.Tracks.Count == 0 && view.Document.ImportedSliders.Count == 1 && view.Document.Fruits.Count == 1,
+                "Legacy drag did not preserve the copied slider type: " + view.StatusMessage);
+            var copy = view.Document.ImportedSliders.Single();
             var first = view.Document.Fruits.Single();
             Check(copy.Id != before.ImportedSliders.Single().Id && copy.SpanCount == 2
-                && Math.Abs(first.TimeMs % 100) < .001 && Math.Abs(copy.Nodes[0].TimeMs - first.TimeMs - 200) < .001
-                && Math.Abs(CurveMath.EndTimeMs(copy) - copy.Nodes[0].TimeMs - 480) < .001
-                && Math.Abs(copy.Nodes[0].X - first.X - 48) < .001 && Math.Abs(copy.Nodes[^1].X - first.X - 96) < .001,
+                && copy.OriginalLine!.EndsWith(",2|4|8,1:2|2:3|3:4,2:3:4:70:clap.wav", StringComparison.Ordinal)
+                && Math.Abs(first.TimeMs % 100) < .001 && Math.Abs(copy.TimeMs - first.TimeMs - 200) < .001
+                && Math.Abs(ImportedSliderConverter.DurationMs(view.Document, copy) - 480) < .001
+                && Math.Abs(copy.X - first.X - 48) <= .5 && Math.Abs(copy.ControlPoints[^1].X - first.X - 96) <= .5,
                 "The copied pattern did not adapt its beats and horizontal spacing to the target tempo.");
             // Activating the target changes the vertical scale to its AR.
             Check(ghosts.All(p => LaneDots(1 - from).Any(d => Math.Abs(p.X - d.X) < .6 && Math.Abs(p.Time - TimeAt(d.Y)) < 1)),
@@ -614,7 +615,7 @@ internal static class MultiviewTests
             Check(OsuBeatmapWriter.Serialize(view.Document).ObjectSequenceMatches && before.ContentEquals(view.CaptureProject().Difficulties[0].Document),
                 "Legacy drag changed the original or produced an invalid export.");
             ui.Key('Z', true);
-            Check(!view.IsDirty && view.Document.Tracks.Count == 0 && view.Document.Fruits.Count == 0, "Drag conversion required another undo.");
+            Check(!view.IsDirty && view.Document.ImportedSliders.Count == 0 && view.Document.Fruits.Count == 0, "Drag copy required another undo.");
             Activate(from);
             view.UpdateTransport(0, 30000, true, true, false, null, view.Document.AudioPath);
             ui.Paint();
@@ -633,13 +634,14 @@ internal static class MultiviewTests
             Check(Math.Abs(LaneDots(1, .5f).Max(p => p.X) - x) < 1, "The grabbed repeat drifted from the pointer.");
             view.PointerUp(x, middle.Y, 0);
             Wait(() => !view.PatternGalleryNeedsRedraw);
-            Check(view.Document.ImportedSliders.Count == 1 && view.Document.Tracks.Count == 1
-                && view.Document.ImportedSliders.Single().Id == before.ImportedSliders.Single().Id, "The source Legacy slider was converted in place.");
+            Check(view.Document.ImportedSliders.Count == 2 && view.Document.Tracks.Count == 0
+                && view.Document.ImportedSliders.Any(s => s.Id == before.ImportedSliders.Single().Id), "Section drag did not retain both Legacy sliders.");
             var later = view.Document.Fruits.MaxBy(f => f.TimeMs)!;
-            var repeated = view.Document.Tracks.Single();
-            Check(later.TimeMs >= 1500 && Math.Abs(repeated.Nodes[0].TimeMs - later.TimeMs - 375) < .001
-                && Math.Abs(repeated.Nodes[^1].X - later.X - 180) < .001
-                && Math.Abs(repeated.Nodes[^1].TimeMs - TimeAt(middle.Y)) <= 750 / 8.0 + .01,
+            var repeated = view.Document.ImportedSliders.MaxBy(s => s.TimeMs)!;
+            double repeatTime = repeated.TimeMs + ImportedSliderConverter.DurationMs(view.Document, repeated) / repeated.SpanCount;
+            Check(later.TimeMs >= 1500 && Math.Abs(repeated.TimeMs - later.TimeMs - 375) < .001
+                && Math.Abs(repeated.ControlPoints[^1].X - later.X - 180) <= .5
+                && Math.Abs(repeatTime - TimeAt(middle.Y)) <= 750 / 8.0 + .01,
                 "Dragging to a slower section missed the target grid or the grabbed repeat.");
             ui.Key('Z', true);
             Check(!view.IsDirty && before.ContentEquals(view.Document), "Undo did not restore the shared Legacy source.");

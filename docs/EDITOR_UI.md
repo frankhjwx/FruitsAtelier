@@ -218,9 +218,10 @@ With snapping on, the first object snaps to the destination grid. The other
 objects retain their beat offsets. Horizontal spacing scales with the beat
 length at the start of the group, up to the playfield width. For example,
 dragging from 120 to 180 BPM reduces a 90 px gap to 60 px. The preview follows
-these changes as you move between lanes. On release, copied Legacy Sliders
-become FSliders in the destination. **Ctrl+V** keeps the original millisecond
-intervals and slider types.
+these changes as you move between lanes. Copied Legacy Sliders keep their
+path type and repeats. The editor rounds their final head and control point
+coordinates to whole pixels after scaling and positioning. **Ctrl+V** keeps
+the original millisecond intervals and slider types.
 
 Undo and redo follow the active difficulty. Undo a drag copy in the
 destination lane. For a cut and paste across difficulties, undo the paste
