@@ -185,9 +185,10 @@ follow the active lane.
 - **Same mapset** opens with **Sync timelines** enabled. The lanes share a
   playback position and switching difficulties keeps shared audio playing.
   Clear **Sync timelines** to scroll or seek each difficulty independently.
-  Each lane starts at the current position. Switching lanes pauses playback
-  and restores the selected lane’s position. Enabling sync again aligns all
-  lanes to the active one.
+  Each lane starts at the current position and shows its own time above
+  the difficulty selector. The active time appears in gold. Switching lanes
+  pauses playback and restores the selected lane’s position. Enabling sync
+  again aligns all lanes to the active one and hides the individual times.
 - **Compare maps** starts a new B map at zero. Playback, scrolling and seeking
   move only the active map. Switching sides pauses playback and restores the
   other side's position. Changing difficulty within a side keeps its position

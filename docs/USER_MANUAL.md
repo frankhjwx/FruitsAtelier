@@ -136,7 +136,7 @@ Use the Mapping Canvas selector above Sampleset, or press Tab in Compose, to swi
 
 ### Compare difficulties in Catch (Multiview)
 
-Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, use the dropdowns to display two to four difficulties. **Sync timelines** is on by default. Turn it off to scroll each difficulty independently. Turn it back on to align all lanes to the active one.
+Choose **Mapping Canvas → Catch (Multiview)**. In **Same mapset**, use the dropdowns to display two to four difficulties. **Sync timelines** is on by default. Turn it off to scroll each difficulty independently and see its current time above the difficulty selector. Turn it back on to align all lanes to the active one.
 
 In **Compare maps**, select **Choose from Library** in B to load a different map. In **Compare sections**, A shows your current position and B starts at zero on the same difficulty. In both comparison modes each side keeps its position and zoom. Switching sides pauses playback. **Reference AR** follows Y zoom and playback speed.
 

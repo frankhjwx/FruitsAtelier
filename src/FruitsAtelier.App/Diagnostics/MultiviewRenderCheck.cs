@@ -90,6 +90,7 @@ internal static class MultiviewRenderCheck
                         throw new InvalidOperationException("The inactive playback line did not follow the pointer.");
                     view.Wheel(firstX, plot.Bottom - 35, -480, false);
                     Paint("independent");
+                    activate = view.MultiviewActivationBounds(3);
                     Click(activate.X + 8, activate.Y + 8);
                     if (view.PlayheadMs != 0) throw new InvalidOperationException("Scrolling changed the other difficulty.");
                     Click(sync.X + 10, sync.Y + 12);

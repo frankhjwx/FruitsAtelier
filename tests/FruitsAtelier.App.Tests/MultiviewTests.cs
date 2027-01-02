@@ -651,6 +651,10 @@ internal static class MultiviewTests
         void CheckIndependentTimelines()
         {
             var frames = Frames();
+            var syncedButton = view.MultiviewActivationBounds(0);
+            bool ShowsTime(int lane, string time) => ui.Canvas.Texts.Any(label =>
+                frames[lane].Contains(label.X, label.Y) && label.Y < view.MultiviewActivationBounds(lane).Y
+                && label.Value.EndsWith(time, StringComparison.Ordinal));
             float y = PlaybackY(0);
             DragLine(0, -30, cancel: true);
             Check(Math.Abs(PlaybackY(0) - y) < .01 && view.MultiviewVisible, "Escape did not restore the line.");
@@ -665,6 +669,9 @@ internal static class MultiviewTests
             {
                 Activate(i);
                 Check(view.PlayheadMs == 125 * i, "A parked lane lost its position.");
+                Check(ShowsTime(0, "00:00:000") && ShowsTime(1, "00:00:125")
+                    && ShowsTime(2, "00:00:250") && ShowsTime(3, "00:00:375"),
+                    "Each difficulty should display its own time above its controls.");
             }
             DragLine(1, -36);
             Check(view.CurrentDifficultyName == "Lane 1" && view.PlayheadMs == 125 && Math.Abs(PlaybackY(3) - y) < .01,
@@ -674,7 +681,8 @@ internal static class MultiviewTests
             var note = LaneDots(2).MaxBy(d => d.X);
             view.PointerDoubleClick(note.X, note.Y, false, false);
             ui.Paint();
-            Check(view.PlayheadMs == 400, "Double-click did not seek the independent lane.");
+            Check(view.PlayheadMs == 400 && ShowsTime(2, "00:00:400") && ShowsTime(1, "00:00:125"),
+                "Double-click did not update just the active lane's time.");
             ui.Click(frames[2].X + 8, frames[2].Bottom - 12);
             Activate(0);
             note = LaneDots(2).MaxBy(d => d.X);
@@ -685,6 +693,8 @@ internal static class MultiviewTests
             ui.ClickText(L.Get("multiview.syncTimelines"));
             Activate(0);
             Check(view.PlayheadMs == 400 && Math.Abs(PlaybackY(1) - y) < .01, "Resync did not follow the active lane.");
+            Check(view.MultiviewActivationBounds(0) == syncedButton && !ShowsTime(2, "00:00:400"),
+                "Resync did not restore the shared header layout.");
             DragLine(1, -24);
             Check(Math.Abs(PlaybackY(3) - (y - 24)) < .01, "Synchronized playback lines did not move together.");
             DragLine(0, 24);

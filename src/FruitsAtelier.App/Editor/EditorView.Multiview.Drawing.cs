@@ -155,8 +155,8 @@ public sealed partial class EditorView
     {
         var lane = state.Lane(index);
         bool active = lane == state.Active;
-        float header = state.Mapset ? 36 : 63;
-        if (stacked) header += 28;
+        float controlsTop = state.Independent ? 31 : 4;
+        float header = controlsTop + 32 + (stacked ? 28 : 0);
         var area = new Rect(bounds.X + 2, bounds.Y + header, bounds.Width - 4, Math.Max(1, bounds.Height - header - 2));
         var head = bounds with { Height = header };
         c.Fill(head, active ? SelectedSurface : Panel, 4);
@@ -180,18 +180,21 @@ public sealed partial class EditorView
                 if (index == 1) Button(c, new(bounds.Right - change - 3, bounds.Y + 2, change, 23),
                     L.Get("multiview.replace"), () => OpenMultiLibrary(state), fontSize: 11);
             }
-            float y = bounds.Y + (state.Mapset ? 4 : 31);
+            else if (state.Independent)
+            {
+                string time = Time(active ? LazerPresentationTime : state.InactivePosition?.Time ?? lane.Position.Time);
+                float width = bounds.Width - 12;
+                if (width >= 88) time = $"{(char)('A' + index)}  {time}";
+                float size = Math.Min(12, width / (time.Length * .6f));
+                c.Text(time, bounds.X + 7, bounds.Y + 6, size, active ? Gold : Muted, width, true);
+            }
+            float y = bounds.Y + controlsTop;
             float actionWidth = stacked ? bounds.Width - 8 : Math.Min(bounds.Width * .46f, 108);
             var choice = new Rect(bounds.X + 4, y, bounds.Width - 8 - (stacked ? 0 : actionWidth + 4), 27);
             string difficulty = sectionName ?? LaneDifficulty(lane);
             bool compact = choice.Width < 86;
             if (state.Mode == MultiviewMode.Sections)
-            {
-                string time = Time(active ? LazerPresentationTime : state.OtherSection.Time);
-                c.Text((index == 0 ? "A  " : "B  ") + time, bounds.X + 7, bounds.Y + 6, 12,
-                    active ? Gold : Muted, bounds.Width - 12, true);
                 c.Text(difficulty, choice.X + 3, y + 5, 12, Foreground, choice.Width - 6);
-            }
             else LibraryChoice(c, choice, difficulty, () =>
             {
                 state.Menu = index; state.Dropdown = choice; state.Offset = 0;
