@@ -23,6 +23,18 @@ public sealed partial class EditorView
     internal Rect UpdateRestartButtonBounds => new(SettingsContentX + 222, SettingsTop + 296 - 72 * UpdatesCompactness,
         SettingsContentWidth - 222, SettingsControlHeight);
 
+    internal bool PrepareUpdateRestart()
+    {
+        Pause(snapToGrid: false);
+        if (HasEditorProject && HasUnsavedWorkspaceChanges)
+        {
+            BeginWorkspaceSave(saved => { if (saved) RequestUpdateRestart?.Invoke(); });
+            return false;
+        }
+        SaveLibraryMemory();
+        return true;
+    }
+
     private void OpenUpdates()
     {
         if (!PrepareFileOperation()) return;

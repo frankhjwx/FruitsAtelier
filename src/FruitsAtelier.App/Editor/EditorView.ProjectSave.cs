@@ -7,6 +7,10 @@ namespace FruitsAtelier.App.Editor;
 public sealed partial class EditorView
 {
     private readonly HashSet<Guid> pendingExports = [];
+    // Workspace saves persist pending exports without publishing the linked .osu files.
+    private bool HasUnsavedWorkspaceChanges => projectNotes != savedProjectNotes || projectStructureDirty
+        || difficulties.Any(d => d.History.IsDirty);
+
     private bool DifficultyIsDirty(DifficultySession difficulty)
         => difficulty.History.IsDirty || pendingExports.Contains(difficulty.Id);
 

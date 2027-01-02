@@ -206,7 +206,7 @@ Open **Settings → Key Bindings** to search commands, record alternate bindings
 
 General includes language, romanised title/artist display, fullscreen, mapper aliases and import defaults. **Alt+Enter** toggles fullscreen directly. Changing display language or romanised metadata display does not rewrite beatmap content.
 
-Where supported, **Application updates** checks releases and downloads updates. **Save and restart to update** saves pending work before restarting. Keep projects and custom skins outside the application's `current/` directory.
+Where supported, **Application updates** checks releases and downloads updates. **Save and restart to update** pauses playback and saves edits to the workspace before restarting. Pending exports to linked `.osu` files remain pending when you reopen the project. Keep projects and custom skins outside the application's `current/` directory.
 
 ### Settings categories
 

@@ -223,7 +223,5 @@ public sealed partial class EditorView
         }, cancelled);
 
     // Workspace saves keep linked exports pending. Those files need no second decision on this exit.
-    public bool NeedsExitConfirmation(bool leavingMultiview) => leavingMultiview
-        ? projectNotes != savedProjectNotes || projectStructureDirty || difficulties.Any(d => d.History.IsDirty)
-        : IsDirty;
+    public bool NeedsExitConfirmation(bool leavingMultiview) => leavingMultiview ? HasUnsavedWorkspaceChanges : IsDirty;
 }

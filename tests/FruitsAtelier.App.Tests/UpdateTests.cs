@@ -1,5 +1,7 @@
 using FruitsAtelier.App.Editor;
+using FruitsAtelier.App.Platform;
 using FruitsAtelier.App.Updates;
+using FruitsAtelier.Core;
 using L = FruitsAtelier.Localization.Strings;
 
 internal static class UpdateTests
@@ -149,6 +151,59 @@ internal static class UpdateTests
             var text = ui.Canvas.Texts.Last(t => t.Value == L.Get(key));
             ui.Click(text.X + 2, text.Y + 2); ui.Paint();
         }
+    }
+
+    public static void RestartDuringPlayback()
+    {
+        string root = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetFullPath("artifacts/tests"),
+            "update-restart-" + Guid.NewGuid().ToString("N"));
+        var ui = new Ui(false);
+        var view = ui.View;
+        view.LibrarySettings.Workspace = Path.Combine(root, "Workspace");
+        view.LibrarySettings.Songs = Path.Combine(root, "Songs");
+        string source = Path.Combine(view.LibrarySettings.Songs, "set", "test.osu");
+        Directory.CreateDirectory(Path.GetDirectoryName(source)!);
+        try
+        {
+            view.NewProject();
+            var map = view.Document.DeepClone();
+            map.Fruits.Add(new Fruit { TimeMs = 1000, X = 100 });
+            string original = OsuBeatmapWriter.Serialize(map).Text;
+            File.WriteAllText(source, original);
+            var session = LibraryOperations.ImportPath(source, view.LibrarySettings);
+            view.LoadWorkspace(session);
+            ui.PaintUntilReady();
+            ui.Key('A', ctrl: true); ui.Key(46);
+            Check(view.IsDirty && view.Document.Fruits.Count == 0, "The linked difficulty has an unsaved deletion");
+
+            var backend = new Backend { PendingVersion = "1.0.0" };
+            using var service = new UpdateService(backend, Path.Combine(root, "updates.json"), _ => { });
+            view.UpdateStatus = service.Status;
+            view.RequestUpdateCheck = () => { };
+            int attempts = 0, pauses = 0;
+            view.RequestUpdateRestart = () =>
+            {
+                Check(++attempts <= 2, "The saved workspace triggered another save instead of installing the update");
+                service.Apply(() => view.PrepareFileOperation() && view.PrepareUpdateRestart());
+                Check(!view.AudioPlaying, "The restart request pauses playback before waiting for the save");
+            };
+            view.RequestPausePlayback = () =>
+            {
+                pauses++;
+                view.UpdateTransport(view.PlayheadMs, 20000, true, false, false, null, view.Document.AudioPath);
+            };
+            view.UpdateTransport(1000, 20000, true, true, false, null, view.Document.AudioPath);
+            ui.Paint();
+            ui.ClickText(L.Get("update.noticeButton", service.Status.Version));
+            Check(view.AudioPlaying, "Playback continues until restart is requested");
+            ui.ClickText(L.Get("update.restart"));
+            SynchronizationUiTests.Wait(ui);
+            Check(pauses == 1 && backend.Applies == 1, "Restart pauses playback and applies the update once");
+            var saved = WorkspaceProject.Open(session.Directory);
+            Check(saved.Project.Difficulties.Single().Document.Fruits.Count == 0 && saved.Manifest.Difficulties.Single().PendingExport
+                && File.ReadAllText(source) == original, "Restart saves the edit and retains pending export without overwriting Songs");
+        }
+        finally { view.StopFileMonitoring(); Directory.Delete(root, true); }
     }
 
     private sealed class Backend : IUpdateBackend

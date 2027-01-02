@@ -607,6 +607,7 @@ var tests = new (string Name, Action Run)[]
     ("Testplay key capture and settings persistence", TestplayTests.Bindings),
     ("Extended testplay key capture, persistence and gameplay", TestplayTests.ExtendedBindings),
     ("Update lifecycle, persistence and save-before-restart", UpdateTests.Lifecycle),
+    ("Update restart during playback with a linked difficulty", UpdateTests.RestartDuringPlayback),
 #if WINDOWS
     ("GitHub update discovery recovers omitted assets and preserves download metadata", GithubReleaseSourceTests.Run),
     ("Quick retry pause loop and restart click emit PCM through the real mixer", RetryAudioTests.Run),
