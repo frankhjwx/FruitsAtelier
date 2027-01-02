@@ -37,12 +37,13 @@ internal static class RequestedInteractionTests
         var map = new MapDocument { DurationMs = 10000 };
         var first = Track("First", 1000, 100, 2500, 140);
         var second = Track("Second", 3500, 360, 5000, 400);
-        var fruit = new Fruit { TimeMs = 4500, X = 220 };
+        var fruit = new Fruit { TimeMs = 4433.5, X = 220 };
         map.Tracks.Add(first); map.Tracks.Add(second); map.Fruits.Add(fruit);
         var ui = Load(map);
         ui.Key(36);
 
         DoubleClick(ui, 1000, 100);
+        Near(1000, ui.View.PlayheadMs);
         Check(ui.View.ActiveTool == "Select", "Double-clicking a Slider left the Select tool.");
         ui.ClickMap(fruit.TimeMs, fruit.X);
         Check(ui.View.ActiveTool == "Select" && ui.View.SelectedObjectIds.SequenceEqual([fruit.Id]),
@@ -50,7 +51,7 @@ internal static class RequestedInteractionTests
 
         DoubleClick(ui, 1000, 100);
         ui.ClickMap(3017, 480);
-        Near(0, ui.View.PlayheadMs);
+        Near(1000, ui.View.PlayheadMs);
         Check(ui.View.ActiveTool == "Select" && ui.View.SelectedObjectIds.Count == 0,
             "Clicking blank canvas did not leave Slider editing.");
 
@@ -58,6 +59,11 @@ internal static class RequestedInteractionTests
         ui.ClickMap(3500, 360);
         Check(ui.View.ActiveTool == "Select" && ui.View.SelectedObjectIds.SequenceEqual([second.Id]),
             "Clicking a second Slider did not directly select its parent.");
+        DoubleClick(ui, 5000, 400);
+        Near(5000, ui.View.PlayheadMs);
+        DoubleClick(ui, fruit.TimeMs, fruit.X);
+        Near(fruit.TimeMs, ui.View.PlayheadMs);
+        Check(ui.View.SelectedObjectIds.SequenceEqual([fruit.Id]) && !ui.View.IsDirty, "Seeking edited the chart or lost selection.");
     }
 
     public static void MultiObjectDrag()

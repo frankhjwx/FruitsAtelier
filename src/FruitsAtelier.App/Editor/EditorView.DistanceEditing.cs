@@ -29,8 +29,10 @@ public sealed partial class EditorView
         return conversion!.Objects.FirstOrDefault(o => o.SourceId == selected.Source && o.EventIndex == selected.Event);
     }
 
+    // A slider fruit can supply the clicked X while the selection still spans the entire slider.
     private ConvertedCatchObject? DistanceReadoutObject() => SelectedDistanceObject()
-        ?? (clickedCoordinate is { } clicked && FlagTargets() is [var source] && source == clicked.SourceId ? clicked : null);
+        ?? (clickedCoordinate is { } clicked && (clicked.IsStandalone || clicked.Kind != CatchObjectKind.Fruit)
+            && FlagTargets() is [var source] && source == clicked.SourceId ? clicked : null);
 
     private (ConvertedCatchObject? Previous, ConvertedCatchObject? Next) DistanceNeighbours(ConvertedCatchObject target, IReadOnlyList<ConvertedCatchObject>? objects = null)
     {

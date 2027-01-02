@@ -924,7 +924,7 @@ public sealed partial class EditorView
 
     public void PointerDoubleClick(float x, float y, bool shift, bool ctrl)
     {
-        if (MultiviewInput is { } state && MultiDoubleClick(state, x, y)) return;
+        if (MultiviewInput is { } state && MultiDoubleClick(state, x, y, shift, ctrl)) return;
         if (RecordingVisible) return;
         if (DifficultyRowsInput) return;
         if (ComboDialogVisible) return;
@@ -1002,7 +1002,7 @@ public sealed partial class EditorView
         }
         if (updatesPage) return;
         if (IsTestplaying) return;
-        if (notesLocked && EditingPlot.Contains(x, y)) { PointerDown(x, y, 0, shift, ctrl); return; }
+        if (notesLocked && EditingPlot.Contains(x, y) && (IsOsuCanvas || tool != Tool.Select)) { PointerDown(x, y, 0, shift, ctrl); return; }
         if (BananaEditVisible || StreamDialogVisible || MergeDialogVisible || VolumeDialogVisible || DistanceSnapDialogVisible) return;
         if (RotationVisible) return;
         if (TimeJumpVisible) { if (TimeJumpInputBounds.Contains(x, y)) SelectInput("time", timeJumpText); return; }
@@ -1035,19 +1035,26 @@ public sealed partial class EditorView
             return;
         }
         if (FillingShape || GridActive && gridTool != GridTool.Curve || ctrl || tool == Tool.Fruit) { PointerDown(x, y, 0, shift, ctrl); return; }
+        if (notesLocked && EditingPlot.Contains(x, y))
+        {
+            if (!shift && !buttonTargetIsUnavailable() && HitCatchObject(x, y) is { } locked) SeekCanvasObject(locked);
+            else PointerDown(x, y, 0, shift, ctrl);
+            return;
+        }
         if (!LegacyMode && draftTrack != Guid.Empty && SelectedTrack is { } draft && Near(Point(draft.Nodes[^1]), x, y, 8))
         { draft.Nodes[^1].HandleOut = default; draftStraight = true; return; }
         if (!shift && EditingPlot.Contains(x, y) && !buttonTargetIsUnavailable()
             && TryEditCorridorPoint(x, y, CorridorPointAction.ToggleBoundary)) return;
         if (menu < 0 && contextItems.Count == 0 && editField < 0 && LegacyDoubleClick(x, y)) return;
         if (drag != DragKind.None || buttonTargetIsUnavailable()) return;
-        Guid sourceId = Guid.Empty;
-        if (sourceId == Guid.Empty && EditingPlot.Contains(x, y))
+        if (!EditingPlot.Contains(x, y)) return;
+        var hit = HitCatchObject(x, y);
+        if (!shift && tool == Tool.Select && hit is not null)
         {
-            var hit = HitCatchObject(x, y);
-            if (hit is not null && !hit.IsStandalone) sourceId = hit.SourceId;
-            if (sourceId == Guid.Empty) sourceId = HitTrackPath(x, y);
+            SeekCanvasObject(hit);
+            if (hit.IsStandalone || hit.Kind == CatchObjectKind.Banana || IsReadOnlySlider(hit.SourceId)) return;
         }
+        Guid sourceId = hit is { IsStandalone: false } ? hit.SourceId : HitTrackPath(x, y);
         if (sourceId == Guid.Empty) return;
         if (Document.ImportedSliders.Any(slider => slider.Id == sourceId))
         {
@@ -1061,6 +1068,15 @@ public sealed partial class EditorView
         StatusMessage = "";
 
         bool buttonTargetIsUnavailable() => editField >= 0 || draftTrack != Guid.Empty || draftBanana != Guid.Empty || menu >= 0 || contextItems.Count > 0;
+    }
+
+    private void SeekCanvasObject(ConvertedCatchObject hit)
+    {
+        // Exported hit positions can be rounded while the authored event retains fractional timing.
+        var target = conversion!.Objects.FirstOrDefault(o => o.SourceId == hit.SourceId
+            && o.EventIndex == hit.EventIndex && o.Kind == hit.Kind) ?? hit;
+        SelectObjects([hit.SourceId], hit.SourceId);
+        SeekTo(target.TimeMs);
     }
 
     public void Wheel(float x, float y, float delta, bool ctrl, bool shift = false, bool alt = false)

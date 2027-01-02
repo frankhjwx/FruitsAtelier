@@ -626,6 +626,7 @@ var tests = new (string Name, Action Run)[]
     ("Pointer and selection coordinate readouts", CoordinateReadoutTests.Run),
     ("DS numeric fields use base SV, preserve direction and support undo", DistanceEditingTests.NumericFields),
     ("X coordinate input clamps, previews and supports undo", DistanceEditingTests.XCoordinate),
+    ("DS shows both external neighbours of a whole slider", DistanceEditingTests.WholeSlider),
     ("DS edits selected slider heads, tails and droplets", DistanceEditingTests.SliderPoints),
     ("Movement DS labels use base SV and avoid collisions", DistanceEditingTests.Labels),
     ("Movement label cutoff persists and refreshes DS and speed labels", MovementLabelSettingsTests.Run),

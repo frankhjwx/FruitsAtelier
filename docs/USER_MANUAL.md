@@ -549,7 +549,7 @@ For sliders, see FSliders.
 
 ### Select and move
 
-Press **1**. Click an object, drag empty space to box-select, or Ctrl-click to toggle an object in the selection. **Ctrl+A** selects all objects. Clicking a slider fruit or droplet first selects its parent.
+Press **1**. Double-click an object on the Catch canvas to seek to its exact time, including a slider repeat or tail. Click an object, drag empty space to box-select, or Ctrl-click to toggle an object in the selection. **Ctrl+A** selects all objects. Clicking a slider fruit or droplet first selects its parent.
 
 Drag selected objects to move the group. **J / K** moves it earlier or later by one Snap subdivision. **Ctrl+Left / Right** nudges horizontally by one X unit; add Shift to use the grid step.
 

@@ -110,7 +110,7 @@ public sealed partial class EditorView
         else if (textSelecting) MoveInputSelection(x);
     }
 
-    private bool MultiDoubleClick(MultiviewState state, float x, float y)
+    private bool MultiDoubleClick(MultiviewState state, float x, float y, bool shift, bool ctrl)
     {
         if (state.Menu >= 0 || contextItems.Count > 0 || state.PendingChange || difficultyTabStrip.Contains(x, y)) return true;
         var picker = state.Library;
@@ -118,7 +118,12 @@ public sealed partial class EditorView
         {
             if (!OutsideActiveLane(state, x, y)) return false;
             if (menu < 0 && !panelMenuOpen && LaneAt(state, x, y) is { } lane && PrepareLaneInput())
+            {
+                var hit = MultiNoteAt(lane, x, y);
                 RequestLaneActivation(state, lane);
+                if (!shift && !ctrl && tool == Tool.Select && hit is not null && CanSelectCatchObject(hit))
+                    SeekCanvasObject(hit);
+            }
             return true;
         }
         if (picker.SelectedBounds.Contains(x, y) && picker.Selected is { } map)

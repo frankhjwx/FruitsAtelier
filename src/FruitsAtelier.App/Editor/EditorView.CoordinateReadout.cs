@@ -41,7 +41,8 @@ public sealed partial class EditorView
                 if (first is not null && last is not null)
                 {
                     selected = true;
-                    x = first.Start.X;
+                    x = ids.Count == 1 && clickedCoordinate is { } clicked && clicked.SourceId == first.Id
+                        ? clicked.X : first.Start.X;
                     var before = PreviousReference(first.Start.TimeMs, ids);
                     var after = distanceReferences.FirstOrDefault(r => !ids.Contains(r.Id) && r.Start.TimeMs >= last.End.TimeMs);
                     previous = before is null ? null : DistanceSnap.Ratio(before.End, first.Start, BaseDistanceVelocity(before.End.TimeMs));

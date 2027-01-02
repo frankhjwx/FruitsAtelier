@@ -133,6 +133,31 @@ internal static class DistanceEditingTests
         Strings.SetLanguage("en");
     }
 
+    public static void WholeSlider()
+    {
+        foreach (bool imported in new[] { true, false })
+        foreach (double time in new[] { 1000d, 2000d })
+        {
+            var map = OsuBeatmapReader.Read("osu file format v14\n[General]\nMode:2\n[Difficulty]\nSliderMultiplier:1\nSliderTickRate:1\n[TimingPoints]\n0,500,4,1,0,100,1,0\n[HitObjects]\n70,192,500,1,0\n120,192,1000,2,0,L|220:192,2,100\n320,192,2500,1,0\n");
+            var id = map.ImportedSliders.Single().Id;
+            if (!imported) ImportedSliderEditing.ConvertToTrack(map, id);
+            var ui = new Ui(); ui.LoadDocument(map);
+            ui.ClickMap(time, 120);
+            Check(ui.View.SelectedObjectIds.SequenceEqual([id]) && !ui.View.IsDirty, "Click did not select the whole slider.");
+            Near(.5, ui.View.DistanceReadout.Previous!.Value);
+            Near(2, ui.View.DistanceReadout.Next!.Value);
+            foreach (var (key, value) in new[] { ("assist.previous", .5), ("assist.next", 2d) })
+                Check(ui.Canvas.Texts.Count(t => t.Value == Strings.Get(key, Strings.Get("assist.ratio", value))) >= 2,
+                    "Corner and movement distances disagree for a repeated slider.");
+            ui.View.PointerDoubleClick(ui.Plot.X + ui.Plot.Width * 120 / 512,
+                ui.Plot.Bottom - (float)((time - ui.View.ViewStartMs) * ui.View.PixelsPerMs), false, false);
+            ui.Paint();
+            Near(time, ui.View.PlayheadMs);
+            Check(!ui.View.IsDirty && ui.View.Document.ImportedSliders.Count == (imported ? 1 : 0),
+                "Double-clicking changed the slider.");
+        }
+    }
+
     public static void SliderPoints()
     {
         foreach (bool imported in new[] { false, true })
